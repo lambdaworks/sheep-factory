@@ -126,10 +126,17 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
   writeFileSync(
     path,
     `
+ import {addSkill} from "./views/visual-editor.js";
+ import {chooseModel} from "./views/model-picker.js";
+ import {modelIssue,effectiveSettings} from "./views/model-checks.js";
  import Factory,{switchFixture} from "./controller.js";
  import {changes,changeActions} from "./views/change-model.js";
  import {writeTextFile,checking} from "herdr";
  export default class Smoke extends Factory{
+   render(cx){
+     try{return super.render(cx)}
+     catch(error){this.renderError=String(error);throw error}
+   }
    init(props,cx){
      super.init(props,cx);
      if(checking())return;
@@ -137,12 +144,14 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
      const mark=(key,value)=>{stopped=true;cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/"+key,value,null))};
      cx.timer.every(350,cx=>{
        const s=this.state;
+       if(this.renderError)return mark("failure",this.renderError);
        if(stopped||s.pending||s.loading)return;
        if(s.error||s.notice)return mark("failure",s.error||s.notice);
        if(!s.data)return;
        if(!s.data.activeRevision){
          if(s.data.revisions.length){
            if(s.page!=="Blueprint"||!s.data.graph?.ready||!s.data.graph?.source)return mark("failure","Missing starter preview");
+           if(!s.editing||!this.factoryEdit?.visual)return mark("failure","Setup did not open editable Visual");
            return this.bindBlueprint(cx,s.data.graph.revision);
          }
          if(s.page!=="Setup"||s.data.improve?.examples?.length!==2)return mark("failure","Missing setup choices");
@@ -230,6 +239,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
            const b=s.data.graph;
            if(!b?.ready || s.page!=="Blueprint" || b.stages[1].promptSource!=="stages/implement.md")return mark("failure","Missing pinned stage");
            if(s.revision){
+             if(s.editing)return mark("failure","Historical snapshot became editable");
              if(s.revision===s.data.activeRevision || b.revision!==s.revision)return mark("failure","Previous revision replaced active");
              if(!this.checkedYaml){
                if(!s.source)return this.showYaml(cx);
@@ -248,10 +258,8 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
              this.inspectedPrevious=true;
              return this.back(cx);
            }
-           if(s.source){
-             if(s.source.error)return mark("failure",s.source.error);
-             if(!s.source.loaded)return;
-             if(!this.source.value().includes("Keep the first record for each stable ID."))return mark("failure","Wrong skill content");
+           if(this.factoryEdit && !this.factoryEdit.visual){
+             if(!this.factoryEdit.file.editor.value().includes("Keep the first record for each stable ID."))return mark("failure","Wrong skill content");
              this.inspectedSkill=true;
              return this.back(cx);
            }
@@ -260,7 +268,8 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
              return this.navigate(cx,"Revisions");
            }
            if(!this.blueprintShown){
-             s.stageIndex=1;cx.notify();
+             if(!s.editing||!this.factoryEdit?.visual)return mark("failure","Active factory is not editable");
+             s.stageIndex=1;this.factoryEdit.visual.index=1;cx.notify();
              this.blueprintShown=Date.now();
              cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/blueprint","ready",null));
              return;
@@ -268,7 +277,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
            if(Date.now()-this.blueprintShown<3100)return;
            const file=b.stages[1].skills.retry;
            if(file!=="workers/builder/skills/retry/SKILL.md")return mark("failure","Missing worker override");
-           return this.inspectSource(cx,b.revision,b.sources.indexOf(file));
+           return this.editFactory(cx,file);
          }
          const c=changes(s.data)[0];
          if(!c||c.id!=="record-policy")return mark("failure","Missing builder comparison");
@@ -305,6 +314,103 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
        }
        const r=s.data.runs[0];
        if(!r){
+         if(s.data.generation===1){
+           this.firstRevision=s.data.activeRevision;
+           if(!s.editing||!this.factoryEdit)return mark("failure","Missing automatic editor");
+           if(!this.invalid && this.factoryEdit.visual)return this.showYaml(cx);
+           const draft=this.factoryEdit;
+           if(!this.invalid){
+             this.initialText=draft.file.editor.value();
+             this.invalid=true;
+             draft.file.editor.set_value(this.initialText.replace("maxAttempts: 3","maxAttempts: 0"));
+             return;
+           }
+           if(!this.corrected){
+             if(!draft.token||draft.saving)return;
+             if(draft.diagnostic?.field!=="/x-herdr/maxAttempts")return mark("failure","Missing draft diagnostic");
+             draft.file.editor.set_value(this.initialText.replace("reasoningLevel: medium","reasoningLevel: high"));
+             this.invalidToken=draft.token;
+             this.corrected=true;
+             return;
+           }
+           if(draft.token===this.invalidToken || draft.saving)return;
+           if(!draft.token || draft.diagnostic)return mark("failure","Expected corrected saved draft");
+           if(!this.editorShown){
+             this.editorShown=Date.now();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/editor","ready",null));
+             return;
+           }
+           if(Date.now()-this.editorShown<2400)return;
+           if(!this.visualOpened){
+             this.visualOpened=true;
+             return this.editFactory(cx,null,1);
+           }
+           if(!this.workerUpdated){
+             const visual=draft.visual;
+             if(!visual||visual.index!==1||visual.inputs.reasoning.value()!=="high")return mark("failure","Lost raw YAML settings");
+             if(s.catalog?.source!=="bundled"||s.catalog.models.length!==3)return mark("failure","Missing local models");
+             if(!this.modelList){
+               s.modelPicker=visual.inputs["1.model"];
+               this.modelList=Date.now();
+               cx.notify();
+               cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/models","ready",null));
+               return;
+             }
+             if(Date.now()-this.modelList<2300)return;
+             if(!this.modelWarning){
+               chooseModel(this,visual.inputs["1.model"],s.catalog.models[1].id,cx);
+               const selected=effectiveSettings(visual.inputs,"1.");
+               if(s.modelPicker||!modelIssue(s.catalog,selected)?.includes("high"))return mark("failure","Missing inherited reasoning warning");
+               this.modelWarning=Date.now();
+               cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/warning","ready",null));
+               return;
+             }
+             if(Date.now()-this.modelWarning<2300)return;
+             this.workerUpdated=true;
+             this.savedToken=draft.token;
+             visual.inputs["1.reasoning"].set_value("medium");
+             visual.inputs["1.prompt"].set_value("Reproduce duplicate reminders with a failing test, then fix the cause.");
+             addSkill(this,cx,"builder","retry","Check repeated requests with the same ID.");
+             return;
+           }
+           if(draft.token===this.savedToken)return;
+           if(!this.visualShown){
+             if(!draft.visual?.skills.some(skill=>skill.name.value()==="retry"))return mark("failure","Missing visual skill");
+             this.visualShown=Date.now();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/visual","ready",null));
+             return;
+           }
+           if(Date.now()-this.visualShown<2600)return;
+           if(!this.checkedWorker){
+             this.checkedWorker=true;
+             return this.editFactory(cx,"workers/builder/worker.md");
+           }
+           if(!this.reopenedVisual){
+             if(draft.visual||!draft.file.editor.value().includes("model: gpt-5"))return mark("failure","Missing visual model in Markdown");
+             this.reopenedVisual=true;
+             return this.editFactory(cx,null,1);
+           }
+           if(!s.factoryReview){
+             if(!draft.visual?.inputs["1.prompt"].value().includes("duplicate reminders"))return mark("failure","Lost visual prompt");
+             draft.visual.inputs["1.instructions"].set_value("Keep the change small and cover retries.");
+             return this.factoryAction(cx,"review");
+           }
+           if(!this.diffShown){
+             if(!this.factoryDiff.value().includes("reasoningLevel: high")||!this.factoryDiff.value().includes("Keep the change small")||!this.factoryDiff.value().includes("skills/retry/SKILL.md"))return mark("failure","Missing diff");
+             this.diffShown=Date.now();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/diff","ready",null));
+             return;
+           }
+           if(Date.now()-this.diffShown<2400)return;
+           return this.factoryAction(cx,"activate");
+         }
+         if(s.data.generation===2){
+           if(s.data.history?.history[0]?.kind!=="manual"||this.factoryEdit)return mark("failure","Missing manual event");
+           if(!s.factoryReview)return this.factoryAction(cx,"revision",this.firstRevision);
+           if(s.factoryReview.kind!=="restore")return mark("failure","Missing restore review");
+           return this.factoryAction(cx,"activate");
+         }
+         if(s.data.generation!==3||s.data.activeRevision!==this.firstRevision)return mark("failure","Wrong restored revision");
          if(s.page!=="New run")return this.navigate(cx,"New run");
          if(!this.formShown){
            this.formShown=Date.now();this.draft.adapter="codex";
@@ -496,7 +602,16 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
   const setupImage = join(home, "setup.png");
   remote("shot", setupImage);
   assert.ok(readFileSync(setupImage).length > 1000);
-  for (const step of ["intake", "proposal", "preview"]) {
+  for (const step of [
+    "editor",
+    "models",
+    "warning",
+    "visual",
+    "diff",
+    "intake",
+    "proposal",
+    "preview",
+  ]) {
     await waitFor(step);
     await delay(400);
     const shot = join(home, step + ".png");
@@ -505,7 +620,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
     assert.equal(call("delivery", "list").length, 0);
   }
   await waitFor("launched");
-  assert.equal(call("factory", "status").generation, 1);
+  assert.equal(call("factory", "status").generation, 3);
   const id = readFileSync(join(home, "launched"), "utf8");
   select();
   await delay(800);

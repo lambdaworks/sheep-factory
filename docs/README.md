@@ -38,6 +38,11 @@ Use isolated fixtures for automated checks. A fake adapter can verify recovery l
 | [18 Switch projects and navigate by keyboard](plans/18-navigation.md) | 17 | Restore local context and distinguish cached remote runs from local work. |
 | [19 Follow the active project](plans/19-context.md) | 18 | Open the focused checkout and inspect its workflow or YAML without manual refresh. |
 | [20 Review file permissions](plans/20-file-permissions.md) | 19 | Describe a task, review suggested files or choose the exact paths manually. |
+| [21 Edit factory files](plans/21-factory-editor.md) | 20 | Save private YAML and Markdown drafts and locate validation errors. |
+| [22 Activate and restore](plans/22-manual-activation.md) | 21 | Review a diff, activate a manual revision or restore an earlier configuration. |
+| [23 Edit settings visually](plans/23-visual-editor.md) | 22 | Change prompts, model settings and skills in the same draft as YAML. |
+| [24 Discover Codex models](plans/24-model-discovery.md) | 23 | Choose a local model and spot incompatible settings before activation or delivery. |
+| [25 Edit the factory in place](plans/25-inline-factory-editing.md) | 24 | Edit settings immediately and review an automatically saved draft. |
 
 Iteration 05 delivers a usable local factory. Iteration 07 shows the first evidence-backed suggestion. Iteration 09 completes the local improvement loop. Iterations 11 and 12 can proceed independently after project separation.
 
@@ -47,14 +52,14 @@ Each requirement prefix identifies a stable section. Follow the plan links for i
 
 | Specification | Sections | Iterations |
 | --- | --- | --- |
-| [Product and panel](specs/01-product.md) | UI | [05](plans/05-panel.md), [06](plans/06-quality.md), [07](plans/07-threshold.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [12](plans/12-remote.md), [13](plans/13-work.md), [14](plans/14-intake.md), [15](plans/15-review.md), [16](plans/16-improve.md), [17](plans/17-factory.md), [18](plans/18-navigation.md), [19](plans/19-context.md), [20](plans/20-file-permissions.md) |
+| [Product and panel](specs/01-product.md) | UI | [05](plans/05-panel.md), [06](plans/06-quality.md), [07](plans/07-threshold.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [12](plans/12-remote.md), [13](plans/13-work.md), [14](plans/14-intake.md), [15](plans/15-review.md), [16](plans/16-improve.md), [17](plans/17-factory.md), [18](plans/18-navigation.md), [19](plans/19-context.md), [20](plans/20-file-permissions.md), [21](plans/21-factory-editor.md), [22](plans/22-manual-activation.md), [23](plans/23-visual-editor.md), [24](plans/24-model-discovery.md), [25](plans/25-inline-factory-editing.md) |
 | [Core execution and recovery](specs/02-runtime.md) | RUN | [01](plans/01-core.md), [02](plans/02-store.md), [04](plans/04-delivery.md), [05](plans/05-panel.md), [08](plans/08-benchmarks.md), [12](plans/12-remote.md) |
-| [Data and command contracts](specs/03-storage.md) | DATA | [02](plans/02-store.md), [03](plans/03-import.md), [04](plans/04-delivery.md), [05](plans/05-panel.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [11](plans/11-schedule.md), [12](plans/12-remote.md), [14](plans/14-intake.md), [15](plans/15-review.md), [16](plans/16-improve.md), [17](plans/17-factory.md), [20](plans/20-file-permissions.md) |
-| [Factory configuration and compatibility](specs/04-factory.md) | CFG | [03](plans/03-import.md), [04](plans/04-delivery.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md), [17](plans/17-factory.md) |
+| [Data and command contracts](specs/03-storage.md) | DATA | [02](plans/02-store.md), [03](plans/03-import.md), [04](plans/04-delivery.md), [05](plans/05-panel.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [11](plans/11-schedule.md), [12](plans/12-remote.md), [14](plans/14-intake.md), [15](plans/15-review.md), [16](plans/16-improve.md), [17](plans/17-factory.md), [20](plans/20-file-permissions.md), [21](plans/21-factory-editor.md), [22](plans/22-manual-activation.md), [23](plans/23-visual-editor.md), [24](plans/24-model-discovery.md), [25](plans/25-inline-factory-editing.md) |
+| [Factory configuration and compatibility](specs/04-factory.md) | CFG | [03](plans/03-import.md), [04](plans/04-delivery.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md), [17](plans/17-factory.md), [21](plans/21-factory-editor.md), [23](plans/23-visual-editor.md), [24](plans/24-model-discovery.md), [25](plans/25-inline-factory-editing.md) |
 | [Delivery and owner review](specs/05-delivery.md) | FLOW | [04](plans/04-delivery.md), [05](plans/05-panel.md), [14](plans/14-intake.md), [15](plans/15-review.md), [20](plans/20-file-permissions.md) |
 | [Shadow scoring and quality metrics](specs/06-quality.md) | QA | [06](plans/06-quality.md), [07](plans/07-threshold.md), [16](plans/16-improve.md) |
 | [Proposals and replay](specs/07-improvement.md) | IMP | [07](plans/07-threshold.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [16](plans/16-improve.md) |
-| [Activation and rollback](specs/08-revisions.md) | REV | [03](plans/03-import.md), [09](plans/09-activate.md) |
+| [Activation and rollback](specs/08-revisions.md) | REV | [03](plans/03-import.md), [09](plans/09-activate.md), [22](plans/22-manual-activation.md) |
 | [Projects, schedules and remote execution](specs/09-expansion.md) | EXT | [10](plans/10-projects.md), [11](plans/11-schedule.md), [12](plans/12-remote.md), [18](plans/18-navigation.md), [19](plans/19-context.md) |
 
 ## Architecture decision records
@@ -82,6 +87,11 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0019 Keep navigation local to the checkout](adr/0019-project-navigation.md)
 - [0020 Follow the active project](adr/0020-context.md)
 - [0021 Review suggested file permissions before delivery](adr/0021-file-permissions.md)
+- [0022 Private factory drafts](adr/0022-factory-editor.md)
+- [0023 Manual activation and restore](adr/0023-manual-activation.md)
+- [0024 One draft for Visual and YAML](adr/0024-visual-editor.md)
+- [0025 Local Codex model discovery](adr/0025-model-discovery.md)
+- [0026 Automatic drafts and inline editing](adr/0026-inline-factory-editing.md)
 
 ## Integration checks
 

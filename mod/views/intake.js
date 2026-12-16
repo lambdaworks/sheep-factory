@@ -1,3 +1,5 @@
+import { modelSummary } from "./model-picker.js";
+import { planIssues } from "./model-checks.js";
 import { theme } from "herdr";
 import {
   active,
@@ -83,6 +85,7 @@ function review(v, body) {
     )
     .child(text(plan.settings.checks.map((c) => c.argv.join(" ")).join(", ")));
   if (adapter === "codex") {
+    modelSummary(v, settings, plan, p.auth);
     settings
       .child(
         note(
@@ -277,6 +280,9 @@ export function intake(v, body) {
         .child(note("No model requests  ·  30 seconds per stage")),
     );
   } else {
+    if (s.catalog?.source === "bundled")
+      for (const issue of planIssues(s.catalog, b))
+        body.child(text(issue, theme().blocked, 12));
     if (!d.codex && !f.daily)
       body.child(
         text(

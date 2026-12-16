@@ -315,6 +315,11 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
     "ReviewStage",
     "OwnerRules",
     "SourceReader",
+    "Editor",
+    "VisualWorker",
+    "VisualOwner",
+    "VisualDefaults",
+    "Restore",
     "PreviewBlueprint",
     "Quality",
     "FilteredQuality",
@@ -356,6 +361,26 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
    if(this.state.page==="BuildStage")Object.assign(this.state,{page:"Blueprint",stageIndex:1});
    if(this.state.page==="ReviewStage")Object.assign(this.state,{page:"Blueprint",stageIndex:2});
    if(this.state.page==="OwnerRules")Object.assign(this.state,{page:"Blueprint",stageIndex:3});
+   if(["VisualWorker","VisualOwner","VisualDefaults"].includes(this.state.page)){
+     const index={VisualWorker:1,VisualOwner:3,VisualDefaults:4}[this.state.page];
+     Object.assign(this.state,{page:"Blueprint",editing:true});
+     const values={name:"test",model:"gpt-5",reasoning:"high",attempts:"3",threshold:"8.8",sampling:"100","1.model":"","1.fallback":"codex","1.reasoning":"inherit","1.instructions":"Fix requests","1.prompt":"Reproduce first",gate:"Review",rubric:"Verify",scorerModel:"herdr-checks-v1",passing:"0.8"};
+     for(const i of [0,2])for(const field of ["model","reasoning","fallback","instructions","prompt"])values[i+"."+field]=values["1."+field];
+     const form={values,stages:[{worker:"foreman"},{worker:"builder",promptFile:"stages/implement.md"},{worker:"reviewer"}],skills:[{worker:"",name:"retry",body:"Retry safely"}],scorer:"scorers/delivery/scorer.md"};
+     this.factoryEdit={files:[],token:null,source:this.state.data.activeRevision};
+     this.factoryEdit.visual=visualState(this,form,index);
+     this.factoryEdit.visual.skills[0].expanded=true;
+     this.state.catalog={source:"bundled",models:[{id:"gpt-5",levels:["low","medium"]},{id:"gpt-5.5",levels:["high"]}]};
+     this.state.modelPicker=this.factoryEdit.visual.inputs[index===1?"1.model":index===3?"scorerModel":"model"];
+   }
+   if(this.state.page==="Editor"){
+     Object.assign(this.state,{page:"Blueprint",editing:true});
+     const file={path:"factory.yaml",content:"",saved:"",editor:EditorState.new({value:"name: Example"})};
+     this.factoryEdit={file,files:[file],token:null,source:this.state.data.activeRevision,diagnostic:{file:file.path,field:"/workerDefaults",line:1,message:"Choose a model."}};
+   }
+   if(this.state.page==="Restore"){
+     Object.assign(this.state,{page:"Revisions",factoryReview:{kind:"restore",base:"base",candidate:"next",changes:[{path:"factory.yaml",kind:"Modified"}]}});
+   }
    if(this.state.page==="SourceReader")Object.assign(this.state,{page:"Blueprint",source:{revision:this.state.data.graph.revision,path:"factory.yaml",loaded:true}});
    if(this.state.page==="PreviewBlueprint"){
      Object.assign(this.state,{page:"Blueprint",revision:this.state.data.graph.revision});
@@ -419,7 +444,9 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
    }
    return;
  }`;
-    const js = source.replace(/if\s*\(checking\(\)\)\s*return;/, () => fixture);
+    const js = (
+      'import {visualState} from "./views/visual-editor.js";\n' + source
+    ).replace(/if\s*\(checking\(\)\)\s*return;/, () => fixture);
     assert.notEqual(js, source);
     writeFileSync(file, js);
     execFileSync("herdr-app", ["check", dest], {

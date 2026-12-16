@@ -63,9 +63,9 @@ Open Herdr Factory in a local Git checkout with at least one commit. If the proj
 - **Import…** opens a folder picker. Choose the directory containing `factory.yaml`.
 - **Try demo** lets you compare two synthetic review histories. You can return to setup without creating a factory or starting a delivery.
 
-Creating or importing opens **Factory → Visual**. If you already saved a revision, the panel opens its preview automatically. Check the stages, model settings and source files, then select **Bind revision** to enable **New run**.
+Creating or importing opens **Factory → Visual**. The panel opens your private draft automatically when one exists. Check the stages, model settings and source files, then select **Bind revision** to enable **New run**.
 
-Find the starter's editable folder under **Factory → History → Files & details** for the imported revision. It lives under `$HERDR_FACTORY_HOME`, which defaults to `~/.local/state/herdr-factory/fixtures`. To preview edits, choose **Validate & import…** in Visual and select that folder again. Later imports leave the active revision intact.
+Find the starter's editable folder under **Factory → History → Files & details** for the imported revision. It lives under `$HERDR_FACTORY_HOME`, which defaults to `~/.local/state/herdr-factory/fixtures`. To preview edits, choose **Import factory…** in History and select that folder again. Later imports leave the active revision intact.
 
 The deterministic adapter is available only for the reminders example. For model runs, set up [Codex sign-in](#optional-codex-adapter) once for Factory. In [**New run**](docs/images/20-automatic.png), describe the change and how to check it.
 
@@ -77,11 +77,51 @@ Both paths check the base commit, active revision, file permissions and worker r
 
 ### Inspect a factory
 
-Open [**Factory → Visual**](docs/images/19-visual.png). Choose **Scope**, **Build** or **Review** to inspect a worker's model, instructions, prompt and skills. A **Worker override** replaces the shared skill for that worker. Choose **Owner** for acceptance requirements, rework routing and scoring rules.
+Open [**Factory → Visual**](docs/images/25-visual.png). Settings are editable immediately. Choose **Scope**, **Build** or **Review** to inspect a worker's model, instructions, prompt and skills. A **Worker override** replaces the shared skill for that worker. Choose **Owner** for acceptance requirements, rework routing and scoring rules.
 
-Select [**YAML**](docs/images/19-yaml.png) for the exact read-only `factory.yaml` of the displayed revision. Choose **Visual** to return to the stage diagram. Open any linked file to read its pinned contents. **Esc** returns to the same stage.
+Select [**YAML**](docs/images/25-editor.png) to edit the same draft as files. **Visual** returns to the selected stage. Use **History → Files & details** to read the exact files of a saved revision.
 
 In **Factory → History**, choose [**Files & details**](docs/images/19-files.png) beside a revision for its full hash, original import folder when available and all pinned files, including shared skills hidden by an override. **Inspect** previews a stored workflow without activating it. **View active** returns to the current factory. Press **⌘K** for the checkout path.
+
+### Change prompts and models
+
+1. Open [**Factory → Visual → Build**](docs/images/25-visual.png). Change the worker instructions or the stage prompt. Select [**Choose model…**](docs/images/24-models.png) or type a model ID to override the factory model for this worker. **Use factory model** removes the override.
+2. Choose a reasoning level. **Inherit** follows the factory setting. **Unset** leaves the choice to Codex. For a factory-wide change, choose **Defaults**. Choose **Owner** to edit the decision prompt, shadow scoring or an existing scorer.
+3. Changes save and validate locally after a short pause. Wait for **Draft saved** before closing the panel. **⌘S** saves immediately. A saved draft has no effect on deliveries.
+4. Select **Review changes** and read the [file diff](docs/images/25-diff.png). **Activate revision** applies the reviewed files to future deliveries. An unbound factory offers **Bind revision** instead.
+
+Under **Defaults**, use **+ Add shared skill** for instructions that apply across workers. In a worker, use **+ Add worker skill** or **Override** on a shared skill. To remove a saved override, choose **Edit → Use shared**.
+
+### Check model compatibility
+
+**Choose model…** also appears in starter setup, **Defaults** and **Owner** for a configured scorer. The list comes from your installed Codex CLI. The panel checks the model and reasoning together, including inherited settings. If a [warning](docs/images/24-warning.png) appears, choose a supported level, **Unset** or a different model. The screenshots use a test catalog.
+
+The panel shows warnings before activation and on **New run**. Custom IDs are allowed. If the list is unavailable, keep typing IDs manually. To inspect the local list, run `node src/cli.ts panel models | jq '.result'` from the checkout. Reopen the panel after upgrading Codex. Discovery runs offline and makes no paid requests. Only the provider can confirm account access.
+
+### Edit the same draft as files
+
+Switch between **Visual** and **YAML** to edit settings or their source files. Both views save unfinished work. Correct any inline error before switching views or reviewing. Select a file error to jump to its line. **Revert file** restores a single file. **Discard** asks before removing the entire draft.
+
+| To change | Edit |
+| --- | --- |
+| Default model and reasoning | `workerDefaults.harness.model` and `workerDefaults.harness.reasoningLevel` in `factory.yaml` |
+| One worker's instructions | The body of `workers/<name>/worker.md` |
+| One worker's model or reasoning | The `harness` mapping in the YAML frontmatter of that worker's Markdown file |
+| Stage prompts | `blueprint.stages.<stage>.prompt` in `factory.yaml` or the referenced file, such as `stages/implement.md` |
+| Scoring instructions | `scorers/delivery/scorer.md` in the starter |
+
+For example, to give only the builder more reasoning time, keep the rest of its frontmatter and add or update the following mapping inside the two `---` lines.
+
+```yaml
+harness:
+  reasoningLevel: high
+```
+
+The editor works on a private copy. The original folder remains unchanged. To add resources other than standalone skills, edit the source folder and use **History → Import factory…** followed by **Review changes**. Review the full diff because that folder can predate changes made inside the panel.
+
+### Restore an earlier factory
+
+Go to **Factory → History**, select **Review restore** beside a previously active revision and inspect the differences. Select **Restore revision** to use it again. Each switch creates a new generation. Existing deliveries keep their original revisions. Schedules pinned to the old generation stop dispatching, including after a restore. See [daily schedules](docs/operations.md#a-daily-task).
 
 ### Remove the panel
 

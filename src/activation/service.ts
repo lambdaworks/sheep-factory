@@ -282,7 +282,7 @@ function exact(data: Record<string, unknown>, expected: object) {
       "Decision details changed. Refresh and inspect the latest evidence.",
     );
 }
-function switchRevision(
+export function switchRevision(
   store: Store,
   base: string,
   generation: number,

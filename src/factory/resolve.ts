@@ -212,8 +212,12 @@ function harness(file: string, defaults: Worker, w: Worker) {
                 : undefined
               : override.auth,
         };
+  const location = (key: keyof Harness): [string, string] =>
+    override?.[key] == null && inherit
+      ? [rootFile, "/workerDefaults/harness/" + key]
+      : [file, "/harness/" + key];
   if (h.type !== "codex")
-    unsupported(file, "/harness/type", "Only the codex adapter is available.");
+    unsupported(...location("type"), "Only the codex adapter is available.");
   if (h.model == null)
     invalid(
       file,
@@ -222,8 +226,7 @@ function harness(file: string, defaults: Worker, w: Worker) {
     );
   if (h.auth != null)
     unsupported(
-      file,
-      "/harness/auth",
+      ...location("auth"),
       "Explicit credential selection is unavailable.",
     );
   if (
@@ -231,8 +234,7 @@ function harness(file: string, defaults: Worker, w: Worker) {
     !["minimal", "low", "medium", "high", "xhigh"].includes(h.reasoningLevel)
   )
     unsupported(
-      file,
-      "/harness/reasoningLevel",
+      ...location("reasoningLevel"),
       "Choose a supported Codex reasoning level.",
     );
   return {

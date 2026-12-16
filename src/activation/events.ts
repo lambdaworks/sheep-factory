@@ -25,6 +25,7 @@ type Change = {
       policy: Policy;
       prior: ReturnType<typeof sample>;
     }
+  | { kind: "manual" | "restore"; source: string }
   | { kind: "undo"; activation: string }
   | { kind: "reject"; reason: string; experiment: string | null }
 );

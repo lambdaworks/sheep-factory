@@ -1,0 +1,55 @@
+export const efforts = ["minimal", "low", "medium", "high", "xhigh"];
+
+export function effectiveSettings(inputs, prefix) {
+  const reasoning = inputs[prefix + "reasoning"].value();
+  const model = inputs[prefix + "model"].value().trim();
+  return {
+    model:
+      model ||
+      (inputs[prefix + "fallback"]?.value() === "codex"
+        ? ""
+        : inputs.model.value().trim()),
+    reasoning: reasoning === "inherit" ? inputs.reasoning.value() : reasoning,
+  };
+}
+
+export function modelIssue(catalog, { model, reasoning }, api = false) {
+  if (!model) return "Codex chooses the model at runtime.";
+  const entry = catalog?.models.find((item) => item.id === model);
+  if (!entry)
+    return (
+      model +
+      " is missing from the bundled list. Check the ID or keep it as a custom model."
+    );
+  if (api && entry.api === false)
+    return model + " is not listed for API key use.";
+  if (!reasoning || reasoning === "off") return;
+  if (!entry.levels) return "Reasoning support for " + model + " is unknown.";
+  if (entry.levels.includes(reasoning)) return;
+  const allowed = efforts.filter((level) => entry.levels.includes(level));
+  return (
+    model +
+    " does not list " +
+    reasoning +
+    " reasoning. " +
+    (allowed.length
+      ? "Choose " + allowed.join(", ") + " or Unset."
+      : "Choose Unset.")
+  );
+}
+
+export function planIssues(catalog, plan, api) {
+  const groups = new Map();
+  const add = (role, config) => {
+    const issue = modelIssue(catalog, config, api);
+    if (!issue) return;
+    if (!groups.has(issue)) groups.set(issue, []);
+    groups.get(issue).push(role);
+  };
+  plan.stages.forEach((stage, i) =>
+    add(["Scope", "Build", "Review"][i], stage),
+  );
+  if (plan.scorer && plan.scorer.model !== "herdr-checks-v1")
+    add("Scorer", plan.scorer);
+  return [...groups].map(([issue, roles]) => roles.join(", ") + " · " + issue);
+}

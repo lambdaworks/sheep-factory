@@ -67,12 +67,23 @@ Check the request receipt before the expected version. Return the saved response
 
 The [Desktop bridge](../../src/panel/bridge.ts) uses the same version 1 identity and receipt rules. Run `node src/cli.ts panel snapshot [RUN_ID]` in a local checkout for the project summary and optional detail. `panel blueprint [DIGEST]` inspects a stored revision. Omitting the digest selects the active revision or the newest stored revision in an unbound checkout. The graph includes each worker source, harness, reasoning level, declared inputs and outputs, effective skills and the task scorer when configured. This inspection also returns the prompt source for each stage. `panel source DIGEST-INDEX` returns the project ID, revision, file path and stored UTF-8 content. The index is zero-based in the graph's source list.
 
+`node src/cli.ts panel models` reads the [bundled model catalog](04-factory.md#cfg-6-model-discovery-and-compatibility). Return `projectId`, `source` (bundled, missing or unavailable) and `models`. Expose up to 100 unique visible IDs in catalog order. Each entry has `id`, `levels` (strings or null for unknown) and `api` (boolean or null). A failed lookup returns an empty list. Desktop loads it once per checkout session, outside snapshot polling. Ignore responses from a previous checkout. No receipt or stored revision contains the catalog.
+
+A successful `reviewFactory` response includes `modelPlan` for the resolved candidate. It contains ordered stages with worker, model and reasoning, and the optional scorer model. The file comparison and activation request remain unchanged.
+
 Run detail includes the current terminal address and execution ID when assigned. No worker arguments or credentials are needed for the link. Historical links use the addresses and identities recorded on their events.
 
 The mod allocates a private request file with `panel prepare`, writes the JSON with exclusive creation and calls `panel send TOKEN`. The CLI consumes the file once. Calling `panel send` without a token reads the request from stdin instead. Every mutation names the current project and a unique request ID. Replay the original payload and ID after a lost reply.
 
 | Command | Additional inputs |
 | --- | --- |
+| `openFactoryDraft` | Requested source digest. Resume the project’s saved draft when present. Return pinned editable files, edits, token, and the resolved form or a diagnostic. Include unfinished Visual input if conversion failed. |
+| `autosaveFactory` | Source, previous token or null, current file edits and `visual`. Use null for files or an object with `changes`, `skills` and selected `index` for a form. |
+| `visualFactory` | Source digest, draft token or null, current edits, sparse string fields in `changes` and an array of `skills`. Pass empty changes and skills to open the form. |
+| `saveFactoryDraft` | Source digest, previous token or null, and an array of edits with path and content |
+| `discardFactoryDraft` | Expected draft token |
+| `reviewFactory` | Source, base digest or null, generation, mode (`edit` or `revision`), token and edits. Revision mode requires a null token and empty edits. |
+| `activateFactory` | Reviewed input plus exact candidate and comparison digests |
 | `createFactory` | `name` (1–120 characters), `model` (Codex ID), `maxAttempts` (positive integer), `shadowThreshold` (0–10) |
 | `import` | Absolute local factory directory selected by the owner |
 | `bind` | Imported revision digest |
@@ -81,6 +92,14 @@ The mod allocates a private request file with `panel prepare`, writes the JSON w
 | `start` | Run ID, version zero, Git base, revision, task type, adapter and task with acceptance, files and seconds |
 | `cancel`, `resume` | Run ID and expected version |
 | `decide` | Run ID, expected version, gate ID, both digests, disposition and optional reason. Rework and discard require a reason. |
+
+`visualFactory` is a read. Return the resolved form with `values`, `stages`, `skills` and optional scorer path. After a valid change also return the complete updated edits relative to the starting snapshot. On a resolution error return a diagnostic. Conversion never saves a draft or switches revisions.
+
+Field keys are `name`, `model`, `reasoning`, `attempts`, `threshold`, `sampling`, `gate` and, when configured, `rubric`, `passing` and `scorerModel`. Prefix worker fields with the zero-based stage index, for example `1.model`, `1.fallback`, `1.reasoning`, `1.instructions` and `1.prompt`. Each skill edit carries a worker name (empty for shared), name and body. A null body removes a skill. File edits use null content only for deleted standalone skills. See [CFG-5](04-factory.md#cfg-5-visual-editing).
+
+Automatic saves use a receipt and compare the previous token. Return the new token and optional diagnostic. A null result token means the draft has returned to its starting files. Invalid YAML is saved as text. On a failed form conversion, retain `edits` and `unfinished` together in the private JSON column. The latter includes form fields, skill edits, stage index and diagnostic. A fresh skill is marked `fresh` to distinguish creation from replacement. The next valid save returns to the ordinary file array. Existing array drafts remain readable. See [ADR 0026](../adr/0026-inline-factory-editing.md).
+
+Opening and reviewing a draft are reads. Review returns either a diagnostic or the exact candidate, comparison digest, base, generation and file changes. Save, discard and activation use separate command receipts. The request file limit is 96 KiB plus 8 MiB for the five commands carrying edits. All other commands retain the 96 KiB limit.
 
 [Suggest files](../../src/panel/suggest.ts) is a one-time advisory request. Check the project, commit, revision, generation, task, worker and either capacity or schedule details before contacting Codex. Send the task, acceptance and at most 300 committed paths to the [isolated planner](../../src/delivery/file-planner.ts) through Core stdin. Use the scope worker's model and reasoning settings. Validate the response and repeat preflight after inference. Return the preflight fields plus `reason` (1–1000 characters) and `added` (proposed paths absent from the base). No receipt or delivery records the proposal. A lost reply requires a new explicit request, which can incur another charge. Never replay a suggestion automatically.
 
@@ -124,3 +143,6 @@ Schema 9 adds checkout identities and opt-in counts, machine capacity, schedules
 | `schedule` | `key`, `operation`, `spec`, `revision` and `generation`. Use a null spec to pause or enable an existing schedule. |
 
 Read `panel projects` for local project metadata, shared count summaries, the current project's schedules and cached destinations. [Operations](../operations.md) covers enrollment, installation and recovery.
+
+
+Schema 11 stores one saved draft per project with its immutable source, token and edited text. It extends revision events with manual changes and restorations. The migration preserves event order, digests, append-only triggers and generation uniqueness. Draft contents stay in SQLite. The source and activation objects use the existing revision backup rules.

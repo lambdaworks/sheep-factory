@@ -1,3 +1,4 @@
+import { factoryEditor, editorFooter } from "./views/factory-editor.js";
 import { v_flex } from "gpui-base";
 import { theme } from "herdr";
 import { overview, canGoBack } from "./model.js";
@@ -134,9 +135,12 @@ function navigation(v, panel, body, work) {
   } else if (!s.selected && !s.review && !s.proposal && !s.benchmark) {
     const links = row();
     const current =
-      s.page === "Blueprint" && s.source?.path === "factory.yaml"
-        ? "YAML"
-        : s.page;
+      s.editing && v.factoryEdit?.visual
+        ? "Blueprint"
+        : s.editing ||
+            (s.page === "Blueprint" && s.source?.path === "factory.yaml")
+          ? "YAML"
+          : s.page;
     for (const [page, title] of group[1]) {
       links.child(
         button(
@@ -144,7 +148,20 @@ function navigation(v, panel, body, work) {
           title,
           (cx) => {
             if (page === "YAML") return v.showYaml(cx);
-            if (page === "Blueprint" && s.page === "Blueprint") {
+            if (page === "Blueprint" && s.editing) {
+              s.factoryReview = null;
+              return v.editFactory(
+                cx,
+                null,
+                v.factoryEdit.visual?.index ?? s.stageIndex ?? 0,
+              );
+            }
+            if (
+              page === "Blueprint" &&
+              s.page === "Blueprint" &&
+              !s.editing &&
+              !s.factoryReview
+            ) {
               if (s.source) v.back(cx);
               return;
             }
@@ -228,6 +245,9 @@ export function renderPanel(v, cx) {
     .id(
       "factory-" +
         ((s.picker && (s.picker.remote || "projects")) ||
+          (s.factoryReview && "factory-diff") ||
+          (s.editing &&
+            "factory-editor-" + (v.factoryEdit?.visual?.index ?? "yaml")) ||
           (s.selected &&
             [s.selected, v.run.key, v.run.tab, v.run.raw].join("-")) ||
           (s.page === "Revisions" &&
@@ -291,6 +311,10 @@ export function renderPanel(v, cx) {
   if (d) {
     const work = overview(d);
     navigation(v, panel, body, work);
+    if (s.editing || s.factoryReview) {
+      factoryEditor(v, body);
+      return panel.child(body).child(editorFooter(v));
+    }
     if (s.selected) {
       if (d.detail?.runId === s.selected) detail(v, body, d.detail);
       else body.child(note("Loading run…"));

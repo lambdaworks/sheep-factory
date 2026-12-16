@@ -45,6 +45,8 @@ export function overview({ runs, changes }) {
 export function canGoBack(s) {
   return !!(
     s.picker ||
+    s.editing ||
+    s.factoryReview ||
     s.previous ||
     (["Blueprint", "Revisions"].includes(s.page) && (s.source || s.revision)) ||
     (s.page === "Setup" && s.setup) ||

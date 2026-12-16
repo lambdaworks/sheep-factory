@@ -141,3 +141,55 @@ x-herdr:
     maxLosses: 0
     maxCheckRegressions: 0
 ```
+
+## CFG-4 Editing a snapshot
+
+Start from the selected immutable revision. Load the pinned YAML and Markdown files into the editor. Carry all other resources forward byte for byte. Each edit must identify an existing editable path or a new standalone skill as defined in CFG-5. Use each path once and enforce the import limits. Save after a pause in typing. Keep invalid files editable and retain unfinished Visual input until it can be converted to file edits. See [ADR 0026](../adr/0026-inline-factory-editing.md). A missing reference, invalid graph, unsupported worker setting or invalid schema blocks activation.
+
+```mermaid
+flowchart LR
+    Pinned[Verified snapshot] --> Copy[Private temporary tree]
+    Edits[Draft edits] --> Copy
+    Copy --> Resolve[Run the import resolver]
+    Resolve -->|Invalid| Link[Show file, line and field]
+    Resolve -->|Valid| Candidate[Resolved candidate]
+    Candidate --> Review[Compare with active factory]
+```
+
+Resolve all references within the private copy. Discard the copy on success or failure. Resolve inherited errors against the default setting when possible. If a broken reference names an unavailable prompt file, point to the declaration in the workflow. Reject edits to a file that the new configuration no longer references. Show removed references in the diff. Only the owner can activate a reviewed snapshot. See [ADR 0022](../adr/0022-factory-editor.md).
+
+## CFG-5 Visual editing
+
+Resolve the private draft before rendering settings. Apply changes to their source documents and resolve the complete result again. Keep unedited files byte-for-byte intact. A YAML write may normalize formatting. Keep inline prompts inline and preserve Markdown file references. Prompt files in other formats require a directory import. Preserve frontmatter when changing instructions or a rubric. Reject conflicting writes to one source.
+
+- **Defaults** controls the factory name, Codex model, reasoning level, maximum attempts and shared skills.
+- **Scope**, **Build** and **Review** edit the worker instructions, stage prompt, model, reasoning and skills. An omitted or null worker model inherits the factory model. An explicitly empty harness model uses the Codex environment default. **Use factory model** removes the override. Reasoning can inherit, be explicitly unset or use `minimal`, `low`, `medium`, `high` or `xhigh`. Model shorthand clears inherited reasoning. Convert shorthand to harness fields when editing model settings.
+- **Owner** edits the disposition prompt, shadow threshold and sampling percentage. A blank threshold disables shadow scoring. Expose the model, passing score and rubric when a task scorer exists. Keep mandatory checks and owner approval intact.
+
+Create standalone skills at `skills/<name>/SKILL.md` or `workers/<worker>/skills/<name>/SKILL.md` for an existing worker. New names contain 1–64 lowercase letters, digits, dashes or underscores and start with a letter or digit. A local skill of the same name overrides a shared one. Removing the override restores the shared skill. Allow deletion only for an existing standalone skill. Require directory import for other additions.
+
+[ADR 0024](../adr/0024-visual-editor.md) · [Iteration 23](../plans/23-visual-editor.md)
+
+## CFG-6 Model discovery and compatibility
+
+Discover models from the trusted standalone Codex executable with `debug models --bundled`. Use an empty temporary home with the offline isolation policy. Limit the process to four seconds and 8 MiB of output. Exclude credentials, the project, the login profile and network access. Discard raw output and diagnostics. A missing binary, unsupported command, malformed response or empty list leaves model entry available.
+
+```mermaid
+flowchart TD
+    Editor[Setup, Visual or YAML review] --> Settings[Resolve worker model and reasoning independently]
+    Settings --> Runtime{Explicit model ID?}
+    Runtime -->|No| Default[Codex selects at runtime]
+    Runtime -->|Yes| Known{Listed in bundled catalog?}
+    Known -->|No| Unknown[Keep custom ID and show unchecked status]
+    Known -->|Yes| Effort{Reasoning unset or listed?}
+    Effort -->|No| Warn[Show affected stages and supported choices]
+    Effort -->|Yes| Match[Report catalog match]
+    Unknown --> Review[Owner reviews the configuration]
+    Warn --> Review
+    Match --> Review
+    Default --> Review
+```
+
+Intersect listed reasoning levels with the adapter choices in CFG-5. Preserve an existing unsupported setting until the owner changes it. When a model has no reasoning metadata, show uncertainty for an explicit level. Check a configured Codex scorer by model ID. Skip the built-in `herdr-checks-v1` scorer. For an immediate delivery with a confirmed Core key, flag models explicitly marked incompatible with API use.
+
+These checks are advisory. Never substitute another model or effort, claim account access, start inference or modify the candidate. The importer still enforces the adapter profile. See [ADR 0025](../adr/0025-model-discovery.md).

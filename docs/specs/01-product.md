@@ -55,6 +55,8 @@ The starter previews the stages, factory name and model. Validate those values, 
 
 [**New run**](../images/20-automatic.png) asks what should change and how to verify it. For example, enter “Fix duplicate reminders on retry” and “Two saves with the same request ID create one reminder.” Keep file permissions, task type, optional bug ID and per-stage seconds under **Advanced settings**.
 
+Show model compatibility warnings before **Suggest files** and on the Codex launch review. Skip model checks in the deterministic demo.
+
 Default Codex drafts to **Automatic**. Before **Suggest files**, explain possible charges and what leaves the machine. Only this explicit action requests a proposal. Show the [reason and exact paths](../images/20-proposal.png), marking new files. **Edit files** or going back from the proposal opens **Restricted** with those paths filled in. Keep manual selection available after a failed proposal.
 
 In **Restricted**, offer the native picker, typed paths and an editable regression test suggestion. Keep the picker inside the selected checkout. Reject ambiguous names, duplicates, unsafe paths and drafts missing a new regression test. The reminders demo uses its fixed paths.
@@ -85,7 +87,7 @@ The header shows the local checkout name, dirty status and active revision. The 
 | Destination | Sections | What the owner can do |
 | --- | --- | --- |
 | Work | Overview, All runs, Schedules | Review decisions, inspect activity and retained branches, enable or pause recurring work |
-| Factory | Visual, YAML, History | Inspect workers, skills and source files, validate imports, follow approved changes and undo the latest eligible activation |
+| Factory | Visual, YAML, History | Inspect and edit factory files, validate drafts, review diffs and restore earlier revisions |
 | Improve | Suggestions, Experiments, Quality | Inspect production cases, compare thresholds, review builder changes and explore metrics |
 
 [ADR 0014](../adr/0014-work.md) defines one project-scoped count for Work and **Needs you**. Show inspections, patch reviews and exhausted deliveries, oldest first within each priority. Then show each eligible, undecided threshold or benchmark comparison. Drafts, rejected changes, stale generations, cached remote results and synthetic examples do not contribute. If improvement evidence cannot be verified, show an unknown count and keep delivery rows accessible.
@@ -155,35 +157,42 @@ Keep the current comparison selected when returning from Quality. Show approval 
 
 ## UI-5 Factory
 
-Open **Visual** on the active factory or the latest stored snapshot when unbound. A newly imported revision opens as a preview. Show availability errors, attempts, check commands, threshold and the owner requirement above the stage selector. Retain the configured stage and worker names alongside the delivery roles.
+Open the [Visual editor](../images/25-visual.png) directly on the active factory or during first setup. Resume the checkout’s private draft automatically. A later import opens as a preview. History retains read-only access to the exact pinned files.
 
 ```mermaid
 flowchart TD
-    Factory --> Visual
-    Factory --> YAML[Read pinned factory.yaml]
+    Factory --> Visual[Editable settings]
+    Visual <-->|Same draft| YAML[Editable YAML and Markdown]
+    Visual --> Save[Autosave and validate]
+    YAML --> Save
+    Save -->|Incomplete| Issue[Preserve input and show diagnostic]
+    Issue --> Save
+    Save -->|Valid| Draft[Private draft]
+    Draft -->|Review changes| Diff[Review the full diff]
+    Draft -->|Confirm discard| Visual
+    Visual -->|Unchanged initial setup| Bind[Bind revision]
     Factory --> History
-    History -->|Inspect stored revision| Visual
-    Visual --> Stage{Inspect}
-    Stage -->|Scope, Build, Review| Worker[Worker, model, prompt and effective skills]
-    Stage -->|Owner| Rules[Gate, routing and scoring]
-    History -->|Files and details| Files[Revision hash, import folder and pinned files]
-    Files -->|factory.yaml| YAML
-    Worker --> Reader[Read-only source]
-    Rules --> Reader
-    Files --> Reader
-    Reader -->|Back to selected stage| Visual
-    Reader -->|Back to revision files| Files
-    Visual -->|Validated and unbound| Bind[Bind revision]
-    History -->|Latest eligible approval| Undo[Restore previous revision for future runs]
+    History -->|Inspect| Read[Read-only revision and files]
+    Read -->|Review import or restore| Diff
+    Diff -->|Continue editing| Draft
+    Diff -->|Bind, activate or restore| History
 ```
 
-Select a stage in the diagram to inspect its worker, inputs, outputs, prompt and skills. Show the configured rework destination and final owner decision. **YAML** reads the selected revision’s pinned `factory.yaml` through the source reader. Check the checkout, revision and file path before rendering. Returning to Visual preserves the selected stage.
+Use one stage row in the order **Defaults → Scope → Build → Review → Owner**. Show the configured stage, worker, model, reasoning, instructions, prompt, skills, inputs and outputs. Keep the independent checks in Build and Review. Show rework routes, gate requirements and scoring in Owner. Keep imports in Defaults and History.
 
-Show the independent checks in Build and Review. Distinguish a shared skill, a worker-only skill and an override. Visual links directly to stage files. The reader shows the exact file and selected revision. Returning preserves the stage or file list. A change of revision clears the reader. The project switcher shows the checkout path.
+[**YAML**](../images/25-editor.png) and stage file links open the same draft as files. **Visual** returns to the selected stage. **Revert file** restores one file. Keep drafts scoped to the checkout. Show the starting revision and warn when it differs from the active revision.
+
+Save and validate automatically after typing pauses. Save on navigation and allow **⌘S** to flush immediately. Keep the native input and selection on background replies. Serialize writes per draft. Ignore outdated diagnostics and retry an ambiguous save with the same receipt ID. On conflict preserve local input and offer to load the other saved copy. Recover incomplete input on reopen. Show YAML errors with a file and line link. Require correction before switching views or reviewing.
+
+Show save status, **Discard** when there are edits and **Review changes** in the footer. Ask before discarding. Offer **Bind revision** for an unchanged initial setup. Review the [full diff](../images/25-diff.png) for edits. A changed generation invalidates the review. Include schedule warnings and a way back to editing. Only an explicit owner action can change the binding. See [ADR 0026](../adr/0026-inline-factory-editing.md).
 
 In **History**, each revision offers **Files & details**. Show its full digest, import directory when recorded and complete pinned file list. A generated revision may have no import directory. Opening YAML or Visual from this list keeps the selected revision.
 
 **History** separates the active generation, other stored revisions and owner decisions. Show generation numbers for previously active revisions when recorded. An inspection leaves the active revision, future deliveries and existing runs unchanged. See [ADR 0018](../adr/0018-blueprint.md).
+
+Offer [**Choose model…**](../images/24-models.png) beside manual entry in setup, defaults, each worker and the scorer. Show the effective ID for inherited settings. Changing a model or default immediately updates [reasoning warnings](../images/24-warning.png). Keep inherited and unset choices distinct. Disable unsupported explicit levels when the local list supplies reasoning metadata. Preserve typed IDs and other form inputs while discovery runs.
+
+Show compatibility for the selected snapshot and for the exact candidate at review, including YAML edits, imports and restorations. Group identical warnings by stage. Distinguish missing Codex, unavailable metadata and custom IDs from confirmed catalog matches. See [CFG-6](04-factory.md#cfg-6-model-discovery-and-compatibility).
 
 ## UI-6 Projects and keyboard navigation
 

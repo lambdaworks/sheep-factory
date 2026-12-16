@@ -1,3 +1,5 @@
+import { modelSummary } from "./model-picker.js";
+import { editableGraph } from "./factory-editor.js";
 import { Editor } from "gpui-base";
 import { theme } from "herdr";
 import {
@@ -36,6 +38,7 @@ export function reader(v, body, b, file) {
         (cx) => v.back(cx),
       ),
     );
+
   const status =
     b.revision === v.state.data.activeRevision ? "Active" : "Preview";
   body.child(
@@ -188,6 +191,7 @@ function rules(v, body, b) {
   card.child(
     row().child(sourceLink(v, b, "factory.yaml", "View rules", "rules")),
   );
+
   body.child(card);
   const { shadowThreshold, shadowSamplingRate } = b.settings;
   const scoring = section("SCORING   /   RECOMMENDATIONS ONLY").child(
@@ -232,7 +236,10 @@ export function blueprint(v, body) {
   const title = row()
     .justify_between()
     .child(heading(b?.name || "Factory"));
-  title.child(
+  if (editableGraph(s) && s.pending)
+    return body.child(note("Opening factory…"));
+  const tools = row();
+  tools.child(
     button(
       "import",
       "Validate & import…",
@@ -241,7 +248,7 @@ export function blueprint(v, body) {
       locked,
     ),
   );
-  body.child(title);
+  body.child(title.child(tools));
   if (!d.revisions.length) {
     body
       .child(
@@ -291,6 +298,7 @@ export function blueprint(v, body) {
         ].join("   ·   "),
       ),
     );
+  modelSummary(v, info, b);
   const actions = row();
   if (!d.activeRevision) {
     info.child(note("Binding enables New run in this checkout."));
@@ -317,9 +325,19 @@ export function blueprint(v, body) {
       ),
     );
   }
+  if (inspecting && d.activeRevision && b.source)
+    actions.child(
+      button(
+        "review-import",
+        "Review changes",
+        (cx) => v.factoryAction(cx, "revision", b.revision),
+        "primary",
+        locked || !b.ready,
+      ),
+    );
   if (!d.activeRevision || inspecting) info.child(actions);
   body.child(info);
-  const current = s.stageIndex ?? 0;
+  const current = Math.min(3, s.stageIndex ?? 0);
   workflow(v, body, b, current);
   if (current === 3) rules(v, body, b);
   else stageView(v, body, b, current);

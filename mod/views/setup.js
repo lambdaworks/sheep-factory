@@ -1,3 +1,4 @@
+import { modelField } from "./model-picker.js";
 import { starterIssue } from "../model.js";
 import { theme } from "herdr";
 import {
@@ -36,7 +37,12 @@ export function factorySetup(v, body, data, locked) {
         ),
       )
       .child(field("Factory name", f.name))
-      .child(field("Codex model", f.model))
+      .child(
+        modelField(v, "Codex model", f.model, {
+          model: f.model.value().trim(),
+          reasoning: "medium",
+        }),
+      )
       .child(
         row()
           .child(

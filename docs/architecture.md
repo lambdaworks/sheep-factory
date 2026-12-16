@@ -62,6 +62,10 @@ machine, projects, runtime and storage. The [installer](../src/panel/install.ts)
 copies the entry files and direct JavaScript files under `mod/views/`, writes
 the Node and CLI paths, then checks the staged mod before replacing a managed install.
 
+[Model discovery](../src/delivery/models.ts) runs the installed Codex catalog command under offline isolation. The [panel checks](../mod/views/model-checks.js) compare selected settings and review candidates with the returned metadata. Discovery is independent of polling, draft storage and the delivery worker login.
+
+The [autosave controller](../mod/views/draft-save.js) serializes writes per checkout draft and preserves focused inputs. The [autosave service](../src/factory/autosave.ts) validates each change and retains incomplete form data when conversion fails. The [visual form](../mod/views/visual-editor.js) sends field changes to the [visual adapter](../src/factory/visual.ts), which resolves the current files and translates changed settings into file edits. The [factory editor](../mod/views/factory-editor.js) sends changed files over the private panel bridge. The [draft service](../src/factory/editor.ts) checks the saved token, prepares a temporary source tree and resolves it through the normal importer. [Manual activation](../src/activation/manual.ts) reconstructs the reviewed change under the receipt transaction and shares the generation check with improvement approvals.
+
 ## Evidence and improvement
 
 [Quality](../src/quality/) records outcomes independently of delivery decisions.

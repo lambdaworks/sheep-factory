@@ -1,7 +1,8 @@
+import { flushDraft, unsaved } from "./views/draft-save.js";
 import { View } from "gpui-kit";
 import { InputState, TextareaState, EditorState } from "gpui-base";
 import { checking, focused, spaces, panes, pickFolder, pickFiles } from "herdr";
-import { read, send, source } from "./bridge.js";
+import { read, send, source, catalog } from "./bridge.js";
 import {
   context,
   initial,
@@ -27,6 +28,13 @@ import {
   matches,
   destinationKey,
 } from "./views/project-model.js";
+import {
+  enterFactory,
+  editableGraph,
+  openEditor,
+  editorAction,
+  editorReply,
+} from "./views/factory-editor.js";
 import { renderPanel } from "./ui.js";
 
 function location() {
@@ -38,6 +46,14 @@ export default class Factory extends View {
     this.rootFocus = cx.focus_handle();
     this.pickerFocus = cx.focus_handle();
     this.visited = new Map();
+    this.factoryDrafts = new Map();
+    this.factoryDiff = EditorState.new({
+      readonly: true,
+      soft_wrap: true,
+      line_numbers: false,
+      language: "diff",
+      font_size: 13,
+    });
     this.source = EditorState.new({
       readonly: true,
       soft_wrap: true,
@@ -58,6 +74,14 @@ export default class Factory extends View {
       if (this.sync(cx)) return;
       const s = this.state;
       if (
+        !s.pending &&
+        !s.loading &&
+        !s.picker &&
+        s.online &&
+        flushDraft(this, cx, null, false)
+      )
+        return;
+      if (
         s.location.cwd &&
         !s.pending &&
         !s.loading &&
@@ -68,11 +92,13 @@ export default class Factory extends View {
   }
   reset(current) {
     const old = this.state;
-    if (old?.data)
-      this.visited.set(
-        projectKey(old.data),
-        bookmark(old, this.run, this.filter),
-      );
+    if (old?.data) {
+      const key = projectKey(old.data);
+      this.visited.set(key, bookmark(old, this.run, this.filter));
+      if (this.factoryEdit) this.factoryDrafts.set(key, this.factoryEdit);
+      else this.factoryDrafts.delete(key);
+    }
+    this.factoryEdit = null;
     this.state = { ...initial(), location: current };
     this.rowFocus = new Map();
     this.search = InputState.new({
@@ -105,6 +131,7 @@ export default class Factory extends View {
   sync(cx) {
     const next = location();
     if (this.state.location.key === next.key) return false;
+    flushDraft(this, cx);
     this.reset(next);
     this.refresh(cx);
     cx.notify();
@@ -134,12 +161,12 @@ export default class Factory extends View {
         if (mutation) {
           try {
             const result = await send(cwd, mutation);
-            if (!current()) return;
+            if (!current() || this.sync(cx)) return;
+            if (editorReply(this, cx, mutation, result)) return;
             if (
               mutation.command === "preflight" ||
               mutation.command === "suggestFiles"
             ) {
-              if (this.sync(cx)) return;
               const input = launchInput(this.draft, s.data);
               if (result.projectId !== s.data.projectId)
                 throw Error("Project changed. Review the current checkout.");
@@ -194,6 +221,7 @@ export default class Factory extends View {
               mutation.command === "createFactory" ||
               mutation.command === "import"
             ) {
+              s.editing = false;
               s.page = "Blueprint";
               s.revision = result.revision;
               s.stageIndex = 0;
@@ -208,6 +236,7 @@ export default class Factory extends View {
           } catch (e) {
             if (!current()) return;
             if (!e.code || e.code === "unavailable") throw e;
+            if (mutation.command === "activateFactory") s.factoryReview = null;
             if (!s.picker && s.page === "New run") s.preview = null;
             s.notice = e.message;
           }
@@ -247,6 +276,26 @@ export default class Factory extends View {
         }
         const firstRead = !s.data;
         applySnapshot(s, data);
+        if (
+          !s.catalog &&
+          ["Setup", "Blueprint", "Revisions", "New run"].includes(s.page)
+        ) {
+          s.catalog = { source: "loading", models: [] };
+          cx.spawn(async (cx) => {
+            const result = await catalog(cwd, data.projectId);
+            if (s !== this.state) return;
+            s.catalog = result;
+            cx.notify();
+          });
+        }
+        if (
+          s.factoryReview &&
+          (data.generation !== s.factoryReview.generation ||
+            data.activeRevision !== s.factoryReview.base)
+        ) {
+          s.factoryReview = null;
+          s.notice = "The active factory changed. Review the new diff.";
+        }
         if (s.rejecting && s.rejecting !== changeActions(s)?.key) {
           s.rejecting = null;
           this.rejection.set_value("");
@@ -279,7 +328,7 @@ export default class Factory extends View {
           this.starter = null;
           this.navigate(cx, "Work");
         }
-        if (s.page === "Blueprint" && s.openYaml) {
+        if (s.page === "Blueprint" && s.openYaml && !editableGraph(s)) {
           s.openYaml = false;
           this.showYaml(cx);
         }
@@ -294,7 +343,24 @@ export default class Factory extends View {
           s.checkingInput = null;
           s.loading = false;
           this.lastRead = Date.now();
+          if (
+            s.online &&
+            !s.notice &&
+            (!mutation ||
+              [
+                "discardFactoryDraft",
+                "bind",
+                "import",
+                "createFactory",
+              ].includes(mutation.command))
+          )
+            enterFactory(this, cx);
           cx.notify();
+          if (s.nextEditorAction) {
+            const next = s.nextEditorAction;
+            s.nextEditorAction = null;
+            this.factoryAction(cx, next);
+          }
         }
       }
     });
@@ -306,6 +372,10 @@ export default class Factory extends View {
       "cmd-alt-2": "Blueprint",
       "cmd-alt-3": "Improve",
     };
+    if (key === "cmd-s" && s.editing && !s.factoryReview && !s.picker) {
+      cx.stop_propagation();
+      return this.factoryAction(cx, "save");
+    }
     if (key === "cmd-r") {
       cx.stop_propagation();
       if (!this.sync(cx)) this.refresh(cx);
@@ -385,6 +455,16 @@ export default class Factory extends View {
       s.picker = null;
       this.pickerFocus.focus();
       this.refresh(cx);
+    } else if (s.factoryReview) {
+      s.factoryReview = null;
+      cx.notify();
+    } else if (s.editing) {
+      if (s.modelPicker) s.modelPicker = null;
+      else if (this.factoryEdit.confirm) this.factoryEdit.confirm = false;
+      else if (!this.factoryEdit.visual)
+        return this.editFactory(cx, null, s.stageIndex ?? 0);
+      else return this.navigate(cx, s.data.activeRevision ? "Work" : "Setup");
+      cx.notify();
     } else if (s.source) {
       s.source = null;
       cx.notify();
@@ -489,6 +569,9 @@ export default class Factory extends View {
   navigate(cx, page, selected = null, revision = null) {
     const s = this.state;
     if (s.pending || this.sync(cx)) return;
+    flushDraft(this, cx);
+    if (this.factoryEdit) this.factoryEdit.after = null;
+    s.modelPicker = null;
     const prior = s.selected || s.review?.comparison;
     if (page === "Projects") {
       if (!s.data || s.picker) return;
@@ -511,6 +594,8 @@ export default class Factory extends View {
       page = "Setup";
       selected = revision = null;
     }
+    s.editing = false;
+    s.factoryReview = null;
     s.openYaml = page === "YAML";
     if (s.openYaml) page = "Blueprint";
     const overlay = page === "New run";
@@ -584,6 +669,7 @@ export default class Factory extends View {
     const s = this.state,
       d = s.data;
     s.previous = null;
+    this.factoryEdit = this.factoryDrafts.get(projectKey(d)) ?? null;
     const saved = this.visited.get(projectKey(d));
     const resume = resumeView(saved, d);
     if (resume) {
@@ -667,6 +753,10 @@ export default class Factory extends View {
     const s = this.state;
     if (
       s.page !== "Blueprint" ||
+      (s.editing &&
+        (this.factoryEdit.saving ||
+          this.factoryEdit.token ||
+          unsaved(this.factoryEdit))) ||
       s.loading ||
       s.source ||
       s.data?.activeRevision ||
@@ -677,12 +767,25 @@ export default class Factory extends View {
       return;
     this.submit(cx, { command: "bind", revision });
   }
+  editFactory(cx, file, index) {
+    openEditor(this, cx, file, index);
+  }
+  factoryAction(cx, action, revision) {
+    editorAction(this, cx, action, revision);
+  }
   showYaml(cx) {
     const s = this.state,
       graph = s.data?.graph;
     if (s.pending || s.picker || this.sync(cx)) return;
     if (s.page !== "Blueprint")
       return this.navigate(cx, "YAML", null, s.revision);
+    s.factoryReview = null;
+    if (s.editing) {
+      if (this.factoryEdit.visual) return this.editFactory(cx, "factory.yaml");
+      cx.notify();
+      return;
+    }
+    if (editableGraph(s)) return this.editFactory(cx);
     if (graph)
       this.inspectSource(
         cx,

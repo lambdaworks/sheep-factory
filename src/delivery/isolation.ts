@@ -182,3 +182,35 @@ export function probe(binary?: string) {
     rmSync(parent, { recursive: true, force: true });
   }
 }
+
+// The bundled catalog is public metadata. Never give this command the login
+// profile, a worker credential, a project directory or outbound network access.
+export function bundledModels(binary: string) {
+  const cwd = scratch();
+  try {
+    const result = spawnSync(
+      sandbox,
+      [
+        "-p",
+        policy(binary, cwd, false),
+        binary,
+        "debug",
+        "models",
+        "--bundled",
+      ],
+      {
+        cwd,
+        env: { ...workerEnv(cwd), CODEX_HOME: cwd },
+        input: "",
+        encoding: "utf8",
+        timeout: 4000,
+        maxBuffer: 8 * 1024 * 1024,
+        killSignal: "SIGKILL",
+      },
+    );
+    if (result.error || result.status !== 0) return;
+    return JSON.parse(result.stdout);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}

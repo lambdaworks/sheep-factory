@@ -1,3 +1,8 @@
+import { autosave, openEditor } from "../factory/autosave.ts";
+import { visualFactory } from "../factory/visual.ts";
+import { modelCatalog } from "../delivery/models.ts";
+import { activateFactory, reviewFactory } from "../activation/manual.ts";
+import { saveDraft, discardDraft, draftInfo } from "../factory/editor.ts";
 import { suggestFiles } from "./suggest.ts";
 import { preflight } from "./preflight.ts";
 import { submit } from "../delivery/submit.ts";
@@ -51,6 +56,19 @@ import { register, wake } from "../delivery/coordinator.ts";
 import { snapshot } from "./snapshot.ts";
 
 const fields = {
+  autosaveFactory: ["source", "token", "edits", "visual"],
+  saveFactoryDraft: ["source", "token", "edits"],
+  discardFactoryDraft: ["token"],
+  activateFactory: [
+    "base",
+    "generation",
+    "mode",
+    "source",
+    "token",
+    "edits",
+    "candidate",
+    "comparison",
+  ],
   cancelBenchmark: ["experiment"],
   draft: ["pattern", "protocol"],
   compare: ["proposal"],
@@ -75,6 +93,9 @@ export function mutate(
     return result;
   }
   validateRequest(store, data);
+  if (data.command === "visualFactory") return visualFactory(store, data);
+  if (data.command === "openFactoryDraft") return openEditor(store, data);
+  if (data.command === "reviewFactory") return reviewFactory(store, data);
   if (data.command === "preflight") return preflight(store, core, data);
   if (data.command === "suggestFiles") return suggestFiles(store, core, data);
   if (
@@ -101,6 +122,11 @@ export function mutate(
   if (typeof command !== "string" || !Object.hasOwn(fields, command))
     throw new CommandError("unsupported", "Unknown panel command.");
   const result = withReceipt(store, data, fields[command], () => {
+    if (command === "autosaveFactory") return autosave(store, data);
+    if (command === "saveFactoryDraft") return saveDraft(store, data);
+    if (command === "discardFactoryDraft")
+      return discardDraft(store, data.token);
+    if (command === "activateFactory") return activateFactory(store, data);
     let result;
     if (command === "schedule") {
       const binding = active(store);
@@ -152,10 +178,24 @@ function request(home: string, token?: string) {
   try {
     const stat = lstatSync(path);
     requireState(
-      stat.isFile() && stat.nlink === 1 && stat.size <= 96 * 1024,
+      stat.isFile() &&
+        stat.nlink === 1 &&
+        stat.size <= 8 * 1024 * 1024 + 96 * 1024,
       "Expected a small regular request file.",
     );
-    return JSON.parse(readFileSync(path, "utf8"));
+    const data = JSON.parse(readFileSync(path, "utf8"));
+    requireState(
+      stat.size <= 96 * 1024 ||
+        [
+          "autosaveFactory",
+          "saveFactoryDraft",
+          "reviewFactory",
+          "activateFactory",
+          "visualFactory",
+        ].includes(data?.command),
+      "Expected a small regular request file.",
+    );
+    return data;
   } finally {
     unlinkSync(path);
     rmdirSync(dir);
@@ -192,6 +232,15 @@ export function panelCommand(
     }
     const store = new Store(home, Date.now, root);
     try {
+      if (command === "models")
+        return {
+          ok: true,
+          requestId,
+          result: {
+            projectId: store.projectId,
+            ...modelCatalog(store.root, root),
+          },
+        };
       if (command === "source") {
         const match = /^([a-f0-9]{64})-([0-9]+)$/.exec(option ?? "");
         requireState(match, "Select an imported file.");
@@ -243,6 +292,7 @@ export function panelCommand(
       }
       const result = {
         ...base,
+        factoryDraft: draftInfo(store),
         changes,
         scheduleCounts: store.db
           .prepare(

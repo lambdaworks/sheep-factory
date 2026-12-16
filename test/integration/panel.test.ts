@@ -464,6 +464,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   let setupMode = false,
     saved = false;
   let pendingRequest: Record<string, unknown> = {};
+  const saves: Record<string, unknown>[] = [];
   const sends: string[] = [];
   const requests: string[] = [];
   const host = {
@@ -533,6 +534,17 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
                 content: "fixed instructions",
               };
       if (action === "prepare") result = { path: "request", token: "test" };
+      if (action === "send" && pendingRequest.command === "autosaveFactory") {
+        saves.push(pendingRequest);
+        return {
+          code: 0,
+          stdout: JSON.stringify({
+            ok: true,
+            requestId: pendingRequest.requestId,
+            result: { token: "token-" + saves.length },
+          }),
+        };
+      }
       if (action === "send") {
         if (
           pendingRequest.command === "preflight" ||
@@ -878,7 +890,9 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.equal(view.state.online, true);
   assert.equal(view.state.notice, "");
   assert.equal(view.state.page, "Setup");
-  assert.equal(requests.at(-1), "improve");
+  assert.deepEqual(requests.slice(-2), ["improve", "models"]);
+  assert.equal(view.state.catalog.source, "unavailable");
+  const lookups = requests.filter((r) => r === "models").length;
   view.setup(cx, "demo");
   assert.equal(view.state.setup, "demo");
   assert.equal(posted, 2);
@@ -895,6 +909,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.equal(pendingRequest.command, "createFactory");
   assert.equal(pendingRequest.shadowThreshold, 9.2);
   assert.equal(view.state.page, "Blueprint");
+  assert.equal(requests.filter((r) => r === "models").length, lookups);
   assert.equal(view.state.revision, "saved");
   assert.equal(view.state.data.activeRevision, null);
   view.navigate(cx, "Setup");
@@ -1000,6 +1015,52 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
     "save.test.js",
   ]);
   assert.equal(posted, 5);
+
+  const { editorReply } = await import(
+    new URL("../../mod/views/factory-editor.js", import.meta.url).href
+  );
+  const opened = {
+    source: "rev",
+    token: null,
+    projectId: folder,
+    files: [{ path: "factory.yaml", content: "original" }],
+    edits: [],
+    form: { values: { name: "initial" }, skills: [], stages: [] },
+  };
+  view.state.page = "Blueprint";
+  view.state.visualIndex = 4;
+  editorReply(view, cx, { command: "openFactoryDraft" }, opened);
+  const draft = view.factoryEdit;
+  const name = draft.visual.inputs.name;
+  name.set_value("first");
+  tick!();
+  assert.equal(draft.saving, undefined);
+  tick!();
+  assert.ok(draft.saving);
+  name.set_value("latest");
+  await settle();
+  assert.equal(draft.visual.inputs.name, name);
+  assert.equal(name.value(), "latest");
+  assert.equal(draft.token, "token-2");
+  assert.deepEqual(
+    saves.map((save) => save.token),
+    [null, "token-1"],
+  );
+  assert.deepEqual(saves[1]?.visual, {
+    index: 4,
+    changes: { name: "latest" },
+    skills: [],
+  });
+  tick!();
+  await settle();
+  assert.equal(saves.length, 2);
+  name.set_value("leaving");
+  view.navigate(cx, "Work");
+  await settle();
+  assert.equal(saves.length, 3);
+  assert.equal(saves[2]?.projectId, folder);
+  assert.equal(view.state.page, "Work");
+  assert.equal(view.state.editing, false);
 });
 
 test("setup creates an editable local factory, requires explicit binding and preserves the checkout", (t) => {

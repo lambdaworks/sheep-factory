@@ -193,7 +193,7 @@ export function revisionSource(store: Store, revision: string) {
 export function listRevisions(store: Store) {
   return store.db
     .prepare(
-      "SELECT digest,imported FROM factory_revisions WHERE project_id=? ORDER BY rowid DESC",
+      `SELECT digest,imported, EXISTS(SELECT 1 FROM factory_imports AS i WHERE i.project_id=r.project_id AND i.revision=r.digest) AS fromImport FROM factory_revisions AS r WHERE project_id=? ORDER BY rowid DESC`,
     )
     .all(store.projectId);
 }

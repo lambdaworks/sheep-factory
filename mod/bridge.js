@@ -35,6 +35,16 @@ export async function read(cwd, runId, revision, filters, page) {
 export async function source(cwd, revision, index) {
   return (await invoke(cwd, ["source", revision + "-" + index])).result;
 }
+export async function catalog(cwd, projectId) {
+  try {
+    const { result } = await invoke(cwd, ["models"], 7000);
+    if (result.projectId === projectId && Array.isArray(result.models))
+      return result;
+  } catch {
+    // Discovery is optional. Preserve manual entry when Codex is unavailable.
+  }
+  return { source: "unavailable", models: [] };
+}
 export async function send(cwd, request) {
   const { result } = await invoke(cwd, ["prepare"]);
   await writeTextFile(result.path, JSON.stringify(request), null);

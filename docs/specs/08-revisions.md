@@ -77,3 +77,34 @@ flowchart TD
 Both protocols accept an optional integer `observationWindow` at least as large as `minPairs`. Omission uses `minPairs`. Record the prior window at approval and display it beside the latest comparable production cases of the new generation. The benchmark task family must match the production task type. Exclude demos, offline trials, duplicate logical tasks, unknown labels and missing check results. Threshold follow-up also requires an on-time score under the pinned evaluator and threshold.
 
 Stay pending until `minPairs` comparable tasks arrive. Report accepted counts and failed checks. For thresholds also show false positives and good changes held. Flag good changes that only the new threshold held above `maxExtraHolds`. For builder edits flag owner-confirmed defects above `maxLosses`. Any failed check exceeds the zero-check-regression allowance. These are observation alerts. They never approve a patch or trigger an automatic rollback.
+
+## REV-4 Manual activation and restore
+
+An owner can edit a snapshot or select a stored import. Show the complete unified diff against the active revision, or against the starting import during setup. A reviewed restoration uses a previously active snapshot and the current generation. An unchanged or invalid candidate cannot switch the binding. Block a diff above 2 MiB to avoid presenting a partial review.
+
+```mermaid
+sequenceDiagram
+    participant Owner
+    participant Panel
+    participant Factory
+    participant Store
+    Owner->>Panel: Review draft or stored revision
+    Panel->>Factory: Source, base, generation, edits and token
+    Factory->>Store: Read verified snapshots
+    Factory-->>Panel: Candidate, complete diff and comparison digest
+    Owner->>Panel: Activate or restore
+    Panel->>Factory: Reviewed input and both digests
+    Factory->>Store: Begin transaction and check receipt
+    Factory->>Factory: Revalidate inputs and reproduce comparison
+    alt Same comparison and generation
+        Factory->>Store: Register files, switch binding, record event and receipt
+        Store-->>Panel: Committed generation
+    else Changed or unavailable
+        Factory->>Store: Roll back
+        Factory-->>Panel: Require a fresh review
+    end
+```
+
+Use the initial binding path for unbound projects. On a later switch, record the local actor and time, previous and new digests, generation, source and reviewed comparison. Each restore advances the generation. Replaying an identical request returns the original receipt. Consume the matching draft on activation. Reviewing a stored import or restoring an earlier configuration leaves any separate saved draft intact.
+
+Existing deliveries retain their frozen revisions. A stale schedule cannot dispatch. Manual changes and restorations do not create an improvement verdict or observation cohort. See [ADR 0023](../adr/0023-manual-activation.md).
