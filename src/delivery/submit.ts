@@ -21,6 +21,50 @@ const fields = [
   "adapter",
 ];
 
+export function startDetails(store: Store, data: Record<string, unknown>) {
+  const runId = id(data.runId);
+  const { taskType, adapter, base, revision } = data;
+  requireState(
+    data.expectedVersion === 0 &&
+      typeof taskType === "string" &&
+      taskType.trim() &&
+      taskType.length <= 64,
+    "Enter a task type.",
+  );
+  if (
+    typeof base !== "string" ||
+    typeof revision !== "string" ||
+    active(store).activeRevision !== revision ||
+    git(store.projectRoot, "rev-parse", "HEAD") !== base
+  )
+    throw new CommandError(
+      "stale",
+      "Base commit or revision changed. Review the current settings.",
+    );
+  const task = data.task as Task;
+  requireState(
+    Array.isArray(task?.files) &&
+      task.files.some(
+        (path) => typeof path === "string" && /\.test\.[cm]?js$/.test(path),
+      ),
+    "Include a new regression file such as retry.test.mjs.",
+  );
+  if (adapter === "demo") {
+    requireState(
+      isDemo(store.projectRoot) && canonical(task) === canonical(demoTask),
+      "Use the original reminders fixture and example task for demo mode.",
+    );
+  } else requireState(adapter === "codex", "Choose demo or Codex.");
+  return { runId, task, adapter, base, revision, taskType };
+}
+
+export function checkCore(core: Core) {
+  requireState(
+    Object.values(core.capabilities().commands).every(Boolean),
+    "Herdr Core capabilities unavailable.",
+  );
+}
+
 // The caller wakes the coordinator after the outermost transaction commits.
 export function submit(
   store: Store,
@@ -30,43 +74,11 @@ export function submit(
   if (data.command !== "start")
     throw new CommandError("unsupported", "Expected a start request.");
   return withReceipt(store, data, fields, () => {
-    const runId = id(data.runId);
-    const { taskType, adapter, base, revision } = data;
-    requireState(
-      data.expectedVersion === 0 &&
-        typeof taskType === "string" &&
-        taskType.trim() &&
-        taskType.length <= 64,
-      "Enter a task type.",
+    const { runId, task, adapter, base, revision, taskType } = startDetails(
+      store,
+      data,
     );
-    if (
-      typeof base !== "string" ||
-      typeof revision !== "string" ||
-      active(store).activeRevision !== revision ||
-      git(store.projectRoot, "rev-parse", "HEAD") !== base
-    )
-      throw new CommandError(
-        "stale",
-        "Base commit or revision changed. Review the current settings.",
-      );
-    const task = data.task as Task;
-    requireState(
-      Array.isArray(task?.files) &&
-        task.files.some(
-          (path) => typeof path === "string" && /\.test\.[cm]?js$/.test(path),
-        ),
-      "Include a new regression file such as retry.test.mjs.",
-    );
-    if (adapter === "demo") {
-      requireState(
-        isDemo(store.projectRoot) && canonical(task) === canonical(demoTask),
-        "Use the original reminders fixture and example task for demo mode.",
-      );
-    } else requireState(adapter === "codex", "Choose demo or Codex.");
-    requireState(
-      Object.values(core.capabilities().commands).every(Boolean),
-      "Herdr Core capabilities unavailable.",
-    );
+    checkCore(core);
     const r = create(
       store,
       runId,

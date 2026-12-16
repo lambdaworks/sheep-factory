@@ -92,3 +92,9 @@ The built-in `herdr-checks-v1` task classifier marks a task clean only on the fi
 ## Monthly trends
 
 Group the filtered report by UTC start month. Reuse the report's first-pass and agreement calculations and preserve numerator and denominator lists. Show the latest six populated months in the native panel. Display an em dash when no labeled cases qualify. The CLI exposes the full series as `trend`.
+
+## Desktop drill-down
+
+Show first-pass acceptance, agreement and false positives with selectable numerators and denominators. Keep production and demo cohorts separate. Default to all dates. **Last 30 days** sets an inclusive UTC range ending today. Show the selected scope even when Filters is collapsed.
+
+A proposal opens Quality with its full revision, task type and known evaluator. Before approval use the base. After approval use the approved revision, including when it was later undone. Clear prior dates and metric selections when following this link. Quality covers matching deliveries across generations. The proposal's production follow-up uses its own generation and observation window.

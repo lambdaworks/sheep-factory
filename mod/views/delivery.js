@@ -1,8 +1,8 @@
 import { Editor } from "gpui-base";
 import { theme, run, terminals } from "herdr";
-import { label, terminalFor } from "../model.js";
+import { label, terminalFor, elapsed } from "../model.js";
 import {
-  short,
+  stack,
   row,
   text,
   note,
@@ -15,8 +15,24 @@ import {
   controls,
 } from "./shared.js";
 
+import { patch } from "./patch.js";
+import { canDecide, checkSummary } from "./run-model.js";
+
 function timeline(v, body, r) {
   const available = terminals();
+  const meta = section("RUN DETAILS")
+    .child(
+      text(r.runId + "  ·  " + r.adapter + "  ·  " + (r.taskType || "Bug fix")),
+    )
+    .child(path("Base " + r.base + "\nRevision " + r.revision, v.narrow));
+  if (r.candidate)
+    meta.child(path("Candidate " + r.candidate.digest, v.narrow));
+  if (r.gate) meta.child(path("Evidence " + r.gate.evidenceDigest, v.narrow));
+  if (r.task.files)
+    meta
+      .child(note("Allowed files"))
+      .child(path(r.task.files.join("\n"), v.narrow));
+  body.child(meta);
   const stream = section("TIMELINE");
   for (const e of r.events) {
     const stamp = e.occurred.slice(11, 19) + " UTC   ·   Attempt " + e.attempt;
@@ -43,178 +59,9 @@ function timeline(v, body, r) {
   }
   body.child(stream);
 }
-export function detail(v, body, r) {
+function history(v, body, r) {
   const s = v.state,
     t = theme();
-  body.child(
-    row()
-      .child(
-        button(
-          "back",
-          "← " + s.page,
-          (cx) => v.navigate(cx, s.page),
-          "",
-          s.pending,
-        ),
-      )
-      .child(badge(r.state))
-      .child(
-        note(
-          "Attempt " +
-            r.attempt +
-            " / " +
-            r.limit +
-            "   ·   " +
-            r.adapter +
-            "   ·   " +
-            label(r.stage),
-        ),
-      ),
-  );
-  body
-    .child(heading(r.task.task))
-    .child(text(r.task.acceptance))
-    .child(
-      note(
-        [
-          r.taskType || "Bug fix",
-          r.runId,
-          "Revision " + short(r.revision),
-        ].join("   ·   "),
-      ),
-    )
-    .child(path("Base " + r.base, v.narrow));
-  if (r.reason || r.issue) body.child(text(r.issue || r.reason, t.blocked));
-  if (r.branch)
-    body.child(
-      section(
-        r.state === "accepted" ? "RETAINED BRANCH" : "PENDING BRANCH",
-      ).child(path(r.branch, v.narrow)),
-    );
-  const ops = row();
-  for (const [command, title, states] of [
-    ["resume", "Resume", ["inspection", "running", "canceling", "accepting"]],
-    ["cancel", "Cancel delivery", ["running", "inspection"]],
-  ]) {
-    if (states.includes(r.state))
-      ops.child(
-        button(
-          command,
-          title,
-          (cx) =>
-            v.submit(cx, {
-              command,
-              runId: r.runId,
-              expectedVersion: r.version,
-            }),
-          command === "cancel" ? "danger" : "",
-          !controls(v),
-        ),
-      );
-  }
-  body.child(ops);
-  if (r.candidate) {
-    const patch = section("PATCH").child(path(r.candidate.digest, v.narrow));
-    if (r.summary) patch.child(text(r.summary));
-    patch.child(
-      Editor.new(v.editors.diff).min_w(0).h(235).rounded(6).bg(t.background),
-    );
-    body.child(patch);
-  }
-  for (const [key, title, expected] of [
-    ["regression", "Regression on base", 1],
-    ["check", "Candidate suite", 0],
-  ]) {
-    const check = r[key];
-    if (check)
-      body.child(
-        section(title.toUpperCase())
-          .child(
-            text(
-              [
-                check.exit === expected
-                  ? expected
-                    ? "Failure reproduced"
-                    : "Passed"
-                  : expected
-                    ? "Failure not reproduced"
-                    : "Failed",
-                check.durationMs + " ms",
-                check.nodeVersion,
-              ].join("   ·   "),
-              check.exit === expected ? t.done : t.blocked,
-            ),
-          )
-          .child(Editor.new(v.editors[key]).min_w(0).h(115).bg(t.background)),
-      );
-  }
-  if (r.review) {
-    const review = section("INDEPENDENT REVIEW").child(text(r.review.summary));
-    for (const finding of r.review.findings)
-      review.child(
-        text(
-          label(finding.severity) + "   ·   " + finding.evidence,
-          finding.severity === "blocking" ? t.blocked : t.foreground,
-        ),
-      );
-    body.child(review);
-  }
-  if (["await_owner", "exhausted"].includes(r.state)) {
-    const card = section("OWNER DECISION");
-    if (r.gate) card.child(path("Evidence " + r.gate.evidenceDigest, v.narrow));
-    card.child(field("Feedback or reason", v.reason));
-    const kinds = row().child(note("Reason for rework or discard"));
-    for (const [id, name] of [
-      ["defect", "Confirmed defect"],
-      ["scope", "Scope change"],
-      ["other", "Other"],
-    ]) {
-      kinds.child(
-        button(
-          "reason-" + id,
-          name,
-          (cx) => {
-            v.reasonKind = id;
-            cx.notify();
-          },
-          v.reasonKind === id ? "selected" : "",
-          s.pending,
-        ),
-      );
-    }
-    card.child(kinds);
-    const actions = row();
-    if (r.state === "await_owner") {
-      actions.child(
-        button(
-          "accept",
-          "Accept locally",
-          (cx) => v.decide(cx, r, "accept"),
-          "primary",
-          !controls(v) || !r.canAccept,
-        ),
-      );
-      actions.child(
-        button(
-          "rework",
-          r.attempt === r.limit ? "Mark exhausted" : "Request rework",
-          (cx) => v.decide(cx, r, "rework"),
-          "",
-          !controls(v) || !!r.issue,
-        ),
-      );
-    }
-    actions.child(
-      button(
-        "discard",
-        "Discard",
-        (cx) => v.decide(cx, r, "discard"),
-        "danger",
-        !controls(v),
-      ),
-    );
-    body.child(card.child(actions));
-  }
   if (r.quality) {
     for (const [i, g] of r.quality.gates.entries()) {
       if (!g.action) continue;
@@ -289,5 +136,425 @@ export function detail(v, body, r) {
     for (const c of r.quality.corrections)
       body.child(text("Later correction · " + c.reason, t.blocked));
   }
-  timeline(v, body, r);
+}
+
+function progress(body, r, results) {
+  const t = theme();
+  const stages = [
+    ["scope", "Scope", r.scope],
+    ["build", "Build", r.candidate],
+    ["regression", "Regression", r.regression],
+    ["check", "Tests", r.check],
+    ["review", "Review", r.review],
+  ];
+  const steps = row();
+  for (const [stage, title, complete] of stages) {
+    const current = stage === r.stage && !complete;
+    const failed = results.some((item) => item.key === stage && !item.ok);
+    steps.child(
+      text(
+        (failed ? "✕ " : complete ? "✓ " : current ? "● " : "") + title,
+        failed
+          ? t.blocked
+          : current
+            ? t.accent
+            : complete
+              ? t.foreground
+              : t.muted,
+        12,
+      )
+        .font_semibold()
+        .px(7)
+        .py(4)
+        .bg(current ? t.selected : t.background)
+        .rounded(5),
+    );
+  }
+  const card = section("PROGRESS").child(steps);
+  const last = r.events.at(-1);
+  if (last)
+    card.child(
+      note(label(last.event) + "  ·  " + last.occurred.slice(11, 19) + " UTC"),
+    );
+  if (r.terminal && ["running", "inspection", "canceling"].includes(r.state)) {
+    const event = r.terminal;
+    if (terminalFor(event, terminals()))
+      card.child(
+        row().child(
+          button("live-terminal", "View live · " + event.terminal, () => {
+            if (terminalFor(event, terminals()))
+              run("terminal.peek", { terminal: event.terminal });
+          }),
+        ),
+      );
+    else
+      card.child(
+        note("Live terminal unavailable. Recorded events are in Timeline."),
+      );
+  }
+  body.child(card);
+}
+
+function checks(v, body, r) {
+  const t = theme();
+  if (r.review) {
+    const card = section("INDEPENDENT REVIEW").child(text(r.review.summary));
+    for (const f of r.review.findings)
+      card.child(
+        text(
+          label(f.severity) + "  ·  " + f.evidence,
+          f.severity === "blocking" ? t.blocked : t.foreground,
+        ),
+      );
+    body.child(card);
+  }
+  for (const { key, title, ok } of checkSummary(r)) {
+    if (key === "review") continue;
+    const check = r[key];
+    const card = section(
+      key === "check" ? "CANDIDATE SUITE" : "REGRESSION ON BASE",
+    )
+      .child(text(title, ok ? t.done : t.blocked))
+      .child(
+        note(
+          [
+            "Exit " + check.exit,
+            check.durationMs != null ? check.durationMs + " ms" : null,
+            check.nodeVersion,
+          ]
+            .filter(Boolean)
+            .join("  ·  "),
+        ),
+      );
+    if (check.argv?.length) card.child(path(check.argv.join(" "), v.narrow));
+    if (check.log)
+      card.child(Editor.new(v.editors[key]).min_w(0).h(170).bg(t.background));
+    else card.child(note("No output recorded."));
+    body.child(card);
+  }
+  if (canDecide(r, "accept") && !v.run.action)
+    body.child(
+      row().child(
+        button(
+          "accept-note",
+          "Add acceptance note",
+          (cx) => v.beginDecision(cx, r, "accept"),
+          "",
+          !controls(v),
+        ),
+      ),
+    );
+}
+
+export function detail(v, body, r) {
+  const s = v.state,
+    t = theme(),
+    view = v.run;
+  const summary = s.data.runs.find((item) => item.runId === r.runId);
+  const meta = row()
+    .child(
+      button(
+        "back",
+        "← " +
+          (view.action
+            ? "Review"
+            : s.proposal
+              ? "Proposal"
+              : s.page === "Runs"
+                ? "All runs"
+                : s.page),
+        (cx) => v.back(cx),
+        "",
+        s.pending,
+      ),
+    )
+    .child(badge(r.state))
+    .child(
+      note(
+        "Attempt " +
+          r.attempt +
+          " of " +
+          r.limit +
+          "  ·  " +
+          r.adapter +
+          (summary ? "  ·  " + elapsed(summary, s.data.refreshed) : ""),
+      ),
+    );
+  body
+    .child(meta)
+    .child(
+      stack()
+        .gap(5)
+        .child(heading(r.task.task))
+        .child(text(r.task.acceptance, t.muted)),
+    );
+  if (r.reason || r.issue) body.child(text(r.issue || r.reason, t.blocked));
+  if (r.state === "exhausted")
+    body.child(
+      text(
+        "No attempts remain. Discard this delivery to free the project.",
+        t.blocked,
+      ),
+    );
+  if (r.branch)
+    body.child(
+      section(r.state === "accepted" ? "RETAINED BRANCH" : "PENDING BRANCH")
+        .child(path(r.branch, v.narrow))
+        .child(
+          note(
+            r.state === "accepted"
+              ? "Saved locally. Your checkout and remote branches are unchanged."
+              : "Finishing local acceptance…",
+          ),
+        ),
+    );
+  const results = checkSummary(r);
+  if (
+    ["running", "inspection", "canceling", "failed", "canceled"].includes(
+      r.state,
+    )
+  )
+    progress(body, r, results);
+  if (results.length) {
+    const status = row();
+    for (const result of results)
+      status.child(
+        text(
+          (result.ok ? "✓ " : "✕ ") + result.title,
+          result.ok ? t.ansi2 : t.blocked,
+          12,
+        ).font_semibold(),
+      );
+    body.child(status);
+  }
+  if (view.tab !== "checks")
+    for (const finding of r.review?.findings || [])
+      if (finding.severity === "blocking")
+        body.child(text("Blocking  ·  " + finding.evidence, t.blocked));
+  const tabs = row();
+  const options = [];
+  if (r.candidate)
+    options.push([
+      "patch",
+      view.files.length
+        ? "Patch  ·  " +
+          view.files.length +
+          (view.files.length === 1 ? " file" : " files")
+        : "Patch",
+    ]);
+  if (results.length) options.push(["checks", "Checks & review"]);
+  if (
+    r.quality?.gates.some((g) => g.action) ||
+    r.quality?.taskScore ||
+    r.quality?.corrections.length
+  )
+    options.push(["history", "Decisions"]);
+  options.push(["timeline", "Timeline & details"]);
+  const current = options.some(([key]) => key === view.tab)
+    ? view.tab
+    : options[0][0];
+  for (const [key, title] of options)
+    tabs.child(
+      button(
+        "run-tab-" + key,
+        title,
+        (cx) => {
+          view.tab = key;
+          cx.notify();
+        },
+        key === current ? "selected" : "link",
+        key === "history" && !!view.action,
+      ),
+    );
+  body.child(tabs);
+  if (current === "patch") patch(v, body, r);
+  else if (current === "checks") checks(v, body, r);
+  else if (current === "history") history(v, body, r);
+  else timeline(v, body, r);
+}
+
+function reasonForm(v, bar, r) {
+  const t = theme(),
+    action = v.run.action;
+  const negative = action !== "accept";
+  const last = r.attempt >= r.limit;
+  const title =
+    action === "discard"
+      ? "Discard this delivery"
+      : action === "accept"
+        ? "Accept locally"
+        : last
+          ? "Mark exhausted"
+          : "Request rework";
+  const reason = v.reason.value().trim();
+  const valid = (!negative || !!reason) && reason.length <= 8192;
+  const choices = row().child(text(title).font_semibold());
+  if (negative)
+    for (const [id, name] of [
+      ["defect", "Confirmed defect"],
+      ["scope", "Scope change"],
+      ["other", "Other"],
+    ]) {
+      choices.child(
+        button(
+          "reason-" + id,
+          name,
+          (cx) => {
+            v.reasonKind = id;
+            cx.notify();
+          },
+          v.reasonKind === id ? "selected" : "tab",
+          v.state.pending,
+        ),
+      );
+    }
+  bar.child(choices);
+  const question =
+    action === "rework"
+      ? last
+        ? "No retries remain. Why should this attempt be marked exhausted?"
+        : "What should the next attempt change?"
+      : negative
+        ? "Why should this delivery be discarded?"
+        : "Optional note for the review history";
+  bar.child(field(question, v.reason, true));
+  bar.child(
+    row()
+      .justify_between()
+      .child(
+        reason.length > 8192
+          ? text("Limit the reason to 8,192 characters.", t.blocked)
+          : note(
+              "Attempt " +
+                r.attempt +
+                (negative ? "  ·  Reason required" : "  ·  Local branch only"),
+            ),
+      )
+      .child(
+        row()
+          .child(
+            button(
+              "cancel-reason",
+              "Back to review",
+              (cx) => v.dismissDecision(cx),
+              "",
+              v.state.pending,
+            ),
+          )
+          .child(
+            button(
+              "confirm-" + action,
+              action === "discard" ? "Confirm discard" : title,
+              (cx) => v.decide(cx, r, action),
+              action === "discard" ? "danger" : "primary",
+              !controls(v) || !canDecide(r, action) || !valid,
+            ),
+          ),
+      ),
+  );
+}
+
+export function runActions(v, r) {
+  const t = theme(),
+    s = v.state;
+  const bar = stack().bg(t.chrome).px(15).py(10);
+  if (v.run.action) {
+    reasonForm(v, bar, r);
+    return bar;
+  }
+  const ops = row();
+  const locked = !controls(v);
+  let status = s.pending
+    ? "Saving…"
+    : !s.online
+      ? "Offline"
+      : "Updated " + s.data.refreshed.slice(11, 19) + " UTC";
+  if (["await_owner", "exhausted"].includes(r.state)) {
+    if (v.run.tab === "history") {
+      status = "Review history";
+      ops.child(
+        button("current-review", "Return to current patch", (cx) => {
+          v.run.tab = "patch";
+          cx.notify();
+        }),
+      );
+    } else {
+      status = locked
+        ? status
+        : r.state === "exhausted"
+          ? "Attempt limit reached"
+          : canDecide(r, "accept")
+            ? "Attempt " + r.attempt + "  ·  Local branch only"
+            : "Acceptance blocked";
+      ops.child(
+        button(
+          "discard",
+          "Discard",
+          (cx) => v.beginDecision(cx, r, "discard"),
+          "danger",
+          locked || !canDecide(r, "discard"),
+        ),
+      );
+      if (r.state === "await_owner") {
+        ops.child(
+          button(
+            "rework",
+            r.attempt >= r.limit ? "Mark exhausted" : "Request rework",
+            (cx) => v.beginDecision(cx, r, "rework"),
+            "",
+            locked || !canDecide(r, "rework"),
+          ),
+        );
+        ops.child(
+          button(
+            "accept",
+            "Accept locally",
+            (cx) => v.decide(cx, r, "accept"),
+            "primary",
+            locked || !canDecide(r, "accept"),
+          ),
+        );
+      }
+    }
+  } else {
+    for (const [command, title, states] of [
+      ["resume", "Resume", ["inspection", "running", "canceling", "accepting"]],
+      ["cancel", "Cancel delivery", ["running", "inspection"]],
+    ])
+      if (states.includes(r.state))
+        ops.child(
+          button(
+            command,
+            title,
+            (cx) =>
+              v.submit(cx, {
+                command,
+                runId: r.runId,
+                expectedVersion: r.version,
+              }),
+            command === "cancel" ? "danger" : "",
+            locked,
+          ),
+        );
+  }
+  return bar.child(
+    row()
+      .justify_between()
+      .child(
+        row()
+          .child(
+            button(
+              "refresh",
+              "Refresh",
+              (cx) => {
+                if (!v.sync(cx)) v.refresh(cx);
+              },
+              "tab",
+              s.pending,
+            ),
+          )
+          .child(note(status)),
+      )
+      .child(ops),
+  );
 }

@@ -7,7 +7,7 @@
       "title": "Herdr Factory",
       "command": "mod.open",
       "args": { "name": "herdr-factory" },
-      "words": "delivery inbox review patch blueprint runs"
+      "words": "work delivery inbox review patch factory blueprint runs schedules improve quality projects"
     }
   ]
 }

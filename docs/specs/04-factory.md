@@ -106,6 +106,10 @@ The importer reads `factory.yaml`, local worker definitions, shared and worker-l
 
 Use [the CLI](../../README.md) to compare the latest imported paths with the active revision. Editing the source alone leaves both stored versions unchanged. A fixture checks its pinned manifest, adapter versions, trusted check definitions and referenced objects before dispatch.
 
+### Inspecting a snapshot
+
+[Blueprint](01-product.md#ui-5-factory) uses the same ordered stage bindings as delivery. Inline prompts link to `factory.yaml`. File prompts link to the path declared in the stored YAML. A worker skill with the same name as a shared skill replaces it for that worker. Both files remain in the pinned source list. Inspection leaves the canonical manifest unchanged.
+
 ## Offline benchmark suites
 
 See the [working generator](../../src/benchmark/demo.ts) and [walkthrough](../../README.md#compare-builder-behavior). The importer applies both pinned Open Factory schemas, then validates these local restrictions.

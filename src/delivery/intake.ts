@@ -15,19 +15,7 @@ import { load, save, type Run } from "./records.ts";
 import type { CodexAdapter } from "./codex.ts";
 import type { Task } from "./protocol.ts";
 
-export function create(
-  store: Store,
-  runId: string,
-  task: Task = demoTask,
-  adapter?: CodexAdapter,
-  submission?: {
-    base: string;
-    revision: string;
-    taskType: string;
-    retryOf?: string;
-  },
-) {
-  id(runId);
+export function checkTask(store: Store, task: Task) {
   requireState(
     task &&
       typeof task.task === "string" &&
@@ -65,7 +53,57 @@ export function create(
     !store.root.startsWith(root + "/") && store.root !== root,
     "Keep factory storage outside the target repository.",
   );
-  task = { ...task, files: approvedFiles(root, task.files) };
+  return { ...task, files: approvedFiles(root, task.files) };
+}
+
+export function checkPlan(store: Store) {
+  const factory = showFactory(store);
+  const { manifest, revision } = factory;
+  requireState(
+    manifest.settings.checks.length === 1 &&
+      manifest.settings.checks[0]?.id === "node-test",
+    "A trusted node-test plan is required.",
+  );
+  requireState(
+    ready(store, revision),
+    "Pinned checks or adapters are unavailable.",
+  );
+  assertCheckout(store);
+  return factory;
+}
+
+export function checkSlot(store: Store, runId: string) {
+  requireState(
+    !store.db
+      .prepare(
+        "SELECT 1 FROM deliveries WHERE project_id=? AND (run_id=? OR state NOT IN ('accepted','discarded','failed','canceled'))",
+      )
+      .get(store.projectId, runId),
+    "Delivery ID taken or another delivery owns this project.",
+  );
+  const { used, limit } = capacity(store);
+  if (used >= limit)
+    throw new CommandError(
+      "busy",
+      "This machine has reached its delivery limit.",
+    );
+}
+
+export function create(
+  store: Store,
+  runId: string,
+  task: Task = demoTask,
+  adapter?: CodexAdapter,
+  submission?: {
+    base: string;
+    revision: string;
+    taskType: string;
+    retryOf?: string;
+  },
+) {
+  id(runId);
+  const root = store.projectRoot;
+  task = checkTask(store, task);
   requireState(
     git(root, "rev-parse", "--show-toplevel") === root,
     "Run from a trusted local Git checkout.",
@@ -88,7 +126,7 @@ export function create(
     "Worker isolation or Codex startup unavailable. No stage has started.",
   );
   return transaction(store.db, () => {
-    const { revision, manifest, generation } = showFactory(store);
+    const { revision, manifest, generation } = checkPlan(store);
     if (
       submission &&
       (submission.base !== base ||
@@ -99,30 +137,7 @@ export function create(
         "stale",
         "The base commit or active revision changed. Review the launch settings again.",
       );
-    requireState(
-      manifest.settings.checks.length === 1 &&
-        manifest.settings.checks[0]?.id === "node-test",
-      "A trusted node-test plan is required.",
-    );
-    requireState(
-      ready(store, revision),
-      "Pinned checks or adapters are unavailable.",
-    );
-    requireState(
-      !store.db
-        .prepare(
-          "SELECT 1 FROM deliveries WHERE project_id=? AND (run_id=? OR state NOT IN ('accepted','discarded','failed','canceled'))",
-        )
-        .get(store.projectId, runId),
-      "Delivery ID taken or another delivery owns this project.",
-    );
-    assertCheckout(store);
-    const { used, limit } = capacity(store);
-    if (used >= limit)
-      throw new CommandError(
-        "busy",
-        "This machine has reached its delivery limit.",
-      );
+    checkSlot(store, runId);
     let retry;
     if (submission?.retryOf) {
       const previous = load(store, submission.retryOf);

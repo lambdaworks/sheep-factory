@@ -18,7 +18,7 @@ Paths in the last column are relative to `test/integration/` unless they start w
 | Factory validation, starter, revision import | `src/factory/` | `factory.test.ts`, `panel.test.ts` |
 | Delivery, cancellation or review | `src/delivery/engine.ts` | `delivery.test.ts` |
 | Worker isolation or Codex | `src/delivery/isolation.ts`, `codex.ts` | `isolation.test.ts`, `codex.test.ts` |
-| Desktop controller, views or bridge | `mod/main.js`, `mod/views/`, `src/panel/` | `panel.test.ts` |
+| Desktop controller, views or bridge | `mod/main.js`, `mod/views/`, `src/panel/` | `panel.test.ts`, `preflight.test.ts` |
 | Metrics and scoring | `src/quality/` | `src/quality/report.test.ts`, `delivery.test.ts` |
 | Discovery and threshold replay | `src/improve/` | `src/improve/replay.test.ts`, `improve-project.test.ts` |
 | Pinned comparisons and activation | `src/benchmark/`, `src/activation/` | `benchmark.test.ts`, `improve-project.test.ts` |

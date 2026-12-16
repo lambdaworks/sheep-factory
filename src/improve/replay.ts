@@ -73,7 +73,7 @@ export function protocol(input: unknown): Protocol | null {
   );
   return p;
 }
-function eligible(row: Observation) {
+export function eligible(row: Observation) {
   return (
     row.outcome !== "unknown" &&
     row.value !== null &&

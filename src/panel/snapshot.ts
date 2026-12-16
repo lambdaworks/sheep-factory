@@ -19,15 +19,45 @@ import {
   revisionSource,
 } from "../factory/revisions.ts";
 import { wake } from "../delivery/coordinator.ts";
+import { mapping, rootFile } from "../factory/source.ts";
+import { readObject } from "../storage/artifacts.ts";
+import type { Manifest } from "../factory/resolve.ts";
 
-function blueprint(store: Store, revision: string) {
+// The manifest resolves prompts to text. Recover their origins from the same
+// immutable import, without changing the revision hash or reading the checkout.
+function promptSources(store: Store, manifest: Manifest) {
+  const config = manifest.files.find((f) => f.path === rootFile)!;
+  const { blueprint } = mapping(
+    rootFile,
+    readObject(store.root, config.digest).toString("utf8"),
+  ) as {
+    blueprint: {
+      stages: Record<string, { prompt: string | { file: string } }>;
+    };
+  };
+  return new Map(
+    Object.entries(blueprint.stages).map(([name, { prompt }]) => [
+      name,
+      typeof prompt === "string" ? rootFile : prompt.file,
+    ]),
+  );
+}
+
+function blueprint(store: Store, revision: string, inspecting: boolean) {
   const { manifest } = showFactory(store, revision);
   const { settings, workers, blueprint } = manifest;
+  const prompts = inspecting ? promptSources(store, manifest) : null;
   const stages = blueprint.stages.map((stage) => {
     const role = workers[stage.worker]!;
     return {
       name: stage.name,
       worker: stage.worker,
+      workerSource: role.file,
+      promptSource: prompts?.get(stage.name),
+      inputs: stage.inputs,
+      outputs: stage.outputs,
+      reasoning: role.harness.reasoningLevel,
+      harness: role.harness.type,
       prompt: stage.prompt,
       mode: stage.mode,
       to: stage.to,
@@ -42,6 +72,15 @@ function blueprint(store: Store, revision: string) {
     source: revisionSource(store, revision),
     revision,
     settings,
+    scorer: manifest.scorer && {
+      name: manifest.scorer.name,
+      model: manifest.scorer.model,
+      passingScore: manifest.scorer.passingScore,
+      samplingRate: manifest.scorer.samplingRate,
+      source: manifest.files.find((f) =>
+        /^scorers\/[^/]+\/scorer\.md$/.test(f.path),
+      )?.path,
+    },
     stages,
     ready: ready(store, revision),
     sources: manifest.files.map((file) => file.path),
@@ -68,6 +107,9 @@ function detail(store: Store, id: string) {
     taskType: run.taskType,
     revision: run.revision,
     stage: run.stage,
+    terminal: run.job?.address
+      ? { terminal: run.job.address, executionId: run.job.executionId }
+      : null,
     attempt: run.attempt,
     limit: run.limit,
     adapter: run.adapter,
@@ -95,7 +137,7 @@ function detail(store: Store, id: string) {
 export function snapshot(
   store: Store,
   selected?: string,
-  inspect?: string,
+  inspect?: string | null,
   recover = true,
 ) {
   const root = store.projectRoot;
@@ -107,7 +149,7 @@ export function snapshot(
     diagnostic = "";
   if (revision) {
     try {
-      graph = blueprint(store, String(revision));
+      graph = blueprint(store, String(revision), inspect !== undefined);
       if (!graph.ready)
         diagnostic = "The pinned adapter or check plan is unavailable.";
     } catch {

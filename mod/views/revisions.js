@@ -2,22 +2,45 @@ import { theme } from "herdr";
 import { label } from "../model.js";
 import {
   short,
+  row,
   text,
   note,
   heading,
   section,
   button,
-  field,
   path,
 } from "./shared.js";
 
 export function revisionView(v, body, data, locked) {
-  const active = section("LOCAL FACTORY   /   GENERATION " + data.generation)
+  const snapshots = v.state.data.revisions;
+  const active = section(
+    data.activeRevision
+      ? "ACTIVE   /   GENERATION " + data.generation
+      : "SETUP REQUIRED",
+  )
     .child(heading("Active revision · " + short(data.activeRevision)))
     .child(note("Latest import · " + short(data.latestImport)))
     .child(
       note(
         "Approval and undo affect future runs in this checkout. Existing runs keep their revisions.",
+      ),
+    );
+  const inspect = (digest, title) =>
+    button(
+      "inspect-" + digest,
+      title,
+      (cx) => v.navigate(cx, "Blueprint", null, digest),
+      "",
+      v.state.pending,
+    );
+  if (data.activeRevision)
+    active.child(row().child(inspect(data.activeRevision, "View blueprint")));
+  else
+    active.child(
+      note(
+        snapshots.length
+          ? "Inspect a stored revision to bind this checkout."
+          : "Validate and import a factory in Blueprint.",
       ),
     );
   if (data.undo)
@@ -35,6 +58,30 @@ export function revisionView(v, body, data, locked) {
       path("Undo unavailable. Restore revision " + data.missingUndo, v.narrow),
     );
   body.child(active);
+  const other = snapshots.filter((r) => r.digest !== data.activeRevision);
+  if (other.length) {
+    const list = section("OTHER REVISIONS   /   " + other.length);
+    for (const r of other) {
+      const generations = new Set();
+      for (const e of data.history || []) {
+        if (e.kind === "reject") continue;
+        if (e.revision === r.digest) generations.add(e.generation);
+        if (e.previous === r.digest) generations.add(e.generation - 1);
+      }
+      const details = [...generations]
+        .sort((a, b) => b - a)
+        .map((n) => "Generation " + n);
+      if (r.digest === data.latestImport) details.push("Latest import");
+      list.child(
+        row()
+          .child(inspect(r.digest, "Inspect " + short(r.digest)))
+          .child(note(details.join(" · ") || "Stored"))
+          .child(note(r.imported?.slice(0, 10) || "")),
+      );
+    }
+    body.child(list);
+  }
+  if (data.history?.length) body.child(heading("Decision history"));
   for (const item of data.history || []) {
     const title =
       item.kind === "undo"
@@ -64,180 +111,51 @@ export function revisionView(v, body, data, locked) {
         ),
       );
     const f = item.followup;
-    if (f) {
-      const describe = (r) =>
-        r.accepted +
-        "/" +
-        r.count +
-        " accepted · " +
-        r.failedChecks.length +
-        " failed checks" +
-        (r.falsePositives
-          ? " · " +
-            r.falsePositives.length +
-            " false positives · " +
-            r.goodHeld.length +
-            " good changes held"
-          : "");
-      card
-        .child(
-          heading(
-            label(f.status) +
-              " · " +
-              f.after.count +
-              "/" +
-              (f.window ?? f.minimum) +
-              " tasks · minimum " +
-              f.minimum,
-          ),
-        )
-        .child(note(item.policy.taskType + " · " + item.policy.evaluator))
-        .child(text("Prior · " + describe(f.before)))
-        .child(text("After · " + describe(f.after)));
-      for (const alert of f.alerts)
-        card.child(
-          text(
-            alert.reason +
-              " · limit " +
-              alert.limit +
-              " · " +
-              alert.cases.join(", "),
-            theme().blocked,
-          ),
-        );
-    }
+    if (f) followup(card, item);
     body.child(card);
   }
 }
 
-export function approvalButton(v, request, locked) {
-  return button(
-    "approve-" + request.comparison,
-    "Approve for future runs",
-    (cx) => v.submit(cx, request),
-    "primary",
-    locked,
-  );
-}
-
-export function benchmarkDecision(v, card, item, locked) {
-  const { plan, id, decision, report } = item,
-    s = v.state;
-  const open = s.benchmark === id;
-  card.child(
-    button("open-" + id, open ? "Hide change" : "Review change", (cx) => {
-      s.benchmark = open ? null : id;
-      v.rejection.set_value("");
-      cx.notify();
-    }),
-  );
-  if (!open) return;
-  const { limits, patch } = plan,
-    rules = limits.protocol;
+export function followup(card, item) {
+  const f = item.followup;
+  const describe = (r) =>
+    r.accepted +
+    "/" +
+    r.count +
+    " accepted · " +
+    r.failedChecks.length +
+    " failed checks" +
+    (r.falsePositives
+      ? " · " +
+        r.falsePositives.length +
+        " false positives · " +
+        r.goodHeld.length +
+        " good changes held"
+      : "");
   card
     .child(
-      path(
-        "Base and undo target " +
-          plan.baseline +
-          "\nCandidate " +
-          plan.candidate +
-          "\nComparison " +
-          item.digest,
-        v.narrow,
-      ),
-    )
-    .child(text(patch.path))
-    .child(
-      path("Before\n" + patch.before + "\nAfter\n" + patch.after, v.narrow),
-    )
-    .child(
-      note(
-        "Offline Node builder · " +
-          plan.environment.node +
+      heading(
+        label(f.status) +
           " · " +
-          limits.repetitions +
-          " repeats · " +
-          limits.timeoutMs +
-          " ms per trial · $" +
-          limits.costCeilingUsd +
-          " model ceiling",
+          f.after.count +
+          "/" +
+          (f.window ?? f.minimum) +
+          " tasks · minimum " +
+          f.minimum,
       ),
     )
-    .child(
-      note(
-        "Live Codex performance and cost are unmeasured. Approval changes builder instructions for future deliveries.",
-      ),
-    )
-    .child(
-      text(
-        rules
-          ? "Minimum " +
-              rules.minPairs +
-              " pairs · gain " +
-              rules.minGain * 100 +
-              " percentage points · up to " +
-              rules.maxLosses +
-              " losses · zero check regressions"
-          : "Exploratory only",
-      ),
-    );
-  if (rules)
-    card.child(
-      note(
-        "Follow up on the latest " +
-          (rules.observationWindow ?? rules.minPairs) +
-          " production tasks of type " +
-          limits.taskFamily +
-          ". Flag more than " +
-          rules.maxLosses +
-          " confirmed defects or any failed check.",
-      ),
-    );
-  for (const task of plan.tasks)
-    card.child(
-      note(task.id + " · " + task.prompt + " · " + short(task.commit)),
-    );
-  if (decision)
+    .child(note(item.policy.taskType + " · " + item.policy.evaluator))
+    .child(text("Prior · " + describe(f.before)))
+    .child(text("After · " + describe(f.after)));
+  for (const alert of f.alerts)
     card.child(
       text(
-        (decision.kind === "approve" ? "Approved" : "Rejected") +
-          " by " +
-          decision.actor +
-          (decision.reason ? " · " + decision.reason : ""),
+        alert.reason +
+          " · limit " +
+          alert.limit +
+          " · " +
+          alert.cases.join(", "),
+        theme().blocked,
       ),
     );
-  else if (report.state !== "running") {
-    if (item.stale || !item.available)
-      card.child(
-        text(
-          "The base changed or is unavailable. Run a new comparison on the active revision.",
-          theme().blocked,
-        ),
-      );
-    if (item.approval) card.child(approvalButton(v, item.approval, locked));
-    card.child(field("Rejection reason", v.rejection)).child(
-      button(
-        "reject-" + id,
-        "Reject change",
-        (cx) => {
-          const reason = v.rejection.value().trim();
-          if (!reason) {
-            s.notice = "Enter a rejection reason.";
-            v.rejection.focus();
-            cx.notify();
-            return;
-          }
-          v.submit(cx, {
-            command: "rejectBenchmark",
-            experiment: id,
-            proposal: item.planDigest,
-            comparison: item.digest,
-            reason,
-          });
-        },
-        "danger",
-        locked,
-      ),
-    );
-  }
 }

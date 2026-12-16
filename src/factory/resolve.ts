@@ -43,6 +43,8 @@ type Edge = string | { stage: string; when: string }[];
 type Stage = {
   worker: string;
   prompt: string | { file: string };
+  inputs?: string;
+  outputs?: string;
   to: Edge;
   gates?: Record<string, { when?: string; prompt: string; outputs: string }>;
   extends?: string;

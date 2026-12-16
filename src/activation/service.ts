@@ -5,7 +5,12 @@ import { transaction } from "../storage/database.ts";
 import { requireState } from "../delivery/git.ts";
 import { active, ready, registerRevision } from "../factory/revisions.ts";
 import { resolveThreshold } from "../improve/candidate.ts";
-import { improve, replay, showProposal } from "../improve/project.ts";
+import {
+  improve,
+  proposalState,
+  replay,
+  showProposal,
+} from "../improve/project.ts";
 import { compare, digestOf } from "../improve/replay.ts";
 import { evaluator } from "../quality/score.ts";
 import { CommandError, id } from "../contract.ts";
@@ -85,8 +90,24 @@ export function revisionHistory(store: Store) {
 export function review(store: Store) {
   const data = improve(store);
   const revisions = revisionHistory(store);
+  const items = reviewItems(store, data, revisions.history);
+  return {
+    ...data,
+    ...revisions,
+    ...items,
+    activationEnabled:
+      items.proposals.some((p) => p.approval) ||
+      items.benchmarks.some((b) => b.approval),
+  };
+}
+
+function reviewItems(
+  store: Store,
+  data: ReturnType<typeof proposalState>,
+  history: ReturnType<typeof events>,
+) {
   const decision = (proposal: string) =>
-    revisions.history.find((e) => e.proposal === proposal && e.kind !== "undo");
+    history.find((e) => e.proposal === proposal && e.kind !== "undo");
   const proposals = data.proposals.map((item) => {
     const target = thresholdTarget(item);
     const resolved = decision(target.proposal);
@@ -135,14 +156,43 @@ export function review(store: Store) {
           : null,
       };
     });
-  return {
-    ...data,
-    ...revisions,
-    proposals,
-    benchmarks,
-    activationEnabled:
-      proposals.some((p) => p.approval) || benchmarks.some((b) => b.approval),
-  };
+  return { proposals, benchmarks };
+}
+
+// Polling Work needs the same eligibility checks as review, without running
+// production discovery or computing follow-up metrics for past approvals.
+export function pendingChanges(
+  store: Store,
+  items?: ReturnType<typeof review>,
+) {
+  const { proposals, benchmarks } =
+    items ?? reviewItems(store, proposalState(store), events(store));
+  return [
+    ...proposals.flatMap(({ draft, approval }) =>
+      approval
+        ? [
+            {
+              kind: "threshold",
+              id: draft.digest,
+              title: draft.title,
+              comparison: approval.comparison,
+            },
+          ]
+        : [],
+    ),
+    ...benchmarks.flatMap(({ id, suite, approval }) =>
+      approval
+        ? [
+            {
+              kind: "benchmark",
+              id,
+              title: suite + " · " + id,
+              comparison: approval.comparison,
+            },
+          ]
+        : [],
+    ),
+  ];
 }
 
 function verifyThreshold(

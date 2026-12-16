@@ -53,7 +53,7 @@ export function replayView(v, body, report, example = false) {
           example
             ? text(d.id)
             : button("case-" + d.runId, d.runId, (cx) =>
-                v.navigate(cx, "Improve", d.runId),
+                v.navigate(cx, v.state.page, d.runId),
               ),
         )
         .child(note(d.outcome + " · " + d.value))
@@ -96,7 +96,7 @@ export function discoveryLinks(v, card, pattern, key) {
       row()
         .child(
           button("discovery-" + key + "-" + d.runId, d.runId, (cx) =>
-            v.navigate(cx, "Improve", d.runId),
+            v.navigate(cx, v.state.page, d.runId),
           ),
         )
         .child(

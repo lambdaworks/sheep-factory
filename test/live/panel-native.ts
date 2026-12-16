@@ -52,9 +52,25 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
     population: 9,
   };
   const data = {
+    changes: [
+      {
+        kind: "threshold",
+        id: "draft",
+        comparison: "report",
+        title: "Raise threshold",
+      },
+      {
+        kind: "benchmark",
+        id: "finished",
+        comparison: "result",
+        title: "Records",
+      },
+    ],
+    scheduleCounts: { total: 1, enabled: 0 },
     improve: {
       activeRevision: "a".repeat(64),
       generation: 2,
+      monitor: { threshold: 8.8, reviewed: 10, labeled: 9, revision: "rev" },
       undo: { previous: "b".repeat(64) },
       history: [
         {
@@ -174,7 +190,10 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
     root: "/tmp/project",
     base: "a".repeat(40),
     activeRevision: "b".repeat(64),
-    revisions: [{ digest: "b".repeat(64) }],
+    revisions: [
+      { digest: "b".repeat(64) },
+      { digest: "base", imported: "2026-12-16" },
+    ],
     graph: {
       name: "Reminder fixes",
       revision: "b".repeat(64),
@@ -183,16 +202,48 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
         maxAttempts: 3,
         checks: [{ id: "node-test", argv: ["node", "--test"] }],
       },
-      stages: [
-        {
-          name: "build",
-          role: "builder",
-          worker: "builder",
-          prompt: "Fix",
-          skills: { retry: "skills/retry/SKILL.md" },
+      scorer: {
+        name: "Task",
+        model: "herdr-checks-v1",
+        samplingRate: 100,
+        passingScore: 0.8,
+        source: "scorers/delivery/scorer.md",
+      },
+      stages: ["foreman", "builder", "reviewer"].map((worker, index) => ({
+        name: ["scope", "implement", "review"][index],
+        worker,
+        role: worker,
+        mode: index ? "child" : "inline",
+        model: "gpt-5",
+        reasoning: "medium",
+        harness: "codex",
+        workerSource: "workers/" + worker + "/worker.md",
+        prompt: "Fix",
+        promptSource: "factory.yaml",
+        skills: {
+          retry:
+            index === 1
+              ? "workers/builder/skills/retry/SKILL.md"
+              : "skills/retry/SKILL.md",
         },
+        gates: {
+          disposition: {
+            prompt: "Inspect checks",
+            outputs: "Accept or request changes",
+          },
+        },
+        to: [
+          { stage: "implement", when: "Rework" },
+          { stage: "end", when: "Decision" },
+        ],
+      })),
+      sources: [
+        "factory.yaml",
+        "skills/retry/SKILL.md",
+        "workers/builder/skills/retry/SKILL.md",
+        "scorers/delivery/scorer.md",
+        "src/" + "verylong".repeat(25) + ".ts",
       ],
-      sources: ["src/" + "verylong".repeat(25) + ".ts"],
     },
     refreshed: new Date().toISOString(),
     runs: [
@@ -214,8 +265,20 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
       attempt: 1,
       limit: 3,
       task: { task: "Fix retry", acceptance: "One save" },
-      candidate: { digest: "c".repeat(64) },
-      gate: { evidenceDigest: "d".repeat(64) },
+      version: 7,
+      revision: "b".repeat(64),
+      base: "e".repeat(40),
+      adapter: "demo",
+      canAccept: true,
+      candidate: {
+        digest: "c".repeat(64),
+        diff: "diff --git a/save.js b/save.js\n--- a/save.js\n+++ b/save.js\n@@ -1 +1 @@\n-save()\n+saveOnce()",
+      },
+      gate: {
+        gateId: "review",
+        candidateDigest: "c".repeat(64),
+        evidenceDigest: "d".repeat(64),
+      },
       review: { summary: "Reviewed", findings: [] },
       regression: { exit: 1 },
       check: { exit: 0 },
@@ -232,22 +295,91 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
   for (const page of [
     "Project",
     "Projects",
+    "Remote",
+    "MissingRemote",
+    "Keys",
     "Setup",
     "Starter",
     "Demo",
     "Saved",
-    "Inbox",
+    "Work",
+    "Runs",
+    "Schedules",
+    "ThresholdReview",
+    "BuilderReview",
+    "Experiments",
+    "Revisions",
     "Blueprint",
+    "BuildStage",
+    "ReviewStage",
+    "OwnerRules",
+    "SourceReader",
+    "PreviewBlueprint",
     "Quality",
+    "FilteredQuality",
+    "RejectChange",
+    "ApprovedChange",
+    "RunningTrial",
     "Improve",
     "Investigation",
     "New run",
+    "Daily",
+    "LaunchReview",
     "Detail",
+    "Progress",
+    "Checks",
+    "Discard",
+    "Exhausted",
+    "Timeline",
+    "Prior",
+    "Raw",
   ]) {
     const fixture = `if(checking()){
    this.narrow=true;Object.assign(this.state,{location:{cwd:"/tmp"},data:${JSON.stringify(data)},page:"${page}",online:true,confirmed:${page !== "Project"},selected:${page === "Detail" ? '"fix"' : "null"}});
-   if(this.state.page==="Projects")this.state.data.directory={used:0,limit:2,projects:[{projectId:"project",root:"/demo",counts:1,runs:1,attention:0,available:true}],schedules:[{id:"daily",enabled:false,spec:{adapter:"demo",time:"09:00",zone:"UTC",task:{task:"Fix reminders",seconds:30,files:["reminders.mjs"]}},next:[],recent:[]}],destinations:[{name:"test",snapshot:{machine:"example",at:"now",runs:[]}}]};
-   if(this.state.page==="Improve")Object.assign(this.state,{examples:true,benchmark:"finished"});
+   if(["Projects","Schedules"].includes(this.state.page))this.state.data.directory={used:0,limit:2,projects:[{projectId:"project",root:"/demo",counts:1,runs:1,attention:0,available:true}],schedules:[{id:"daily",enabled:false,spec:{adapter:"demo",time:"09:00",zone:"UTC",task:{task:"Fix reminders",seconds:30,files:["reminders.mjs"]}},next:[],recent:[]}],destinations:[{name:"test",snapshot:{machine:"example",at:"now",runs:[]}}]};
+   if(["Projects","Remote","MissingRemote"].includes(this.state.page)){
+     const page=this.state.page;
+     const remote={name:"lab",projectId:"remote",snapshot:{machine:"Mac mini",identity:"cache",revision:"aaaaaaaaaaaaa",base:"bbbbbbbbbbbb",at:"2026-12-16T10:00:00Z",runs:[{runId:"example",state:"await_owner",terminal:"t123",updated:"2026-12-16T09:59:00Z"}]}};
+     const directory={used:1,limit:2,projects:[{projectId:"here",root:"/local/project",available:true},{projectId:"else",root:"/other/project",available:true,counts:1,runs:3,attention:1},{projectId:"missing",root:"/old/project",available:false}],destinations:[remote]};
+     Object.assign(this.state,{page:"Work",picker:{data:{...this.state.data,projectId:"here",machine:"Local",directory},remote:page==="Projects"?null:page==="Remote"?destinationKey(remote):"removed"}});
+   }
+   if(this.state.page==="Keys")Object.assign(this.state,{page:"Work",keys:true});
+   if(this.state.page==="Revisions")this.state.data.history=this.state.data.improve;
+   if(this.state.page==="BuildStage")Object.assign(this.state,{page:"Blueprint",stageIndex:1,showSources:true});
+   if(this.state.page==="ReviewStage")Object.assign(this.state,{page:"Blueprint",stageIndex:2});
+   if(this.state.page==="OwnerRules")Object.assign(this.state,{page:"Blueprint",stageIndex:3});
+   if(this.state.page==="SourceReader")Object.assign(this.state,{page:"Blueprint",source:{revision:this.state.data.graph.revision,path:"factory.yaml",loaded:true}});
+   if(this.state.page==="PreviewBlueprint"){
+     Object.assign(this.state,{page:"Blueprint",revision:this.state.data.graph.revision});
+     this.state.data.activeRevision="other";
+   }
+   if(this.state.page==="ThresholdReview")Object.assign(this.state,{page:"Work",review:this.state.data.changes[0],proposal:"draft",comparison:"report"});
+   if(this.state.page==="BuilderReview")Object.assign(this.state,{page:"Work",review:this.state.data.changes[1],benchmark:"finished",comparison:"result"});
+   if(this.state.page==="Improve")this.state.examples=true;
+   if(this.state.page==="FilteredQuality")Object.assign(this.state,{page:"Quality",metric:"firstPass",showFilters:true,qualityOrigin:{proposal:"draft"}});
+   if(this.state.page==="RejectChange")Object.assign(this.state,{page:"Improve",proposal:"draft",comparison:"report",rejecting:changeActions({...this.state,proposal:"draft",comparison:"report"}).key});
+   if(this.state.page==="RunningTrial")Object.assign(this.state,{page:"Experiments",benchmark:"record-policy"});
+   if(this.state.page==="ApprovedChange"){
+     Object.assign(this.state,{page:"Experiments",benchmark:"finished",comparison:"result"});
+     this.state.data.improve.benchmarks[0].decision=this.state.data.improve.history[0];
+   }
+   if(["Detail","Progress","Checks","Discard","Exhausted","Timeline","Prior","Raw"].includes(this.state.page)){
+     const page=this.state.page,r=this.state.data.detail;
+     Object.assign(this.state,{selected:"fix",page:"Work"});
+     if(page==="Progress")Object.assign(r,{state:"running",stage:"build",candidate:null,gate:null,review:null,check:null,regression:null,terminal:{terminal:"t123",executionId:"expected"}});
+     if(page==="Exhausted")r.state="exhausted";
+     if(page==="Checks"){
+       r.review.findings=[{severity:"blocking",evidence:"Duplicate rows"}];
+       r.canAccept=false;
+       r.check={exit:1,log:"one failed test"};
+     }
+     if(page==="Prior")r.quality={corrections:[],gates:[{gateId:"past",action:"rework",attempt:1,digest:"first",shadow:{status:"disabled"}}],evidence:[]};
+     this.updateRun(r);
+     if(page==="Raw")this.run.raw=true;
+     if(page==="Prior")this.run.tab="history";
+     if(page==="Checks"||page==="Timeline")this.run.tab=page.toLowerCase();
+     if(page==="Discard")this.run.action="discard";
+   }
    if(["Setup","Starter","Demo","Saved"].includes(this.state.page)){
      const mode=this.state.page;
      this.state.page="Improve";
@@ -261,7 +393,15 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
      if(mode==="Demo")Object.assign(this.state,{setup:"demo",scenario:1});
    }
    if(this.state.page==="Investigation")Object.assign(this.state,{page:"Improve",proposal:"draft",discovery:"draft"});
-   this.prepareRows(cx);this.newDraft("codex");return;
+   this.prepareRows(cx);this.newDraft("codex");
+   if(this.state.page==="Daily"){
+     this.state.page="New run";this.draft.daily=true;this.draft.advanced=true;
+   }
+   if(this.state.page==="LaunchReview"){
+     this.state.page="New run";this.draft.daily=true;
+     this.state.preview={input:{daily:{key:"daily",time:"09:00",zone:"UTC"},adapter:"codex",taskType:"Bug fix",task:{task:"Retry",acceptance:"One save",seconds:90}},next:["09:00"],files:["fix.test.mjs"],base:"base",revision:"rev"};
+   }
+   return;
  }`;
     const js = source.replace(/if\s*\(checking\(\)\)\s*return;/, () => fixture);
     assert.notEqual(js, source);

@@ -192,6 +192,9 @@ test("an explicit, pinned comparison preserves earlier reports, ignores overlapp
   const before = active(store);
   const panel = panelCommand(store.root, core, "improve").result.improve;
   const pattern = panel.patterns[0];
+  assert.equal(panel.monitor.reviewed, 2);
+  assert.equal(panel.monitor.labeled, 2);
+  assert.equal(panel.monitor.revision, revision);
   assert.equal(pattern.population, 2);
   assert.deepEqual(pattern.counterexamples, ["counter"]);
   assert.deepEqual(pattern.falsePositives, ["first"]);
@@ -330,11 +333,27 @@ test("queued A B C pin revisions 1 2 1 across approval, undo and delayed retries
     failure,
     cli,
   } = eligible(t);
+  const pending = panelCommand(store.root, core, "snapshot").result.changes;
+  assert.deepEqual(pending, [
+    {
+      kind: "threshold",
+      id: proposal,
+      comparison: approval.comparison,
+      title: review(store).proposals[0]!.draft.title,
+    },
+  ]);
+  assert.deepEqual(
+    panelCommand(store.root, core, "improve").result.changes,
+    pending,
+  );
   const A = create(store, "A");
   assert.equal(A.factoryGeneration, 1);
   const first = send("approve", approval);
   assert.ok(first.ok, JSON.stringify(first));
   const candidate = first.result.revision;
+  const revisions = panelCommand(store.root, core, "revisions").result;
+  assert.deepEqual(revisions.changes, []);
+  assert.equal(revisions.history.activeRevision, candidate);
   assert.deepEqual(active(store), { activeRevision: candidate, generation: 2 });
   assert.equal(readFileSync(config, "utf8"), pinned);
   assert.equal(load(store, "A").revision, revision);

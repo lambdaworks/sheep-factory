@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [ADR 0007](../adr/0007-shadow.md) · [ADR 0008](../adr/0008-experiments.md) · [ADR 0009](../adr/0009-activation.md)
 
-The improvement worker reads evidence and drafts one bounded change. Only the owner can activate a revision. Start with the shadow threshold and one builder instruction.
+The [Improve view](01-product.md#ui-4-improve) connects discovery, paired results and production follow-up. The improvement worker reads evidence and drafts one bounded change. Only the owner can activate a revision. Start with the shadow threshold and one builder instruction.
 
 ```mermaid
 flowchart TD

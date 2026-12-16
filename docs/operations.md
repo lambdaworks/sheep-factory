@@ -4,7 +4,7 @@ From the Factory repository set `cli="$PWD/src/cli.ts"`. Keep that shell open an
 
 ## Projects
 
-Confirm the checkout, then open **Projects**. Open another bound project by its full path. Confirm it before starting work. Switching Herdr spaces returns to the focused folder. Each project has one delivery slot. A gate waiting for an owner still holds its slot.
+Confirm the checkout, then select the checkout name in the header. Open another bound project by its full path. Confirm it before starting work. Switching Herdr spaces returns to the focused folder. Each project has one delivery slot. A gate waiting for an owner still holds its slot.
 
 ```sh
 node "$cli" projects list
@@ -14,11 +14,11 @@ node "$cli" projects limit 2
 
 Counts start private. Enable them in each participating project. A shared category needs ten distinct defects in each of at least two participating projects. Open an affected project to investigate. Use `projects counts off` to leave the summary.
 
-Before moving a checkout, finish active work, clean the delivery worktrees and unload its launch agent. Open the moved checkout and select **Projects → Rebind history to this checkout** before importing anything. The CLI equivalent is `node "$cli" projects rebind OLD_PROJECT_ID`. A move must preserve the Git marker on the same volume. Review paused schedules, regenerate the launch agent and renew remote grants afterward.
+Before moving a checkout, finish active work, clean the delivery worktrees and unload its launch agent. Open the moved checkout and select **Project switcher → Rebind history to this checkout** before importing anything. The CLI equivalent is `node "$cli" projects rebind OLD_PROJECT_ID`. A move must preserve the Git marker on the same volume. Review paused schedules, regenerate the launch agent and renew remote grants afterward.
 
 ## A daily task
 
-In **New run**, fill in the normal task fields. Add a schedule ID, local time and IANA zone. Choose **Save paused schedule**. Review the next three UTC occurrences in **Projects**. Enabling a Codex schedule can incur recurring charges. Each delivery uses the latest committed HEAD and the reviewed factory generation. Changes to the generation stop dispatch.
+In **New run**, choose **Daily schedule**. Fill in the task and add a schedule ID, local time and IANA zone. Choose **Review schedule** to see the next three UTC occurrences. Select **Save paused schedule**, then open **Work → Schedules** to enable it. Previewing a paused schedule does not verify future worker availability or credentials. Enabling a Codex schedule can incur recurring charges. Each delivery uses the latest committed HEAD and the reviewed factory generation. Changes to the generation stop dispatch.
 
 To test with the [reminders example](../README.md#install-the-desktop-panel), run these commands in its unmodified checkout.
 
@@ -66,7 +66,7 @@ echo '{"adapter":"experiment","suite":"records","source":"suite","target":"retry
 node "$cli" schedule preview check-retry
 ```
 
-Inspect the comparison in **Improve**. An eligible candidate still needs explicit owner approval. **Quality** shows up to six months of first-pass and agreement rates with numerator and denominator counts.
+Inspect the comparison in **Improve → Experiments**. An eligible candidate still needs explicit owner approval. **Improve → Quality** shows up to six months of first-pass and agreement rates with numerator and denominator counts.
 
 ## Remote verification
 
@@ -98,6 +98,6 @@ node "$cli" remote status lab
 node "$cli" remote list
 ```
 
-Check the machine, revision and base. **Projects** shows read-only cached status. A terminal address belongs to the destination. From a shell there, use `hc attach --observe ADDRESS`. A disconnected status request returns the last snapshot with `stale: true` and no available actions. Verify the same runs after reconnecting.
+Check the machine, revision and base. The project switcher shows read-only cached status. A terminal address belongs to the destination. From a shell there, use `hc attach --observe ADDRESS`. A disconnected status request returns the last snapshot with `stale: true` and no available actions. Verify the same runs after reconnecting.
 
 Only for an explicitly authorized start test, grant `start` on the destination. Each grant rotates the identity. Remove the old enrollment and enroll again. From the client, save a [version 1 start request](specs/03-storage.md#panel-bridge) with the destination project, base, revision, unique request and run IDs. Send it with `node "$cli" remote start lab < request.json`. After a lost reply, repeat the exact file. Confirm a single delivery on the destination. Owner decisions remain there. Run `node "$cli" remote grant off` on the destination to revoke and `node "$cli" remote remove lab` on the client to forget it. Neither action stops running work.

@@ -1,3 +1,4 @@
+import { preflight } from "./preflight.ts";
 import { submit } from "../delivery/submit.ts";
 import { validateRequest, withReceipt } from "../storage/receipts.ts";
 import {
@@ -9,7 +10,11 @@ import { destinations } from "../machine/remote.ts";
 import { suggestions } from "../improve/generate.ts";
 import { projects, manage } from "../projects/registry.ts";
 import { createStarter } from "../factory/starter.ts";
-import { review } from "../activation/service.ts";
+import {
+  review,
+  pendingChanges,
+  revisionHistory,
+} from "../activation/service.ts";
 import { cancelBenchmark } from "../benchmark/project.ts";
 import { draft, replay, reject } from "../improve/project.ts";
 import { examples, illustration } from "../improve/replay.ts";
@@ -69,6 +74,7 @@ export function mutate(
     return result;
   }
   validateRequest(store, data);
+  if (data.command === "preflight") return preflight(store, core, data);
   if (
     data.command === "approve" ||
     data.command === "undo" ||
@@ -196,48 +202,74 @@ export function panelCommand(
           requestId,
           result: {
             projectId: store.projectId,
+            revision: match[1],
             path: file.path,
             content: readObject(store.root, file.digest).toString("utf8"),
           },
         };
       }
-      const result =
-        command === "projects"
-          ? {
-              ...snapshot(store, undefined, undefined, false),
-              directory: {
-                ...projects(store),
-                schedules: schedules(store).map((r) => ({
-                  ...r,
-                  recent: scheduleHistory(store, r.id).slice(0, 5),
-                })),
-                destinations: destinations(store),
-              },
-            }
-          : command === "improve"
-            ? {
-                ...snapshot(store, undefined, undefined, false),
-                improve: {
-                  ...review(store),
-                  instructions: suggestions(store),
-                  examples: examples(),
-                  illustration,
-                },
-              }
-            : command === "quality"
-              ? {
-                  ...snapshot(store),
-                  quality: quality(store, option ? JSON.parse(option) : {}),
-                }
-              : command === "snapshot"
-                ? snapshot(store, option)
-                : command === "blueprint"
-                  ? snapshot(store, undefined, id(option))
-                  : input
-                    ? mutate(store, core, input)
-                    : null;
-      if (!result)
+      if (input)
+        return { ok: true, requestId, result: mutate(store, core, input) };
+      if (
+        ![
+          "projects",
+          "improve",
+          "revisions",
+          "quality",
+          "snapshot",
+          "blueprint",
+        ].includes(command ?? "")
+      )
         throw new CommandError("invalid", "Expected a panel command.");
+      const base = snapshot(
+        store,
+        command === "snapshot" ? option : undefined,
+        command === "blueprint"
+          ? option === undefined
+            ? null
+            : id(option)
+          : undefined,
+        !["projects", "improve", "revisions"].includes(command!),
+      );
+      const evidence = command === "improve" ? review(store) : undefined;
+      let changes;
+      try {
+        changes = pendingChanges(store, evidence);
+      } catch {
+        // Missing improvement evidence must leave delivery review accessible.
+        changes = null;
+      }
+      const result = {
+        ...base,
+        changes,
+        scheduleCounts: store.db
+          .prepare(
+            "SELECT count(*) AS total, count(*) FILTER(WHERE enabled=1) AS enabled FROM schedules WHERE project_id=?",
+          )
+          .get(store.projectId),
+        ...(command === "projects" && {
+          directory: {
+            ...projects(store),
+            schedules: schedules(store).map((r) => ({
+              ...r,
+              recent: scheduleHistory(store, r.id).slice(0, 5),
+            })),
+            destinations: destinations(store),
+          },
+        }),
+        ...(evidence && {
+          improve: {
+            ...evidence,
+            instructions: suggestions(store),
+            examples: examples(),
+            illustration,
+          },
+        }),
+        ...(command === "revisions" && { history: revisionHistory(store) }),
+        ...(command === "quality" && {
+          quality: quality(store, option ? JSON.parse(option) : {}),
+        }),
+      };
       return { ok: true, requestId, result };
     } finally {
       store.close();

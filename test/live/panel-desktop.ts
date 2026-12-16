@@ -1,3 +1,5 @@
+import { hostname } from "node:os";
+import { Store } from "../../src/storage/store.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -13,6 +15,7 @@ import {
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { install } from "../../src/panel/install.ts";
+import { benchmarkDemo } from "../../src/benchmark/demo.ts";
 import { seed } from "../../src/delivery/demo.ts";
 import { git } from "../../src/delivery/git.ts";
 
@@ -37,13 +40,64 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
       }),
     );
   const { base } = seed(project);
+  const records = benchmarkDemo(join(home, "records")).root;
+  const benchmark = (...args: string[]) =>
+    JSON.parse(
+      execFileSync(process.execPath, [cli, ...args], {
+        cwd: records,
+        env,
+        encoding: "utf8",
+      }),
+    );
+  benchmark("factory", "import", "baseline", "--bind");
+  const candidate = benchmark("factory", "import", "candidate").revision;
+  assert.equal(
+    benchmark("benchmark", "run", "record-policy", "records", candidate).report
+      .verdict,
+    "eligible",
+  );
+  // Seed only the disposable local cache. The picker must never invoke SSH.
+  const fixture = new Store(store, Date.now, records);
+  try {
+    const at = new Date(Date.now() - 180000).toISOString();
+    const cached = {
+      version: 1,
+      projectId: "remote-records",
+      identity: "demo",
+      machine: "Mac mini",
+      at,
+      base,
+      revision: candidate,
+      capabilities: ["status"],
+      runs: [
+        {
+          runId: "contact-import",
+          state: "await_owner",
+          updated: at,
+          version: 3,
+          terminal: "t37",
+        },
+      ],
+    };
+    fixture.db
+      .prepare("INSERT INTO destinations VALUES(?,?,?,?,?,?)")
+      .run(
+        hostname(),
+        "records-lab",
+        "lab",
+        "demo",
+        cached.projectId,
+        JSON.stringify(cached),
+      );
+  } finally {
+    fixture.close();
+  }
   const { dest } = install(home);
   const path = join(dest, "main.js");
   const source = readFileSync(path, "utf8");
-  const folder =
-    'function location(){return {key:"fixture",cwd:' +
-    JSON.stringify(project) +
-    "}}";
+  const folder = `let cwd=${JSON.stringify(project)};
+     export function switchFixture(){cwd=${JSON.stringify(records)}}
+     function location(){return {key:cwd,cwd}}`;
   const testSource = source.replace(
     /function location\(\)\s*\{[^}]+\}/,
     folder,
@@ -68,7 +122,8 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
   writeFileSync(
     path,
     `
- import Factory from "./controller.js";
+ import Factory,{switchFixture} from "./controller.js";
+ import {changes,changeActions} from "./views/change-model.js";
  import {writeTextFile,checking} from "herdr";
  export default class Smoke extends Factory{
    init(props,cx){
@@ -85,7 +140,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
        if(!s.data.activeRevision){
          if(s.data.revisions.length){
            if(s.page!=="Blueprint"||!s.data.graph?.ready||!s.data.graph?.source)return mark("failure","Missing starter preview");
-           return this.submit(cx,{command:"bind",revision:s.data.graph.revision});
+           return this.bindBlueprint(cx,s.data.graph.revision);
          }
          if(s.page!=="Improve"||s.data.improve?.examples?.length!==2)return mark("failure","Missing setup choices");
          if(!this.setupVisible){
@@ -99,9 +154,139 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
          if(this.starter.name.value()!=="reminders")return mark("failure","Wrong starter project");
          return this.createFactory(cx);
        }
+       if(this.roundTrip){
+         if(this.roundTrip==="returned"){
+           if(s.page!=="Revisions"||s.data.root!==${JSON.stringify(records)}||!s.data.history?.undo)return mark("failure","Lost records revision context");
+           return mark("retained",this.retained);
+         }
+         if(this.roundTrip==="reminders"){
+           if(s.page!=="Improve"||s.data.root!==${JSON.stringify(project)}||!s.data.improve||this.draft)return mark("failure","Lost reminders navigation");
+           if(!s.picker)return this.keyboard(cx,"cmd-k");
+           this.roundTrip="returned";
+           this.search.set_value("/records");
+           return this.openMatch(cx);
+         }
+         if(!s.picker?.data)return mark("failure","Missing directory");
+         if(!this.projectsShown){
+           s.picker.data.machine="This Mac";
+           cx.notify();
+           this.projectsShown=Date.now();
+           cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/projects","ready",null));
+           return;
+         }
+         if(Date.now()-this.projectsShown<2800)return;
+         if(!s.picker.remote){
+           this.search.set_value("records-lab");
+           this.openMatch(cx);
+           if(!s.picker.remote)return mark("failure","No cached report");
+           this.keyboard(cx,"cmd-shift-n");
+           if(this.draft)return mark("failure","Remote allowed New run");
+           return;
+         }
+         this.keyboard(cx,"cmd-alt-b");
+         this.search.set_value("/reminders");
+         this.roundTrip="reminders";
+         return this.openMatch(cx);
+       }
+       if(this.testingChange){
+         if(s.page==="Work")return this.navigate(cx,"Improve");
+         if(s.page==="Quality"){
+           const q=s.data.quality;
+           if(q.filters.revision!==s.data.activeRevision||q.filters.cohort!=="production"||q.filters.taskType!=="record identity"||q.cases.length)return mark("failure","Wrong quality link");
+           this.visitedQuality=true;
+           return this.back(cx);
+         }
+         if(this.checkFactory) {
+           if(s.page==="Revisions"){
+             if(!s.data.history?.undo||s.data.generation!==2)return mark("failure","Missing revision history");
+             if(this.inspectedPrevious){
+               this.roundTrip="picker";
+               return this.keyboard(cx,"cmd-k");
+             }
+             return this.navigate(cx,"Blueprint",null,s.data.history.undo.previous);
+           }
+           const b=s.data.graph;
+           if(!b?.ready || s.page!=="Blueprint" || b.stages[1].promptSource!=="stages/implement.md")return mark("failure","Missing pinned stage");
+           if(s.revision){
+             if(s.revision===s.data.activeRevision || b.revision!==s.revision)return mark("failure","Previous revision replaced active");
+             this.inspectedPrevious=true;
+             return this.back(cx);
+           }
+           if(s.source){
+             if(s.source.error)return mark("failure",s.source.error);
+             if(!s.source.loaded)return;
+             if(!this.source.value().includes("Keep the first record for each stable ID."))return mark("failure","Wrong skill content");
+             this.inspectedSkill=true;
+             return this.back(cx);
+           }
+           if(this.inspectedSkill){
+             if(s.stageIndex!==1)return mark("failure","Lost builder after closing source");
+             return this.navigate(cx,"Revisions");
+           }
+           if(!this.blueprintShown){
+             s.stageIndex=1;cx.notify();
+             this.blueprintShown=Date.now();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/blueprint","ready",null));
+             return;
+           }
+           if(Date.now()-this.blueprintShown<3100)return;
+           const file=b.stages[1].skills.retry;
+           if(file!=="workers/builder/skills/retry/SKILL.md")return mark("failure","Missing worker override");
+           return this.inspectSource(cx,b.revision,b.sources.indexOf(file));
+         }
+         const c=changes(s.data)[0];
+         if(!c||c.id!=="record-policy")return mark("failure","Missing builder comparison");
+         if(this.approved){
+           if(c.status!=="Approved"||s.data.changes.length||c.decision.followup.status!=="pending")return mark("failure","Missing production follow-up");
+           this.checkFactory=true;
+           return this.navigate(cx,"Blueprint");
+         }
+         if(!c.ready)return mark("failure","Offline case should be eligible");
+         if(s.page==="Improve"){
+           if(!this.suggestionsShown){
+             this.suggestionsShown=Date.now();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/suggestions","ready",null));
+             return;
+           }
+           if(Date.now()-this.suggestionsShown<2400)return;
+           return this.navigate(cx,"Experiments");
+         }
+         if(!s.benchmark){
+           if(this.visitedQuality)return mark("failure","Lost the selected experiment");
+           return this.openEvidence(cx,c);
+         }
+         const actions=changeActions(s);
+         if(!actions?.approve)return mark("failure","Missing pinned approval");
+         if(!this.changeShown){
+           this.changeShown=Date.now();
+           cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/change","ready",null));
+           return;
+         }
+         if(Date.now()-this.changeShown<2400)return;
+         if(!this.visitedQuality)return this.openQuality(cx,c.quality);
+         this.approved=true;
+         return this.decideChange(cx,actions.key,"approve");
+       }
        const r=s.data.runs[0];
        if(!r){
          if(s.page!=="New run")return this.navigate(cx,"New run");
+         if(!this.formShown){
+           this.formShown=Date.now();this.draft.adapter="codex";cx.notify();
+           cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/intake","ready",null));
+           return;
+         }
+         if(Date.now()-this.formShown<2200)return;
+         if(!s.preview){
+           this.draft.adapter="demo";
+           return this.reviewRun(cx);
+         }
+         if(s.preview.auth!=="demo"||s.preview.files.length!==2)return mark("failure","Incorrect preview");
+         if(!this.previewShown){
+           this.previewShown=Date.now();
+           cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/preview","ready",null));
+           return;
+         }
+         if(Date.now()-this.previewShown<2200)return;
          this.started=true;
          return this.launch(cx);
        }
@@ -110,22 +295,50 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
          if(this.filter.cohort!=="demo")return this.filterQuality(cx,"demo");
          const q=s.data.quality;
          if(q?.metrics.falsePositives.value!==1||q.cases[0]?.taskScore.label!=="needs-work")return mark("failure","Incorrect quality cohort");
+         if(!this.qualityShown){
+           this.qualityShown=Date.now();
+           cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/quality","ready",null));
+           return;
+         }
+         if(Date.now()-this.qualityShown<2400)return;
          return this.navigate(cx,"Improve");
        }
        if(s.page==="Improve"){
          const data=s.data.improve;
          if(data.patterns.length||data.proposals.length||data.activationEnabled||data.examples[1].regressions.length!==2)return mark("failure","Unexpected improvement data");
          if(!s.examples){s.examples=true;cx.notify();return;}
-         return mark("retained",this.retained);
+         this.testingChange=true;
+         switchFixture();
+         return this.sync(cx);
        }
-       if(!s.selected)return this.navigate(cx,"Runs",r.runId);
+       if(!s.selected){
+         if(s.page!=="Work"||s.data.changes?.length!==0)return mark("failure","Missing Work overview");
+         if(r.state==="await_owner"){
+           if(!this.workVisible){
+             this.workVisible=Date.now();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/work","ready",null));
+             return;
+           }
+           if(Date.now()-this.workVisible<2400)return;
+         }else if(!["failed","inspection","accepted"].includes(r.state))return;
+         return this.navigate(cx,"Work",r.runId);
+       }
        const detail=s.data.detail;
        if(!detail)return;
        if(r.state==="await_owner"&&detail.canAccept){
          if(r.attempt===1){
-           this.reasonKind="defect";this.reason.set_value("Test offline replay");
+           if(!this.feedback){
+             this.beginDecision(cx,detail,"rework");
+             if(this.run.action!=="rework")return mark("failure","Rework form unavailable");
+             this.reasonKind="defect";this.reason.set_value("Test offline replay");
+             this.feedback=Date.now();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/feedback","ready",null));
+             return;
+           }
+           if(Date.now()-this.feedback<3000)return;
            return this.decide(cx,detail,"rework");
          }
+         if(this.run.action||this.reason.value()||this.run.files.length!==2)return mark("failure","Attempt changed without fresh review");
          if(!this.reviewed){
             this.reviewed=Date.now();
             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/review","ready",null));
@@ -231,18 +444,50 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
   const setupImage = join(home, "setup.png");
   remote("shot", setupImage);
   assert.ok(readFileSync(setupImage).length > 1000);
+  for (const step of ["intake", "preview"]) {
+    await waitFor(step);
+    await delay(400);
+    const shot = join(home, step + ".png");
+    remote("shot", shot);
+    assert.ok(readFileSync(shot).length > 1000);
+    assert.equal(call("delivery", "list").length, 0);
+  }
   await waitFor("launched");
   assert.equal(call("factory", "status").generation, 1);
   const id = readFileSync(join(home, "launched"), "utf8");
   select();
   await delay(800);
   select();
+  await waitFor("work", 120000);
+  await delay(400);
+  const overview = join(home, "work.png");
+  remote("shot", overview);
+  assert.ok(readFileSync(overview).length > 1000);
+  await waitFor("feedback", 120000);
+  await delay(450);
+  const feedback = join(home, "feedback.png");
+  remote("shot", feedback);
+  assert.ok(readFileSync(feedback).length > 1000);
   await waitFor("review", 120000);
   await delay(500);
   const image = join(home, "review.png");
   remote("shot", image);
   assert.ok(readFileSync(image).length > 1000);
+  for (const step of [
+    "quality",
+    "suggestions",
+    "change",
+    "blueprint",
+    "projects",
+  ]) {
+    await waitFor(step);
+    await delay(400);
+    const shot = join(home, step + ".png");
+    remote("shot", shot);
+    assert.ok(readFileSync(shot).length > 1000);
+  }
   await waitFor("retained", 120000);
+  assert.equal(benchmark("factory", "status").activeRevision, candidate);
   const accepted = call("delivery", "show", id);
   assert.equal(accepted.state, "accepted");
   assert.equal(accepted.attempt, 2);

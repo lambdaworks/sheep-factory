@@ -17,6 +17,7 @@ import { active, importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import {
   review,
+  pendingChanges,
   revisionHistory,
   revisionCommand,
 } from "../../src/activation/service.ts";
@@ -114,6 +115,14 @@ test("CLI compares an offline instruction edit on two pinned cases, keeps discov
     assert.deepEqual(showBenchmark(restored, "a"), run);
     const approval = review(restored).benchmarks[0]!.approval!;
     assert.ok(approval);
+    assert.deepEqual(p.cmd("panel", "snapshot").result.changes, [
+      {
+        kind: "benchmark",
+        id: "a",
+        title: run.plan.suite + " · a",
+        comparison: run.digest,
+      },
+    ]);
     const request = {
       version: 1,
       command: "rejectBenchmark",
@@ -129,6 +138,7 @@ test("CLI compares an offline instruction edit on two pinned cases, keeps discov
       /reason/,
     );
     revisionCommand(restored, request);
+    assert.deepEqual(pendingChanges(restored), []);
     assert.throws(() => revisionCommand(restored, approval), /final/);
     assert.equal(active(restored).activeRevision, baseline);
     const json = (request: object) =>
@@ -141,6 +151,7 @@ test("CLI compares an offline instruction edit on two pinned cases, keeps discov
       );
     const accepted = json(approval);
     assert.equal(accepted.result.revision, candidate);
+    assert.deepEqual(pendingChanges(p.store), []);
     assert.equal(active(p.store).activeRevision, candidate);
     const undo = revisionHistory(p.store).undo!;
     assert.ok(json(undo).ok);

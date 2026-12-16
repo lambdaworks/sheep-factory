@@ -64,7 +64,7 @@ Codex tasks may include an optional `bugId` of 1–64 letters, digits, underscor
 
 The operator selects `--demo` or `--codex` explicitly. Both use the same [delivery engine](../../src/delivery/engine.ts). The standalone scope, build and review stages return strict JSON. A scope response records expected behavior, reproduction, intended files and conditional routes. Builders submit complete file contents or deletions within that scope. A fresh reviewer receives the patch and independent check evidence. The trusted wrapper binds each response to its stage, execution ID and input digest.
 
-Desktop **Start delivery** and CLI `delivery start --codex` use the same credential check before creating a run. The [isolation decision](../adr/0005-trust.md) keeps the personal Codex home outside the worker sandbox.
+Desktop **Review run** checks the selected adapter before the owner confirms. Desktop **Start delivery** and CLI `delivery start --codex` use the same credential check before creating a run. The [isolation decision](../adr/0005-trust.md) keeps the personal Codex home outside the worker sandbox.
 
 ```mermaid
 flowchart TD

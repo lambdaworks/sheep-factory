@@ -13,16 +13,22 @@ async function invoke(cwd, args) {
     throw Object.assign(Error(reply.error.message), { code: reply.error.code });
   return reply;
 }
-export async function read(cwd, runId, revision, filters, improve, projects) {
-  if (projects) return (await invoke(cwd, ["projects"])).result;
-  if (improve) return (await invoke(cwd, ["improve"])).result;
+export async function read(cwd, runId, revision, filters, page) {
+  if (page === "Projects" || page === "Schedules")
+    return (await invoke(cwd, ["projects"])).result;
+  if (page === "Revisions") return (await invoke(cwd, ["revisions"])).result;
+  if (page === "Improve" || page === "Experiments")
+    return (await invoke(cwd, ["improve"])).result;
   if (filters)
     return (await invoke(cwd, ["quality", JSON.stringify(filters)])).result;
-  const args = revision
-    ? ["blueprint", revision]
-    : runId
-      ? ["snapshot", runId]
-      : ["snapshot"];
+  const args =
+    page === "Blueprint"
+      ? revision
+        ? ["blueprint", revision]
+        : ["blueprint"]
+      : runId
+        ? ["snapshot", runId]
+        : ["snapshot"];
   return (await invoke(cwd, args)).result;
 }
 export async function source(cwd, revision, index) {

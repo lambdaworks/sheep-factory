@@ -87,6 +87,24 @@ function specFor(store: Store, raw: any): Spec {
     task: { ...task, files: approvedFiles(store.projectRoot, task.files) },
   };
 }
+export function previewDelivery(store: Store, key: string, input: unknown) {
+  requireState(
+    input &&
+      typeof input === "object" &&
+      "adapter" in input &&
+      (input.adapter === "demo" || input.adapter === "codex"),
+    "Choose demo or Codex.",
+  );
+  requireState(
+    !store.db
+      .prepare("SELECT 1 FROM schedules WHERE project_id=? AND id=?")
+      .get(store.projectId, id(key)),
+    "Choose a new schedule ID.",
+  );
+  const spec = specFor(store, input);
+  return preview(spec, store.now()).slice(0, 3);
+}
+
 export function schedules(store: Store) {
   return store.db
     .prepare("SELECT * FROM schedules WHERE project_id=? ORDER BY id")

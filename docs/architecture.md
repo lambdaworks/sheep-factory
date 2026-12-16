@@ -43,8 +43,14 @@ request must preserve both the original receipt and the single dispatch claim.
 Start at [main.js](../mod/main.js) for view state and [ui.js](../mod/ui.js) for
 routing. [Views](../mod/views/) own screen rendering and share controls through
 `shared.js`. [Bridge calls](../mod/bridge.js) cross into the local CLI. The
-[snapshot](../src/panel/snapshot.ts) shapes data for display. Validate every owner
+[snapshot](../src/panel/snapshot.ts) shapes data for display. The [panel command](../src/panel/bridge.ts) adds
+pending changes from [activation](../src/activation/service.ts). The [view model](../mod/model.js)
+groups those changes and delivery states for Work. Validate every owner
 action again in the engine, even when a button was enabled in a recent snapshot.
+
+[Preflight](../src/panel/preflight.ts) checks a draft using the same intake and
+adapter functions as launch. Only a separate start request can register a delivery.
+A daily preview uses the scheduler's calendar and never enables dispatch.
 
 Keep feature code independent of the panel. ESLint checks imports in delivery,
 machine, projects, runtime and storage. The [installer](../src/panel/install.ts)
@@ -56,6 +62,11 @@ the Node and CLI paths, then checks the staged mod before replacing a managed in
 [Quality](../src/quality/) records outcomes independently of delivery decisions.
 [Improve](../src/improve/) uses those outcomes for discovery and replay.
 [Benchmarks](../src/benchmark/) compare pinned candidates on held-out tasks.
+The [panel model](../mod/views/change-model.js) matches a comparison to the
+Work queue. [Change detail](../mod/views/change-detail.js) displays its evidence
+and links to [Quality](../mod/views/quality.js) for the relevant revision.
+The [production follow-up](../src/activation/observe.ts) also pins the generation
+and observation window. See [ADR 0017](adr/0017-change-review.md).
 Only an explicit [activation decision](../src/activation/service.ts) changes an
 existing binding. Approval and undo advance the generation for future work.
 Queued deliveries retain their original revision. Exercise both proposal and

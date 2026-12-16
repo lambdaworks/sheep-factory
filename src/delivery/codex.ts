@@ -59,7 +59,7 @@ const loginArgs = ["login", "-c", 'cli_auth_credentials_store="file"'];
 const setup =
   "Run node " +
   JSON.stringify(fileURLToPath(new URL("../cli.ts", import.meta.url))) +
-  " delivery login in a local terminal, then retry Start delivery.";
+  " delivery login in a local terminal, then review the run again.";
 
 export function factoryLogin(storeRoot: string, binary: string) {
   const cwd = scratch();

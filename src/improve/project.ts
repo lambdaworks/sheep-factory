@@ -11,6 +11,7 @@ import { thresholdCandidate, nextThreshold } from "./candidate.ts";
 import {
   compare,
   digestOf,
+  eligible,
   freezePairs,
   normalize,
   patterns,
@@ -228,12 +229,29 @@ function discovery(store: Store, records: Map<string, History>) {
       priorReason: prior?.rejection?.reason,
     };
   });
-  return { issue: null, patterns: found, reserved };
+  const tasks = new Map(
+    observations
+      .slice()
+      .reverse()
+      .map((row) => [row.id, row]),
+  );
+  const monitor = {
+    revision,
+    evaluator,
+    threshold,
+    reviewed: tasks.size,
+    labeled: [...tasks.values()].filter(eligible).length,
+  };
+  return { issue: null, patterns: found, reserved, monitor };
 }
 
 export function improve(store: Store) {
   const records = history(store);
-  const { issue, patterns } = discovery(store, records);
+  const { issue, patterns, monitor } = discovery(store, records);
+  return { issue, patterns, monitor, ...proposalState(store, records) };
+}
+
+export function proposalState(store: Store, records = history(store)) {
   const { activeRevision, generation } = active(store);
   const proposals = [...records.values()].reverse().map((h) => ({
     ...h,
@@ -244,8 +262,6 @@ export function improve(store: Store) {
   return {
     projectId: store.projectId,
     activeRevision,
-    issue,
-    patterns,
     proposals,
     generation,
   };

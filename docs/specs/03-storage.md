@@ -65,7 +65,9 @@ Check the request receipt before the expected version. Return the saved response
 
 ### Panel bridge
 
-The [Desktop bridge](../../src/panel/bridge.ts) uses the same version 1 identity and receipt rules. Run `node src/cli.ts panel snapshot [RUN_ID]` in a local checkout for the project summary and optional detail. `panel blueprint DIGEST` selects a stored revision for inspection. `panel source DIGEST-INDEX` returns the corresponding imported source bytes as UTF-8 text.
+The [Desktop bridge](../../src/panel/bridge.ts) uses the same version 1 identity and receipt rules. Run `node src/cli.ts panel snapshot [RUN_ID]` in a local checkout for the project summary and optional detail. `panel blueprint [DIGEST]` inspects a stored revision. Omitting the digest selects the active revision or the newest stored revision in an unbound checkout. The graph includes each worker source, harness, reasoning level, declared inputs and outputs, effective skills and the task scorer when configured. This inspection also returns the prompt source for each stage. `panel source DIGEST-INDEX` returns the project ID, revision, file path and stored UTF-8 content. The index is zero-based in the graph's source list.
+
+Run detail includes the current terminal address and execution ID when assigned. No worker arguments or credentials are needed for the link. Historical links use the addresses and identities recorded on their events.
 
 The mod allocates a private request file with `panel prepare`, writes the JSON with exclusive creation and calls `panel send TOKEN`. The CLI consumes the file once. Calling `panel send` without a token reads the request from stdin instead. Every mutation names the current project and a unique request ID. Replay the original payload and ID after a lost reply.
 
@@ -74,9 +76,14 @@ The mod allocates a private request file with `panel prepare`, writes the JSON w
 | `createFactory` | `name` (1–120 characters), `model` (Codex ID), `maxAttempts` (positive integer), `shadowThreshold` (0–10) |
 | `import` | Absolute local factory directory selected by the owner |
 | `bind` | Imported revision digest |
+| `preflight` | Same fields as start plus generation and daily, either null or a schedule key, local time and zone |
 | `start` | Run ID, version zero, Git base, revision, task type, adapter and task with acceptance, files and seconds |
 | `cancel`, `resume` | Run ID and expected version |
 | `decide` | Run ID, expected version, gate ID, both digests, disposition and optional reason. Rework and discard require a reason. |
+
+[Preflight](../../src/panel/preflight.ts) is a read through the private request channel. It validates project identity and returns normalized paths, project ID, base, revision, generation and either an authentication mode or the next three UTC occurrences. No receipt, worktree, schedule or delivery is created. Start and schedule require their own requests.
+
+When discovery is available, `panel improve` includes `improve.monitor` with the active revision, evaluator, threshold, reviewed task count and labeled task count. Count each logical task once using its latest reviewed first candidate for this revision and evaluator. The labeled count requires a known outcome and usable score. This aggregate includes all task types. Discovery still uses the most recent 100 eligible tasks per type. Neither count changes replay eligibility.
 
 The panel and JSON CLI share the same approval and undo requests. Read `improve list` for the exact version 1 envelope in each eligible item's `approval` field. Read `improve history` for the current `undo` envelope. Supply those records unchanged to `node src/cli.ts json`. The trusted local account supplies the actor.
 

@@ -1,6 +1,6 @@
 import { View } from "gpui-kit";
 import { InputState, TextareaState, EditorState } from "gpui-base";
-import { checking, focused, spaces, panes, pickFolder } from "herdr";
+import { checking, focused, spaces, panes, pickFolder, pickFiles } from "herdr";
 import { read, send, source } from "./bridge.js";
 import {
   context,
@@ -8,8 +8,24 @@ import {
   newId,
   applySnapshot,
   active,
+  canGoBack,
+  currentChange,
+  fileList,
+  pickedPaths,
+  launchInput,
+  draftIssue,
+  starterIssue,
   decision,
 } from "./model.js";
+import { canDecide, reviewKey, runView } from "./views/run-model.js";
+import { changeActions } from "./views/change-model.js";
+import {
+  projectKey,
+  bookmark,
+  resumeView,
+  matches,
+  destinationKey,
+} from "./views/project-model.js";
 import { renderPanel } from "./ui.js";
 
 function location() {
@@ -19,13 +35,16 @@ function location() {
 export default class Factory extends View {
   init(_props, cx) {
     this.rootFocus = cx.focus_handle();
+    this.pickerFocus = cx.focus_handle();
+    this.confirmFocus = cx.focus_handle();
+    this.visited = new Map();
     this.source = EditorState.new({
       readonly: true,
       soft_wrap: true,
       font_size: 12,
     });
     this.editors = {};
-    for (const key of ["diff", "regression", "check"])
+    for (const key of ["diff", "regression", "check", "file"])
       this.editors[key] = EditorState.new({
         readonly: true,
         soft_wrap: true,
@@ -48,13 +67,26 @@ export default class Factory extends View {
     });
   }
   reset(current) {
+    const old = this.state;
+    if (old?.confirmed && old.data)
+      this.visited.set(
+        projectKey(old.data),
+        bookmark(old, this.run, this.filter),
+      );
     this.state = { ...initial(), location: current };
     this.rowFocus = new Map();
+    this.search = InputState.new({
+      placeholder: "Search by project, path or machine",
+    });
+    this.search.on("change", (_e, cx) => cx.notify());
+    this.search.on("submit", (_e, cx) => this.openMatch(cx));
     this.draft = null;
     this.starter = null;
-    this.reason = InputState.new({
-      placeholder: "Required for rework or discard",
+    this.reason = TextareaState.new({
+      rows: 2,
+      placeholder: "Describe the reason for this decision.",
     });
+    this.reason.on("change", (_event, cx) => cx.notify());
     this.reasonKind = "other";
     this.filters = Object.fromEntries(
       ["taskType", "revision", "evaluator", "from", "to"].map((k) => [
@@ -66,7 +98,8 @@ export default class Factory extends View {
     this.rejection = InputState.new({
       placeholder: "Why should this proposal stop?",
     });
-    this.gate = null;
+    this.rejection.on("change", (_event, cx) => cx.notify());
+    this.run = runView(null);
     this.lastRead = 0;
   }
   sync(cx) {
@@ -78,6 +111,10 @@ export default class Factory extends View {
     return true;
   }
   prepareRows(cx) {
+    for (const change of this.state.data.changes || []) {
+      if (!this.rowFocus.has(change.comparison))
+        this.rowFocus.set(change.comparison, cx.focus_handle());
+    }
     for (const r of this.state.data.runs) {
       if (!this.rowFocus.has(r.runId))
         this.rowFocus.set(r.runId, cx.focus_handle());
@@ -98,11 +135,23 @@ export default class Factory extends View {
           try {
             const result = await send(cwd, mutation);
             if (!current()) return;
+            if (mutation.command === "preflight") {
+              const input = launchInput(this.draft, s.data);
+              if (result.projectId !== s.data.projectId)
+                throw Error("Project changed. Refresh this checkout.");
+              if (JSON.stringify(input) === JSON.stringify(s.checkingInput))
+                s.preview = { input, ...result };
+              else s.notice = "The draft changed. Review again.";
+              return;
+            }
             if (
               result.kind === "approve" ||
               result.kind === "undo" ||
-              result.kind === "reject"
+              result.kind === "reject" ||
+              result.rejection
             ) {
+              s.rejecting = null;
+              s.review = null;
               s.proposal = null;
               s.comparison = null;
               s.benchmark = null;
@@ -116,13 +165,17 @@ export default class Factory extends View {
               mutation.command === "schedule" &&
               mutation.operation === "add"
             ) {
-              s.page = "Projects";
+              s.page = "Schedules";
+              s.preview = null;
+              s.origin = null;
               this.draft = null;
             }
             if (result.runId) {
               s.selected = result.runId;
               if (mutation.command === "start") {
                 s.page = "Runs";
+                s.preview = null;
+                s.origin = null;
                 this.draft = null;
               }
             }
@@ -132,28 +185,32 @@ export default class Factory extends View {
             ) {
               s.page = "Blueprint";
               s.revision = result.revision;
+              s.stageIndex = 0;
+              s.showSources = false;
               s.setup = null;
               this.starter = null;
-            } else {
+            } else if (!s.picker) {
               s.revision = null;
               if (mutation.command === "bind") s.setup = null;
             }
-            s.source = null;
+            if (!s.picker) s.source = null;
             s.notice = "";
           } catch (e) {
             if (!current()) return;
             if (!e.code || e.code === "unavailable") throw e;
+            if (!s.picker && s.page === "New run") s.preview = null;
             s.notice = e.message;
           }
         }
-        const data = await read(
-          cwd,
-          s.selected,
-          s.revision,
-          s.page === "Quality" && !s.selected ? this.filter : null,
-          s.page === "Improve" && !s.selected,
-          s.page === "Projects",
-        );
+        const data = s.picker
+          ? await read(cwd, null, null, null, "Projects")
+          : await read(
+              cwd,
+              s.selected,
+              s.revision,
+              s.page === "Quality" && !s.selected ? this.filter : null,
+              s.selected ? null : s.review ? "Improve" : s.page,
+            );
         if (!current()) return;
         if (s.location.expected && data.projectId !== s.location.expected)
           throw Error("Project moved. Reopen the checkout.");
@@ -162,23 +219,46 @@ export default class Factory extends View {
           this.refresh(cx);
           return;
         }
+        if (s.picker) {
+          s.picker.data = data;
+          s.online = true;
+          s.error = "";
+          if (s.picker.focus) {
+            s.picker.focus = false;
+            this.search.focus();
+          }
+          return;
+        }
+        const firstRead = !s.data;
         applySnapshot(s, data);
+        if (s.rejecting && s.rejecting !== changeActions(s)?.key) {
+          s.rejecting = null;
+          this.rejection.set_value("");
+          s.notice =
+            "The comparison changed. Inspect the current evidence before deciding.";
+        }
+        if (
+          s.preview &&
+          (data.base !== s.preview.base ||
+            data.activeRevision !== s.preview.revision ||
+            data.generation !== s.preview.generation)
+        ) {
+          s.preview = null;
+          s.notice =
+            "The base commit or factory changed. Review the updated run.";
+        }
         this.prepareRows(cx);
-        for (const [key, editor] of Object.entries(this.editors)) {
-          const content =
-            (key === "diff"
-              ? data.detail?.candidate?.diff
-              : data.detail?.[key]?.log) || "";
-          if (editor.value() !== content) editor.set_value(content);
-        }
+        if (!s.origin?.selected) this.updateRun(data.detail);
         s.error = "";
-        const gate = data.detail?.gate?.gateId;
-        if (gate !== this.gate) {
-          this.reason.set_value("");
-          this.reasonKind = "other";
-          this.gate = gate;
+        if (s.resume) {
+          if (s.page === "Blueprint" && s.resume.graph === data.graph?.revision)
+            s.stageIndex = s.resume.stageIndex;
+          if (s.selected && s.resume.runKey === this.run.key)
+            this.run.tab = s.resume.tab;
+          s.resume = null;
         }
-        if (restore) this.rowFocus.get(restore)?.focus();
+        if (firstRead && s.previous) this.confirmFocus.focus();
+        if (restore) (this.rowFocus.get(restore) || this.rootFocus).focus();
       } catch (e) {
         if (!current()) return;
         s.online = false;
@@ -186,6 +266,7 @@ export default class Factory extends View {
       } finally {
         if (current()) {
           s.pending = false;
+          s.checkingInput = null;
           s.loading = false;
           this.lastRead = Date.now();
           cx.notify();
@@ -194,30 +275,266 @@ export default class Factory extends View {
     });
   }
   keyboard(cx, key) {
+    const s = this.state;
+    const pages = {
+      "cmd-alt-1": "Work",
+      "cmd-alt-2": "Improve",
+      "cmd-alt-3": "Blueprint",
+    };
     if (key === "cmd-r") {
       cx.stop_propagation();
       if (!this.sync(cx)) this.refresh(cx);
-    } else if (key === "cmd-[" && this.state.selected) {
+    } else if (
+      (key === "cmd-[" || key === "cmd-alt-b" || key === "escape") &&
+      canGoBack(s)
+    ) {
       cx.stop_propagation();
-      this.navigate(cx, this.state.page);
+      this.back(cx);
+    } else if (s.confirmed && !s.pending) {
+      if (key === "cmd-k") {
+        cx.stop_propagation();
+        if (s.picker) this.back(cx);
+        else this.navigate(cx, "Projects");
+      } else if (!s.picker && Object.hasOwn(pages, key)) {
+        cx.stop_propagation();
+        this.navigate(cx, pages[key]);
+      } else if (
+        !s.picker &&
+        key === "cmd-shift-n" &&
+        s.online &&
+        s.page !== "New run"
+      ) {
+        cx.stop_propagation();
+        this.navigate(
+          cx,
+          s.data.activeRevision
+            ? "New run"
+            : s.data.revisions.length
+              ? "Blueprint"
+              : "Improve",
+        );
+      }
     }
+  }
+  openMatch(cx) {
+    const s = this.state,
+      dir = s.picker?.data?.directory;
+    if (
+      !dir ||
+      s.picker.remote ||
+      s.pending ||
+      s.loading ||
+      !this.search.value().trim()
+    )
+      return;
+    const { local, remote } = matches(
+      dir,
+      this.search.value(),
+      s.data.projectId,
+      this.visited,
+    );
+    if (local.length + remote.length !== 1) return;
+    if (remote.length) this.showRemote(cx, remote[0]);
+    else if (local[0].projectId === s.data.projectId) this.back(cx);
+    else this.switchProject(cx, local[0]);
+  }
+  showRemote(cx, entry) {
+    const s = this.state;
+    if (!s.picker || s.pending || this.sync(cx)) return;
+    s.picker.remote = destinationKey(entry);
+    this.rootFocus.focus();
+    cx.notify();
+  }
+  back(cx) {
+    const s = this.state;
+    if (s.pending || this.sync(cx)) return;
+    if (!s.confirmed && s.previous) {
+      this.reset(s.previous);
+      this.refresh(cx);
+    } else if (s.picker?.remote) {
+      s.picker.remote = null;
+      this.search.focus();
+      cx.notify();
+    } else if (s.picker) {
+      s.notice = s.picker.previousNotice;
+      s.picker = null;
+      this.pickerFocus.focus();
+      this.refresh(cx);
+    } else if (s.page === "Blueprint" && s.source) {
+      s.source = null;
+      cx.notify();
+    } else if (s.page === "Blueprint" && s.revision) {
+      this.navigate(cx, "Revisions");
+    } else if (s.selected && this.run.action) {
+      this.dismissDecision(cx);
+    } else if (s.rejecting) {
+      this.cancelRejection(cx);
+    } else if (s.page === "Quality" && s.qualityOrigin && !s.selected) {
+      Object.assign(s, s.qualityOrigin);
+      s.qualityOrigin = null;
+      s.notice = "";
+      this.refresh(cx);
+    } else if (s.page === "New run" && s.preview) {
+      s.preview = null;
+      s.notice = "";
+      cx.notify();
+    } else if (s.page === "Improve" && s.setup && !s.selected) {
+      this.setup(cx, null);
+    } else if (s.selected) {
+      const prior = s.selected;
+      s.selected = null;
+      s.notice = "";
+      this.refresh(cx, null, prior);
+    } else if (s.page === "New run") {
+      Object.assign(s, s.origin || { page: "Work" });
+      s.origin = null;
+      s.notice = "";
+      this.refresh(cx);
+    } else this.navigate(cx, s.page);
+  }
+  openChange(cx, change) {
+    const s = this.state;
+    if (s.pending || this.sync(cx) || !currentChange(s.data, change)) return;
+    s.review = change;
+    s.proposal = change.kind === "threshold" ? change.id : null;
+    s.benchmark = change.kind === "benchmark" ? change.id : null;
+    s.comparison = change.comparison;
+    s.discovery = null;
+    this.rejection.set_value("");
+    this.refresh(cx);
+  }
+  openEvidence(cx, entry, comparison = entry.comparison) {
+    const s = this.state;
+    if (s.pending || this.sync(cx)) return;
+    s.proposal = entry.kind === "threshold" ? entry.id : null;
+    s.benchmark = entry.kind === "benchmark" ? entry.id : null;
+    s.comparison = comparison;
+    s.discovery = null;
+    this.cancelRejection(cx);
+  }
+  cancelRejection(cx) {
+    this.state.rejecting = null;
+    this.state.notice = "";
+    this.rejection.set_value("");
+    cx.notify();
+  }
+  decideChange(cx, key, action) {
+    const s = this.state;
+    if (s.loading || s.pending || !s.online || !s.confirmed || this.sync(cx))
+      return;
+    const actions = changeActions(s);
+    if (!actions || actions.key !== key) return;
+    if (action === "start") {
+      s.rejecting = key;
+      this.rejection.set_value("");
+      cx.notify();
+    } else if (action === "approve" && actions.approve && !s.rejecting) {
+      this.submit(cx, actions.approve);
+    } else if (action === "reject" && s.rejecting === key) {
+      const reason = this.rejection.value().trim();
+      if (reason && reason.length <= 2048)
+        this.submit(cx, { ...actions.reject, reason });
+    }
+  }
+  openQuality(cx, { revision, taskType, evaluator }) {
+    const s = this.state;
+    if (s.pending || this.sync(cx)) return;
+    const { page, review, proposal, comparison, benchmark, discovery } = s;
+    s.qualityOrigin = {
+      page,
+      review,
+      proposal,
+      comparison,
+      benchmark,
+      discovery,
+    };
+    s.review = s.proposal = s.comparison = s.benchmark = null;
+    s.page = "Quality";
+    s.showFilters = false;
+    this.cancelRejection(cx);
+    const values = { revision, taskType, evaluator };
+    for (const [key, f] of Object.entries(this.filters))
+      f.set_value(values[key] || "");
+    this.filterQuality(cx, "production");
   }
   navigate(cx, page, selected = null, revision = null) {
     const s = this.state;
     if (s.pending || this.sync(cx)) return;
-    const prior = s.selected;
+    const prior = s.selected || s.review?.comparison;
+    if (page === "Projects") {
+      if (!s.confirmed || s.picker) return;
+      this.search.set_value("");
+      s.picker = { focus: true, previousNotice: s.notice };
+      s.notice = "";
+      this.refresh(cx);
+      return;
+    }
+    if (s.picker) return;
+    const overlay = page === "New run";
+    if (overlay && !s.origin) {
+      const {
+        page,
+        selected,
+        revision,
+        review,
+        proposal,
+        benchmark,
+        comparison,
+      } = s;
+      s.origin = {
+        page,
+        selected,
+        revision,
+        review,
+        proposal,
+        benchmark,
+        comparison,
+      };
+    }
+    if (s.rejecting) this.cancelRejection(cx);
+    if (!overlay) {
+      s.origin = null;
+      if (!selected || page !== "Quality") s.qualityOrigin = null;
+    }
+    if (!selected || page !== s.page) {
+      s.review = s.proposal = s.benchmark = s.comparison = null;
+      if (!overlay) this.rejection.set_value("");
+    }
     s.source = null;
+    if (page === "Blueprint") {
+      s.stageIndex = 0;
+      s.showSources = false;
+    }
+    s.preview = null;
     s.page = page;
     s.selected = selected;
     s.revision = revision;
     s.notice = "";
     if (page === "New run" && !this.draft) this.newDraft();
-    this.refresh(cx, null, prior && !selected ? prior : null);
+    this.refresh(cx, null, prior && !selected && !overlay ? prior : null);
   }
   switchProject(cx, entry) {
     const s = this.state;
     if (s.pending || this.sync(cx) || !entry.available || !s.online) return;
+    if (s.loading || s.picker?.remote || !entry.root || !entry.projectId)
+      return;
+    if (
+      s.picker &&
+      !s.picker.data?.directory.projects.some(
+        (p) =>
+          p.available &&
+          p.projectId === entry.projectId &&
+          p.root === entry.root,
+      )
+    )
+      return;
+    const previous = {
+      ...s.location,
+      cwd: s.data.root,
+      expected: s.data.projectId,
+    };
     this.reset({ ...s.location, cwd: entry.root, expected: entry.projectId });
+    this.state.previous = previous;
     this.refresh(cx);
     cx.notify();
   }
@@ -225,8 +542,22 @@ export default class Factory extends View {
     if (this.sync(cx)) return;
     const s = this.state,
       d = s.data;
-    if (!d || !s.online || s.pending) return;
+    if (!d || !s.online || s.pending || s.loading || s.confirmed) return;
     s.confirmed = true;
+    s.previous = null;
+    const saved = this.visited.get(projectKey(d));
+    const resume = resumeView(saved, d);
+    if (resume) {
+      Object.assign(s, resume);
+      if (saved.filter) {
+        this.filter = { ...saved.filter };
+        for (const [key, input] of Object.entries(this.filters))
+          input.set_value(this.filter[key] || "");
+      }
+      s.resume = saved;
+      this.refresh(cx);
+      return;
+    }
     if (!d.activeRevision)
       this.navigate(cx, d.revisions.length ? "Blueprint" : "Improve");
     else cx.notify();
@@ -243,6 +574,14 @@ export default class Factory extends View {
         attempts: InputState.new({ value: "3" }),
         threshold: InputState.new({ value: "8.8" }),
       };
+
+      for (const field of [
+        this.starter.name,
+        this.starter.model,
+        this.starter.attempts,
+        this.starter.threshold,
+      ])
+        field.on("change", (_e, cx) => cx.notify());
     }
     s.setup = screen;
     s.scenario = 0;
@@ -253,14 +592,18 @@ export default class Factory extends View {
   createFactory(cx) {
     const f = this.starter;
     if (!f || this.sync(cx) || this.state.data?.activeRevision) return;
-    const numeric = (field) =>
-      field.value().trim() ? Number(field.value()) : null;
+    const issue = starterIssue(f);
+    if (issue) {
+      this.state.notice = issue;
+      cx.notify();
+      return;
+    }
     this.submit(cx, {
       command: "createFactory",
       name: f.name.value().trim(),
       model: f.model.value().trim(),
-      maxAttempts: numeric(f.attempts),
-      shadowThreshold: numeric(f.threshold),
+      maxAttempts: Number(f.attempts.value()),
+      shadowThreshold: Number(f.threshold.value()),
     });
   }
   chooseFactory(cx) {
@@ -281,34 +624,62 @@ export default class Factory extends View {
       }
     });
   }
-  inspectSource(cx, revision, index) {
+  bindBlueprint(cx, revision) {
     const s = this.state;
-    if (s.pending || this.sync(cx)) return;
-    const key = revision + "-" + index;
-    s.source = key;
-    s.filename = null;
+    if (
+      s.page !== "Blueprint" ||
+      s.loading ||
+      s.source ||
+      s.data?.activeRevision ||
+      !s.data?.graph?.ready ||
+      s.data.graph.revision !== revision ||
+      (s.revision && s.revision !== revision)
+    )
+      return;
+    this.submit(cx, { command: "bind", revision });
+  }
+  inspectSource(cx, revision, index) {
+    const s = this.state,
+      graph = s.data?.graph;
+    if (
+      s.page !== "Blueprint" ||
+      s.pending ||
+      !s.confirmed ||
+      !s.online ||
+      this.sync(cx) ||
+      !graph ||
+      graph.revision !== revision ||
+      (s.revision && s.revision !== revision) ||
+      !graph.sources[index]
+    )
+      return;
+    const target = { revision, path: graph.sources[index] };
+    s.source = target;
+    cx.notify();
     cx.spawn(async (cx) => {
+      const current = () =>
+        s === this.state &&
+        s.source === target &&
+        s.data.graph?.revision === revision;
       try {
         const file = await source(s.location.cwd, revision, index);
+        if (!current()) return;
         if (
-          s !== this.state ||
-          s.source !== key ||
-          s.data.projectId !== file.projectId
+          s.data.projectId !== file.projectId ||
+          file.revision !== revision ||
+          file.path !== target.path
         )
-          return;
+          throw Error("Source changed. Refresh the blueprint.");
         this.source.set_value(file.content);
-        s.filename = file.path;
+        target.loaded = true;
       } catch (e) {
-        if (s === this.state) {
-          s.error = e.message;
-          s.online = false;
-        }
+        if (!current()) return;
+        target.error = e.message || "Could not read the pinned file.";
       }
       cx.notify();
     });
   }
   newDraft(adapter = this.state.data?.demo ? "demo" : "codex") {
-    const example = adapter === "demo" ? this.state.data.demo : null;
     this.draft = {
       adapter,
       runId: newId(),
@@ -319,23 +690,68 @@ export default class Factory extends View {
       bugId: InputState.new({ placeholder: "Example PROJ-123" }),
       task: TextareaState.new({
         rows: 2,
-        value: example?.task || "",
-        placeholder: "What should change?",
+        placeholder:
+          "For example, prevent duplicate reminders when a save is retried.",
       }),
       acceptance: TextareaState.new({
         rows: 2,
-        value: example?.acceptance || "",
         placeholder: "Which observable behavior proves the fix?",
       }),
-      files: InputState.new({
-        value: example?.files.join(", ") || "",
+      files: TextareaState.new({
+        rows: 2,
         placeholder: "src/save.mjs, test/retry.test.mjs",
       }),
-      seconds: InputState.new({ value: String(example?.seconds || 90) }),
+      seconds: InputState.new({ value: "90" }),
     };
+    for (const field of Object.values(this.draft)) {
+      if (typeof field.on === "function")
+        field.on("change", (_e, cx) => {
+          if (this.state.page === "New run") {
+            this.state.notice = "";
+            cx.notify();
+          }
+        });
+    }
+  }
+  pickWrites(cx) {
+    const s = this.state,
+      draft = this.draft;
+    if (!draft || s.pending || s.preview || this.sync(cx)) return;
+    cx.spawn(async (cx) => {
+      try {
+        const paths = await pickFiles({ multiple: true, prompt: "Add files" });
+        if (
+          !paths?.length ||
+          s !== this.state ||
+          draft !== this.draft ||
+          s.page !== "New run" ||
+          s.pending ||
+          s.preview ||
+          this.sync(cx)
+        )
+          return;
+        const files = [
+          ...new Set([
+            ...fileList(draft.files.value()),
+            ...pickedPaths(s.data.root, paths),
+          ]),
+        ];
+        draft.files.set_value(files.join(", "));
+        s.notice = "";
+      } catch (e) {
+        if (s === this.state)
+          s.notice = e.message || "Could not open the file picker.";
+      }
+      cx.notify();
+    });
   }
   submit(cx, action) {
     const s = this.state;
+    if (
+      s.picker &&
+      (s.picker.remote || !["counts", "rebind"].includes(action.command))
+    )
+      return;
     if (this.sync(cx) || !s.online || !s.confirmed || s.pending || !s.data)
       return;
     s.notice = "";
@@ -346,65 +762,65 @@ export default class Factory extends View {
       ...action,
     });
   }
-  launch(cx, recurring = false) {
-    const s = this.state,
-      d = this.draft;
-    if (!d || !s.data) return;
-    const task =
-      s.data.demo && d.adapter === "demo"
-        ? s.data.demo
-        : {
-            task: d.task.value().trim(),
-            ...(d.bugId.value().trim()
-              ? { bugId: d.bugId.value().trim() }
-              : {}),
-            acceptance: d.acceptance.value().trim(),
-            files: d.files
-              .value()
-              .split(",")
-              .map((v) => v.trim())
-              .filter(Boolean),
-            seconds: Number(d.seconds.value()),
-          };
-    const taskType = d.type.value().trim();
+  reviewRun(cx) {
+    const s = this.state;
     if (
-      !taskType ||
-      !task.task ||
-      !task.acceptance ||
-      !task.files.length ||
-      !Number.isInteger(task.seconds) ||
-      task.seconds < 1 ||
-      task.seconds > 300
-    ) {
-      s.notice = "Complete all fields and set a 1–300 second stage limit.";
+      this.sync(cx) ||
+      s.page !== "New run" ||
+      s.pending ||
+      !s.online ||
+      !s.confirmed ||
+      !this.draft ||
+      s.preview
+    )
+      return;
+    const input = launchInput(this.draft, s.data);
+    const issue = draftIssue(input);
+    if (issue) {
+      s.notice = issue;
       cx.notify();
       return;
     }
-    if (recurring)
+    s.checkingInput = input;
+    this.submit(cx, { command: "preflight", ...input });
+  }
+  launch(cx) {
+    const s = this.state;
+    if (
+      this.sync(cx) ||
+      s.page !== "New run" ||
+      !s.preview ||
+      s.pending ||
+      !this.draft
+    )
+      return;
+    const { input, files } = s.preview;
+    if (
+      JSON.stringify(input) !== JSON.stringify(launchInput(this.draft, s.data))
+    ) {
+      s.preview = null;
+      s.notice = "The run changed. Review it again.";
+      cx.notify();
+      return;
+    }
+    const { daily, generation, ...start } = input;
+    const task = { ...start.task, files };
+    if (daily)
       return this.submit(cx, {
         command: "schedule",
-        key: d.scheduleName.value().trim(),
+        key: daily.key,
         operation: "add",
-        revision: s.data.activeRevision,
-        generation: s.data.generation,
+        revision: start.revision,
+        generation,
         spec: {
-          time: d.time.value().trim(),
-          zone: d.zone.value().trim(),
-          adapter: d.adapter,
-          taskType,
+          time: daily.time,
+          zone: daily.zone,
+          adapter: start.adapter,
+          taskType: start.taskType,
           task,
         },
       });
-    this.submit(cx, {
-      command: "start",
-      runId: d.runId,
-      expectedVersion: 0,
-      revision: s.data.activeRevision,
-      base: s.data.base,
-      adapter: d.adapter,
-      taskType,
-      task,
-    });
+    this.submit(cx, { command: "start", ...start, task });
   }
   filterQuality(cx, cohort) {
     if (this.sync(cx) || this.state.pending) return;
@@ -432,17 +848,64 @@ export default class Factory extends View {
     this.state.notice = "";
     this.refresh(cx);
   }
-  decide(cx, run, action) {
-    const reason = this.reason.value().trim();
-    if (action !== "accept" && !reason) {
-      this.state.notice =
-        "Add a reason before requesting rework or discarding.";
+  updateRun(r) {
+    if (this.run.key !== reviewKey(r)) {
+      this.run = runView(r);
+      this.reason.set_value("");
+      this.reasonKind = "other";
+      this.state.expanded = null;
+    }
+    for (const [key, editor] of Object.entries(this.editors)) {
+      const content =
+        (key === "diff"
+          ? r?.candidate?.diff
+          : key === "file"
+            ? this.run.files[this.run.file]?.raw
+            : r?.[key]?.log) || "";
+      if (editor.value() !== content) editor.set_value(content);
+    }
+  }
+  dismissDecision(cx) {
+    this.run.action = null;
+    this.reason.set_value("");
+    this.reasonKind = "other";
+    this.state.notice = "";
+    cx.notify();
+  }
+  beginDecision(cx, r, action) {
+    if (!this.validDecision(cx, r, action) || this.run.action) return;
+    this.run.action = action;
+    this.state.notice = "";
+    cx.notify();
+    this.reason.focus();
+  }
+  validDecision(cx, r, action) {
+    const s = this.state;
+    return (
+      !this.sync(cx) &&
+      !s.pending &&
+      s.online &&
+      s.confirmed &&
+      s.selected === r.runId &&
+      this.run.tab !== "history" &&
+      this.run.key === reviewKey(r) &&
+      this.run.key === reviewKey(s.data?.detail) &&
+      canDecide(s.data.detail, action)
+    );
+  }
+  decide(cx, r, action) {
+    if (!this.validDecision(cx, r, action)) return;
+    if (this.run.action ? this.run.action !== action : action !== "accept")
+      return;
+    const reason = this.run.action ? this.reason.value().trim() : "";
+    if ((action !== "accept" && !reason) || reason.length > 8192) {
+      this.state.notice = "Give a reason of 1–8,192 characters.";
       cx.notify();
       this.reason.focus();
       return;
     }
     this.submit(cx, {
-      ...decision(run, action, reason),
+      ...decision(r, action, reason),
       ...(action === "accept" ? {} : { reasonKind: this.reasonKind }),
     });
   }

@@ -1,268 +1,235 @@
+import { cli } from "../config.js";
 import { theme } from "herdr";
+import { changes, selectedChange } from "./change-model.js";
 import {
-  short,
   row,
   text,
   note,
   heading,
   section,
   button,
-  field,
+  stack,
   path,
   controls,
 } from "./shared.js";
 import { replayView, discoveryLinks } from "./replay.js";
-import {
-  revisionView,
-  approvalButton,
-  benchmarkDecision,
-} from "./revisions.js";
+import { changeDetail, qualityLink } from "./change-detail.js";
 import { factorySetup } from "./setup.js";
 
 export function improveView(v, body) {
   const s = v.state,
     data = s.data.improve;
-  if (!data) return body.child(note("Loading improvement evidence…"));
-  const locked = !controls(v) || s.loading;
-  const choose = (id, cx) => {
-    s.proposal = id;
-    s.comparison = null;
-    s.discovery = null;
-    v.rejection.set_value("");
-    cx.notify();
-  };
-  const selected = data.proposals.find(
-    (item) => item.draft.digest === s.proposal,
-  );
-  const unbound = !s.data.activeRevision;
-  if (unbound) {
-    factorySetup(v, body, data, locked);
-    if (s.setup || !data.benchmarks?.length) return;
-    body.child(heading("Saved benchmarks"));
-  } else if (!selected) revisionView(v, body, data, locked);
-  if (!unbound)
-    body
-      .child(heading("Shadow threshold"))
-      .child(note("Compare recommendations from reviewed production tasks."));
-  if (selected) {
-    const { draft: d, rejection, comparisons } = selected;
-    const card = section("PROPOSAL   /   " + short(d.digest));
-    card
-      .child(
-        button(
-          "back-improve",
-          "← Investigations",
-          (cx) => choose(null, cx),
-          "",
-          s.pending,
-        ),
-      )
-      .child(heading(d.title))
-      .child(text(d.diagnosis))
-      .child(path(d.patch, v.narrow))
-      .child(note(d.expectedEffect))
-      .child(note(d.costRisk))
-      .child(
-        path(
-          "Base and undo target " + d.revision + "\nCandidate " + d.candidate,
-          v.narrow,
-        ),
-      );
-    const rules = d.protocol;
-    card.child(
-      text(
-        rules
-          ? `Minimum ${rules.minPairs} pairs · ${rules.minReduction} fewer false positives · up to ${rules.maxExtraHolds} new good holds · no check regressions · ${rules.timeoutMs} ms · $${rules.costCeilingUsd} ceiling`
-          : "Exploratory only. No project protocol was selected.",
+  if (s.proposal || s.benchmark || s.review) {
+    const from =
+      s.page === "Work"
+        ? "Work"
+        : s.page === "Experiments"
+          ? "Experiments"
+          : "Suggestions";
+    body.child(
+      row().child(
+        button("back-change", "← " + from, (cx) => v.back(cx), "", s.pending),
       ),
     );
-    if (rules)
-      card.child(
-        note(
-          "Follow up on the latest " +
-            (rules.observationWindow ?? rules.minPairs) +
-            " production tasks of type " +
-            d.taskType +
-            ". Flag extra good holds above the limit or any failed check.",
-        ),
-      );
-    discoveryLinks(v, card, d, d.digest);
-    if (selected.decision?.kind === "approve")
-      card.child(
+    if (!data) return body.child(note("Loading comparison…"));
+    const entry = selectedChange(s);
+    if (!entry)
+      return body.child(
         text(
-          "Approved by " +
-            selected.decision.actor +
-            " · generation " +
-            selected.decision.generation,
-        ),
-      );
-    else if (rejection)
-      card.child(
-        text(
-          "Rejected by " + rejection.actor + " · " + rejection.reason,
+          "The comparison changed or is no longer available. Return to " +
+            from +
+            " to see current evidence.",
           theme().blocked,
         ),
       );
-    else {
-      if (selected.stale || !selected.available)
-        card.child(
-          text("Base changed or evidence is unavailable.", theme().blocked),
-        );
-      card
+    return changeDetail(v, body, entry);
+  }
+  if (!data) return body.child(note("Loading improvement evidence…"));
+  const locked = !controls(v) || s.loading;
+  const all = changes(s.data);
+  if (s.page === "Experiments") {
+    const trials = all.filter((c) => c.comparison || c.running);
+    if (!trials.length)
+      body
+        .child(heading("No experiments yet"))
         .child(
           note(
-            "Replay uses only later tasks. The first comparison may have no pairs yet.",
-          ),
-        )
-        .child(
-          button(
-            "compare",
-            "Compare held-out cases",
-            (cx) => v.submit(cx, { command: "compare", proposal: d.digest }),
-            "primary",
-            locked || selected.stale || !selected.available,
-          ),
-        )
-        .child(field("Rejection reason", v.rejection))
-        .child(
-          button(
-            "reject",
-            "Reject proposal",
-            (cx) => {
-              const reason = v.rejection.value().trim();
-              if (!reason) {
-                s.notice = "Enter a rejection reason.";
-                v.rejection.focus();
-                cx.notify();
-                return;
-              }
-              v.submit(cx, { command: "reject", proposal: d.digest, reason });
-            },
-            "danger",
-            locked,
+            "Compare a threshold on later tasks or run an offline builder benchmark. Results will appear here.",
           ),
         );
-    }
-    body.child(card);
-    const report =
-      comparisons.find((c) => c.digest === s.comparison) ||
-      comparisons[comparisons.length - 1];
-    if (report) {
-      const history = row();
-      comparisons.forEach((c, i) =>
-        history.child(
-          button(
-            "history-" + c.digest,
-            "Replay " + (i + 1) + " · " + c.pairs + " pairs",
-            (cx) => {
-              s.comparison = c.digest;
-              cx.notify();
-            },
-            report === c ? "selected" : "",
-          ),
-        ),
-      );
-      body.child(history).child(note(report.at + " · " + short(report.digest)));
-      replayView(v, body, report);
-      if (selected.approval?.comparison === report.digest)
-        body.child(
-          section("OWNER DECISION")
-            .child(path("Comparison " + report.digest, v.narrow))
-            .child(
-              note(
-                "Activate the reviewed threshold for future deliveries in this checkout.",
-              ),
-            )
-            .child(approvalButton(v, selected.approval, locked)),
-        );
-    }
+    group(
+      v,
+      body,
+      "Running",
+      trials.filter((c) => c.running),
+    );
+    group(
+      v,
+      body,
+      "Completed",
+      trials.filter((c) => !c.running && c.item.report?.state !== "canceled"),
+    );
+    group(
+      v,
+      body,
+      "Canceled",
+      trials.filter((c) => c.item.report?.state === "canceled"),
+    );
     return;
   }
-  if (!unbound && data.issue) body.child(text(data.issue, theme().blocked));
-  for (const experiment of data.benchmarks || []) {
-    const { id, suite, report } = experiment;
-    const card = section("OFFLINE BENCHMARK   /   " + suite)
-      .child(heading(id + " · " + report.verdict))
-      .child(
-        text(
-          `${report.pairs} pairs · ${report.wins} wins · ${report.losses} losses · ${report.ties} ties`,
+  if (!s.data.activeRevision) {
+    factorySetup(v, body, data, locked);
+    if (!s.setup && data.benchmarks?.length)
+      body.child(
+        button(
+          "saved-experiments",
+          "Saved benchmarks",
+          (cx) => v.navigate(cx, "Experiments"),
+          "",
+          s.pending,
         ),
+      );
+    return;
+  }
+
+  if (data.issue) body.child(text(data.issue, theme().blocked));
+  group(
+    v,
+    body,
+    "Ready for review",
+    all.filter((c) => c.ready),
+  );
+  const open = all.filter((c) => !c.ready && !c.decision);
+  group(
+    v,
+    body,
+    "In progress",
+    open.filter(
+      (c) => c.running || (c.item.draft && !c.item.stale && c.item.available),
+    ),
+  );
+  const monitor = data.monitor;
+  if (monitor) {
+    const card = section("MONITORING   /   PRODUCTION")
+      .child(
+        row()
+          .justify_between()
+          .child(heading("Shadow threshold · " + monitor.threshold))
+          .child(qualityLink(v, "monitor", monitor)),
       )
       .child(
         note(
-          `${report.incomplete} incomplete · ${report.mixed} mixed · $${report.costUsd} model cost`,
+          monitor.reviewed
+            ? "Known outcome and usable score · " +
+                monitor.labeled +
+                " of " +
+                monitor.reviewed +
+                " reviewed"
+            : "Waiting for the first production review on this revision.",
         ),
       );
-    if (report.pairs)
-      card.child(
-        text(
-          "Hidden tests passed on " +
-            Math.round(report.baselineRate * 100) +
-            "% → " +
-            Math.round(report.candidateRate * 100) +
-            "% of paired tasks",
-        ),
-      );
-    if (report.state === "budget") card.child(note("Trial budget exhausted."));
-    for (const task of report.tasks) {
-      const status = task.checkRegression ? " · check regression" : "";
-      card.child(text(task.id + " · " + task.result + status));
-    }
-    if (report.state === "running")
-      card.child(
-        button(
-          "cancel-benchmark-" + id,
-          "Cancel benchmark",
-          (cx) => v.submit(cx, { command: "cancelBenchmark", experiment: id }),
-          "danger",
-          locked,
-        ),
-      );
-    if (experiment.plan) benchmarkDecision(v, card, experiment, locked);
     body.child(card);
   }
-  if (unbound) return;
-  if (data.proposals.length) {
-    const log = section("PROPOSAL HISTORY");
-    for (const item of data.proposals) {
-      const reports = item.comparisons;
-      const state =
-        item.decision?.kind === "approve"
-          ? "Approved"
-          : item.rejection
-            ? "Rejected"
-            : item.stale
-              ? "Stale"
-              : reports[reports.length - 1]?.status || "Draft";
-      log.child(
+  discovery(v, body, data, locked, all);
+  group(
+    v,
+    body,
+    "Decided",
+    all.filter((c) => c.decision),
+  );
+  group(
+    v,
+    body,
+    "Other results",
+    open.filter(
+      (c) => !c.running && (!c.item.draft || c.item.stale || !c.item.available),
+    ),
+  );
+}
+
+function group(v, body, title, entries) {
+  if (!entries.length) return;
+  body.child(heading(title + "  ·  " + entries.length));
+  for (const c of entries) {
+    const card = section(c.type.toUpperCase() + "   /   " + c.status).child(
+      row()
+        .justify_between()
+        .child(
+          stack()
+            .gap(4)
+            .flex_1()
+            .child(text(c.title).font_semibold())
+            .child(note(c.summary)),
+        )
+        .child(
+          button(
+            "change-" + c.kind + "-" + c.id,
+            c.ready
+              ? "Review change"
+              : c.running
+                ? "View progress"
+                : c.comparison
+                  ? "View evidence"
+                  : "Open draft",
+            (cx) => v.openEvidence(cx, c),
+            c.ready ? "primary" : "",
+            v.state.pending,
+          ),
+        ),
+    );
+    const f = c.decision?.followup;
+    if (f)
+      card.child(
+        note(
+          "Production · " +
+            f.after.count +
+            " of " +
+            f.minimum +
+            " required tasks · " +
+            f.status,
+        ),
+      );
+    body.child(card);
+  }
+}
+
+function discovery(v, body, data, locked, all) {
+  const s = v.state;
+  body.child(heading("Discovery"));
+  for (const hint of data.instructions || []) {
+    const match = all.find(
+      (c) =>
+        c.item.suite === hint.suite &&
+        !c.item.stale &&
+        c.instruction === hint.instruction,
+    );
+    const card = section("BUILDER EXPERIMENT   /   " + hint.suite)
+      .child(text(hint.instruction))
+      .child(note("Discovery cases · " + hint.support.length));
+    if (match)
+      card.child(
         row()
           .child(
             button(
-              "proposal-" + item.draft.digest,
-              short(item.draft.digest),
-              (cx) => choose(item.draft.digest, cx),
+              "match-" + hint.suite + "-" + hint.source,
+              "View matching experiment",
+              (cx) => v.openEvidence(cx, match),
             ),
           )
-          .child(text(item.draft.title))
-          .child(note(state)),
+          .child(note(match.item.id + " · " + match.status)),
       );
-    }
-    body.child(log);
-  }
-  for (const hint of data.instructions || []) {
-    body.child(
-      section("BUILDER EXPERIMENT   /   " + hint.suite)
-        .child(text(hint.instruction))
+    else
+      card
         .child(
           note(
-            "Based on " +
-              hint.support.length +
-              " discovery cases. Test the edit on held-out cases before owner review.",
+            "Run this in the project checkout to test the edit on held-out cases.",
           ),
         )
         .child(
           path(
-            "improve experiment " +
+            "node '" +
+              cli.replaceAll("'", "'\\''") +
+              "' improve experiment " +
               hint.suite.slice(0, 25) +
               "-" +
               hint.source.slice(0, 10) +
@@ -272,11 +239,11 @@ export function improveView(v, body) {
               hint.source,
             v.narrow,
           ),
-        ),
-    );
+        );
+    body.child(card);
   }
   const suggestions = data.patterns.filter((p) => !p.suppressed && !p.open);
-  if (!suggestions.length)
+  if (!suggestions.length && !data.instructions?.length && !data.issue)
     body.child(
       section("DISCOVERY")
         .child(text("No new suggestions"))
@@ -307,6 +274,7 @@ export function improveView(v, body) {
     if (p.priorReason)
       card.child(text("Previously rejected · " + p.priorReason));
     discoveryLinks(v, card, p, p.patternId);
+    card.child(qualityLink(v, p.patternId, p));
     const submit = (cx, protocol) =>
       v.submit(cx, { command: "draft", pattern: p.patternId, protocol });
     card

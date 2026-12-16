@@ -30,19 +30,31 @@ export function button(id, title, click, style = "", disabled = false) {
     primary = style === "primary",
     selected = style === "selected";
   return Button.new(id)
-    .h(31)
+    .h(style === "link" || style === "selected" ? 28 : 31)
     .px(11)
     .rounded(6)
     .text_size(12)
     .font_medium()
     .tab_stop(true)
-    .bg(primary ? t.solid : selected ? t.selected : t.raised)
+    .bg(
+      primary
+        ? t.solid
+        : selected
+          ? t.selected
+          : style === "tab"
+            ? t.chrome
+            : style === "link"
+              ? t.surface
+              : t.raised,
+    )
     .text_color(
       primary
         ? t.solid_foreground
         : style === "danger"
           ? t.ansi1
-          : t.foreground,
+          : style === "link"
+            ? t.muted
+            : t.foreground,
     )
     .disabled(disabled)
     .opacity(disabled ? 0.45 : 1)

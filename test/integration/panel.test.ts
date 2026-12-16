@@ -14,6 +14,269 @@ import { panelCommand } from "../../src/panel/bridge.ts";
 
 const model = await import(new URL("../../mod/model.js", import.meta.url).href);
 
+const projectModel = await import(
+  new URL("../../mod/views/project-model.js", import.meta.url).href
+);
+test("project search ranks the current and visited checkouts and separates machines", () => {
+  const projects = ["old", "notes", "visited", "here"].map((projectId) => ({
+    projectId,
+    root: "/work/" + projectId,
+    available: projectId !== "old",
+  }));
+  const remote = {
+    name: "archive",
+    projectId: "here",
+    snapshot: { machine: "Mac Mini", identity: "original" },
+  };
+  const directory = { projects, destinations: [remote] };
+  const visited = new Map([[projectModel.projectKey(projects[2]), {}]]);
+  const list = projectModel.matches(directory, "", "here", visited);
+  assert.deepEqual(
+    list.local.map((p: { projectId: string }) => p.projectId),
+    ["here", "visited", "notes", "old"],
+  );
+  assert.deepEqual(projectModel.matches(directory, " MiNi ", "here", visited), {
+    local: [],
+    remote: [remote],
+  });
+  assert.deepEqual(
+    projectModel.matches(directory, "/WORK/n", "here", visited).local,
+    [projects[1]],
+  );
+  assert.notEqual(
+    projectModel.destinationKey(remote),
+    projectModel.destinationKey({
+      ...remote,
+      snapshot: { ...remote.snapshot, identity: "other" },
+    }),
+  );
+  const now = "2026-12-16T12:00:00Z";
+  assert.equal(projectModel.cacheAge("2026-12-16T11:56:00Z", now), "4 min ago");
+  assert.equal(projectModel.cacheAge("2026-12-15T11:59:00Z", now), "1 d ago");
+  assert.equal(
+    projectModel.cacheAge("2026-12-16T12:20:00Z", now),
+    "Check destination clock",
+  );
+});
+test("checkout bookmarks omit drafts, approval forms and missing run targets", () => {
+  const view = {
+    page: "Quality",
+    selected: "run",
+    data: { projectId: "a", root: "/first" },
+  };
+  const saved = projectModel.bookmark(
+    {
+      ...view,
+      page: "New run",
+      origin: view,
+      preview: "secret",
+      rejecting: "secret",
+    },
+    { tab: "checks", key: "gate", action: "secret" },
+    { cohort: "production" },
+  );
+  assert.equal(saved.page, "Quality");
+  assert.ok(!JSON.stringify(saved).includes("secret"));
+  assert.notEqual(
+    projectModel.projectKey(view.data),
+    projectModel.projectKey({ ...view.data, root: "/second" }),
+  );
+  const d = { activeRevision: "new", runs: [] };
+  assert.deepEqual(projectModel.resumeView(saved, d), { page: "Quality" });
+  assert.equal(
+    projectModel.resumeView(saved, { ...d, runs: [{ runId: "run" }] }).selected,
+    "run",
+  );
+  assert.equal(
+    projectModel.resumeView(saved, { ...d, activeRevision: null }),
+    null,
+  );
+});
+const runModel = await import(
+  new URL("../../mod/views/run-model.js", import.meta.url).href
+);
+const changeModel = await import(
+  new URL("../../mod/views/change-model.js", import.meta.url).href
+);
+function changeFixture() {
+  const report = {
+    digest: "pair",
+    status: "eligible",
+    pairs: 20,
+    baseline: { falsePositives: 2, goodHeld: 0 },
+    candidate: { falsePositives: 0, goodHeld: 0 },
+  };
+  return {
+    projectId: "project",
+    generation: 1,
+    changes: [
+      { kind: "threshold", id: "raise", comparison: "pair" },
+      { kind: "benchmark", id: "test", comparison: "report" },
+    ],
+    improve: {
+      proposals: [
+        {
+          draft: {
+            digest: "raise",
+            revision: "base",
+            taskType: "Fix",
+            evaluator: "checks",
+          },
+          comparisons: [{ ...report, digest: "earlier" }, report],
+          available: true,
+          approval: { comparison: "pair", requestId: "approve" },
+        },
+      ],
+      benchmarks: [
+        {
+          id: "test",
+          suite: "records",
+          planDigest: "plan",
+          plan: {
+            patch: { path: "workers/builder/skills/test.md" },
+            baseline: "base",
+            limits: { taskFamily: "Fix" },
+          },
+          digest: "report",
+          available: true,
+          approval: { comparison: "report" },
+          report: {
+            state: "complete",
+            verdict: "eligible",
+            pairs: 2,
+            wins: 2,
+            losses: 0,
+            ties: 0,
+          },
+        },
+      ],
+    },
+  };
+}
+
+test("Suggestions and Experiments use the Work comparison and keep previous replays read only", () => {
+  const data = changeFixture();
+  const state = { data, proposal: "raise", comparison: "pair" };
+  assert.deepEqual(
+    changeModel.changes(data).map((c: { ready: boolean }) => c.ready),
+    [true, true],
+  );
+  assert.equal(changeModel.changeActions(state).approve.requestId, "approve");
+  assert.equal(
+    changeModel.changeActions({ ...state, comparison: "earlier" }),
+    null,
+  );
+  const benchmark = { data, benchmark: "test", comparison: "report" };
+  assert.deepEqual(changeModel.changeActions(benchmark).reject, {
+    command: "rejectBenchmark",
+    experiment: "test",
+    proposal: "plan",
+    comparison: "report",
+  });
+  data.improve.benchmarks[0]!.report.state = "running";
+  assert.equal(changeModel.changeActions(benchmark), null);
+  data.changes = [];
+  assert.equal(changeModel.changeActions(state).approve, null);
+  data.improve.proposals[0]!.available = false;
+  assert.equal(changeModel.changeActions(state), null);
+});
+test("the quality link follows an approval through undo without reopening its controls", () => {
+  const data = changeFixture();
+  const state = { data, benchmark: "test", comparison: "report" };
+  const decision = {
+    kind: "approve",
+    digest: "accepted",
+    revision: "next",
+    policy: { taskType: "Fix", evaluator: "pinned" },
+  };
+  Object.assign(data.improve.benchmarks[0]!, { decision });
+  assert.equal(changeModel.changeActions(state), null);
+  assert.equal(changeModel.selectedChange(state).status, "Approved");
+  Object.assign(data.improve, {
+    history: [{ kind: "undo", activation: "accepted" }],
+  });
+  const entry = changeModel.selectedChange(state);
+  assert.equal(entry.status, "Undone");
+  assert.deepEqual(entry.quality, {
+    revision: "next",
+    taskType: "Fix",
+    evaluator: "pinned",
+  });
+  assert.equal(entry.ready, false);
+});
+const reviewRun = {
+  runId: "recent",
+  state: "await_owner",
+  version: 8,
+  attempt: 2,
+  canAccept: true,
+  gate: { gateId: "gate", candidateDigest: "patch", evidenceDigest: "checks" },
+  candidate: { digest: "patch" },
+};
+test("patch view groups paths with spaces, counts only hunk edits and falls back to the full diff", () => {
+  const source = [
+    "diff --git a/src/save file.js b/src/save file.js",
+    "index 123..456 100644",
+    "--- a/src/save file.js",
+    "+++ b/src/save file.js",
+    "@@ -1 +1 @@",
+    "-before",
+    "+after",
+    "@@ -8 +8 @@",
+    "+diff --git a/b b/b",
+    " plain context",
+  ].join("\n");
+  const created = [
+    "diff --git a/retry.test.js b/retry.test.js",
+    "new file mode 100644",
+    "--- /dev/null",
+    "+++ b/retry.test.js",
+    "@@ -0,0 +1 @@",
+    "+test()",
+  ].join("\n");
+  const files = runModel.patchFiles(source + "\n" + created);
+  assert.equal(files.length, 2);
+  assert.equal(files[0].name, "src/save file.js");
+  assert.equal(files[0].added, 2);
+  assert.equal(files[0].removed, 1);
+  assert.equal(files[1].created, true);
+  assert.equal(files[1].raw, created);
+  assert.deepEqual(
+    runModel.patchFiles(
+      source + "\ndiff --git a/icon b/icon\nGIT binary patch",
+    ),
+    [],
+  );
+  assert.deepEqual(runModel.patchFiles("unknown"), []);
+});
+test("owner controls respect the server verdict, exhaustion and missing evidence", () => {
+  assert.ok(runModel.canDecide(reviewRun, "accept"));
+  assert.ok(runModel.canDecide(reviewRun, "rework"));
+  for (const change of [
+    { canAccept: false },
+    { state: "accepted" },
+    { issue: "Unavailable" },
+    { gate: null },
+    { candidate: { digest: "new" } },
+  ])
+    assert.ok(!runModel.canDecide({ ...reviewRun, ...change }, "accept"));
+  const exhausted = { ...reviewRun, state: "exhausted" };
+  assert.ok(!runModel.canDecide(exhausted, "rework"));
+  assert.ok(runModel.canDecide(exhausted, "discard"));
+  assert.ok(!runModel.canDecide({ ...reviewRun, issue: "Missing" }, "rework"));
+  assert.ok(runModel.canDecide({ ...reviewRun, issue: "Missing" }, "discard"));
+  assert.deepEqual(runModel.checkSummary({}), []);
+  const statuses = runModel.checkSummary({
+    regression: { exit: 1 },
+    check: { exit: 1 },
+    review: { findings: [{ severity: "blocking" }] },
+  });
+  assert.deepEqual(
+    statuses.map((item: { ok: boolean }) => item.ok),
+    [true, false, false],
+  );
+  assert.equal(statuses[2].title, "1 blocking finding");
+});
 test("space binding excludes inactive tabs, empty folders and remote projects", () => {
   const active = {
     id: "s1",
@@ -56,6 +319,53 @@ test("inbox orders inspection before older gates, terminal links verify the exec
   assert.equal(chunks.join(""), name);
   assert.ok(chunks.every((part: string) => part.length <= 32));
 });
+test("Work counts both kinds of approval once and separates active and recent deliveries", () => {
+  const runs = [
+    "inspection",
+    "await_owner",
+    "exhausted",
+    "running",
+    "canceling",
+    "failed",
+    "accepted",
+    "discarded",
+    "canceled",
+  ].map((state, i) => ({ state, updated: String(10 - i) }));
+  const changes = [{ kind: "threshold" }, { kind: "benchmark" }];
+  const work = model.overview({ runs, changes });
+  assert.equal(work.count, 5);
+  assert.deepEqual(work.decisions, runs.slice(0, 3));
+  assert.deepEqual(work.running, runs.slice(3, 5));
+  assert.deepEqual(work.recent, runs.slice(5, 8));
+  assert.equal(model.overview({ runs: [], changes: null }).count, null);
+  assert.equal(model.overview({ runs: [], changes: [] }).count, 0);
+});
+test("a Work review requires the same change and exact comparison after refresh", () => {
+  const change = { kind: "threshold", id: "first", comparison: "paired" };
+  const data = { changes: [change] };
+  assert.ok(model.currentChange(data, { ...change }));
+  for (const edit of [
+    { id: "second" },
+    { comparison: "old" },
+    { kind: "benchmark" },
+  ])
+    assert.equal(model.currentChange(data, { ...change, ...edit }), false);
+  assert.equal(model.currentChange({ changes: null }, change), false);
+  assert.equal(model.currentChange({ changes: [] }, change), false);
+});
+test("picked files stay inside the selected checkout and new test names follow the source", () => {
+  assert.deepEqual(model.pickedPaths("/demo", ["/demo/src/save file.mjs"]), [
+    "src/save file.mjs",
+  ]);
+  for (const path of ["/demo-copy/src/main.js", "/demo/a,b", "/demo/a\nb"])
+    assert.throws(() => model.pickedPaths("/demo", [path]));
+  assert.deepEqual(model.fileList(" src/save.mjs,   \n tests/save.test.cjs"), [
+    "src/save.mjs",
+    "tests/save.test.cjs",
+  ]);
+  assert.equal(model.suggestedTest(["src/save.mjs"]), "src/save.test.mjs");
+  assert.equal(model.suggestedTest([]), "regression.test.mjs");
+});
 test("panel binds an imported revision only in the confirmed project and preserves source errors", (t) => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "hf-bind-"))),
     cwd = process.cwd();
@@ -87,6 +397,30 @@ test("panel binds an imported revision only in the confirmed project and preserv
   ).result;
   assert.equal(sourceView.projectId, first.projectId);
   assert.ok(sourceView.content);
+  assert.equal(sourceView.revision, imported.revision);
+  const preview = panelCommand(home, core, "blueprint").result.graph;
+  assert.equal(preview.stages[0].promptSource, "factory.yaml");
+  assert.equal(preview.stages[0].skills.retry, "skills/retry/SKILL.md");
+  const builder = preview.stages[1];
+  assert.equal(builder.promptSource, "stages/implement.md");
+  assert.equal(builder.outputs, "Patch and reproduction steps.");
+  assert.equal(builder.workerSource, "workers/builder/worker.md");
+  assert.equal(builder.reasoning, "medium");
+  assert.equal(builder.skills.retry, "workers/builder/skills/retry/SKILL.md");
+  assert.equal(preview.scorer.source, "scorers/delivery/scorer.md");
+  assert.equal(preview.settings.shadowThreshold, 8.8);
+  assert.equal(preview.stages[2].to[0].stage, "implement");
+  const prompt = panelCommand(
+    home,
+    core,
+    "source",
+    preview.revision + "-" + preview.sources.indexOf(builder.promptSource),
+  ).result;
+  assert.equal(prompt.content, builder.prompt);
+  assert.equal(
+    panelCommand(home, core, "source", preview.revision + "-9999").ok,
+    false,
+  );
   const invalid = send({
     version: 1,
     projectId: first.projectId,
@@ -123,6 +457,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   let setupMode = false;
   let pendingRequest: Record<string, unknown> = {};
   const calls: string[] = [];
+  const requests: string[] = [];
   const host = {
     context: () => folder,
     write: async (_path: string, payload: string) => {
@@ -132,8 +467,14 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
       calls.push(options.cwd);
       if (disconnected) throw Error("offline");
       const action = argv[2];
+      requests.push(action!);
       let result: object = {
         projectId: options.cwd,
+        ...(action === "improve" && { improve: changeFixture().improve }),
+        changes: [
+          { kind: "threshold", id: "raise", comparison: "pair" },
+          { kind: "benchmark", id: "test", comparison: "report" },
+        ],
         runs: [],
         activeRevision: setupMode ? null : "rev",
         root: options.cwd,
@@ -141,8 +482,56 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
         base: "base",
         refreshed: "now",
       };
+      if (action === "projects")
+        Object.assign(result, {
+          directory: {
+            projects: ["/first", "/elsewhere"].map((root) => ({
+              projectId: root,
+              root,
+              available: true,
+            })),
+            destinations: [
+              {
+                name: "box",
+                projectId: "/first",
+                snapshot: { machine: "other", identity: "remote" },
+              },
+            ],
+          },
+        });
+      if (action === "blueprint")
+        Object.assign(result, {
+          graph: {
+            revision: argv[3] || "rev",
+            sources: ["factory.yaml", "worker.md"],
+            ready: true,
+          },
+        });
+      if (action === "source")
+        result = {
+          projectId: options.cwd,
+          revision: "saved",
+          path: "worker.md",
+          content: "fixed instructions",
+        };
       if (action === "prepare") result = { path: "request", token: "test" };
       if (action === "send") {
+        if (pendingRequest.command === "preflight") {
+          return {
+            code: 0,
+            stdout: JSON.stringify({
+              ok: true,
+              requestId: pendingRequest.requestId,
+              result: {
+                projectId: options.cwd,
+                files: ["src/save.mjs", "save.test.js"],
+                auth: "api-key",
+                base: "base",
+                revision: "rev",
+              },
+            }),
+          };
+        }
         posted++;
         if (setupMode)
           return {
@@ -166,10 +555,10 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   };
   const modules: Record<string, string> = {
     "gpui-kit": "export class View{};export const div=()=>{};",
-    "gpui-base": `const field={new:({value=""})=>({value:()=>value,set_value:v=>value=v,focus:()=>{}})};
+    "gpui-base": `const field={new:({value=""})=>({value:()=>value,set_value:v=>value=v,focus:()=>{},on:()=>{}})};
    export {field as InputState,field as TextareaState,field as EditorState};
    export const Button={},Textarea={},Input={},Editor={},v_flex=()=>{},h_flex=()=>{};`,
-    herdr: `const host=globalThis.__factoryTest; export const pickFolder=()=>"/folder",exec=host.exec,writeTextFile=host.write,checking=()=>false,spaces=()=>[{active:true,id:host.context(),folder:host.context(),tabs:[]}],focused=()=>null,panes=()=>[],theme=()=>{},run=()=>{},terminals=()=>[];`,
+    herdr: `const host=globalThis.__factoryTest; export const pickFolder=()=>"/folder",pickFiles=()=>[host.context()+"/src/save.mjs"],exec=host.exec,writeTextFile=host.write,checking=()=>false,spaces=()=>[{active:true,id:host.context(),folder:host.context(),tabs:[]}],focused=()=>null,panes=()=>[],theme=()=>{},run=()=>{},terminals=()=>[];`,
   };
   Object.assign(globalThis, { __factoryTest: host });
   const hooks = registerHooks({
@@ -193,7 +582,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   const jobs: Promise<void>[] = [];
   const cx = {
     spawn: (job: (ctx: unknown) => Promise<void>) => jobs.push(job(cx)),
-    focus_handle: () => ({}),
+    focus_handle: () => ({ focus() {} }),
     notify() {},
     stop_propagation() {},
     timer: { every() {} },
@@ -204,6 +593,62 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.init(null, cx);
   await settle();
   view.state.confirmed = true;
+  view.keyboard(cx, "cmd-alt-2");
+  await settle();
+  assert.equal(view.state.page, "Improve");
+  view.keyboard(cx, "cmd-alt-3");
+  await settle();
+  assert.equal(view.state.page, "Blueprint");
+  view.state.stageIndex = 2;
+  view.keyboard(cx, "cmd-k");
+  await settle();
+  view.search.set_value("box");
+  view.openMatch(cx);
+  assert.ok(view.state.picker.remote);
+  view.keyboard(cx, "cmd-shift-n");
+  view.keyboard(cx, "cmd-alt-1");
+  view.submit(cx, { command: "counts", value: "on" });
+  view.submit(cx, { command: "approve" });
+  assert.equal(posted, 0);
+  assert.equal(view.state.page, "Blueprint");
+  assert.ok(!view.state.pending);
+  view.keyboard(cx, "cmd-r");
+  await settle();
+  assert.equal(requests.at(-1), "projects");
+  view.keyboard(cx, "escape");
+  assert.ok(!view.state.picker.remote);
+  assert.equal(view.search.value(), "box");
+  view.search.set_value("elsewhere");
+  view.openMatch(cx);
+  await settle();
+  assert.equal(view.state.confirmed, false);
+  assert.equal(view.state.data.root, "/elsewhere");
+  view.confirmProject(cx);
+  view.keyboard(cx, "cmd-shift-n");
+  await settle();
+  view.draft.task.set_value("Local draft");
+  view.state.notice = "Check draft paths";
+  view.keyboard(cx, "cmd-k");
+  await settle();
+  assert.equal(view.state.notice, "");
+  view.keyboard(cx, "cmd-alt-b");
+  await settle();
+  assert.equal(view.draft.task.value(), "Local draft");
+  assert.equal(view.state.notice, "Check draft paths");
+  view.keyboard(cx, "cmd-k");
+  await settle();
+  view.search.set_value("first");
+  view.openMatch(cx);
+  await settle();
+  assert.equal(view.state.confirmed, false);
+  assert.equal(view.draft, null);
+  view.confirmProject(cx);
+  await settle();
+  assert.equal(view.state.page, "Blueprint");
+  assert.equal(view.state.stageIndex, 2);
+  view.keyboard(cx, "cmd-alt-1");
+  await settle();
+  assert.equal(view.state.page, "Work");
   let focus = false;
   view.rowFocus.set("recent", {
     focus: () => {
@@ -211,16 +656,137 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
     },
   });
   view.state.selected = "recent";
+  view.state.data.detail = reviewRun;
+  view.updateRun(reviewRun);
+  view.beginDecision(cx, reviewRun, "rework");
+  view.reason.set_value("Please cover retries");
+  view.updateRun({ ...reviewRun });
+  assert.equal(view.reason.value(), "Please cover retries");
+  view.decide(cx, reviewRun, "accept");
+  view.keyboard(cx, "cmd-[");
+  assert.equal(view.state.selected, "recent");
+  assert.equal(view.run.action, null);
+  view.state.online = false;
+  view.decide(cx, reviewRun, "accept");
+  assert.equal(view.run.action, null);
+  view.state.online = true;
+  view.run.tab = "history";
+  view.decide(cx, reviewRun, "accept");
+  view.run.tab = "patch";
+  view.beginDecision(cx, reviewRun, "discard");
+  view.decide(cx, reviewRun, "discard");
+  assert.match(view.state.notice, /reason/);
+  view.reason.set_value("Stale reason");
+  view.state.data.detail = { ...reviewRun, version: 9 };
+  view.updateRun(view.state.data.detail);
+  assert.equal(view.reason.value(), "");
+  assert.equal(view.run.action, null);
+  view.decide(cx, reviewRun, "accept");
+  assert.equal(view.state.pending, false);
   view.keyboard(cx, "cmd-[");
   await settle();
   assert.equal(view.state.selected, null);
   assert.ok(focus);
+  assert.equal(view.state.page, "Work");
+  view.openChange(cx, view.state.data.changes[0]);
+  await settle();
+  assert.equal(requests.at(-1), "improve");
+  assert.equal(view.state.proposal, "raise");
+  const actions = changeModel.changeActions(view.state);
+  view.decideChange(cx, actions.key, "start");
+  view.rejection.set_value(" ");
+  view.decideChange(cx, actions.key, "reject");
+  view.decideChange(cx, actions.key, "approve");
+  assert.equal(view.state.pending, false);
+  view.rejection.set_value("Reason");
+  view.refresh(cx);
+  await settle();
+  assert.equal(view.rejection.value(), "Reason");
+  view.state.comparison = "earlier";
+  view.decideChange(cx, actions.key, "reject");
+  view.refresh(cx);
+  await settle();
+  assert.equal(view.rejection.value(), "");
+  assert.equal(view.state.rejecting, null);
+  view.openQuality(cx, changeModel.selectedChange(view.state).quality);
+  await settle();
+  assert.equal(requests.at(-1), "quality");
+  assert.deepEqual(view.filter, {
+    cohort: "production",
+    revision: "base",
+    evaluator: "checks",
+    taskType: "Fix",
+  });
+  view.navigate(cx, "Quality", "case");
+  await settle();
+  view.back(cx);
+  await settle();
+  assert.equal(view.state.page, "Quality");
+  view.back(cx);
+  await settle();
+  assert.equal(view.state.comparison, "earlier");
+  assert.equal(view.state.review.comparison, "pair");
+  view.navigate(cx, "Work", "case");
+  await settle();
+  assert.equal(requests.at(-1), "snapshot");
+  view.back(cx);
+  await settle();
+  assert.equal(view.state.review.comparison, "pair");
+  view.navigate(cx, "Projects");
+  await settle();
+  assert.equal(requests.at(-1), "projects");
+  view.back(cx);
+  await settle();
+  assert.equal(view.state.review.comparison, "pair");
+  view.keyboard(cx, "cmd-[");
+  await settle();
+  assert.equal(view.state.review, null);
+  view.openChange(cx, view.state.data.changes[1]);
+  await settle();
+  assert.equal(view.state.benchmark, "test");
+  assert.equal(view.state.proposal, null);
+  view.back(cx);
+  await settle();
+  assert.equal(requests.at(-1), "snapshot");
+  view.navigate(cx, "Schedules");
+  await settle();
+  view.navigate(cx, "Schedules", "daily");
+  await settle();
+  assert.equal(requests.at(-1), "snapshot");
+  view.back(cx);
+  await settle();
+  assert.equal(view.state.page, "Schedules");
+  assert.equal(requests.at(-1), "projects");
+  view.navigate(cx, "Revisions");
+  await settle();
+  assert.equal(requests.at(-1), "revisions");
+  assert.equal(posted, 0);
   view.navigate(cx, "New run");
   await settle();
   view.draft.task.set_value("Preserve this task");
   view.launch(cx);
   assert.equal(view.draft.task.value(), "Preserve this task");
   assert.equal(posted, 0);
+  view.pickWrites(cx);
+  await settle();
+  assert.equal(view.draft.files.value(), "src/save.mjs");
+  view.draft.acceptance.set_value("No duplicate save");
+  view.reviewRun(cx);
+  assert.match(view.state.notice, /test/);
+  view.draft.files.set_value("src/save.mjs, save.test.js");
+  view.reviewRun(cx);
+  await settle();
+  assert.equal(view.state.preview.auth, "api-key");
+  view.keyboard(cx, "cmd-[");
+  assert.equal(view.state.preview, null);
+  assert.equal(view.state.page, "New run");
+  view.reviewRun(cx);
+  await settle();
+  view.draft.acceptance.set_value("Edited since review");
+  view.launch(cx);
+  await settle();
+  assert.equal(posted, 0);
+  assert.equal(view.state.preview, null);
   const input = { command: "cancel", expectedVersion: 1, runId: "retry" };
   view.submit(cx, input);
   view.submit(cx, input);
@@ -256,6 +822,11 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.equal(posted, 2);
   view.setup(cx, "create");
   assert.equal(view.starter.name.value(), "second");
+  view.starter.attempts.set_value("0");
+  assert.match(model.starterIssue(view.starter), /attempts/);
+  view.starter.attempts.set_value("3");
+  view.starter.threshold.set_value("11");
+  assert.match(model.starterIssue(view.starter), /threshold/);
   view.starter.threshold.set_value("9.2");
   view.createFactory(cx);
   await settle();
@@ -272,6 +843,49 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.equal(pendingRequest.directory, "/folder");
   assert.equal(view.state.page, "Blueprint");
   assert.equal(posted, 4);
+  view.bindBlueprint(cx, "wrong");
+  assert.equal(view.state.pending, false);
+  view.state.stageIndex = 1;
+  view.inspectSource(cx, "saved", 1);
+  await settle();
+  assert.equal(view.source.value(), "fixed instructions");
+  assert.equal(view.state.source.loaded, true);
+  view.keyboard(cx, "cmd-[");
+  assert.equal(view.state.stageIndex, 1);
+  assert.equal(view.state.source, null);
+  view.inspectSource(cx, "saved", 0);
+  await settle();
+  assert.match(view.state.source.error, /changed/);
+  assert.equal(view.state.online, true);
+  view.back(cx);
+  view.inspectSource(cx, "saved", 1);
+  view.navigate(cx, "Blueprint", null, "new");
+  await settle();
+  assert.equal(view.state.source, null);
+  assert.equal(view.state.stageIndex, 0);
+  view.back(cx);
+  await settle();
+  assert.equal(view.state.page, "Revisions");
+  assert.equal(posted, 4);
+  view.switchProject(cx, {
+    available: true,
+    root: "/third",
+    projectId: "/third",
+  });
+  await settle();
+  assert.equal(view.state.confirmed, false);
+  assert.equal(view.state.data.root, "/third");
+  assert.equal(view.state.page, "Work");
+  assert.equal(view.draft, null);
+  assert.equal(view.state.review, null);
+  view.switchProject(cx, {
+    available: true,
+    root: "/moved",
+    projectId: "/third",
+  });
+  await settle();
+  assert.equal(view.state.online, false);
+  assert.match(view.state.error, /Project moved/);
 });
 
 test("setup creates an editable local factory, requires explicit binding and preserves the checkout", (t) => {

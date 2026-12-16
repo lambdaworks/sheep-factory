@@ -1,5 +1,15 @@
+import { starterIssue } from "../model.js";
 import { theme } from "herdr";
-import { row, text, note, heading, section, button, field } from "./shared.js";
+import {
+  stack,
+  row,
+  text,
+  note,
+  heading,
+  section,
+  button,
+  field,
+} from "./shared.js";
 import { replayView } from "./replay.js";
 
 export function factorySetup(v, body, data, locked) {
@@ -16,44 +26,67 @@ export function factorySetup(v, body, data, locked) {
     );
   if (s.setup === "create" && v.starter) {
     const f = v.starter;
-    body.child(row().child(back()).child(heading("Create factory")));
-    body.child(
-      section("LOCAL CONFIGURATION")
-        .child(field("Factory name", f.name))
-        .child(field("Codex model", f.model))
+    const issue = starterIssue(f);
+    body.child(row().child(back()).child(heading("Review the starter")));
+    const card = section("NODE PROJECT")
+      .child(heading("Scope → Build → Review → Owner"))
+      .child(
+        text(
+          "Run self-contained Node tests and review every patch before accepting it locally.",
+        ),
+      )
+      .child(field("Factory name", f.name))
+      .child(field("Codex model", f.model))
+      .child(
+        row()
+          .child(
+            button(
+              "setup-advanced",
+              s.moreSetup ? "Hide advanced settings" : "Advanced settings",
+              (cx) => {
+                s.moreSetup = !s.moreSetup;
+                cx.notify();
+              },
+              "",
+              locked,
+            ),
+          )
+          .child(
+            note(
+              f.attempts.value() +
+                " attempts  ·  Shadow threshold " +
+                f.threshold.value(),
+            ),
+          ),
+      );
+    if (s.moreSetup)
+      card
         .child(field("Maximum attempts per delivery", f.attempts))
         .child(field("Shadow threshold · 0 to 10", f.threshold))
         .child(
           note(
-            "The threshold controls recommendations. You decide whether to accept each patch.",
+            "The threshold only affects recommendations. You decide whether to accept each patch.",
           ),
+        );
+    if (issue) card.child(text(issue, theme().blocked));
+    body
+      .child(card)
+      .child(
+        note(
+          "Save an editable copy in private Factory storage. Review the blueprint before binding. No model runs or project files change during setup.",
         ),
-    );
-    body.child(
-      section("BLUEPRINT")
-        .child(heading("Scope → Build → Review → Owner"))
-        .child(
-          text(
-            "For Node projects with self-contained tests. Each patch gets a regression test and an independent review.",
-          ),
-        )
-        .child(
-          note(
-            "Editable files are saved in private Factory storage. No files change in " +
-              projectName +
-              " and no model runs during setup.",
-          ),
-        )
-        .child(
+      )
+      .child(
+        row().child(
           button(
             "create-and-review",
             "Create and review",
             (cx) => v.createFactory(cx),
             "primary",
-            locked,
+            locked || !!issue,
           ),
         ),
-    );
+      );
     return;
   }
   if (s.setup === "demo") {
@@ -139,30 +172,41 @@ export function factorySetup(v, body, data, locked) {
   const options = [
     [
       "create",
-      "Create factory",
-      "NODE PROJECT",
+      "Preview setup",
+      "Create a factory",
       "Choose a model, attempt limit and shadow threshold for a local factory with owner review.",
       (cx) => v.setup(cx, "create"),
     ],
     [
       "import",
-      "Import existing factory",
-      "EXISTING BLUEPRINT",
+      "Import…",
+      "Import an existing factory",
       "Choose a folder containing factory.yaml to validate and review its configuration.",
       (cx) => v.chooseFactory(cx),
     ],
     [
       "demo",
       "Try demo",
-      "SAMPLE DATA",
+      "Explore sample reviews",
       "See how a higher threshold affects two sets of sample reviews. No Codex sign-in required.",
       (cx) => v.setup(cx, "demo"),
     ],
   ];
   for (const [key, title, summary, description, open] of options) {
     body.child(
-      section(summary)
-        .child(text(description))
+      row()
+        .flex_none()
+        .p(14)
+        .rounded(8)
+        .bg(theme().background)
+        .border_1()
+        .border_color(theme().border)
+        .child(
+          stack()
+            .flex_1()
+            .child(text(summary).font_semibold())
+            .child(note(description)),
+        )
         .child(
           button(
             "setup-" + key,

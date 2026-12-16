@@ -36,6 +36,10 @@ Require explicit enrollment, authenticated machine identity, compatible bridge v
 
 On disconnection keep the last snapshot read-only. Reconcile by original machine and request ID after reconnect. A request with unknown delivery cannot fall back to local execution. Block mutations if identity or protocol changes. Removing a binding leaves remote jobs intact.
 
+### Cached destination view
+
+[Projects](01-product.md#ui-6-projects-and-keyboard-navigation) distinguishes local results from the last known remote state. Show the destination name, machine, age, snapshot timestamp, revision, base and recorded runs. A future timestamp prompts a clock check. Terminal addresses are plain text. The read-only view has no delivery or decision actions. Reload uses the local directory. A removed or replaced enrollment cannot silently change the target of an open snapshot.
+
 ## Deferred scope
 
 Automatic merges, public webhooks, unrestricted external tasks, cross-machine failover and distributed policy updates require new decisions. Additional coding agents must pass the [runtime contract](02-runtime.md) and capability tests before selection.
@@ -44,7 +48,7 @@ Automatic merges, public webhooks, unrestricted external tasks, cross-machine fa
 
 [ADR 0012](../adr/0012-machine.md) records the limits and threat review. [Operations](../operations.md) covers the commands.
 
-- **Projects** lists bound roots on the current machine and the current checkout. The project ID survives an explicit move when the original root is absent and the Git marker is unchanged. A new root with existing history cannot absorb another project's history. Rebinding pauses schedules and revokes grants.
+- The project switcher lists bound roots on the current machine and the current checkout. The project ID survives an explicit move when the original root is absent and the Git marker is unchanged. A new root with existing history cannot absorb another project's history. Rebinding pauses schedules and revokes grants.
 - The default capacity is two open deliveries per machine and store. An owner gate counts as an open delivery. SQLite serializes admission and enforces a single delivery writer per project. The limit can be set to 1–32.
 - Project counts are private by default. For shared patterns the last 100 distinct production tasks with a first owner decision on each active revision contribute. The same fixed category must reach ten confirmed defects in each of at least two opted-in projects. Only categories and counts cross the project boundary.
 - Schedules support one daily time in an IANA zone. A launch agent calls `schedule tick PROJECT_ID` every 30 seconds. A tick only admits the current UTC minute and one previously pending occurrence per schedule. A changed generation pauses that schedule. The scheduled task uses the same delivery validation and receipt transaction as Desktop. Coordinator wake follows commit. Scheduled offline comparisons retain the suite's budgets. Inspect a stranded benchmark claim by its experiment ID before starting another experiment.
