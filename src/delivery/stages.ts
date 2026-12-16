@@ -10,10 +10,11 @@ import {
 import { join } from "node:path";
 import { hostname } from "node:os";
 import { fileURLToPath } from "node:url";
-import { hash, type Job } from "../jobs.ts";
-import { readObject } from "../artifacts.ts";
+import { hash } from "../digest.ts";
+import { type Job } from "../runtime/jobs.ts";
+import { readObject } from "../storage/artifacts.ts";
 import { ready, showFactory } from "../factory/revisions.ts";
-import type { Store } from "../store.ts";
+import type { Store } from "../storage/store.ts";
 import {
   git,
   verifyWorktree,

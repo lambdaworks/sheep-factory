@@ -11,9 +11,10 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, sep } from "node:path";
-import { CommandError, type Store } from "../store.ts";
-import { projectRoot } from "../jobs.ts";
-import type { Core } from "../core.ts";
+import { CommandError } from "../contract.ts";
+import { type Store } from "../storage/store.ts";
+import { projectRoot } from "../projects/identity.ts";
+import type { Core } from "../runtime/core.ts";
 
 export function locations(home = homedir()) {
   return [
@@ -78,8 +79,8 @@ export function factoryLogin(storeRoot: string, binary: string) {
   }
 }
 
-function executable(root: string) {
-  const binary = findCodex(root);
+function executable(root: string, project: string) {
+  const binary = findCodex(root, project);
   if (!binary)
     throw new CommandError(
       "conflict",
@@ -91,8 +92,8 @@ function executable(root: string) {
 export function login(home: string) {
   mkdirSync(home, { mode: 0o700, recursive: true });
   const storeRoot = realpathSync(home);
-  const binary = executable(storeRoot);
   const project = projectRoot();
+  const binary = executable(storeRoot, project);
   if (storeRoot === project || storeRoot.startsWith(project + sep))
     throw new CommandError(
       "conflict",
@@ -122,7 +123,7 @@ export function login(home: string) {
 }
 
 export function requireCodex(store: Store, core: Core): CodexAdapter {
-  const binary = executable(store.root);
+  const binary = executable(store.root, store.projectRoot);
   const credential = core.codexCredential?.();
   if (credential === "configured") return { binary, auth: "api-key" };
   const profile = factoryLogin(store.root, binary);

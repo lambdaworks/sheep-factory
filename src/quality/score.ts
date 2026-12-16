@@ -1,4 +1,4 @@
-import { hash } from "../jobs.ts";
+import { hash } from "../digest.ts";
 import type { Run } from "../delivery/records.ts";
 import type { TaskScorer } from "../factory/resolve.ts";
 

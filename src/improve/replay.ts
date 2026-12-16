@@ -1,6 +1,6 @@
 import { requireState } from "../delivery/git.ts";
 import { canonical } from "../factory/profile.ts";
-import { hash } from "../jobs.ts";
+import { hash } from "../digest.ts";
 
 export type Observation = {
   id: string;

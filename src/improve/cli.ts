@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { CommandError, id, type Store } from "../store.ts";
+import { CommandError, id } from "../contract.ts";
+import { type Store } from "../storage/store.ts";
 import { review, revisionHistory } from "../activation/service.ts";
 import { draft, reject, replay, showProposal } from "./project.ts";
 import { illustration } from "./replay.ts";

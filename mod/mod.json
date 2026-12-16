@@ -3,6 +3,11 @@
   "place": "none",
   "overlay": { "width": 820, "height": 700 },
   "palette": [
-    { "title": "Herdr Factory", "command": "mod.open", "args": { "name": "herdr-factory" }, "words": "delivery inbox review patch blueprint runs" }
+    {
+      "title": "Herdr Factory",
+      "command": "mod.open",
+      "args": { "name": "herdr-factory" },
+      "words": "delivery inbox review patch blueprint runs"
+    }
   ]
 }

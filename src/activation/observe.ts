@@ -1,4 +1,4 @@
-import type { Store } from "../store.ts";
+import type { Store } from "../storage/store.ts";
 import { quality } from "../quality/report.ts";
 import type { Protocol } from "../improve/replay.ts";
 import type { Limits } from "../benchmark/suite.ts";

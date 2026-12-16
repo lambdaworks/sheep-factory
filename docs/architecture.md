@@ -1,0 +1,62 @@
+# How Herdr Factory runs a change
+
+[Task map](../AGENTS.md) · [Specifications and decisions](README.md) · [Operating guide](operations.md)
+
+Factory runs as one npm package. Node executes TypeScript directly. Herdr Desktop
+loads the JavaScript in `mod/` and talks to the CLI using a versioned protocol.
+The CLI also works from a different checkout. The checkout selects the project,
+while the absolute CLI path selects the installed code.
+
+## A delivery from request to decision
+
+| Step | Implementation | What to preserve |
+| --- | --- | --- |
+| Select a checkout | [Store](../src/storage/store.ts) and [identity](../src/projects/identity.ts) | Resolve the canonical repository root at open. A moved checkout requires explicit rebinding. |
+| Validate a request | [Panel bridge](../src/panel/bridge.ts), [scheduler](../src/machine/schedules.ts) and [remote destination](../src/machine/remote.ts) use [submit](../src/delivery/submit.ts). | Validate version, project and exact fields. A matching receipt returns the previous result. Reusing an ID for changed input fails. |
+| Queue work | [Intake](../src/delivery/intake.ts) also serves the [direct CLI](../src/delivery/cli.ts). | Pin the base commit, factory revision, generation and task. Check capacity and create an isolated Git worktree. |
+| Run stages | [Engine](../src/delivery/engine.ts), [stages](../src/delivery/stages.ts) and [worker](../src/delivery/worker.ts) | Commit the dispatch claim before calling Core. Match execution labels and terminal identity before consuming output. |
+| Review | [Decision](../src/delivery/decision.ts) and [records](../src/delivery/records.ts) | Verify the gate, candidate, evidence and worktree. Acceptance retains a branch. Rework creates another attempt. |
+| Recover or cancel | [Transitions](../src/delivery/transitions.ts) and [coordinator](../src/delivery/coordinator.ts) | Check the current version before writing. A live job stays in cancellation until Core confirms exit. |
+
+The direct CLI drives work synchronously. The structured submission path registers
+a coordinator inside the write transaction. The caller wakes it after committing.
+A panel refresh can wake a registered delivery after a missed launch. A retried
+request must preserve both the original receipt and the single dispatch claim.
+
+## State and ownership
+
+- [Database](../src/storage/database.ts) owns ordered SQLite migrations, transactions,
+  snapshots and cleanup. Nested writes use savepoints. Keep a command receipt and
+  its mutation in the same transaction. Test upgrades from a previous schema.
+- [Artifacts](../src/storage/artifacts.ts) stores content by digest. Verify bytes on
+  read. When introducing a new durable reference, check backup, restore and cleanup.
+- [Projects](../src/projects/registry.ts) owns rebinding, capacity and opt-in summaries.
+  Use the explicit project on the open store. A temporary change to the process
+  working directory must leave existing stores attached to their original checkouts.
+- [Runtime](../src/runtime/) implements the Core adapter and fixture recovery.
+  The fixture command uses [src/fixture.ts](../src/fixture.ts) as a stable executable
+  path in persisted job arguments. Its observer and the delivery coordinator have
+  different responsibilities. The former exercises the lease and recovery protocol.
+
+## Desktop changes
+
+Start at [main.js](../mod/main.js) for view state and [ui.js](../mod/ui.js) for
+routing. [Views](../mod/views/) own screen rendering and share controls through
+`shared.js`. [Bridge calls](../mod/bridge.js) cross into the local CLI. The
+[snapshot](../src/panel/snapshot.ts) shapes data for display. Validate every owner
+action again in the engine, even when a button was enabled in a recent snapshot.
+
+Keep feature code independent of the panel. ESLint checks imports in delivery,
+machine, projects, runtime and storage. The [installer](../src/panel/install.ts)
+copies the entry files and direct JavaScript files under `mod/views/`, writes
+the Node and CLI paths, then checks the staged mod before replacing a managed install.
+
+## Evidence and improvement
+
+[Quality](../src/quality/) records outcomes independently of delivery decisions.
+[Improve](../src/improve/) uses those outcomes for discovery and replay.
+[Benchmarks](../src/benchmark/) compare pinned candidates on held-out tasks.
+Only an explicit [activation decision](../src/activation/service.ts) changes an
+existing binding. Approval and undo advance the generation for future work.
+Queued deliveries retain their original revision. Exercise both proposal and
+benchmark paths when changing revision checks.

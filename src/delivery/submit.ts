@@ -1,0 +1,80 @@
+import { CommandError, id } from "../contract.ts";
+import { canonical } from "../factory/profile.ts";
+import { active } from "../factory/revisions.ts";
+import type { Store } from "../storage/store.ts";
+import { withReceipt } from "../storage/receipts.ts";
+import type { Core } from "../runtime/core.ts";
+import { git, requireState } from "./git.ts";
+import { create } from "./intake.ts";
+import { requireCodex } from "./codex.ts";
+import { demoTask, isDemo } from "./demo.ts";
+import type { Task } from "./protocol.ts";
+import { register } from "./coordinator.ts";
+
+const fields = [
+  "revision",
+  "base",
+  "runId",
+  "expectedVersion",
+  "taskType",
+  "task",
+  "adapter",
+];
+
+// The caller wakes the coordinator after the outermost transaction commits.
+export function submit(
+  store: Store,
+  core: Core,
+  data: Record<string, unknown>,
+) {
+  if (data.command !== "start")
+    throw new CommandError("unsupported", "Expected a start request.");
+  return withReceipt(store, data, fields, () => {
+    const runId = id(data.runId);
+    const { taskType, adapter, base, revision } = data;
+    requireState(
+      data.expectedVersion === 0 &&
+        typeof taskType === "string" &&
+        taskType.trim() &&
+        taskType.length <= 64,
+      "Enter a task type.",
+    );
+    if (
+      typeof base !== "string" ||
+      typeof revision !== "string" ||
+      active(store).activeRevision !== revision ||
+      git(store.projectRoot, "rev-parse", "HEAD") !== base
+    )
+      throw new CommandError(
+        "stale",
+        "Base commit or revision changed. Review the current settings.",
+      );
+    const task = data.task as Task;
+    requireState(
+      Array.isArray(task?.files) &&
+        task.files.some(
+          (path) => typeof path === "string" && /\.test\.[cm]?js$/.test(path),
+        ),
+      "Include a new regression file such as retry.test.mjs.",
+    );
+    if (adapter === "demo") {
+      requireState(
+        isDemo(store.projectRoot) && canonical(task) === canonical(demoTask),
+        "Use the original reminders fixture and example task for demo mode.",
+      );
+    } else requireState(adapter === "codex", "Choose demo or Codex.");
+    requireState(
+      Object.values(core.capabilities().commands).every(Boolean),
+      "Herdr Core capabilities unavailable.",
+    );
+    const r = create(
+      store,
+      runId,
+      task,
+      adapter === "codex" ? requireCodex(store, core) : undefined,
+      { base, revision, taskType },
+    );
+    register(store, runId);
+    return { runId, state: r.state, version: r.version };
+  });
+}

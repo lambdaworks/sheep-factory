@@ -2,15 +2,15 @@ import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
-import type { Core } from "../core.ts";
-import { id, CommandError, type Store } from "../store.ts";
+import type { Core } from "../runtime/core.ts";
+import { CommandError, id } from "../contract.ts";
+import { type Store } from "../storage/store.ts";
 import { requireState, git } from "../delivery/git.ts";
-import { localAddress } from "../core.ts";
-import { projectRoot } from "../jobs.ts";
+import { localAddress } from "../runtime/core.ts";
 import { active } from "../factory/revisions.ts";
-import { mutate } from "../panel/bridge.ts";
-import { wake } from "../panel/coordinator.ts";
-import { transaction } from "../database.ts";
+import { submit } from "../delivery/submit.ts";
+import { wake } from "../delivery/coordinator.ts";
+import { transaction } from "../storage/database.ts";
 
 type Message = {
   version: 1;
@@ -123,7 +123,7 @@ export function serve(
           data.version === 1,
         "Start permission required.",
       );
-      receipt = mutate(store, core, data, false);
+      receipt = submit(store, core, data);
     } else
       requireState(
         message.action === "status" && !message.request,
@@ -142,7 +142,7 @@ export function serve(
       machine: hostname(),
       capabilities: start ? ["status", "start"] : ["status"],
       revision: active(store).activeRevision,
-      base: git(projectRoot(), "rev-parse", "HEAD"),
+      base: git(store.projectRoot, "rev-parse", "HEAD"),
       runs,
       receipt,
       at: new Date(store.now()).toISOString(),

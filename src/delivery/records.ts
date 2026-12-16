@@ -1,9 +1,11 @@
 import { completed } from "../quality/events.ts";
-import { transaction } from "../database.ts";
+import { transaction } from "../storage/database.ts";
 import { randomUUID } from "node:crypto";
-import { readObject, writeObject } from "../artifacts.ts";
-import { hash, type Job } from "../jobs.ts";
-import { id, CommandError, type Store } from "../store.ts";
+import { readObject, writeObject } from "../storage/artifacts.ts";
+import { hash } from "../digest.ts";
+import { type Job } from "../runtime/jobs.ts";
+import { CommandError, id } from "../contract.ts";
+import { type Store } from "../storage/store.ts";
 import { canonical } from "../factory/profile.ts";
 import type { freeze } from "./git.ts";
 import type { Stage, Task, Results } from "./protocol.ts";
@@ -164,4 +166,27 @@ export function verifyEvidence(store: Store, r: Run) {
     )
   )
     throw new CommandError("conflict", "Stale evidence digest");
+}
+
+export function listDeliveries(store: Store) {
+  return store.db
+    .prepare(
+      "SELECT run_id AS runId,state,version,updated FROM deliveries WHERE project_id=? ORDER BY updated DESC",
+    )
+    .all(store.projectId);
+}
+
+export function inboxRuns(store: Store) {
+  return store.db
+    .prepare(
+      `SELECT d.run_id AS runId,d.version,d.updated,d.state,d.revision,
+   start.occurred AS started,json_extract(e.snapshot,'$.task.task') AS title,
+   json_extract(e.snapshot,'$.attempt') AS attempt,json_extract(e.snapshot,'$.stage') AS stage,
+   json_extract(e.snapshot,'$.branch') AS branch,c.run_id AS managed
+   FROM deliveries d JOIN delivery_events e USING(project_id,run_id,version)
+   JOIN delivery_events start ON start.project_id=d.project_id AND start.run_id=d.run_id AND start.version=1
+   LEFT JOIN delivery_coordinators c ON c.project_id=d.project_id AND c.run_id=d.run_id
+   WHERE d.project_id=? ORDER BY d.updated DESC`,
+    )
+    .all(store.projectId);
 }

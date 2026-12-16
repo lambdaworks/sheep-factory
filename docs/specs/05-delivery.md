@@ -91,4 +91,4 @@ Seed a repository where a retry creates a second reminder. Verify the new regres
 
 ## Live provider verification
 
-Only model workers receive the macOS DNS responder socket and the system certificate bundle path. Offline code checks retain the network deny rule. The CLI maps known provider failures to fixed diagnostics. Raw provider error streams stay out of delivery history. Run the optional [live exercise](../../test/codex-live.ts) with `npm test -- test/codex-live.ts` to create a synthetic checkout using Factory's signed-in store. This can incur model charges and retains delivery records under a separate project ID.
+Only model workers receive the macOS DNS responder socket and the system certificate bundle path. Offline code checks retain the network deny rule. The CLI maps known provider failures to fixed diagnostics. Raw provider error streams stay out of delivery history. Run the optional [live exercise](../../test/live/codex-live.ts) with `npm test -- test/live/codex-live.ts` to create a synthetic checkout using Factory's signed-in store. This can incur model charges and retains delivery records under a separate project ID.

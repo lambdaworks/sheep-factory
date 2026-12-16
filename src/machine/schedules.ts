@@ -1,18 +1,19 @@
 import { generate } from "../improve/generate.ts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { id, CommandError, type Store } from "../store.ts";
-import { hash, projectRoot } from "../jobs.ts";
-import { transaction } from "../database.ts";
+import { CommandError, id } from "../contract.ts";
+import { type Store } from "../storage/store.ts";
+import { hash } from "../digest.ts";
+import { transaction } from "../storage/database.ts";
 import { showFactory, active } from "../factory/revisions.ts";
-import { isDemo } from "../panel/snapshot.ts";
-import { demoTask } from "../delivery/demo.ts";
+
+import { demoTask, isDemo } from "../delivery/demo.ts";
 import { approvedFiles, git, requireState } from "../delivery/git.ts";
 import type { Task } from "../delivery/protocol.ts";
-import { mutate } from "../panel/bridge.ts";
-import { wake } from "../panel/coordinator.ts";
-import type { Core } from "../core.ts";
-import { capacity } from "./projects.ts";
+import { submit } from "../delivery/submit.ts";
+import { wake } from "../delivery/coordinator.ts";
+import type { Core } from "../runtime/core.ts";
+import { capacity } from "../projects/registry.ts";
 import { calendar, minute, preview, type Daily } from "./calendar.ts";
 import { runBenchmark } from "../benchmark/project.ts";
 import { prepare } from "../benchmark/plan.ts";
@@ -50,7 +51,7 @@ function specFor(store: Store, raw: any): Spec {
   }
   if (adapter === "demo") {
     requireState(
-      isDemo(projectRoot()),
+      isDemo(store.projectRoot),
       "Demo schedules require the original reminders fixture.",
     );
     return { ...daily, adapter, task: demoTask, taskType: "Bug fix" };
@@ -83,7 +84,7 @@ function specFor(store: Store, raw: any): Spec {
     ...daily,
     adapter,
     taskType: raw.taskType,
-    task: { ...task, files: approvedFiles(projectRoot(), task.files) },
+    task: { ...task, files: approvedFiles(store.projectRoot, task.files) },
   };
 }
 export function schedules(store: Store) {
@@ -225,24 +226,19 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
         return { spec, runId };
       }
       try {
-        mutate(
-          store,
-          core,
-          {
-            command: "start",
-            version: 1,
-            projectId: p,
-            requestId: runId,
-            runId,
-            expectedVersion: 0,
-            base: git(projectRoot(), "rev-parse", "HEAD"),
-            revision: spec.revision,
-            adapter: spec.adapter,
-            task: spec.task,
-            taskType: spec.taskType,
-          },
-          false,
-        );
+        submit(store, core, {
+          command: "start",
+          version: 1,
+          projectId: p,
+          requestId: runId,
+          runId,
+          expectedVersion: 0,
+          base: git(store.projectRoot, "rev-parse", "HEAD"),
+          revision: spec.revision,
+          adapter: spec.adapter,
+          task: spec.task,
+          taskType: spec.taskType,
+        });
         record("submitted", "", runId);
       } catch (e) {
         record(
@@ -298,7 +294,7 @@ function agent(store: Store) {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>Label</key><string>${label}</string>
 <key>ProgramArguments</key><array>${args.map((a) => "<string>" + escape(a) + "</string>").join("")}</array>
-<key>WorkingDirectory</key><string>${escape(projectRoot())}</string>
+<key>WorkingDirectory</key><string>${escape(store.projectRoot)}</string>
 <key>EnvironmentVariables</key><dict><key>HERDR_FACTORY_HOME</key><string>${escape(store.root)}</string><key>PATH</key><string>${escape(process.env.PATH ?? "/usr/bin:/bin")}</string></dict>
 <key>StartInterval</key><integer>30</integer></dict></plist>`;
   return { label, xml };

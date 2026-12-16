@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { hash } from "../jobs.ts";
-import { redact } from "../artifacts.ts";
+import { hash } from "../digest.ts";
+import { redact } from "../storage/artifacts.ts";
 import { codexJson, CodexFailure } from "./codex-json.ts";
 import { isolated } from "./isolation.ts";
 import { demoEdits } from "./demo.ts";

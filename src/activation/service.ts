@@ -1,14 +1,15 @@
 import { userInfo } from "node:os";
 import { prepare } from "../benchmark/plan.ts";
 import { showBenchmark } from "../benchmark/project.ts";
-import { transaction } from "../database.ts";
+import { transaction } from "../storage/database.ts";
 import { requireState } from "../delivery/git.ts";
 import { active, ready, registerRevision } from "../factory/revisions.ts";
 import { resolveThreshold } from "../improve/candidate.ts";
 import { improve, replay, showProposal } from "../improve/project.ts";
 import { compare, digestOf } from "../improve/replay.ts";
 import { evaluator } from "../quality/score.ts";
-import { CommandError, id, type Store } from "../store.ts";
+import { CommandError, id } from "../contract.ts";
+import { type Store } from "../storage/store.ts";
 import { events, record, undecided, type Target } from "./events.ts";
 import { observe, sample, type Policy } from "./observe.ts";
 

@@ -28,7 +28,7 @@ Requirements cover RUN-1, RUN-2, RUN-3.
 
 ## Exit criteria
 
-Verified on 2026-12-15 with macOS, Node 26.8.1 and Herdr Core 0.1.23. See the [recovery demo](../../README.md), [CLI](../../src/cli.ts), [adapter](../../src/core.ts), [fixture](../../src/fixture.ts) and [live test](../../test/live.ts).
+Verified on 2026-12-15 with macOS, Node 26.8.1 and Herdr Core 0.1.23. See the [recovery demo](../../README.md), [CLI](../../src/cli.ts), [adapter](../../src/runtime/core.ts), [fixture](../../src/fixture.ts) and [live test](../../test/live/core.ts).
 
 ## Capability report
 
@@ -45,8 +45,8 @@ Verified on 2026-12-15 with macOS, Node 26.8.1 and Herdr Core 0.1.23. See the [r
 ## Evidence and limits
 
 - `npm run typecheck` passed. `npm test` passed six offline tests, including a six-process claim race.
-- `npm test -- test/live.ts` passed all seven tests. The live run recovered terminal `t90` after observer termination. The observed SHA-256 was `f458ef7241e6a8f15e747a6814f2e6f1578159459bba65743bc5486ea42554db`. New executions generate different digests.
-- [Offline tests](../../test/recovery.test.ts) exercise ambiguous matches, blocked input, timeouts, conflicting identities, malformed results and changed files.
+- `npm test -- test/live/core.ts` passed all seven tests. The live run recovered terminal `t90` after observer termination. The observed SHA-256 was `f458ef7241e6a8f15e747a6814f2e6f1578159459bba65743bc5486ea42554db`. New executions generate different digests.
+- [Offline tests](../../src/runtime/recover.test.ts) exercise ambiguous matches, blocked input, timeouts, conflicting identities, malformed results and changed files.
 - This fixture uses an atomic local file claim. A crash between claim and dispatch can leave zero matches. Keep that request in inspection. Recovery depends on Core retaining the terminal record.
 - The probe runs only the bundled fixture. Durable leases and event history belong to iteration 02. Real worker permissions and independent checks belong to iteration 04.
 

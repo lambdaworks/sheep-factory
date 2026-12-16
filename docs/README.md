@@ -2,6 +2,8 @@
 
 Start with [project setup](../README.md#set-up-an-unbound-checkout) or the [local revision walkthrough](../README.md#approve-and-undo-a-local-change). See the [operating guide](operations.md) for local projects, daily schedules, generated experiments and remote access over SSH.
 
+For code changes, use the [task map](../AGENTS.md), [architecture guide](architecture.md) and [verification commands](../README.md#verify).
+
 ## How to use each iteration
 
 1. Open the plan and read the linked specification sections. Review proposed decisions that affect the work.
@@ -71,7 +73,7 @@ On 2026-12-16 the following run passed all 119 checks with an SSH destination co
 
 ```sh
 npm run typecheck
-HERDR_FACTORY_LIVE_SSH=my-mac npm test -- test/remote-live.ts test/panel-desktop.ts test/panel-live.ts test/quality-live.ts test/delivery-live.ts test/provider-live.ts test/panel-native.ts
+HERDR_FACTORY_LIVE_SSH=my-mac npm test -- test/live/remote-live.ts test/live/panel-desktop.ts test/live/panel-live.ts test/live/quality-live.ts test/live/delivery-live.ts test/live/provider-live.ts test/live/panel-native.ts
 ```
 
 ## Assumptions to verify

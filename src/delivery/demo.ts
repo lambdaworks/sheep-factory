@@ -57,3 +57,14 @@ test("offline replay preserves the first write and distinct IDs", () => {
     { path: "retry.test.mjs", content: test, executable: false },
   ];
 }
+
+export function isDemo(root: string) {
+  try {
+    return (
+      git(root, "show", "HEAD:reminders.mjs") === buggy.trimEnd() &&
+      !git(root, "ls-tree", "HEAD", "--", "retry.test.mjs")
+    );
+  } catch {
+    return false;
+  }
+}

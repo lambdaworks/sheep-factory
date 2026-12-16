@@ -21,7 +21,7 @@ The [setup decision](../adr/0011-setup.md) covers one confirmed checkout. See th
 - [x] Preview the saved revision in Blueprint. Require an explicit binding before delivery.
 - [x] Exercise setup, binding and a sample delivery in an isolated Desktop home.
 
-Verify with `npm run typecheck` and `npm test -- test/panel-native.ts test/panel-live.ts test/panel-desktop.ts` on macOS with Herdr Desktop and Core.
+Verify with `npm run typecheck` and `npm test -- test/live/panel-native.ts test/live/panel-live.ts test/live/panel-desktop.ts` on macOS with Herdr Desktop and Core.
 
 ## Implementation order
 
@@ -38,9 +38,9 @@ Verify with `npm run typecheck` and `npm test -- test/panel-native.ts test/panel
 
 ## Verification on 2026-12-16
 
-Same-name projects held separate active deliveries and independent counts. A stale project request failed, the symlink resolved to its original project and a moved checkout preserved its history. The [owner gate test](../../test/delivery.test.ts) used identical delivery IDs in two open checkouts with different budgets and revision digests. Both decisions stayed open after an attempted cross-project discard. Native panel checks cover the Projects view.
+Same-name projects held separate active deliveries and independent counts. A stale project request failed, the symlink resolved to its original project and a moved checkout preserved its history. The [owner gate test](../../test/integration/delivery.test.ts) used identical delivery IDs in two open checkouts with different budgets and revision digests. Both decisions stayed open after an attempted cross-project discard. Native panel checks cover the Projects view.
 
-See [tests](../../test/machine.test.ts), [ADR 0012](../adr/0012-machine.md) and [operations](../operations.md). Run `npm test` and `npm run typecheck`.
+See [tests](../../test/integration/machine.test.ts), [ADR 0012](../adr/0012-machine.md) and [operations](../operations.md). Run `npm test` and `npm run typecheck`.
 
 ## Exit criteria
 

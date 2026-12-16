@@ -34,13 +34,13 @@ Implemented on 2026-12-16. The [owner walkthrough](../../README.md#approve-and-u
 
 ```sh
 npm run typecheck
-npm test -- test/quality-live.ts test/panel-desktop.ts test/panel-native.ts test/panel-live.ts test/delivery-live.ts test/live.ts
-npm test -- test/panel-desktop.ts
+npm test -- test/live/quality-live.ts test/live/panel-desktop.ts test/live/panel-native.ts test/live/panel-live.ts test/live/delivery-live.ts test/live/core.ts
+npm test -- test/live/panel-desktop.ts
 git diff --check
 ```
 
-- [Project tests](../../test/improve-project.test.ts) queued deliveries on revisions 1, 2 and 1 across generations 1, 2 and 3. They replayed receipts after undo, checked an unavailable prior snapshot, paused dispatch with missing evidence, and verified follow-up alerts for an extra good hold. A competing CLI approval and panel rejection produced one winner. Process exits during receipt insertion and immediately after commit verified rollback and safe retry. Backup and restore retained the history.
-- [Benchmark tests](../../test/benchmark.test.ts) approved the exact offline instruction comparison through JSON, restored the prior revision, retried the approval without switching again and separately verified rejection on a restored copy. The dirty checkout stayed intact.
-- The [native panel check](../../test/panel-native.ts) renders approval, undo and regression states in a private Desktop home. The [live Desktop exercise](../../test/panel-desktop.ts) retained tree `c94014a41d2e24d6a100b1a405728d37959986fe`. All 109 checks passed across the verification runs. A combined rerun timed out opening the Desktop fixture before delivery launch. The separate Desktop rerun passed all 103 checks. The personal panel installation requires filesystem access outside the workspace.
+- [Project tests](../../test/integration/improve-project.test.ts) queued deliveries on revisions 1, 2 and 1 across generations 1, 2 and 3. They replayed receipts after undo, checked an unavailable prior snapshot, paused dispatch with missing evidence, and verified follow-up alerts for an extra good hold. A competing CLI approval and panel rejection produced one winner. Process exits during receipt insertion and immediately after commit verified rollback and safe retry. Backup and restore retained the history.
+- [Benchmark tests](../../test/integration/benchmark.test.ts) approved the exact offline instruction comparison through JSON, restored the prior revision, retried the approval without switching again and separately verified rejection on a restored copy. The dirty checkout stayed intact.
+- The [native panel check](../../test/live/panel-native.ts) renders approval, undo and regression states in a private Desktop home. The [live Desktop exercise](../../test/live/panel-desktop.ts) retained tree `c94014a41d2e24d6a100b1a405728d37959986fe`. All 109 checks passed across the verification runs. A combined rerun timed out opening the Desktop fixture before delivery launch. The separate Desktop rerun passed all 103 checks. The personal panel installation requires filesystem access outside the workspace.
 
 Continue with [10 Separate project histories](../plans/10-projects.md).

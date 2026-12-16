@@ -34,15 +34,15 @@ Verified on 2026-12-16 with Herdr Desktop 0.1.21, Herdr Core 0.1.23 and Node 26.
 
 ```sh
 npm run typecheck
-npm test -- test/live.ts test/delivery-live.ts test/panel-live.ts test/panel-native.ts test/panel-desktop.ts
+npm test -- test/live/core.ts test/live/delivery-live.ts test/live/panel-live.ts test/live/panel-native.ts test/live/panel-desktop.ts
 ```
 
 Type checking and all 69 tests passed.
 
-- The [Desktop test](../../test/panel-desktop.ts) installed the native mod in a temporary Desktop home. It supplied a fixture folder and scripted owner choices, opened and closed the overlay during delivery, then reopened it to request rework and accept attempt two. The local branch retained tree `c94014a41d2e24d6a100b1a405728d37959986fe`. The checkout stayed on the original commit.
-- The [bridge test](../../test/panel-live.ts) observed the database while the client was absent. It verified nine dispatches across both attempts, one rework and one acceptance, receipt replay, stale gate rejection and cross-project rejection. It also recovered a queued delivery after a missed wake and canceled its live check.
-- [Controller tests](../../test/panel.test.ts) exercise delayed responses, duplicate actions, space changes, validation, offline recovery, focus restoration, keyboard shortcuts and missing terminal identities.
-- [Native checks](../../test/panel-native.ts) cover the project chooser, Inbox, Blueprint, intake and review with narrow layout fixtures and long paths. They verify installation, update, removal, repeat removal and refusal to overwrite an unrelated mod.
+- The [Desktop test](../../test/live/panel-desktop.ts) installed the native mod in a temporary Desktop home. It supplied a fixture folder and scripted owner choices, opened and closed the overlay during delivery, then reopened it to request rework and accept attempt two. The local branch retained tree `c94014a41d2e24d6a100b1a405728d37959986fe`. The checkout stayed on the original commit.
+- The [bridge test](../../test/live/panel-live.ts) observed the database while the client was absent. It verified nine dispatches across both attempts, one rework and one acceptance, receipt replay, stale gate rejection and cross-project rejection. It also recovered a queued delivery after a missed wake and canceled its live check.
+- [Controller tests](../../test/integration/panel.test.ts) exercise delayed responses, duplicate actions, space changes, validation, offline recovery, focus restoration, keyboard shortcuts and missing terminal identities.
+- [Native checks](../../test/live/panel-native.ts) cover the project chooser, Inbox, Blueprint, intake and review with narrow layout fixtures and long paths. They verify installation, update, removal, repeat removal and refusal to overwrite an unrelated mod.
 
 The fixture uses deterministic workers. The model adapter inherits the [iteration 04 limits](04-delivery.md#verification). No personal Desktop layout or installation is required for the automated tests.
 

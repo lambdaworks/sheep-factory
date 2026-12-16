@@ -2,12 +2,12 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { isScalar, parseDocument } from "yaml";
-import { readObject } from "../artifacts.ts";
+import { readObject } from "../storage/artifacts.ts";
 import { requireState } from "../delivery/git.ts";
 import { canonical } from "../factory/profile.ts";
 import { resolveFactory } from "../factory/resolve.ts";
 import { showFactory } from "../factory/revisions.ts";
-import type { Store } from "../store.ts";
+import type { Store } from "../storage/store.ts";
 
 export const nextThreshold = (base: number) =>
   Math.min(10, Number((base + 0.3).toFixed(10)));

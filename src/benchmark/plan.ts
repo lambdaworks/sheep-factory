@@ -1,17 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { readObject } from "../artifacts.ts";
+import { readObject } from "../storage/artifacts.ts";
 import { requireState } from "../delivery/git.ts";
 import { ready, showFactory } from "../factory/revisions.ts";
 import { mapping, markdown } from "../factory/source.ts";
 import type { Manifest } from "../factory/resolve.ts";
 import { canonical } from "../factory/profile.ts";
-import { projectRoot } from "../jobs.ts";
 import { digestOf } from "../improve/replay.ts";
-import { CommandError, type Store } from "../store.ts";
+import { CommandError } from "../contract.ts";
+import { type Store } from "../storage/store.ts";
 import type { Suite } from "./suite.ts";
 
-function inputs(task: Suite["tasks"][number]) {
-  const cwd = projectRoot();
+function inputs(cwd: string, task: Suite["tasks"][number]) {
   function git(...args: string[]) {
     try {
       return execFileSync(
@@ -194,7 +193,7 @@ export function prepare(
   const tasks = suite.tasks.map((task) => {
     let files;
     try {
-      files = inputs(task);
+      files = inputs(store.projectRoot, task);
     } catch {
       throw new CommandError(
         "conflict",

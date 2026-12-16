@@ -12,7 +12,7 @@ import {
   realpathSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { hash } from "../jobs.ts";
+import { hash } from "../digest.ts";
 
 export const rootFile = "factory.yaml";
 const vendor = new URL("../../vendor/open-factory/0.2.0/", import.meta.url);

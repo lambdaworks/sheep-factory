@@ -1,24 +1,24 @@
+import { passesReview } from "../delivery/decision.ts";
 import { qualityDetail } from "../quality/report.ts";
 import { hostname } from "node:os";
-import { projectRoot } from "../jobs.ts";
-import { type Store } from "../store.ts";
+import { type Store } from "../storage/store.ts";
 import { git } from "../delivery/git.ts";
 import { findCodex } from "../delivery/codex.ts";
-import { buggy, demoTask } from "../delivery/demo.ts";
-import { history, load, verifyEvidence } from "../delivery/records.ts";
-import { active, showFactory, ready } from "../factory/revisions.ts";
-import { wake } from "./coordinator.ts";
-
-export function isDemo(root: string) {
-  try {
-    return (
-      git(root, "show", "HEAD:reminders.mjs") === buggy.trimEnd() &&
-      !git(root, "ls-tree", "HEAD", "--", "retry.test.mjs")
-    );
-  } catch {
-    return false;
-  }
-}
+import { isDemo, demoTask } from "../delivery/demo.ts";
+import {
+  history,
+  load,
+  verifyEvidence,
+  inboxRuns,
+} from "../delivery/records.ts";
+import {
+  active,
+  showFactory,
+  ready,
+  listRevisions,
+  revisionSource,
+} from "../factory/revisions.ts";
+import { wake } from "../delivery/coordinator.ts";
 
 function blueprint(store: Store, revision: string) {
   const { manifest } = showFactory(store, revision);
@@ -39,12 +39,7 @@ function blueprint(store: Store, revision: string) {
   });
   return {
     name: manifest.name,
-    source:
-      store.db
-        .prepare(
-          "SELECT source FROM factory_imports WHERE project_id=? AND revision=? ORDER BY rowid DESC LIMIT 1",
-        )
-        .get(store.projectId, revision)?.source ?? null,
+    source: revisionSource(store, revision),
     revision,
     settings,
     stages,
@@ -91,13 +86,7 @@ function detail(store: Store, id: string) {
       diff: candidate.diff,
       tree: candidate.tree,
     },
-    canAccept:
-      !issue &&
-      run.state === "await_owner" &&
-      regression?.exit === 1 &&
-      check?.exit === 0 &&
-      !!review &&
-      !review.findings.some((f) => f.severity === "blocking"),
+    canAccept: !issue && run.state === "await_owner" && passesReview(run),
     events: history(store, id),
     quality: qualityDetail(store, id),
   };
@@ -109,14 +98,10 @@ export function snapshot(
   inspect?: string,
   recover = true,
 ) {
-  const root = projectRoot();
+  const root = store.projectRoot;
   const base = git(root, "rev-parse", "HEAD");
   const { activeRevision, generation } = active(store);
-  const revisions = store.db
-    .prepare(
-      "SELECT digest,imported FROM factory_revisions WHERE project_id=? ORDER BY rowid DESC",
-    )
-    .all(store.projectId);
+  const revisions = listRevisions(store);
   const revision = inspect ?? activeRevision ?? revisions[0]?.digest;
   let graph,
     diagnostic = "";
@@ -130,18 +115,7 @@ export function snapshot(
         "Factory evidence is missing or invalid. Restore the original imported files.";
     }
   }
-  const runs = store.db
-    .prepare(
-      `SELECT d.run_id AS runId,d.version,d.updated,d.state,d.revision,
-   start.occurred AS started,json_extract(e.snapshot,'$.task.task') AS title,
-   json_extract(e.snapshot,'$.attempt') AS attempt,json_extract(e.snapshot,'$.stage') AS stage,
-   json_extract(e.snapshot,'$.branch') AS branch,c.run_id AS managed
-   FROM deliveries d JOIN delivery_events e USING(project_id,run_id,version)
-   JOIN delivery_events start ON start.project_id=d.project_id AND start.run_id=d.run_id AND start.version=1
-   LEFT JOIN delivery_coordinators c ON c.project_id=d.project_id AND c.run_id=d.run_id
-   WHERE d.project_id=? ORDER BY d.updated DESC`,
-    )
-    .all(store.projectId);
+  const runs = inboxRuns(store);
   for (const run of runs)
     if (
       recover &&

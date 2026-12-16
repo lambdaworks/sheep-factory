@@ -1,9 +1,10 @@
-import { transaction } from "../database.ts";
+import { transaction } from "../storage/database.ts";
 import { requireState } from "../delivery/git.ts";
 import { probe } from "../delivery/isolation.ts";
 import { canonical } from "../factory/profile.ts";
 import { digestOf } from "../improve/replay.ts";
-import { id, type Store } from "../store.ts";
+import { id } from "../contract.ts";
+import { type Store } from "../storage/store.ts";
 import { prepare, type Plan } from "./plan.ts";
 import { compare } from "./report.ts";
 import { overlaps, type Case } from "./suite.ts";

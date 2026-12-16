@@ -1,5 +1,5 @@
-import type { Store } from "../store.ts";
-import { transaction } from "../database.ts";
+import type { Store } from "../storage/store.ts";
+import { transaction } from "../storage/database.ts";
 import { showFactory } from "../factory/revisions.ts";
 import type { Run } from "../delivery/records.ts";
 import { classify, evaluator, facts, judge, sampled } from "./score.ts";

@@ -59,7 +59,7 @@ A comparison is eligible only if the frozen protocol is complete, the minimum pa
 
 For an illustrative threshold test, require at least 20 held-out pairs, two fewer false positives, no additional good holds and no increase in check failures. These values demonstrate the mechanism. They have no statistical guarantee and do not set a global default.
 
-The [synthetic replay](../../test/improve.test.ts) has nine recommendations and two defects at 8.8. At 9.1 one history catches both defects. The other catches neither and holds two good changes. Both samples fall below the illustrative minimum.
+The [synthetic replay](../../src/improve/replay.test.ts) has nine recommendations and two defects at 8.8. At 9.1 one history catches both defects. The other catches neither and holds two good changes. Both samples fall below the illustrative minimum.
 
 ## Iteration 07 protocol
 

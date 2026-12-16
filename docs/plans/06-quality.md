@@ -34,14 +34,14 @@ Implemented on 2026-12-16. The [Quality walkthrough](../../README.md#inspect-qua
 
 ```sh
 npm run typecheck
-npm test -- test/quality-live.ts test/panel-desktop.ts test/panel-native.ts test/panel-live.ts test/delivery-live.ts test/live.ts
+npm test -- test/live/quality-live.ts test/live/panel-desktop.ts test/live/panel-native.ts test/live/panel-live.ts test/live/delivery-live.ts test/live/core.ts
 ```
 
 Type checking and all 89 tests passed.
 
-- The [QA tests](../../test/quality.test.ts) reproduce precision 2/3, agreement 4/6 and coverage 6/7 after a late result. They cover unavailable ratios and incomplete costs.
-- [Delivery tests](../../test/delivery.test.ts) cover a failed builder followed by a linked replacement, late arrival, duplicate receipts, missing prediction storage, independent disablement and a later revert.
-- The [live bridge](../../test/panel-live.ts) checks CLI and panel responses before the first decision and compares their reports after rework and acceptance. The [Desktop test](../../test/panel-desktop.ts) opens Quality in a temporary Desktop home and checks the Demo cohort after accepting the second patch. Its retained tree is `c94014a41d2e24d6a100b1a405728d37959986fe`.
-- [Background scoring](../../test/quality-live.ts) runs a compiled stand-in through real Herdr Core and the Codex sandbox. It verifies one scoring claim, checks the rubric and diff, and excludes the private owner reason. The separate [live provider exercise](../../test/codex-live.ts) passed on 2026-12-16. The background model returned a valid task score after the synthetic patch was discarded.
+- The [QA tests](../../src/quality/report.test.ts) reproduce precision 2/3, agreement 4/6 and coverage 6/7 after a late result. They cover unavailable ratios and incomplete costs.
+- [Delivery tests](../../test/integration/delivery.test.ts) cover a failed builder followed by a linked replacement, late arrival, duplicate receipts, missing prediction storage, independent disablement and a later revert.
+- The [live bridge](../../test/live/panel-live.ts) checks CLI and panel responses before the first decision and compares their reports after rework and acceptance. The [Desktop test](../../test/live/panel-desktop.ts) opens Quality in a temporary Desktop home and checks the Demo cohort after accepting the second patch. Its retained tree is `c94014a41d2e24d6a100b1a405728d37959986fe`.
+- [Background scoring](../../test/live/quality-live.ts) runs a compiled stand-in through real Herdr Core and the Codex sandbox. It verifies one scoring claim, checks the rubric and diff, and excludes the private owner reason. The separate [live provider exercise](../../test/live/codex-live.ts) passed on 2026-12-16. The background model returned a valid task score after the synthetic patch was discarded.
 
 Continue with [07 Investigate a threshold change](../plans/07-threshold.md).

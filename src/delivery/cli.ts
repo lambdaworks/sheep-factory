@@ -1,12 +1,13 @@
 import { readFileSync, realpathSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Store, CommandError, id } from "../store.ts";
+import { CommandError, id } from "../contract.ts";
+import { Store } from "../storage/store.ts";
 import { importFactory } from "../factory/revisions.ts";
 import { resolveFactory } from "../factory/resolve.ts";
-import type { Core } from "../core.ts";
+import type { Core } from "../runtime/core.ts";
 import { create, drive, cancel, decide, clean } from "./engine.ts";
-import { history, load } from "./records.ts";
+import { history, load, listDeliveries } from "./records.ts";
 import { seed } from "./demo.ts";
 import { findCodex, requireCodex, login, factoryLogin } from "./codex.ts";
 import { probe } from "./isolation.ts";
@@ -33,8 +34,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
     const input = resolveFactory(
       fileURLToPath(new URL("../../examples/reminders", import.meta.url)),
     );
-    process.chdir(dir);
-    const store = new Store(home);
+    const store = new Store(home, Date.now, dir);
     try {
       return { ...metadata, ...importFactory(store, input, true) };
     } finally {
@@ -43,12 +43,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
   }
   const store = new Store(home);
   try {
-    if (command === "list")
-      return store.db
-        .prepare(
-          "SELECT run_id AS runId,state,version,updated FROM deliveries WHERE project_id=? ORDER BY updated DESC",
-        )
-        .all(store.projectId);
+    if (command === "list") return listDeliveries(store);
     const runId = id(name);
     if (command === "retry" && args.length === 3) {
       const previous = load(store, runId);

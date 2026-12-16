@@ -35,13 +35,13 @@ Implemented on 2026-12-16. The [Improve walkthrough](../../README.md#investigate
 ```sh
 node src/cli.ts improve examples
 npm run typecheck
-npm test -- test/quality-live.ts test/panel-desktop.ts test/panel-native.ts test/panel-live.ts test/delivery-live.ts test/live.ts
+npm test -- test/live/quality-live.ts test/live/panel-desktop.ts test/live/panel-native.ts test/live/panel-live.ts test/live/delivery-live.ts test/live/core.ts
 ```
 
 Type checking and all 96 tests passed. The live Desktop run retained the reminders tree `c94014a41d2e24d6a100b1a405728d37959986fe` in a temporary checkout.
 
-- [Replay tests](../../test/improve.test.ts) verify both nine-case histories, distinct tasks, the 100-task window, overlapping cases and protocol limits.
-- [Project tests](../../test/improve-project.test.ts) exercise the CLI and panel against temporary SQLite stores. A nine-pair report stays inconclusive. A later twenty-pair report can qualify without changing the active revision. Tests cover binding changes, missing evidence, rejection, suppression, backups and replay after deleting the original factory directory.
-- The [native checker](../../test/panel-native.ts) covers the discovery list, synthetic examples and proposal detail. The [Desktop exercise](../../test/panel-desktop.ts) visits Improve after completing the reminders example and verifies that the demo stays out of production discovery.
+- [Replay tests](../../src/improve/replay.test.ts) verify both nine-case histories, distinct tasks, the 100-task window, overlapping cases and protocol limits.
+- [Project tests](../../test/integration/improve-project.test.ts) exercise the CLI and panel against temporary SQLite stores. A nine-pair report stays inconclusive. A later twenty-pair report can qualify without changing the active revision. Tests cover binding changes, missing evidence, rejection, suppression, backups and replay after deleting the original factory directory.
+- The [native checker](../../test/live/panel-native.ts) covers the discovery list, synthetic examples and proposal detail. The [Desktop exercise](../../test/live/panel-desktop.ts) visits Improve after completing the reminders example and verifies that the demo stays out of production discovery.
 
 Continue with [08 Compare behavior on pinned tasks](../plans/08-benchmarks.md).

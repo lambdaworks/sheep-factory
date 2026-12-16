@@ -9,8 +9,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { CommandError } from "../store.ts";
-import { hash } from "../jobs.ts";
+import { CommandError } from "../contract.ts";
+import { hash } from "../digest.ts";
 import { canonical } from "../factory/profile.ts";
 
 export function requireState(ok: unknown, message: string): asserts ok {

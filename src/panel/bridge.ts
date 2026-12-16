@@ -1,3 +1,5 @@
+import { submit } from "../delivery/submit.ts";
+import { validateRequest, withReceipt } from "../storage/receipts.ts";
 import {
   configure,
   history as scheduleHistory,
@@ -5,7 +7,7 @@ import {
 } from "../machine/schedules.ts";
 import { destinations } from "../machine/remote.ts";
 import { suggestions } from "../improve/generate.ts";
-import { projects, manage } from "../machine/projects.ts";
+import { projects, manage } from "../projects/registry.ts";
 import { createStarter } from "../factory/starter.ts";
 import { review } from "../activation/service.ts";
 import { cancelBenchmark } from "../benchmark/project.ts";
@@ -22,13 +24,12 @@ import {
   lstatSync,
 } from "node:fs";
 import { basename, join } from "node:path";
-import { CommandError, id, Store } from "../store.ts";
-import { hash, projectRoot } from "../jobs.ts";
-import { transaction } from "../database.ts";
-import { type Core } from "../core.ts";
+import { CommandError, id } from "../contract.ts";
+import { Store } from "../storage/store.ts";
+import { projectRoot } from "../projects/identity.ts";
+import { type Core } from "../runtime/core.ts";
 import { envelope } from "../commands.ts";
-import { canonical } from "../factory/profile.ts";
-import { readObject } from "../artifacts.ts";
+import { readObject } from "../storage/artifacts.ts";
 import { FactoryError } from "../factory/source.ts";
 import { resolveFactory } from "../factory/resolve.ts";
 import {
@@ -38,14 +39,10 @@ import {
   showFactory,
   importFactory,
 } from "../factory/revisions.ts";
-import { create } from "../delivery/engine.ts";
+import { control } from "../delivery/engine.ts";
 import { git, requireState } from "../delivery/git.ts";
-import { requireCodex } from "../delivery/codex.ts";
-import { demoTask } from "../delivery/demo.ts";
-import { load, save } from "../delivery/records.ts";
-import { type Task } from "../delivery/protocol.ts";
-import { register, wake } from "./coordinator.ts";
-import { snapshot, isDemo } from "./snapshot.ts";
+import { register, wake } from "../delivery/coordinator.ts";
+import { snapshot } from "./snapshot.ts";
 
 const fields = {
   cancelBenchmark: ["experiment"],
@@ -58,15 +55,6 @@ const fields = {
   createFactory: ["name", "model", "maxAttempts", "shadowThreshold"],
   import: ["directory"],
   bind: ["revision"],
-  start: [
-    "revision",
-    "base",
-    "runId",
-    "expectedVersion",
-    "taskType",
-    "task",
-    "adapter",
-  ],
   cancel: ["runId", "expectedVersion"],
   resume: ["runId", "expectedVersion"],
 };
@@ -74,16 +62,13 @@ export function mutate(
   store: Store,
   core: Core,
   data: Record<string, unknown>,
-  dispatch = true,
 ) {
-  const requestId = id(data.requestId);
-  if (data.version !== 1)
-    throw new CommandError("unsupported", "Use panel protocol version 1.");
-  if (data.projectId !== store.projectId)
-    throw new CommandError(
-      "forbidden",
-      "Project changed. Reopen the original checkout.",
-    );
+  if (data.command === "start") {
+    const result = submit(store, core, data);
+    wake(store, result.runId);
+    return result;
+  }
+  validateRequest(store, data);
   if (
     data.command === "approve" ||
     data.command === "undo" ||
@@ -107,32 +92,7 @@ export function mutate(
   const command = data.command as keyof typeof fields;
   if (typeof command !== "string" || !Object.hasOwn(fields, command))
     throw new CommandError("unsupported", "Unknown panel command.");
-  const allowed = [
-    "version",
-    "requestId",
-    "projectId",
-    "command",
-    ...fields[command],
-  ];
-  if (
-    allowed.length !== Object.keys(data).length ||
-    !allowed.every((key) => Object.hasOwn(data, key))
-  )
-    throw new CommandError("invalid", "Unexpected panel request fields.");
-  const digest = hash(canonical({ panel: data }));
-  const result = transaction(store.db, () => {
-    const prior = store.db
-      .prepare(
-        "SELECT payload_hash,response FROM receipts WHERE project_id=? AND request_id=?",
-      )
-      .get(store.projectId, requestId);
-    if (prior) {
-      requireState(
-        prior.payload_hash === digest,
-        "Request ID already used for another action.",
-      );
-      return JSON.parse(String(prior.response));
-    }
+  const result = withReceipt(store, data, fields[command], () => {
     let result;
     if (command === "schedule") {
       const binding = active(store);
@@ -163,96 +123,13 @@ export function mutate(
       result = bindFactory(store, id(data.revision));
     } else {
       const runId = id(data.runId);
-      let r;
-      if (command === "start") {
-        const { taskType, adapter, base, revision } = data;
-        requireState(
-          data.expectedVersion === 0 &&
-            typeof taskType === "string" &&
-            taskType.trim() &&
-            taskType.length <= 64,
-          "Enter a task type.",
-        );
-        if (
-          typeof base !== "string" ||
-          typeof revision !== "string" ||
-          active(store).activeRevision !== revision ||
-          git(projectRoot(), "rev-parse", "HEAD") !== base
-        )
-          throw new CommandError(
-            "stale",
-            "Base commit or revision changed. Review the current settings.",
-          );
-        const task = data.task as Task;
-        requireState(
-          Array.isArray(task?.files) &&
-            task.files.some(
-              (path) =>
-                typeof path === "string" && /\.test\.[cm]?js$/.test(path),
-            ),
-          "Include a new regression file such as retry.test.mjs.",
-        );
-        if (adapter === "demo") {
-          requireState(
-            isDemo(projectRoot()) && canonical(task) === canonical(demoTask),
-            "Use the original reminders fixture and example task for demo mode.",
-          );
-        } else requireState(adapter === "codex", "Choose demo or Codex.");
-        requireState(
-          Object.values(core.capabilities().commands).every(Boolean),
-          "Herdr Core capabilities unavailable.",
-        );
-        r = create(
-          store,
-          runId,
-          task,
-          adapter === "codex" ? requireCodex(store, core) : undefined,
-          { base, revision, taskType },
-        );
-      } else {
-        r = load(store, runId);
-        if (data.expectedVersion !== r.version)
-          throw new CommandError(
-            "stale",
-            "Run advanced. Review its current stage and try again.",
-          );
-        requireState(
-          r.work.startsWith(store.root + "/delivery-") &&
-            r.root === projectRoot(),
-          "Use the original delivery store.",
-        );
-        if (command === "cancel") {
-          requireState(
-            ["inspection", "running"].includes(r.state),
-            "Only an active delivery can be canceled.",
-          );
-          r.state = r.job ? "canceling" : "canceled";
-          r.reason = r.job
-            ? "Waiting for confirmed terminal exit."
-            : "No live execution.";
-          save(store, r, r.state);
-        } else {
-          requireState(
-            ["running", "canceling", "accepting"].includes(r.state) ||
-              r.state === "inspection",
-            "This delivery cannot resume.",
-          );
-          if (r.state === "inspection") {
-            r.state = "running";
-            delete r.reason;
-            save(store, r, "reconciling");
-          }
-        }
-      }
+      const r = control(store, runId, command, data.expectedVersion);
       register(store, runId);
       result = { runId, state: r.state, version: r.version };
     }
-    store.db
-      .prepare("INSERT INTO receipts VALUES(?,?,?,?)")
-      .run(store.projectId, requestId, digest, JSON.stringify(result));
     return result;
   });
-  if (dispatch && result.runId) wake(store, result.runId);
+  if (result && "runId" in result && result.runId) wake(store, result.runId);
   return result;
 }
 
@@ -305,7 +182,7 @@ export function panelCommand(
         "Open a local Git checkout with a commit.",
       );
     }
-    const store = new Store(home);
+    const store = new Store(home, Date.now, root);
     try {
       if (command === "source") {
         const match = /^([a-f0-9]{64})-([0-9]+)$/.exec(option ?? "");

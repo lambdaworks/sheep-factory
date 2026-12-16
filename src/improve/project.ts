@@ -1,12 +1,12 @@
 import { record, undecided } from "../activation/events.ts";
 import { userInfo } from "node:os";
-import { transaction } from "../database.ts";
+import { transaction } from "../storage/database.ts";
 import { requireState } from "../delivery/git.ts";
 import { verifyEvidence, type Run } from "../delivery/records.ts";
 import { active, ready, showFactory } from "../factory/revisions.ts";
 import { quality } from "../quality/report.ts";
 import { evaluator } from "../quality/score.ts";
-import type { Store } from "../store.ts";
+import type { Store } from "../storage/store.ts";
 import { thresholdCandidate, nextThreshold } from "./candidate.ts";
 import {
   compare,

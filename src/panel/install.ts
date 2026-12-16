@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -45,6 +46,12 @@ export function install(home: string, remove = false) {
         "mod.json",
       ])
         copyFileSync(join(root, "mod", file), join(stage, file));
+      const views = join(root, "mod", "views");
+      mkdirSync(join(stage, "views"), { mode: 0o700 });
+      for (const file of readdirSync(views, { withFileTypes: true })) {
+        if (file.isFile() && file.name.endsWith(".js"))
+          copyFileSync(join(views, file.name), join(stage, "views", file.name));
+      }
       writeFileSync(join(stage, marker), signature);
       writeFileSync(
         join(stage, "config.js"),

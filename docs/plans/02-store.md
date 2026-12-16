@@ -28,21 +28,21 @@ Requirements cover RUN-1, RUN-2, DATA-1, DATA-2, DATA-3.
 
 ## Exit criteria
 
-The [store](../../src/store.ts) persists a timeline across process restarts. The [database module](../../src/database.ts) applies versioned SQL in a transaction. A failed migration rolls back. Future upgrades of an existing schema first save a database and object snapshot. Restore a verified backup to a new directory if the original database is unusable.
+The [store](../../src/storage/store.ts) persists a timeline across process restarts. The [database module](../../src/storage/database.ts) applies versioned SQL in a transaction. A failed migration rolls back. Future upgrades of an existing schema first save a database and object snapshot. Restore a verified backup to a new directory if the original database is unusable.
 
 ## Implementation notes
 
-- The [JSON bridge](../../src/commands.ts) commits the queued event, projection and create receipt together before waking the [coordinator](../../src/coordinator.ts). The original positional commands remain available for direct observation.
+- The [JSON bridge](../../src/commands.ts) commits the queued event, projection and create receipt together before waking the [coordinator](../../src/runtime/coordinator.ts). The original positional commands remain available for direct observation.
 - A lease lasts 30 seconds. A checkpoint renews it after verifying the owner token, generation and expiry. A dead local process releases ownership early. Replacing a coordinator never resets a dispatch claim.
 - A run event contains the structured fixture snapshot needed to rebuild the projection. Receipts bind each mutation ID to its normalized payload hash. The database retains the request reservation across Core calls. An interrupted command can reconcile its original execution.
-- The [artifact store](../../src/artifacts.ts) keeps verified input and result bytes by SHA-256. It uses private files and excludes raw terminal output. The fixture records structured fields and redacts known credential patterns from reasons.
+- The [artifact store](../../src/storage/artifacts.ts) keeps verified input and result bytes by SHA-256. It uses private files and excludes raw terminal output. The fixture records structured fields and redacts known credential patterns from reasons.
 - Each fixture represents one task, one run and one execution. Factory revisions, checks and owner dispositions enter the schema in later iterations.
 
 ## Verification
 
 - `npm run typecheck` passed.
-- `npm test -- test/live.ts` passed 14 offline tests and one live integration test on Node 26.8.1 and Core 0.1.23.
-- The [store tests](../../test/store.test.ts) elected one of six dispatchers, then one of two replacement observers. They rejected stale writes, killed a transaction after object rename, compared replayed projections and rejected corrupt backups.
-- The [live test](../../test/live.ts) recovered a completed job after observer termination, read it again after removing its terminal and confirmed cancellation. The detached JSON run completed after its caller exited. A repeated create returned the original receipt and retained one terminal.
+- `npm test -- test/live/core.ts` passed 14 offline tests and one live integration test on Node 26.8.1 and Core 0.1.23.
+- The [store tests](../../test/integration/store.test.ts) elected one of six dispatchers, then one of two replacement observers. They rejected stale writes, killed a transaction after object rename, compared replayed projections and rejected corrupt backups.
+- The [live test](../../test/live/core.ts) recovered a completed job after observer termination, read it again after removing its terminal and confirmed cancellation. The detached JSON run completed after its caller exited. A repeated create returned the original receipt and retained one terminal.
 
 Continue with [03 Validate and snapshot a factory](../plans/03-import.md).

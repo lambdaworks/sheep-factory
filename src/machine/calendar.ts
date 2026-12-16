@@ -1,4 +1,4 @@
-import { CommandError } from "../store.ts";
+import { CommandError } from "../contract.ts";
 
 export type Daily = { time: string; zone: string };
 const day = 86400000;

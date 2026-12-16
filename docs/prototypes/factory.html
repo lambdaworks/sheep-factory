@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Herdr Factory · Navigation study</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: dark;
+      --ink: #f1f2f3;
+      --sub: #a1a6ae;
+      --line: #32353b;
+      --bg: #181a1e;
+      --green: #87d9b0;
+      --blue: #96bdff;
+      --amber: #f4c787;
+    }
+    body {
+      margin: 0;
+      background: #0d0e11;
+      color: var(--ink);
+      font:
+        14px/1.5 -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+      padding: clamp(10px, 4vw, 55px) 12px;
+    }
+    main,
+    aside {
+      width: min(840px, 100%);
+      margin: auto;
+    }
+    aside,
+    header,
+    nav,
+    .row,
+    .bar,
+    .line,
+    .tabs,
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    aside {
+      font-size: 12px;
+      color: var(--sub);
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    main {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      box-shadow: 0 22px 70px #0006;
+      overflow: hidden;
+    }
+    header,
+    nav {
+      background: #121316;
+      padding: 17px 24px;
+      flex-wrap: wrap;
+    }
+    nav {
+      padding-block: 0;
+      gap: 24px;
+      border-bottom: 1px solid var(--line);
+    }
+    b {
+      font-weight: 590;
+    }
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+      color: inherit;
+      background: #2b2e33;
+      border: 1px solid #ffffff0a;
+      border-radius: 7px;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover {
+      filter: brightness(1.18);
+      background-color: #373b42;
+    }
+    :focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 3px;
+    }
+    button.primary,
+    button.primary:hover {
+      background: #e9eaec;
+      color: #14161a;
+      font-weight: 600;
+    }
+    button.link,
+    nav button {
+      padding: 0;
+      background: none;
+      border: 0;
+      color: var(--sub);
+      font-weight: 500;
+    }
+    button.link:hover,
+    nav button:hover {
+      color: white;
+    }
+    nav button {
+      border-radius: 0;
+      padding: 10px 1px 12px;
+      border-bottom: 2px solid transparent;
+    }
+    nav button.on {
+      color: white;
+      border-color: var(--blue);
+    }
+    .logo {
+      font-weight: 750;
+      background: #e9eaec;
+      color: #151619;
+      padding: 6px;
+      border-radius: 7px;
+      letter-spacing: -0.6px;
+    }
+    .grow {
+      flex: 1;
+      min-width: 0;
+    }
+    small,
+    .sub,
+    p {
+      color: var(--sub);
+      font-size: 13px;
+    }
+    small {
+      display: block;
+      margin-top: 3px;
+    }
+    p {
+      margin: 5px 0 16px;
+    }
+    .badge,
+    .count {
+      display: inline-block;
+      background: #2c3546;
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 550;
+      border-radius: 6px;
+      padding: 3px 8px;
+      white-space: nowrap;
+    }
+    .count {
+      margin-left: 5px;
+      padding: 1px 6px;
+    }
+    .good {
+      color: var(--green);
+    }
+    .warn {
+      color: var(--amber);
+    }
+    .red {
+      color: #ffa79c;
+    }
+    section {
+      padding: 24px;
+      min-height: 470px;
+    }
+    h1,
+    h2,
+    h3 {
+      margin: 0;
+      font-weight: 590;
+    }
+    h1 {
+      font-size: 22px;
+      letter-spacing: -0.5px;
+      line-height: 1.35;
+    }
+    h2 {
+      font-size: 12px;
+      color: var(--sub);
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      margin: 24px 0 9px;
+    }
+    h3 {
+      font-size: 15px;
+    }
+    .box {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #1c1f23;
+    }
+    .row {
+      padding: 16px;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .row + .row {
+      border-top: 1px solid var(--line);
+    }
+    .row .grow {
+      min-width: min(210px, 100%);
+    }
+    .row button {
+      font-size: 13px;
+    }
+    .icon {
+      display: grid;
+      place-items: center;
+      background: #2c3546;
+      color: var(--blue);
+      width: 32px;
+      height: 32px;
+      font: 18px monospace;
+      border-radius: 8px;
+    }
+    .icon.amber {
+      color: var(--amber);
+      background: #393126;
+    }
+    .bar,
+    .line,
+    .actions {
+      flex-wrap: wrap;
+    }
+    .bar {
+      justify-content: space-between;
+    }
+    .tabs {
+      gap: 3px;
+      padding: 3px;
+      border-radius: 8px;
+      background: #101215;
+      flex-wrap: wrap;
+    }
+    .tabs button {
+      font-size: 12px;
+      background: none;
+      color: var(--sub);
+      padding: 5px 10px;
+      border: none;
+    }
+    .tabs .on {
+      background: #303238;
+      color: white;
+    }
+    footer {
+      font-size: 12px;
+      color: var(--sub);
+      padding: 10px 24px;
+      background: #141619;
+      border-top: 1px solid var(--line);
+    }
+    .actions {
+      position: sticky;
+      bottom: 0;
+      background: #16181c;
+      border-top: 1px solid var(--line);
+      padding: 14px 24px;
+      justify-content: flex-end;
+    }
+    .actions .sub {
+      margin-right: auto;
+    }
+    .notice {
+      background: #1a312a;
+      color: var(--green);
+      padding: 9px 24px;
+      font-size: 13px;
+    }
+    .note {
+      padding: 14px 16px;
+      background: #252932;
+      border-radius: 8px;
+      color: #ccdbf3;
+      margin: 15px 0;
+    }
+    pre {
+      margin: 0;
+      overflow: auto;
+      font:
+        13px/1.75 ui-monospace,
+        Menlo,
+        monospace;
+      background: #131519;
+      padding: 12px 16px;
+    }
+    pre span {
+      display: block;
+      min-width: max-content;
+      background: #172b23;
+      color: #9cdeb7;
+    }
+    summary {
+      cursor: pointer;
+      color: var(--sub);
+      padding: 12px 0;
+    }
+    details {
+      margin-top: 10px;
+      border-top: 1px solid var(--line);
+    }
+    label {
+      display: block;
+      margin-top: 16px;
+      font-weight: 550;
+    }
+    input,
+    textarea {
+      display: block;
+      background: #121417;
+      width: 100%;
+      margin: 6px 0 0;
+      cursor: text;
+      border: 1px solid #3b4047;
+      font-weight: 400;
+      resize: vertical;
+    }
+    input[type="radio"] {
+      display: inline;
+      width: auto;
+      margin-right: 7px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+    }
+    .metric {
+      padding: 14px;
+    }
+    .metric b {
+      font-size: 24px;
+      display: block;
+      margin: 4px 0;
+    }
+    .back {
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    @media (max-width: 600px) {
+      header,
+      section,
+      .actions {
+        padding: 15px;
+      }
+      nav {
+        padding-inline: 15px;
+      }
+      header .brand,
+      .icon {
+        display: none;
+      }
+      .row {
+        gap: 10px;
+        padding: 13px;
+      }
+      .row .grow {
+        flex-basis: 100%;
+      }
+      .row button {
+        width: 100%;
+      }
+      header select {
+        max-width: 56%;
+      }
+      header {
+        gap: 6px;
+      }
+      header button {
+        padding-inline: 8px;
+      }
+      section {
+        min-height: 0;
+      }
+      footer {
+        padding-inline: 15px;
+      }
+    }
+  </style>
+  <aside>
+    <span>Herdr Factory · Interactive concept · Sample data only</span
+    ><button class="link" data-action="reset">↺ Reset</button>
+  </aside>
+  <main id="panel"></main>
+  <script>
+    const panel = document.querySelector("#panel");
+    const esc = (x) =>
+      String(x)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    const button = (title, go, style = "") =>
+      '<button class="' +
+      style +
+      '" data-go="' +
+      go +
+      '">' +
+      title +
+      "</button>";
+    const act = (title, id, style = "") =>
+      '<button class="' +
+      style +
+      '" data-action="' +
+      id +
+      '">' +
+      title +
+      "</button>";
+    const row = (title, detail, action = "", symbol = "") =>
+      '<div class="row">' +
+      (symbol
+        ? '<span class="icon ' +
+          (symbol === "↗" ? "amber" : "") +
+          '">' +
+          symbol +
+          "</span>"
+        : "") +
+      '<div class="grow"><b>' +
+      title +
+      "</b><small>" +
+      detail +
+      "</small></div>" +
+      action +
+      "</div>";
+    const box = (content) => '<div class="box">' + content + "</div>";
+    const details = (title, content) =>
+      "<details><summary>" + title + "</summary>" + content + "</details>";
+    const back = (title, go) =>
+      '<div class="back">' + button("← " + title, go, "link") + "</div>";
+    const foot = (text, buttons) =>
+      '<div class="actions"><span class="sub">' +
+      text +
+      "</span>" +
+      buttons +
+      "</div>";
+    const tabs = (items) =>
+      '<div class="tabs">' +
+      items
+        .map(([title, key]) => button(title, key, page === key ? "on" : ""))
+        .join("") +
+      "</div>";
+    const title = (name, extra = "") =>
+      '<div class="bar"><h1 tabindex="-1">' + name + "</h1>" + extra + "</div>";
+    const projects = {
+      local: "reminders · This Mac",
+      fresh: "notes · This Mac",
+      remote: "reminders · Mac mini",
+    };
+    const task = "Fix duplicate reminders after retry";
+    let page,
+      project,
+      decision,
+      proposal,
+      paused,
+      draft,
+      message,
+      running,
+      origin;
+    function reset() {
+      project = "local";
+      page = "work";
+      origin = "work";
+      decision = "";
+      proposal = "";
+      paused = true;
+      draft = {};
+      message = "";
+      running = false;
+    }
+    reset();
+    function render() {
+      const local = project === "local",
+        needs = Number(!decision) + Number(!proposal);
+      let body = "",
+        actions = "";
+      let area = [
+        "quality",
+        "experiments",
+        "proposal",
+        "reject",
+        "improve",
+      ].includes(page)
+        ? "improve"
+        : ["factory", "revisions"].includes(page)
+          ? "factory"
+          : "work";
+      const head =
+        '<header><span class="logo">HF</span><b class="brand">Herdr Factory</b><select aria-label="Project and machine" id="project">' +
+        Object.entries(projects)
+          .map(
+            ([key, label]) =>
+              '<option value="' +
+              key +
+              '" ' +
+              (project === key ? "selected" : "") +
+              ">" +
+              label +
+              "</option>",
+          )
+          .join("") +
+        '</select><span class="grow"></span>' +
+        (local
+          ? button("＋ New run", "new", "primary")
+          : project === "remote"
+            ? '<span class="badge">Read only</span>'
+            : "") +
+        "</header>";
+      const nav = local
+        ? "<nav>" +
+          [
+            [
+              "Work" +
+                (needs ? '<span class="count">' + needs + "</span>" : ""),
+              "work",
+            ],
+            ["Improve", "improve"],
+            ["Factory", "factory"],
+          ]
+            .map(([label, key]) => button(label, key, area === key ? "on" : ""))
+            .join("") +
+          "</nav>"
+        : "";
+      const workTabs = tabs([
+        ["Overview", "work"],
+        ["All runs", "runs"],
+        ["Schedules", "schedules"],
+      ]);
+      const improveTabs = tabs([
+        ["Suggestions", "improve"],
+        ["Experiments", "experiments"],
+        ["Quality", "quality"],
+      ]);
+      const change = row(
+        "Keep the first record for each stable ID",
+        "Builder skill · " +
+          (proposal || "2 offline cases improved · 0 regressions"),
+        button(proposal ? "View evidence" : "Review change", "proposal"),
+        "↗",
+      );
+      const patch = row(
+        task,
+        "Patch · Attempt 2 of 3 · " +
+          (decision || "Checks passed · Ready for review"),
+        button(
+          decision ? "View run" : "Review patch",
+          "patch",
+          decision ? "" : "primary",
+        ),
+        "±",
+      );
+      const recent = row(
+        "Preserve reminder order after editing",
+        "Accepted locally · Yesterday · Attempt 1",
+        button("View run", "past", "link"),
+      );
+      const current = running
+        ? row(
+            esc(running),
+            "Running · Attempt 1 of 3 · Scope",
+            button("View progress", "progress"),
+            "▶",
+          )
+        : decision === "Rework requested"
+          ? row(
+              task,
+              "Running · Attempt 3 of 3 · Build",
+              button("View progress", "progress"),
+              "▶",
+            )
+          : "";
+      const busy = !decision || decision === "Rework requested" || running;
+      if (project === "fresh") {
+        body =
+          title("Set up a factory for notes") +
+          "<p>Choose how to build and review work in this checkout.</p>" +
+          box(
+            row(
+              "Create a factory",
+              "Start with self-contained Node tests. Review the setup before binding.",
+              button("Preview setup", "setup", "primary"),
+            ) +
+              row(
+                "Import a factory",
+                "Use a folder containing factory.yaml.",
+                act("Import…", "import"),
+              ) +
+              row(
+                "Try a demo",
+                "Explore a sample project without changing this checkout.",
+                act("Try demo", "demo"),
+              ),
+          );
+        if (page === "setup")
+          body =
+            back("Setup", "work") +
+            title("Review the starter") +
+            "<p>notes · This Mac</p>" +
+            box(
+              row(
+                "Scope → Build → Review → Owner",
+                "Node tests · 3 attempts · Local branch only",
+              ) + row("Model", "gpt-6.2-sol · Shadow threshold 8.8"),
+            ) +
+            '<div class="note">Prototype ends before binding. A real setup would require your confirmation.</div>';
+      } else if (project === "remote") {
+        body =
+          title("Reminders", '<span class="badge">Cached · 3 min ago</span>') +
+          "<p>Mac mini · Last known state</p>" +
+          box(row(task, "Awaiting owner review · Attempt 2 of 3")) +
+          '<div class="note">Review this patch on the Mac mini. This cached view cannot approve work.</div>';
+      } else if (page === "work" || page === "runs" || page === "schedules") {
+        body = title("Work", workTabs);
+        if (page === "work")
+          body +=
+            "<h2>Needs you · " +
+            needs +
+            "</h2>" +
+            box(
+              (!decision ? patch : "") + (!proposal ? change : "") ||
+                row("All caught up", "No reviews or blocking issues."),
+            ) +
+            (current ? "<h2>In progress</h2>" + box(current) : "") +
+            "<h2>Recent runs</h2>" +
+            box(
+              (decision && decision !== "Rework requested" ? patch : "") +
+                recent,
+            ) +
+            "<h2>Scheduled work</h2>" +
+            box(
+              row(
+                "Daily reminder check",
+                paused
+                  ? "Paused · 09:00 Europe/Belgrade"
+                  : "Next run tomorrow · 09:00 Europe/Belgrade",
+                button("Manage", "schedules", "link"),
+              ),
+            );
+        if (page === "runs")
+          body +=
+            "<h2>Newest first</h2>" +
+            box(
+              current + (decision === "Rework requested" ? "" : patch) + recent,
+            );
+        if (page === "schedules")
+          body +=
+            "<h2>Daily · Europe/Belgrade</h2>" +
+            box(
+              row(
+                "Daily reminder check",
+                "09:00 · " + (paused ? "Paused" : "Enabled") + " · Demo worker",
+                act(paused ? "Enable" : "Pause", "timer"),
+              ),
+            ) +
+            details(
+              "Last occurrence",
+              "<p>Yesterday · Skipped because the project was busy.</p>",
+            );
+      } else if (page === "patch" || page === "past") {
+        const past = page === "past";
+        body =
+          back("Work", "work") +
+          title(past ? "Preserve reminder order after editing" : task) +
+          "<p>" +
+          (past
+            ? "Accepted locally · Attempt 1"
+            : "Attempt 2 of 3 · " + (decision || "Needs review")) +
+          "</p>";
+        if (!past) {
+          body +=
+            '<b>Expected behavior</b><p>Saving the same request ID twice creates one reminder.</p><div class="line good"><span>✓ Failure reproduced</span><span>✓ Tests passed</span><span>✓ No blocking findings</span></div><h2>Patch · 2 files</h2>' +
+            box(
+              row("reminders.mjs", "Return the original reminder on retry.") +
+                "<pre>  export function save(rows, request) {\n<span>+   const saved = rows.find(row =&gt; row.id === request.id);</span><span>+   if (saved) return saved;</span>    rows.push(request);\n    return request;\n  }</pre>",
+            ) +
+            details(
+              "retry.test.mjs · New test",
+              "<pre>save(rows, {id: 1});\nsave(rows, {id: 1});\nassert.equal(rows.length, 1);</pre>",
+            ) +
+            details(
+              "Independent review and check logs",
+              "<p>Repeated IDs return the original object. Distinct IDs remain separate. Regression failed on base, suite passed on candidate.</p>",
+            ) +
+            details(
+              "Timeline and revision",
+              "<p>Scope → Build → Regression → Checks → Review · Revision 8dfac6d86c</p>",
+            );
+          if (!decision)
+            actions = foot(
+              "This Mac · Local branch only",
+              act("Discard", "discard", "red") +
+                act("Request rework", "rework") +
+                act("Accept locally", "accept", "primary"),
+            );
+        } else
+          body += box(
+            row(
+              "Accepted locally",
+              "The edit preserves the reminder’s original position. No changes were pushed.",
+            ),
+          );
+      } else if (page === "discard" || page === "rework") {
+        body =
+          back("Patch", "patch") +
+          title(page === "discard" ? "Discard this patch" : "Request rework") +
+          "<p>" +
+          task +
+          '</p><label>Reason<textarea id="reason" rows="4" placeholder="What should change?"></textarea></label>';
+        actions = foot("Reason required", act("Confirm", "confirm", "primary"));
+      } else if (page === "new") {
+        body =
+          back("Work", "work") +
+          title("New run") +
+          "<p>reminders · This Mac · Node tests · 3 attempts</p>";
+        if (busy)
+          body +=
+            '<div class="note">Finish the current delivery before starting another. Your draft will stay here. ' +
+            button(
+              decision ? "View progress" : "Review patch",
+              decision ? "progress" : "patch",
+            ) +
+            "</div>";
+        for (const [key, label, value] of [
+          ["task", "What should change?", ""],
+          ["acceptance", "How will we know it works?", ""],
+          ["files", "Files this run may edit", "reminders.mjs, retry.test.mjs"],
+        ])
+          body +=
+            "<label>" +
+            label +
+            '<input data-field="' +
+            key +
+            '" value="' +
+            esc(draft[key] ?? value) +
+            '"></label>';
+        body +=
+          "<small>Use exact file names and include a new regression test.</small>" +
+          details(
+            "Advanced settings",
+            "<p>Bug fix · gpt-6.2-sol · 90 seconds per stage · Local branch only</p>",
+          ) +
+          "<p>Codex can incur charges. This mockup makes no requests.</p>";
+        actions = foot(
+          "This Mac · Preview only",
+          '<button class="primary" data-action="launch" ' +
+            (busy ? "disabled" : "") +
+            ">Start run</button>",
+        );
+      } else if (page === "progress") {
+        body =
+          back("Work", "work") +
+          title(running ? esc(running) : task) +
+          "<h2>In progress</h2>" +
+          box(
+            row(
+              running ? "Scope" : "Build",
+              "The live panel would show the current stage and a terminal link.",
+            ),
+          );
+      } else if (page === "factory" || page === "revisions") {
+        body =
+          title(
+            "Factory",
+            tabs([
+              ["Blueprint", "factory"],
+              ["Revisions", "revisions"],
+            ]),
+          ) + "<p>reminders · This Mac</p>";
+        body +=
+          page === "factory"
+            ? box(
+                row(
+                  "Scope → Build → Review → Owner",
+                  "Every patch requires your approval.",
+                ) +
+                  row(
+                    "Workers and checks",
+                    "Codex · gpt-6.2-sol · node --test · 3 attempts",
+                  ) +
+                  row(
+                    "Review rules",
+                    "Shadow threshold 8.8 · Recommendations only",
+                  ) +
+                  (proposal === "Approved"
+                    ? row(
+                        "Builder skill",
+                        "Keep the first record for each stable ID.",
+                      )
+                    : ""),
+              ) +
+              details(
+                "Sources, checkout and revision",
+                "<p>factory.yaml · workers/builder/worker.md · reminders · 8dfac6d86c</p>",
+              )
+            : box(
+                row(
+                  proposal === "Approved"
+                    ? "Generation 3 · Active"
+                    : "Generation 2 · Active",
+                  "Changes apply to future runs only.",
+                ) + row("Generation 1", "Previously active · Initial setup"),
+              );
+      } else if (page === "reject") {
+        body =
+          back("Review change", "proposal") +
+          title("Reject this change") +
+          '<label>Reason<textarea id="reason" rows="4" placeholder="Why should this change stop?"></textarea></label>';
+        actions = foot(
+          "Reason required",
+          act("Reject change", "confirmReject", "red"),
+        );
+      } else if (page === "proposal") {
+        body =
+          back(origin === "work" ? "Work" : "Improve", origin) +
+          title("Keep the first record for each stable ID") +
+          "<p>Builder skill · Proposed change for future runs</p><h2>What changes</h2>" +
+          box(
+            "<pre>workers/builder/skills/retry/SKILL.md\n<span>+ Keep the first record for each stable ID.</span></pre>",
+          ) +
+          "<h2>Offline comparison</h2>" +
+          box(
+            row("Lost response", "Failed before · Passed after") +
+              row("Overlapping contacts", "Failed before · Passed after"),
+          ) +
+          '<div class="note">Two synthetic cases improved. This experiment does not measure live Codex performance.</div>';
+        if (!proposal)
+          actions = foot(
+            "Future runs only",
+            act("Reject", "reject") +
+              act("Approve for future runs", "approve", "primary"),
+          );
+        else body += "<b>" + proposal + "</b>";
+      } else {
+        body = title("Improve", improveTabs);
+        if (page === "improve")
+          body +=
+            "<h2>" +
+            (proposal ? "Decided" : "Ready for review") +
+            "</h2>" +
+            box(change) +
+            "<h2>Monitoring</h2>" +
+            box(
+              row(
+                "Shadow threshold · 8.8",
+                "9 of 20 labeled tasks collected · More evidence needed",
+                button("View quality", "quality", "link"),
+              ),
+            );
+        if (page === "experiments") body += "<h2>Completed</h2>" + box(change);
+        if (page === "quality")
+          body +=
+            '<p>Production · Last 30 days</p><div class="grid">' +
+            [
+              ["First pass", "78%", "7 of 9 tasks"],
+              ["Agreement", "78%", "7 of 9 decisions"],
+              ["False positives", "22%", "2 of 9 recommendations"],
+            ]
+              .map(
+                ([label, val, info]) =>
+                  '<div class="metric box">' +
+                  label +
+                  "<b>" +
+                  val +
+                  "</b><small>" +
+                  info +
+                  "</small></div>",
+              )
+              .join("") +
+            "</div>" +
+            details(
+              "Filters",
+              "<p>Task type · Revision · Evaluator · Dates</p>",
+            ) +
+            details(
+              "What counts as a false positive?",
+              "<p>The factory recommended accepting a patch and the owner confirmed a defect.</p>",
+            );
+      }
+      panel.innerHTML =
+        head +
+        nav +
+        (message
+          ? '<div role="status" class="notice">' + message + "</div>"
+          : "") +
+        "<section>" +
+        body +
+        "</section>" +
+        actions +
+        "<footer>Illustrative only · All changes reset on reload</footer>";
+    }
+    panel.oninput = (e) => {
+      if (e.target.dataset.field)
+        draft[e.target.dataset.field] = e.target.value;
+    };
+    panel.onchange = (e) => {
+      if (e.target.id === "project") {
+        project = e.target.value;
+        page = "work";
+        message = "";
+        render();
+      }
+    };
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b || b.disabled) return;
+      const { go, action } = b.dataset;
+      message = "";
+      if (go) {
+        if (go === "proposal" && page !== "reject") origin = page;
+        page = go;
+      }
+      if (action === "reset" || action === "demo") reset();
+      if (action === "import")
+        message = "The native folder picker would open here.";
+      if (action === "timer") {
+        paused = !paused;
+        message = paused
+          ? "Schedule paused."
+          : "Schedule enabled in this preview.";
+      }
+      if (action === "accept") {
+        decision = "Accepted locally";
+        page = "work";
+        message = "Patch accepted locally. Nothing was pushed.";
+      }
+      if (action === "discard" || action === "rework") page = action;
+      if (action === "confirm") {
+        const reason = document.getElementById("reason");
+        if (!reason.value.trim()) {
+          reason.focus();
+          return;
+        }
+        decision = page === "discard" ? "Discarded" : "Rework requested";
+        page = "work";
+        message = decision + ".";
+      }
+      if (action === "approve") {
+        proposal = "Approved";
+        page = "improve";
+        message = "Approved. Existing runs keep their revisions.";
+      }
+      if (action === "reject") page = "reject";
+      if (action === "confirmReject") {
+        const reason = document.getElementById("reason");
+        if (!reason.value.trim()) {
+          reason.focus();
+          return;
+        }
+        proposal = "Rejected";
+        page = "improve";
+        message = "Rejected. The current revision stays active.";
+      }
+      if (action === "launch") {
+        if (
+          !draft.task?.trim() ||
+          !draft.acceptance?.trim() ||
+          draft.files?.trim() === ""
+        ) {
+          message = "Complete all three fields to preview a run.";
+        } else {
+          running = draft.task;
+          draft = {};
+          page = "progress";
+        }
+      }
+      render();
+      window.scrollTo(0, 0);
+    });
+    render();
+  </script>
+</html>

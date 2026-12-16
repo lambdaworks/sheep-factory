@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { setTimeout } from "node:timers/promises";
-import { hash } from "./jobs.ts";
+import { hash } from "./digest.ts";
 
 const input = readFileSync("input.json");
 const { executionId, delayMs } = JSON.parse(input.toString("utf8"));

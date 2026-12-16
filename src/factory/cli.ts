@@ -1,4 +1,5 @@
-import { Store, CommandError } from "../store.ts";
+import { CommandError } from "../contract.ts";
+import { Store } from "../storage/store.ts";
 import { FactoryError } from "./source.ts";
 import { resolveFactory } from "./resolve.ts";
 import {

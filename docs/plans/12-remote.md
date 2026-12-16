@@ -28,7 +28,7 @@ Requirements cover UI-3, RUN-2, DATA-2, EXT-3.
 
 ## Verification on 2026-12-16
 
-Completed on two Macs using the [live SSH test](../../test/remote-live.ts). The destination ran Node 25.8.1, Herdr Core 0.1.16 and Apple Git 2.50.1. The test installed a temporary bridge and used a disposable reminders checkout, separate stores and the deterministic demo adapter. The reminders factory revision was `8dfac6d86c81f32c52f27f18496effd1e7fe7a8404722d5cd947e0bb69a0799c`. No Codex credentials or permanent enrollment were needed.
+Completed on two Macs using the [live SSH test](../../test/live/remote-live.ts). The destination ran Node 25.8.1, Herdr Core 0.1.16 and Apple Git 2.50.1. The test installed a temporary bridge and used a disposable reminders checkout, separate stores and the deterministic demo adapter. The reminders factory revision was `8dfac6d86c81f32c52f27f18496effd1e7fe7a8404722d5cd947e0bb69a0799c`. No Codex credentials or permanent enrollment were needed.
 
 | Event | Observed result |
 | --- | --- |
@@ -41,7 +41,7 @@ Completed on two Macs using the [live SSH test](../../test/remote-live.ts). The 
 
 The test simulated reply loss and an outage inside the temporary bridge. The SSH connections and terminal attachments used the two physical machines. It did not disable the Mac's network or interrupt other Herdr sessions. Local fault injection also covers a changed identity or protocol. See the [rerun instructions](../operations.md#remote-verification).
 
-See [tests](../../test/machine.test.ts), [ADR 0012](../adr/0012-machine.md) and [operations](../operations.md). Run `npm test` and `npm run typecheck`.
+See [tests](../../test/integration/machine.test.ts), [ADR 0012](../adr/0012-machine.md) and [operations](../operations.md). Run `npm test` and `npm run typecheck`.
 
 ## Exit criteria
 

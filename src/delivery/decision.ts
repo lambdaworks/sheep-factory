@@ -1,0 +1,180 @@
+import { randomUUID } from "node:crypto";
+import { userInfo } from "node:os";
+import { CommandError, id } from "../contract.ts";
+import { type Store } from "../storage/store.ts";
+import { canonical } from "../factory/profile.ts";
+import { hash } from "../digest.ts";
+import { ready } from "../factory/revisions.ts";
+import { verifyWorktree, git, publish, requireState, tree } from "./git.ts";
+import { load, save, verifyEvidence, type Run } from "./records.ts";
+import { current, update } from "./transitions.ts";
+
+export function passesReview(r: Run) {
+  return (
+    r.regression?.exit === 1 &&
+    r.check?.exit === 0 &&
+    !!r.review &&
+    !r.review.findings.some((f) => f.severity === "blocking")
+  );
+}
+
+export function finishAcceptance(store: Store, r: Run) {
+  current(store, r);
+  publish(r.root, r.branch!, r.candidate!.commit);
+  update(store, r, () => {
+    r.state = "accepted";
+    save(store, r, "branch_retained");
+    if (r.decision?.requestId)
+      store.db
+        .prepare(
+          "UPDATE receipts SET response=? WHERE project_id=? AND request_id=?",
+        )
+        .run(JSON.stringify(r), store.projectId, r.decision.requestId);
+  });
+  return r;
+}
+
+export function decide(
+  store: Store,
+  runId: string,
+  gate: NonNullable<Run["gate"]>,
+  action: string,
+  reason: string,
+  version?: number,
+  requestId?: string,
+  reasonKind?: string,
+) {
+  requireState(
+    reasonKind === undefined ||
+      ["defect", "scope", "other"].includes(reasonKind),
+    "Choose defect, scope or other.",
+  );
+  const payload = hash(
+    canonical({
+      command: "decide",
+      runId,
+      gate,
+      action,
+      reason,
+      version,
+      reasonKind,
+    }),
+  );
+  if (requestId) {
+    const previous = store.db
+      .prepare(
+        "SELECT payload_hash,response FROM receipts WHERE project_id=? AND request_id=?",
+      )
+      .get(store.projectId, id(requestId));
+    if (previous) {
+      requireState(
+        previous.payload_hash === payload,
+        "Request ID reused with changed payload",
+      );
+      const saved: Run = JSON.parse(String(previous.response));
+      return saved.state === "accepting"
+        ? finishAcceptance(store, saved)
+        : saved;
+    }
+  }
+  const r = load(store, runId);
+  const actual = r.gate;
+  if (
+    !actual ||
+    gate.gateId !== actual.gateId ||
+    gate.candidateDigest !== actual.candidateDigest ||
+    gate.evidenceDigest !== actual.evidenceDigest ||
+    (version !== undefined && version !== r.version)
+  )
+    throw new CommandError(
+      "stale",
+      "Decision does not match the current gate.",
+    );
+  requireState(
+    r.state === "await_owner" ||
+      (r.state === "exhausted" && action === "discard"),
+    "This gate is closed.",
+  );
+  requireState(
+    ["accept", "rework", "discard"].includes(action),
+    "Unknown owner action.",
+  );
+  requireState(
+    reason.length <= 8192 && (action === "accept" || reason.trim()),
+    "Supply a reason.",
+  );
+  update(store, r, () => {
+    requireState(
+      ready(store, r.revision) || action === "discard",
+      "Pinned factory evidence is unavailable.",
+    );
+    const routes = r.scope!.routes;
+    const route = routes[action as keyof typeof routes];
+    r.decision = {
+      requestId,
+      action,
+      reason,
+      actor: userInfo().username,
+      ...(reasonKind ? { reasonKind } : {}),
+      route,
+    };
+    if (action === "discard") {
+      r.state = "discarded";
+    } else {
+      verifyWorktree(r.root, r.work, store.root);
+      requireState(
+        tree(r.work) === r.candidate!.tree,
+        "The reviewed worktree changed. Discard and start a fresh run.",
+      );
+      verifyEvidence(store, r);
+      if (action === "accept") {
+        requireState(
+          passesReview(r),
+          "Acceptance requires a reproduced failure, passing checks and no blocking finding.",
+        );
+        requireState(
+          git(r.root, "rev-parse", r.candidate!.commit + "^{tree}") ===
+            r.candidate!.tree,
+          "Candidate commit mismatch.",
+        );
+        r.branch = "herdr/" + r.runId;
+        requireState(
+          !git(
+            r.root,
+            "for-each-ref",
+            "--format=%(objectname)",
+            "refs/heads/" + r.branch,
+          ),
+          "Acceptance branch already exists.",
+        );
+        r.state = "accepting";
+      } else if (r.attempt >= r.limit) {
+        r.state = "exhausted";
+        r.gate = { ...actual, gateId: randomUUID() };
+      } else {
+        r.state = "running";
+      }
+    }
+    save(store, r, "owner_" + action);
+    if (r.state === "running") {
+      r.stage = "build";
+      r.attempt++;
+      r.feedback = reason;
+      delete r.decision;
+      delete r.gate;
+      delete r.review;
+      delete r.check;
+      delete r.regression;
+      delete r.summary;
+      delete r.candidate;
+      r.evidence = { scope: r.evidence.scope! };
+      save(store, r, "rework_queued");
+    }
+    if (requestId)
+      store.db
+        .prepare("INSERT INTO receipts VALUES (?,?,?,?)")
+        .run(store.projectId, requestId, payload, JSON.stringify(r));
+  });
+  if (r.branch) return finishAcceptance(store, r);
+  return r;
+}

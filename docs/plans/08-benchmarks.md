@@ -28,7 +28,7 @@ Requirements cover RUN-4, CFG-1, IMP-2, IMP-3, IMP-4.
 
 ## Generated edits follow-up
 
-Verified on 2026-12-16 with [machine tests](../../test/machine.test.ts). The suite discovery case selected stable-ID guidance, the generated scoped skill matched the example candidate and the paired result was eligible. Scheduling the comparison preserved the active digest. [ADR 0013](../adr/0013-generation.md) limits this result to the tested builder.
+Verified on 2026-12-16 with [machine tests](../../test/integration/machine.test.ts). The suite discovery case selected stable-ID guidance, the generated scoped skill matched the example candidate and the paired result was eligible. Scheduling the comparison preserved the active digest. [ADR 0013](../adr/0013-generation.md) limits this result to the tested builder.
 
 ## Exit criteria
 
@@ -38,14 +38,14 @@ Implemented on 2026-12-16. The [walkthrough](../../README.md#compare-builder-beh
 
 ```sh
 npm run typecheck
-npm test -- test/panel-native.ts
-npm test -- test/quality-live.ts test/panel-desktop.ts test/panel-live.ts test/delivery-live.ts test/live.ts
-npm test -- test/panel-desktop.ts
+npm test -- test/live/panel-native.ts
+npm test -- test/live/quality-live.ts test/live/panel-desktop.ts test/live/panel-live.ts test/live/delivery-live.ts test/live/core.ts
+npm test -- test/live/panel-desktop.ts
 git diff --check
 ```
 
-- The [benchmark tests](../../test/benchmark.test.ts) exercise two cases, two arms and two repeats. The generated Git tree is `2ad4adf8db9107d90ca9e79ba4d4fe65596b0e56`. Each demo creates its own timestamped commit. The tests check the exact commit and module digests even after dirtying the checkout and deleting the original factory directories. Baseline acceptance was 0/2 and candidate acceptance was 2/2 with no check regressions and $0 model cost.
+- The [benchmark tests](../../test/integration/benchmark.test.ts) exercise two cases, two arms and two repeats. The generated Git tree is `2ad4adf8db9107d90ca9e79ba4d4fe65596b0e56`. Each demo creates its own timestamped commit. The tests check the exact commit and module digests even after dirtying the checkout and deleting the original factory directories. Baseline acceptance was 0/2 and candidate acceptance was 2/2 with no check regressions and $0 model cost.
 - The suite rejects missing or changed resources and task overlap, including an existing delivery with a matching bug ID. An injected regression blocks a candidate that improves acceptance. Incomplete, mixed and exploratory results stay ineligible. The cancellation test runs two experiments simultaneously and cancels one via the panel bridge. The other stays running until separately canceled. Backup and restore preserve the full report.
-- The [native panel check](../../test/panel-native.ts) passed with a running comparison and a missing pair in a temporary Desktop home. The native checker and live Desktop installer each timed out once under concurrent load. Both passed on separate reruns. The live Desktop rerun passed all 98 tests and retained tree `c94014a41d2e24d6a100b1a405728d37959986fe`. All other live integration checks passed in the combined run. Installation in the personal Desktop home was blocked by filesystem permissions.
+- The [native panel check](../../test/live/panel-native.ts) passed with a running comparison and a missing pair in a temporary Desktop home. The native checker and live Desktop installer each timed out once under concurrent load. Both passed on separate reruns. The live Desktop rerun passed all 98 tests and retained tree `c94014a41d2e24d6a100b1a405728d37959986fe`. All other live integration checks passed in the combined run. Installation in the personal Desktop home was blocked by filesystem permissions.
 
 Continue with [09 Approve and undo a local revision](../plans/09-activate.md).

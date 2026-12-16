@@ -4,10 +4,11 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { herdrCore } from "./core.ts";
+import { herdrCore } from "./runtime/core.ts";
 import { envelope, execute } from "./commands.ts";
-import { backup, cleanup, restore } from "./database.ts";
-import { Store, CommandError } from "./store.ts";
+import { backup, cleanup, restore } from "./storage/database.ts";
+import { CommandError } from "./contract.ts";
+import { Store } from "./storage/store.ts";
 
 const [action, name, option, ...extra] = process.argv.slice(2);
 const jsonMode = action === "json" || !action;
@@ -58,7 +59,7 @@ async function main() {
       return await scheduleCommand(store, core, process.argv.slice(3));
     }
     if (action === "projects") {
-      const { projects, manage } = await import("./machine/projects.ts");
+      const { projects, manage } = await import("./projects/registry.ts");
       if ((!name || name === "list") && !option) return projects(store);
       if (name && option && !extra.length) return manage(store, name, option);
       throw new CommandError("invalid", "Check the project command arguments.");
@@ -90,7 +91,7 @@ async function main() {
         const worker = spawn(
           process.execPath,
           [
-            fileURLToPath(new URL("./coordinator.ts", import.meta.url)),
+            fileURLToPath(new URL("./runtime/coordinator.ts", import.meta.url)),
             runId,
             coordinatorId,
           ],

@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, sep } from "node:path";
 import { stringify } from "yaml";
-import { projectRoot } from "../jobs.ts";
-import { transaction } from "../database.ts";
-import { CommandError, type Store } from "../store.ts";
+import { transaction } from "../storage/database.ts";
+import { CommandError } from "../contract.ts";
+import { type Store } from "../storage/store.ts";
 import { active, importFactory } from "./revisions.ts";
 import { resolveFactory } from "./resolve.ts";
 
@@ -72,7 +72,7 @@ export function createStarter(store: Store, input: Record<string, unknown>) {
     shadowThreshold > 10
   )
     throw new CommandError("invalid", "Use a shadow threshold from 0 to 10.");
-  const root = projectRoot();
+  const root = store.projectRoot;
   if (store.root === root || store.root.startsWith(root + sep))
     throw new CommandError(
       "conflict",

@@ -1,9 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
-import { transaction } from "../database.ts";
-import { readObject } from "../artifacts.ts";
-import { id, type Store } from "../store.ts";
+import { transaction } from "../storage/database.ts";
+import { readObject } from "../storage/artifacts.ts";
+import { id } from "../contract.ts";
+import { type Store } from "../storage/store.ts";
 import { registerRevision, showFactory } from "../factory/revisions.ts";
 import { resolveFactory } from "../factory/resolve.ts";
 import { requireState } from "../delivery/git.ts";

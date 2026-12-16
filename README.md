@@ -333,16 +333,34 @@ Use `node src/cli.ts rebuild` to reconstruct the current project's read models f
 
 ## Verify
 
+Use Node 24.12 or newer. The development version is pinned in [.nvmrc](.nvmrc).
+From the Factory repository run the following commands.
+
 ```sh
 npm ci
-npm run typecheck
-npm test
-npm test -- test/live.ts test/delivery-live.ts
+npm run doctor
+npm run verify
 ```
 
-The default tests use temporary directories, a fake Core adapter, real Git and the macOS sandbox. The offline Codex test compiles a local stand-in with the Command Line Tools. The final command adds [live patch delivery](test/delivery-live.ts) and [live recovery](test/live.ts). It kills one observer, cancels another fixture and submits a third job through the JSON interface. It removes its own finished terminals on success.
+| Command | Coverage |
+| --- | --- |
+| `npm run check` | Prettier, ESLint and TypeScript. Use `npm run format` to apply formatting. |
+| `npm run test:unit` | Focused tests beside the source modules. |
+| `npm run test:integration` | Temporary repositories, SQLite, worker isolation and the Desktop controller. |
+| `npm test` | Both offline groups. Use `node --test test/integration/delivery.test.ts` to run just one file. |
+| `npm run verify` | Static checks followed by both offline groups. |
+| `npm run test:live` | Local Herdr Core recovery, patch delivery, scoring with a stand-in and the panel bridge. |
+| `npm run test:desktop` | Native rendering, installation and a review in a temporary Desktop window. |
 
-For the complete Desktop suite, use `npm test -- test/live.ts test/delivery-live.ts test/panel-live.ts test/panel-native.ts test/panel-desktop.ts`. This opens a temporary Herdr window, runs the installed overlay against a fixture and removes its own test data. The window uses a separate Desktop home.
+The full offline suite needs macOS, Git, Command Line Tools and access to the
+macOS sandbox. It uses synthetic work and local
+stand-ins. The live suites use real Core jobs. The Desktop tests use an isolated
+home and require a graphical session. Run the two live suites separately.
+
+The [provider TLS probe](test/live/provider-live.ts) contacts an external host.
+The [SSH exercise](docs/operations.md#remote-verification) requires a second Mac.
+The [Codex exercise](test/live/codex-live.ts) uses real credentials and can incur
+charges. These three checks require explicit selection.
 
 ## Design
 
@@ -352,4 +370,6 @@ For the complete Desktop suite, use `npm test -- test/live.ts test/delivery-live
 - [Proposals and replay](docs/specs/07-improvement.md) explains how to evaluate a change.
 - [Activation and rollback](docs/specs/08-revisions.md) defines what approval changes.
 
-The implementation guide indexes all specifications, Mermaid diagrams, iteration plans and architecture decisions. The next milestone is [separating project histories](docs/plans/10-projects.md).
+See the [task map](AGENTS.md) for focused tests, the [architecture guide](docs/architecture.md)
+for request handling and the [implementation guide](docs/README.md) for plans,
+specifications and decisions.

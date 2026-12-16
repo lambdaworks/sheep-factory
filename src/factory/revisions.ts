@@ -1,7 +1,7 @@
-import { readObject, writeObject, validDigest } from "../artifacts.ts";
-import { transaction } from "../database.ts";
-import { hash } from "../jobs.ts";
-import type { Store } from "../store.ts";
+import { readObject, writeObject, validDigest } from "../storage/artifacts.ts";
+import { transaction } from "../storage/database.ts";
+import { hash } from "../digest.ts";
+import type { Store } from "../storage/store.ts";
 import type { Manifest, resolveFactory } from "./resolve.ts";
 import { adapters, canonical, checkRegistry } from "./profile.ts";
 
@@ -178,4 +178,22 @@ export function factoryStatus(store: Store) {
     changedFiles,
     revisions,
   };
+}
+
+export function revisionSource(store: Store, revision: string) {
+  return (
+    store.db
+      .prepare(
+        "SELECT source FROM factory_imports WHERE project_id=? AND revision=? ORDER BY rowid DESC LIMIT 1",
+      )
+      .get(store.projectId, revision)?.source ?? null
+  );
+}
+
+export function listRevisions(store: Store) {
+  return store.db
+    .prepare(
+      "SELECT digest,imported FROM factory_revisions WHERE project_id=? ORDER BY rowid DESC",
+    )
+    .all(store.projectId);
 }

@@ -29,7 +29,7 @@ Requirements cover DATA-2, EXT-1, EXT-2.
 
 The fake clock covered both DST transitions, missed times, restart, coalescing and disablement during delivery. The test parsed the generated launch agent with plutil and rejected another project ID. No login agent was installed.
 
-See [tests](../../test/machine.test.ts), [ADR 0012](../adr/0012-machine.md) and [operations](../operations.md). Run `npm test` and `npm run typecheck`.
+See [tests](../../test/integration/machine.test.ts), [ADR 0012](../adr/0012-machine.md) and [operations](../operations.md). Run `npm test` and `npm run typecheck`.
 
 ## Exit criteria
 

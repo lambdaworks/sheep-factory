@@ -73,7 +73,7 @@ Inspect the comparison in **Improve**. An eligible candidate still needs explici
 Use a trusted SSH alias with a verified host key and the same owner's account on both machines. To rerun the [two-machine acceptance test](plans/12-remote.md), start in the Factory repository after installing dependencies. Replace `my-mac` with the destination alias. Both Macs need Node 24.12 or newer, Git and Herdr Core. The SSH login must work in batch mode.
 
 ```sh
-HERDR_FACTORY_LIVE_SSH=my-mac npm test -- test/remote-live.ts
+HERDR_FACTORY_LIVE_SSH=my-mac npm test -- test/live/remote-live.ts
 ```
 
 The test also accepts an alias on one line in the ignored file `.remote-live-host`. Without either setting it skips the remote exercise. It transfers Factory runtime files, the pinned schemas, the reminders example and installed runtime dependencies into a new private temporary directory. It starts a synthetic delivery, intentionally loses one reply, observes the remote check twice, checks read-only behavior during an outage, revokes the grant and removes the test installation. It leaves existing projects and the user's Herdr machine registration alone.

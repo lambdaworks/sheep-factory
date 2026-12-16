@@ -33,9 +33,9 @@ Verified on 2026-12-16 with Node 26.8.1 and Herdr Core 0.1.23. The [offline demo
 ## Verification
 
 - `npm run typecheck` passed.
-- `node --test test/factory.test.ts` passed 34 tests. The CLI test uses an empty executable search path. Invalid imports leave the original binding intact.
-- `npm test -- test/live.ts` passed all 49 tests, including real Core recovery.
-- The [revision tests](../../test/factory.test.ts) cover immutable imports, queue-time pinning, missing objects, projection rebuild, cleanup and backup restoration. Opening a version 1 database produced a verified pre-migration snapshot and preserved its existing project.
+- `node --test test/integration/factory.test.ts` passed 34 tests. The CLI test uses an empty executable search path. Invalid imports leave the original binding intact.
+- `npm test -- test/live/core.ts` passed all 49 tests, including real Core recovery.
+- The [revision tests](../../test/integration/factory.test.ts) cover immutable imports, queue-time pinning, missing objects, projection rebuild, cleanup and backup restoration. Opening a version 1 database produced a verified pre-migration snapshot and preserved its existing project.
 - The [source pin](../../vendor/open-factory/0.2.0/pin.json) covers all nine upstream schemas and the license. The [local profile](../specs/04-factory.md) accepts a subset of Open Factory.
 
 The fixture records the revision without executing the blueprint. The next iteration implements delivery, including runtime permission checks.

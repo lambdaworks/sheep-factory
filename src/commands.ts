@@ -1,8 +1,9 @@
 import { revisionCommand } from "./activation/service.ts";
 import { decide } from "./delivery/engine.ts";
-import { type Core } from "./core.ts";
-import { start, reconcile } from "./recover.ts";
-import { Store, CommandError, id, type Mutation } from "./store.ts";
+import { type Core } from "./runtime/core.ts";
+import { start, reconcile } from "./runtime/recover.ts";
+import { CommandError, id } from "./contract.ts";
+import { Store, type Mutation } from "./storage/store.ts";
 
 export function execute(
   store: Store,

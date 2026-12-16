@@ -1,6 +1,6 @@
 import { suites } from "../benchmark/suite.ts";
 import { checkRegistry, adapters, canonical } from "./profile.ts";
-import { hash } from "../jobs.ts";
+import { hash } from "../digest.ts";
 import {
   Source,
   invalid,

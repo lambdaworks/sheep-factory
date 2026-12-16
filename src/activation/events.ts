@@ -1,7 +1,7 @@
 import { userInfo } from "node:os";
 import { requireState } from "../delivery/git.ts";
 import { digestOf } from "../improve/replay.ts";
-import type { Store } from "../store.ts";
+import type { Store } from "../storage/store.ts";
 import type { Policy, sample } from "./observe.ts";
 
 export type Target = {
