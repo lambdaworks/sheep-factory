@@ -63,6 +63,40 @@ Read commands include `list`, `show`, `validate` and `history`. Mutations includ
 
 Check the request receipt before the expected version. Return the saved response for identical retries. Reject reused IDs with different payloads. In one transaction check scope and version, append events, update projections and save the receipt. Assign event sequence in commit order per aggregate. Rebuild projections from events in a test. Never replay external side effects during rebuild.
 
+### Panel bridge
+
+The [Desktop bridge](../../src/panel/bridge.ts) uses the same version 1 identity and receipt rules. Run `node src/cli.ts panel snapshot [RUN_ID]` in a local checkout for the project summary and optional detail. `panel blueprint DIGEST` selects a stored revision for inspection. `panel source DIGEST-INDEX` returns the corresponding imported source bytes as UTF-8 text.
+
+The mod allocates a private request file with `panel prepare`, writes the JSON with exclusive creation and calls `panel send TOKEN`. The CLI consumes the file once. Calling `panel send` without a token reads the request from stdin instead. Every mutation names the current project and a unique request ID. Replay the original payload and ID after a lost reply.
+
+| Command | Additional inputs |
+| --- | --- |
+| `createFactory` | `name` (1–120 characters), `model` (Codex ID), `maxAttempts` (positive integer), `shadowThreshold` (0–10) |
+| `import` | Absolute local factory directory selected by the owner |
+| `bind` | Imported revision digest |
+| `start` | Run ID, version zero, Git base, revision, task type, adapter and task with acceptance, files and seconds |
+| `cancel`, `resume` | Run ID and expected version |
+| `decide` | Run ID, expected version, gate ID, both digests, disposition and optional reason. Rework and discard require a reason. |
+
+The panel and JSON CLI share the same approval and undo requests. Read `improve list` for the exact version 1 envelope in each eligible item's `approval` field. Read `improve history` for the current `undo` envelope. Supply those records unchanged to `node src/cli.ts json`. The trusted local account supplies the actor.
+
+| Command | Fields beyond version, project ID and request ID |
+| --- | --- |
+| `approve` | `base`, `generation`, `candidate`, `proposal`, `comparison`, `experiment` (null for threshold replay) |
+| `undo` | `base`, `generation`, `activation`, `previous` |
+| `rejectBenchmark` | `experiment`, `proposal`, `comparison`, `reason` |
+| Panel `reject` | Threshold `proposal` and `reason` |
+
+Schema version 8 adds append-only `revision_events`. A unique decision covers each proposal. A unique switch covers each generation. The decision, active binding, candidate registration when needed and receipt commit under one SQLite writer lock. An undo references its approval digest. The delivery's first snapshot records `factoryGeneration` beside its revision. Pre-migration production deliveries belong to the initial generation. Backups retain revision events, receipts and all referenced factory snapshots.
+
+Schema version 7 adds append-only `benchmark_events` keyed by project, experiment, kind and trial ordinal. The CLI writes a plan under a write lock before dispatch, then appends individual trial outcomes, cancellation or completion. The report verifies each event digest and derives missing slots from the plan. The database backup carries this history and both imported factories. Rerunning also requires the original Git objects.
+
+Schema version 6 adds append-only `improvement_events`. Its project and pinned revision reference the imported factory. The proposal ID is the SHA-256 digest of the canonical draft, including the proposed diff, validated candidate digest and reserved task identities. Each comparison stores the frozen comparison inputs, per-case decisions, totals and result digest. A rejection stores the actor, rationale and supporting IDs at rejection. Backup and restore retain the records without changing the active binding.
+
+Schema version 5 adds append-only `quality_events`. Each entry references the delivery version visible at insertion. Shadow entries use the gate ID and both candidate and evidence digests. Existing owner decision events carry the optional reason category. Score requests and claims are unique per run. Cost entries are unique per attempt and corrections link back to the accepted digest. A backup preserves all entries. Projection rebuild never invokes a scorer.
+
+Schema version 4 adds a per-project delivery coordinator record. A refresh may wake a missing observer for a registered active delivery in the original store. Reading an old backup never starts work in the original directory.
+
 ## DATA-3 Evidence lifecycle
 
 Write artifacts to private temporary files, verify hashes and rename atomically before publishing references. After interruption, collect only confirmed unreferenced files. Missing evidence blocks approval and replay. Keep retained metadata visible with an unavailable marker.
@@ -70,3 +104,13 @@ Write artifacts to private temporary files, verify hashes and rename atomically 
 Default to redacted excerpts and structured results. Disable raw terminal capture by default. Exclude secrets from events, arguments and exported diagnostics. Preserve the exact local candidate in protected storage. Mark evidence unsuitable for sharing if safe redaction loses meaning.
 
 Keep evidence until explicit owner cleanup in the local prototype. Preview affected runs and preserve active inputs, rollback revisions and pending comparisons. Record deletion events without duplicating removed content. Back up the database and referenced artifacts together before migrations. Refuse newer schemas and test restoration against a temporary store.
+
+Schema 9 adds checkout identities and opt-in counts, machine capacity, schedules, UTC occurrence receipts, destination permissions and cached metadata. Schema 10 records the baseline, candidate, discovery source and evidence for generated changes. Existing histories retain their IDs. A checkout first seen before schema 9 records its Git marker identity on its next open.
+
+| Panel command | Additional fields |
+| --- | --- |
+| `counts` | `value` set to `on` or `off` for this project |
+| `rebind` | `value` set to the previous project ID in a moved checkout |
+| `schedule` | `key`, `operation`, `spec`, `revision` and `generation`. Use a null spec to pause or enable an existing schedule. |
+
+Read `panel projects` for local project metadata, shared count summaries, the current project's schedules and cached destinations. [Operations](../operations.md) covers enrollment, installation and recovery.

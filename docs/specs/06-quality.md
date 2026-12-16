@@ -56,3 +56,39 @@ Display unavailable ratios for zero denominators. Mark partial cost figures as i
 ## Acceptance
 
 For two good recommendations, one bad recommendation, one good hold and two correct holds, precision is 2/3 and agreement is 4/6. A seventh candidate with a late score lowers coverage to 6/7. Replaying a duplicate receipt leaves all counts unchanged.
+
+## Iteration 06 implementation
+
+The local `checks-v1` evaluator awards three points for reproducing the failure, four for a passing candidate suite, two for zero blocking findings and one for zero review notes. This starting rubric weights check evidence most heavily and makes the example threshold of 8.8 require both successful checks and a clear blocking review. The weights are uncalibrated. An owner must still decide every patch.
+
+Sample by hashing the project, logical task and scorer version. Store the input facts, sample key, version, threshold, scale, rationale, UTC timestamp and elapsed milliseconds. A prediction after the disposition is late even if the timestamps match. The public report omits all shadow fields for an open review. Blinding applies to application responses. A local database administrator can read the underlying events.
+
+```mermaid
+sequenceDiagram
+    participant D as Delivery
+    participant S as SQLite
+    participant O as Owner
+    participant Q as Quality
+    D->>S: Commit frozen gate
+    par Independent score
+        D->>S: Append prediction at current delivery version
+    and Owner review
+        O->>S: Commit decision and reason
+    end
+    Q->>S: Read first gate, prediction and disposition
+    alt Gate open
+        S-->>Q: No prediction fields
+    else Decision precedes score
+        S-->>Q: Coverage gap
+    else Known label and on-time score
+        S-->>Q: Eligible comparison
+    end
+```
+
+The CLI and Desktop use the same [report](../../src/quality/report.ts). Filter by project checkout, task type, revision prefix, evaluator and inclusive UTC start dates. Demo and production are separate. Offline benchmarks have a dedicated [comparison report](07-improvement.md#iteration-08-benchmarks) in Improve. They contribute no delivery events or quality labels. A linked replacement retains its logical task key and prior builder failures. Each run contributes its own costs to its start-date window. Median review time covers all decided gates. Later corrections remain separate from original labels.
+
+The built-in `herdr-checks-v1` task classifier marks a task clean only on the first attempt with a reproduced failure, a passing suite and no blocking findings. Other task models require an explicit opt-in and a Codex delivery. The coordinator schedules one background Core job. Limit the prompt to 64 KiB, the invocation to the shorter of 30 seconds and the stage limit, and the request to a 60-second window. Missing provider costs stay unknown until the owner records a total. A timeout, unavailable worker, invalid classification or disabled scorer leaves the owner decision intact.
+
+## Monthly trends
+
+Group the filtered report by UTC start month. Reuse the report's first-pass and agreement calculations and preserve numerator and denominator lists. Show the latest six populated months in the native panel. Display an em dash when no labeled cases qualify. The CLI exposes the full series as `trend`.

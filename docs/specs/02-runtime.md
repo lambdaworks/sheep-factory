@@ -89,3 +89,11 @@ The foreman needs a resumable session for inline stages. Refuse workflows needin
 Only trusted local repositories qualify. Start with a harmless fixture and no credentials. Give the builder writes only to its worktree and bounded output path. Deny access to factory state, approval commands, host control sockets, shared Git metadata and unrelated paths. Reviewers and scorers receive read-only inputs and private output paths.
 
 Run project checks under equivalent restrictions in a disposable copy. Treat logs, diffs, repository instructions and model answers as data. Resolve executable paths and allowed commands from the owner's trusted configuration. If the adapter cannot enforce a required boundary, reject the run before dispatch. Report which capability failed.
+
+### Offline trial isolation
+
+The benchmark coordinator checks the macOS sandbox before dispatch. Read regular Git blobs directly, with lazy fetch, replacement objects and network protocols disabled. Include only the declared modules. Each arm receives its own temporary builder directory containing the pinned program and a JSON input. The coordinator validates returned edits before applying them to a separate fresh module tree. The judge receives that tree and one frozen test script per invocation.
+
+All three invocations share one trial deadline and use the read-only sandbox and Node permissions. They have no Git metadata, API credentials, network, child process access or control channel. Empty or inconsistent test totals cannot pass. Only run trusted suites. The adapter executes the solution and its tests in one Node process, so a hostile solution could interfere with the test harness.
+
+The foreground CLI polls cancellation for the current project and experiment. An interrupt records cancellation. The coordinator kills its own active child, waits for exit, removes its temporary directories and skips remaining slots. A hard coordinator crash leaves a partial history. Inspect it and use `benchmark cancel ID` to close the record. There is no automatic redispatch.

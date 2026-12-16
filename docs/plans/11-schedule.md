@@ -21,9 +21,15 @@ Requirements cover DATA-2, EXT-1, EXT-2.
 
 ## Acceptance checks
 
-- [ ] Use a fake clock for daylight-saving gaps and repeated hours. Compare previews to actual occurrences.
-- [ ] Restart the scheduler during dispatch. Verify a single request receipt.
-- [ ] Disable a schedule while a job is running. Confirm pending requests stop and the existing job remains visible.
+- [x] Use a fake clock for daylight-saving gaps and repeated hours. Compare previews to actual occurrences.
+- [x] Restart the scheduler during dispatch. Verify a single request receipt.
+- [x] Disable a schedule while a job is running. Confirm pending requests stop and the existing job remains visible.
+
+## Verification on 2026-12-16
+
+The fake clock covered both DST transitions, missed times, restart, coalescing and disablement during delivery. The test parsed the generated launch agent with plutil and rejected another project ID. No login agent was installed.
+
+See [tests](../../test/machine.test.ts), [ADR 0012](../adr/0012-machine.md) and [operations](../operations.md). Run `npm test` and `npm run typecheck`.
 
 ## Exit criteria
 

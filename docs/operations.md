@@ -1,0 +1,103 @@
+# Operating Herdr Factory
+
+From the Factory repository set `cli="$PWD/src/cli.ts"`. Keep that shell open and switch to the target checkout before running commands. Use one absolute `HERDR_FACTORY_HOME` for Desktop, Core and the CLI on this machine.
+
+## Projects
+
+Confirm the checkout, then open **Projects**. Open another bound project by its full path. Confirm it before starting work. Switching Herdr spaces returns to the focused folder. Each project has one delivery slot. A gate waiting for an owner still holds its slot.
+
+```sh
+node "$cli" projects list
+node "$cli" projects counts on
+node "$cli" projects limit 2
+```
+
+Counts start private. Enable them in each participating project. A shared category needs ten distinct defects in each of at least two participating projects. Open an affected project to investigate. Use `projects counts off` to leave the summary.
+
+Before moving a checkout, finish active work, clean the delivery worktrees and unload its launch agent. Open the moved checkout and select **Projects → Rebind history to this checkout** before importing anything. The CLI equivalent is `node "$cli" projects rebind OLD_PROJECT_ID`. A move must preserve the Git marker on the same volume. Review paused schedules, regenerate the launch agent and renew remote grants afterward.
+
+## A daily task
+
+In **New run**, fill in the normal task fields. Add a schedule ID, local time and IANA zone. Choose **Save paused schedule**. Review the next three UTC occurrences in **Projects**. Enabling a Codex schedule can incur recurring charges. Each delivery uses the latest committed HEAD and the reviewed factory generation. Changes to the generation stop dispatch.
+
+To test with the [reminders example](../README.md#install-the-desktop-panel), run these commands in its unmodified checkout.
+
+```sh
+echo '{"time":"09:00","zone":"Europe/Belgrade","adapter":"demo"}' | node "$cli" schedule add morning
+node "$cli" schedule preview morning
+node "$cli" schedule list
+```
+
+For a Codex schedule supply `adapter` as `codex`, a `taskType` and a `task` object with the same fields as [Start delivery](../README.md#optional-codex-adapter). Each schedule saves paused. Install one timer per checkout when ready for automatic dispatch. The timer inherits the paths and state directory used to generate it. Regenerate it after relocating Node or Factory.
+
+```sh
+agent=$(node "$cli" schedule agent)
+label=$(printf '%s' "$agent" | jq -r .label)
+plist="$HOME/Library/LaunchAgents/$label.plist"
+mkdir -p "$HOME/Library/LaunchAgents"
+printf '%s' "$agent" | jq -r .xml > "$plist"
+plutil -lint "$plist" && launchctl bootstrap "gui/$(id -u)" "$plist"
+node "$cli" schedule enable morning
+node "$cli" schedule history morning
+```
+
+The timer checks every 30 seconds while logged in. A manual `node "$cli" schedule tick` checks due work once. Missed minutes stay skipped. Busy projects keep one pending occurrence per schedule. **Pause and clear pending** leaves running work alone. To turn off automatic work and unload the timer, run the following in the same shell.
+
+```sh
+node "$cli" schedule disable morning
+launchctl bootout "gui/$(id -u)/$label"
+```
+
+## Generate and measure a change
+
+Start in a fresh checkout with the [offline benchmark](../README.md#compare-builder-behavior). Stop the walkthrough after binding `baseline`. These commands use the suite's discovery cases to choose one scoped instruction and compare both revisions on the frozen evaluation cases.
+
+```sh
+node "$cli" improve suggestions
+node "$cli" improve experiment first-test records suite retry | jq '{draft, report}'
+```
+
+Use a listed production pattern ID in place of `suite` to select a repeated defect. Omit `retry` to edit the builder's instructions. Each target needs its own unused holdout when the revision pair changes. The demo builder specifically recognizes a stable-ID instruction. Its two wins show the comparison procedure and provide no estimate of production gains.
+
+To schedule the same offline comparison, save the following and review it with `schedule preview`. The generator pins the candidate at creation. The timer runs only enabled schedules. Use adapter `benchmark` with `suite` and a `candidate` digest to pin an already imported change.
+
+```sh
+echo '{"adapter":"experiment","suite":"records","source":"suite","target":"retry","time":"19:30","zone":"UTC"}' | node "$cli" schedule add check-retry
+node "$cli" schedule preview check-retry
+```
+
+Inspect the comparison in **Improve**. An eligible candidate still needs explicit owner approval. **Quality** shows up to six months of first-pass and agreement rates with numerator and denominator counts.
+
+## Remote verification
+
+Use a trusted SSH alias with a verified host key and the same owner's account on both machines. To rerun the [two-machine acceptance test](plans/12-remote.md), start in the Factory repository after installing dependencies. Replace `my-mac` with the destination alias. Both Macs need Node 24.12 or newer, Git and Herdr Core. The SSH login must work in batch mode.
+
+```sh
+HERDR_FACTORY_LIVE_SSH=my-mac npm test -- test/remote-live.ts
+```
+
+The test also accepts an alias on one line in the ignored file `.remote-live-host`. Without either setting it skips the remote exercise. It transfers Factory runtime files, the pinned schemas, the reminders example and installed runtime dependencies into a new private temporary directory. It starts a synthetic delivery, intentionally loses one reply, observes the remote check twice, checks read-only behavior during an outage, revokes the grant and removes the test installation. It leaves existing projects and the user's Herdr machine registration alone.
+
+### Keep a remote project enrolled
+
+For ongoing access, start with a bound checkout on the destination. The destination account needs a command named `herdr-factory-bridge` on its noninteractive PATH. For example, adapt this executable script to the destination's absolute paths.
+
+```sh
+#!/bin/sh
+set -eu
+cd /absolute/path/to/disposable-checkout
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/bin:/bin"
+exec /absolute/path/to/node /absolute/path/to/herdr-factory/src/cli.ts remote serve
+```
+
+On the destination, run `node "$cli" remote grant read` in that checkout. On the client, substitute the existing SSH alias and the returned project and enrollment IDs.
+
+```sh
+node "$cli" remote enroll lab SSH_ALIAS PROJECT_ID IDENTITY
+node "$cli" remote status lab
+node "$cli" remote list
+```
+
+Check the machine, revision and base. **Projects** shows read-only cached status. A terminal address belongs to the destination. From a shell there, use `hc attach --observe ADDRESS`. A disconnected status request returns the last snapshot with `stale: true` and no available actions. Verify the same runs after reconnecting.
+
+Only for an explicitly authorized start test, grant `start` on the destination. Each grant rotates the identity. Remove the old enrollment and enroll again. From the client, save a [version 1 start request](specs/03-storage.md#panel-bridge) with the destination project, base, revision, unique request and run IDs. Send it with `node "$cli" remote start lab < request.json`. After a lost reply, repeat the exact file. Confirm a single delivery on the destination. Owner decisions remain there. Run `node "$cli" remote grant off` on the destination to revoke and `node "$cli" remote remove lab` on the client to forget it. Neither action stops running work.

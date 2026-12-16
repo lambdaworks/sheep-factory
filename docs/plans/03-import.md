@@ -22,12 +22,22 @@ Requirements cover CFG-1, CFG-2, CFG-3, REV-1, DATA-1.
 
 ## Acceptance checks
 
-- [ ] Validate the example without network access. Hash the same inputs in two different directories and compare digests.
-- [ ] Reject a missing foreman, forbidden spawn rule, unreachable end, escaping prompt, unsupported hook and unenforceable network policy before dispatch.
-- [ ] Edit a prompt after import. Confirm the pinned snapshot remains unchanged.
+- [x] Validate the example without network access. Hash the same inputs in two different directories and compare digests.
+- [x] Reject a missing foreman, forbidden spawn rule, unreachable end, escaping prompt, unsupported hook and unenforceable network policy before dispatch.
+- [x] Edit a prompt after import. Confirm the pinned snapshot remains unchanged.
 
 ## Exit criteria
 
-An offline import and validation demo. Keep rejected trees unbound and preserve the prior active revision.
+Verified on 2026-12-16 with Node 26.8.1 and Herdr Core 0.1.23. The [offline demo](../../README.md) uses an isolated state directory. The [example factory](../../examples/reminders/factory.yaml) exercises file prompts, harness inheritance, skill precedence and the owner gate.
+
+## Verification
+
+- `npm run typecheck` passed.
+- `node --test test/factory.test.ts` passed 34 tests. The CLI test uses an empty executable search path. Invalid imports leave the original binding intact.
+- `npm test -- test/live.ts` passed all 49 tests, including real Core recovery.
+- The [revision tests](../../test/factory.test.ts) cover immutable imports, queue-time pinning, missing objects, projection rebuild, cleanup and backup restoration. Opening a version 1 database produced a verified pre-migration snapshot and preserved its existing project.
+- The [source pin](../../vendor/open-factory/0.2.0/pin.json) covers all nine upstream schemas and the license. The [local profile](../specs/04-factory.md) accepts a subset of Open Factory.
+
+The fixture records the revision without executing the blueprint. The next iteration implements delivery, including runtime permission checks.
 
 Continue with [04 Deliver one local patch through the CLI](../plans/04-delivery.md).

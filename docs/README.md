@@ -1,6 +1,6 @@
 # Herdr Factory implementation guide
 
-Start with [iteration 01](plans/01-core.md). The plans describe future work. The repository currently contains the design and a [synthetic experiment](../experiments/shadow.mjs). No application milestone has shipped.
+Start with [project setup](../README.md#set-up-an-unbound-checkout) or the [local revision walkthrough](../README.md#approve-and-undo-a-local-change). See the [operating guide](operations.md) for local projects, daily schedules, generated experiments and remote access over SSH.
 
 ## How to use each iteration
 
@@ -37,9 +37,9 @@ Each requirement prefix identifies a stable section. Follow the plan links for i
 
 | Specification | Sections | Iterations |
 | --- | --- | --- |
-| [Product and panel](specs/01-product.md) | UI | [05](plans/05-panel.md), [06](plans/06-quality.md), [07](plans/07-threshold.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [12](plans/12-remote.md) |
+| [Product and panel](specs/01-product.md) | UI | [05](plans/05-panel.md), [06](plans/06-quality.md), [07](plans/07-threshold.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [12](plans/12-remote.md) |
 | [Core execution and recovery](specs/02-runtime.md) | RUN | [01](plans/01-core.md), [02](plans/02-store.md), [04](plans/04-delivery.md), [05](plans/05-panel.md), [08](plans/08-benchmarks.md), [12](plans/12-remote.md) |
-| [Data and command contracts](specs/03-storage.md) | DATA | [02](plans/02-store.md), [03](plans/03-import.md), [04](plans/04-delivery.md), [05](plans/05-panel.md), [06](plans/06-quality.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [11](plans/11-schedule.md), [12](plans/12-remote.md) |
+| [Data and command contracts](specs/03-storage.md) | DATA | [02](plans/02-store.md), [03](plans/03-import.md), [04](plans/04-delivery.md), [05](plans/05-panel.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [11](plans/11-schedule.md), [12](plans/12-remote.md) |
 | [Factory configuration and compatibility](specs/04-factory.md) | CFG | [03](plans/03-import.md), [04](plans/04-delivery.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md) |
 | [Delivery and owner review](specs/05-delivery.md) | FLOW | [04](plans/04-delivery.md), [05](plans/05-panel.md) |
 | [Shadow scoring and quality metrics](specs/06-quality.md) | QA | [06](plans/06-quality.md), [07](plans/07-threshold.md) |
@@ -61,6 +61,18 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0008 Compare changes on held-out work](adr/0008-experiments.md)
 - [0009 Activate immutable local revisions with owner consent](adr/0009-activation.md)
 - [0010 Keep intake and execution scoped to one machine](adr/0010-expansion.md)
+- [0011 Review a local starter before binding](adr/0011-setup.md)
+- [0012 Bind automation to a checkout and an owner account](adr/0012-machine.md)
+- [0013 Generate one bounded edit from discovery evidence](adr/0013-generation.md)
+
+## Integration checks
+
+On 2026-12-16 the following run passed all 119 checks with an SSH destination configured, including the isolated Desktop exercise, Core delivery, task scoring fixture and provider TLS connection. The Desktop exercise retained tree `c94014a41d2e24d6a100b1a405728d37959986fe`. [Live inference](plans/04-delivery.md) ran separately. [Remote verification](plans/12-remote.md) passed on two Macs. The [SSH exercise](operations.md#remote-verification) is opt-in.
+
+```sh
+npm run typecheck
+HERDR_FACTORY_LIVE_SSH=my-mac npm test -- test/remote-live.ts test/panel-desktop.ts test/panel-live.ts test/quality-live.ts test/delivery-live.ts test/provider-live.ts test/panel-native.ts
+```
 
 ## Assumptions to verify
 

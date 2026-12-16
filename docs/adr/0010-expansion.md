@@ -1,6 +1,6 @@
 # ADR 0010. Keep intake and execution scoped to one machine
 
-Status is proposed. Recorded on 2026-12-15.
+Recorded on 2026-12-15. Accepted on 2026-12-16 for machine-scoped intake. [ADR 0012](0012-machine.md) covers the implementation and remote execution boundary.
 
 ## Context
 

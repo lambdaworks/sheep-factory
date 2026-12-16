@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [ADR 0003](../adr/0003-open-factory.md) · [ADR 0005](../adr/0005-trust.md) · [ADR 0006](../adr/0006-gates.md)
 
-The reference is the [Open Factory v0.2.0 specification](https://github.com/warpdotdev/open-factory-spec/blob/main/SPEC.md) and its [JSON Schemas](https://github.com/warpdotdev/open-factory-spec/tree/main/schemas). Pin an immutable upstream commit and schema checksums during implementation. Record provenance and license with the fixtures. The links here follow the upstream main branch.
+The importer uses [Open Factory 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md). The [pin](../../vendor/open-factory/0.2.0/pin.json) records the upstream commit and file checksums. The [MIT license](../../vendor/open-factory/0.2.0/LICENSE) accompanies the schemas. The importer verifies the local bundle before compiling the factory, worker, scorer, suite and task validators.
 
 ```mermaid
 flowchart TD
@@ -16,6 +16,12 @@ flowchart TD
     Pin --> Run[Start run]
 ```
 
+## Local starter
+
+The [starter generator](../../src/factory/starter.ts) writes six files under a private `starter-*` folder in Factory storage. They define the factory, three workers, a builder prompt and a local task scorer. The repository metadata uses owner `local` and the checkout folder name. The panel defaults to that name, model `gpt-6.2-sol`, three attempts and a shadow threshold of 8.8.
+
+The blueprint routes scope to implementation and independent review, with an owner gate for acceptance, rework or discard. It uses `node-test` and `herdr-checks-v1`. The [setup command](03-storage.md#panel-bridge) validates the generated files through the same profile as an imported directory. It returns the directory and revision digest. A repeated request with the same identity and payload returns the original receipt. A fresh creation request after binding fails as stale.
+
 ## CFG-1 Supported profile
 
 | Declaration | First supported behavior |
@@ -24,10 +30,24 @@ flowchart TD
 | `workers/<name>/worker.md` | Exactly one foreman, named builder and reviewer, local frontmatter and nonempty instructions |
 | `stages/<name>.md` | Inline prompt or a file contained in the factory root |
 | `skills/<name>/SKILL.md` | Snapshot shared skills and worker-local overrides before launch |
-| `scorers/<slug>/scorer.md` | Add one task scorer in iteration 06, with separate scorer defaults |
-| `benchmarks/<suite>/suite.yaml` | Add paired task suites in iteration 08, with pinned task files |
+| `scorers/<slug>/scorer.md` | One optional task scorer with separate scorer defaults |
+| `benchmarks/<suite>/suite.yaml` | [Paired offline suites](#offline-benchmark-suites) with pinned task files and one frozen builder |
 | `x-herdr` | Versioned local metadata for attempt limits, trusted check IDs and shadow threshold |
 | Automations, webhooks, imported scopes, shared components, custom runners and hooks | Report unsupported until a dedicated adapter enforces their semantics |
+
+The [example factory](../../examples/reminders/factory.yaml) uses the local profile. Its versioned `x-herdr` mapping has these fields.
+
+| Field | Allowed values |
+| --- | --- |
+| `version` | Required when the mapping is present. Use `1`. |
+| `maxAttempts` | Positive integer. Defaults to 3. |
+| `checks` | Nonempty distinct IDs. The initial trusted registry contains `node-test`, which maps to `node --test`. |
+| `shadowThreshold` | Optional number from 0 to 10. Omission disables shadow predictions. |
+| `shadowSamplingRate` | Percentage from 0 to 100 for the local evaluator. Defaults to 100. |
+
+The [task scorer](../../examples/reminders/scorers/delivery/scorer.md) uses `scopeMode: task` and a nonempty Markdown rubric. Its model comes from the scorer or `scorerDefaults.model`. Supply distinct label values on both sides of the 0–1 passing score. A label equal to the passing score passes. Set `samplingRate` from 0 to 100 to sample completed tasks independently of the pre-decision evaluator. The local `herdr-checks-v1` classifier has fixed clean and needs-work semantics. Use a Codex scorer for a custom rubric.
+
+The check and Codex adapter versions identify the local configuration profile. Validation checks supported settings without contacting a model provider or running a check. Delivery must verify the executable, model access and isolation at launch.
 
 The first delivery profile uses one builder stage and one gated review stage. Require the topology shown below. Accept equivalent names only if role bindings remain unambiguous. Report unsupported graphs separately from invalid upstream graphs.
 
@@ -45,7 +65,7 @@ An omitted network setting never expands machine permissions. An explicit deny p
 
 ## CFG-3 Blueprint excerpt
 
-This excerpt omits factory metadata, repository bindings, worker defaults and worker files. The first implementation supplies a complete validated fixture. Herdr runs independent checks between the builder and reviewer.
+This excerpt omits factory metadata, repository bindings, worker defaults and worker files. The [complete example](../../examples/reminders/factory.yaml) uses a file for the implementation prompt. Herdr runs independent checks between the builder and reviewer.
 
 ```yaml
 blueprint:
@@ -77,3 +97,43 @@ blueprint:
 ```
 
 Same-worker stages use the enclosing session. A different worker receives a child run with explicit inputs and returns validated outputs. Keep gate answers separate from worker text. The [delivery rules](05-delivery.md) constrain edge selection.
+
+## Snapshot contents
+
+The manifest includes the raw file digests, resolved stage prompts, workers, effective skill paths, check identities, profile versions and schema pin. Paths are relative and sorted. Input bytes contribute to the digest even when parsed settings are identical. Absolute source paths and import times stay outside the digest.
+
+The importer reads `factory.yaml`, local worker definitions, shared and worker-local `SKILL.md` files and referenced prompt files. It ignores unrelated project files. A skill's frontmatter name must match its directory. Use standalone skills without auxiliary files. The importer rejects symlinks on resource paths, YAML aliases, duplicate keys and unsupported controls. Use UTF-8 files of at most 1 MiB each and 8 MiB in total.
+
+Use [the CLI](../../README.md) to compare the latest imported paths with the active revision. Editing the source alone leaves both stored versions unchanged. A fixture checks its pinned manifest, adapter versions, trusted check definitions and referenced objects before dispatch.
+
+## Offline benchmark suites
+
+See the [working generator](../../src/benchmark/demo.ts) and [walkthrough](../../README.md#compare-builder-behavior). The importer applies both pinned Open Factory schemas, then validates these local restrictions.
+
+- Put `suite.yaml`, `builder.mjs` and `tasks/<slug>.yaml` under `benchmarks/<suite>/`. Use distinct suite names. Slugs start with a lowercase letter or digit and contain up to 64 lowercase letters, digits, underscores or dashes.
+- Target the builder through `worker` or its blueprint `stage`. Whole-task scope, configuration matrices and alternate correctness scorers need another adapter. List every task exactly once in `tasks` in execution order, with 1–100 entries.
+- Give each task a title, prompt, success criteria and one `startingRepoRefs` entry for the declared forge and repository. Use a full 40-digit commit in shorthand or structured form. The object must be a local commit before execution.
+- Each task's `x-herdr` requires `version: 1`, a stable `bugId`, `files`, `checks` and `acceptance`. List up to 32 existing UTF-8 modules with ordinary paths such as `src/save.mjs`. Use letters, digits, dashes and underscores in each component. Inputs are limited to 1 MiB per file and 16 MiB serialized per suite. Both test fields contain standalone Node test source with imports relative to the module tree root. The coordinator supplies each independently as `frozen.test.mjs`.
+- Export a default function from `builder.mjs`. It receives `{ instructions, prompt, files }` with a path-to-source map. Return the [delivery build payload](../../src/delivery/protocol.ts) with a summary and an array of edits. Each edit specifies an allowed path, replacement content or null for deletion, and an executable flag. Keep stdout free for the result.
+
+The suite's local controls are illustrated below. Keep the limits explicit even for exploratory runs. A repetition runs both arms once per task. Use 1–10 repetitions, 1–1,000 total trials and 1–60,000 milliseconds per trial. The model cost ceiling is nonnegative. Omit only the protocol for exploratory work. An optional integer `protocol.observationWindow` sets the size of the [production follow-up](08-revisions.md#follow-up) and must be at least `minPairs`.
+
+```yaml
+x-herdr:
+  version: 1
+  taskFamily: record identity
+  discovery:
+    - id: invoice
+      bugId: billing-1
+      prompt: An invoice webhook was processed twice.
+  repetitions: 2
+  timeoutMs: 10000
+  maxTrials: 8
+  costCeilingUsd: 0
+  protocol:
+    metric: acceptance
+    minPairs: 2
+    minGain: 0.5
+    maxLosses: 0
+    maxCheckRegressions: 0
+```

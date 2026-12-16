@@ -12,6 +12,17 @@ Requirements cover UI-1, DATA-1, EXT-1.
 
 [ADR 0001](../adr/0001-desktop.md) · [ADR 0002](../adr/0002-storage.md) · [ADR 0004](../adr/0004-execution.md) · [ADR 0005](../adr/0005-trust.md) · [ADR 0006](../adr/0006-gates.md) · [ADR 0007](../adr/0007-shadow.md) · [ADR 0010](../adr/0010-expansion.md)
 
+## Initial setup
+
+The [setup decision](../adr/0011-setup.md) covers one confirmed checkout. See the [walkthrough](../../README.md#set-up-an-unbound-checkout) and [starter profile](../specs/04-factory.md#local-starter).
+
+- [x] Offer creation, import and synthetic replays when no revision is bound.
+- [x] Keep starter files outside the checkout, validate the settings and return the original receipt on retry.
+- [x] Preview the saved revision in Blueprint. Require an explicit binding before delivery.
+- [x] Exercise setup, binding and a sample delivery in an isolated Desktop home.
+
+Verify with `npm run typecheck` and `npm test -- test/panel-native.ts test/panel-live.ts test/panel-desktop.ts` on macOS with Herdr Desktop and Core.
+
 ## Implementation order
 
 1. Add the machine-scoped project picker and explicit rebinding flow.
@@ -21,9 +32,15 @@ Requirements cover UI-1, DATA-1, EXT-1.
 
 ## Acceptance checks
 
-- [ ] Bind two repositories with the same display name and a symlink alias. Verify correct identity handling.
-- [ ] Switch projects while a gate is open. Reject an attempt to apply the old decision to the new project.
-- [ ] Run both projects concurrently and confirm separate revisions, budgets and evidence.
+- [x] Bind two repositories with the same display name and a symlink alias. Verify correct identity handling.
+- [x] Switch projects while a gate is open. Reject an attempt to apply the old decision to the new project.
+- [x] Run both projects concurrently and confirm separate revisions, budgets and evidence.
+
+## Verification on 2026-12-16
+
+Same-name projects held separate active deliveries and independent counts. A stale project request failed, the symlink resolved to its original project and a moved checkout preserved its history. The [owner gate test](../../test/delivery.test.ts) used identical delivery IDs in two open checkouts with different budgets and revision digests. Both decisions stayed open after an attempted cross-project discard. Native panel checks cover the Projects view.
+
+See [tests](../../test/machine.test.ts), [ADR 0012](../adr/0012-machine.md) and [operations](../operations.md). Run `npm test` and `npm run typecheck`.
 
 ## Exit criteria
 

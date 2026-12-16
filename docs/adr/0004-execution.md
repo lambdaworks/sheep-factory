@@ -1,6 +1,6 @@
 # ADR 0004. Reconcile launches before retrying
 
-Status is proposed. Recorded on 2026-12-15.
+Accepted on 2026-12-16 for iteration 04.
 
 ## Context
 
@@ -9,6 +9,8 @@ A timeout cannot tell us whether Core received a command. An idle terminal canno
 ## Decision
 
 Persist an intent and unique execution label before dispatch. Reattach by identity. Require a fresh structured result and independent checks. Leave ambiguous attempts for inspection. Use Codex first behind an adapter.
+
+Each delivery stage commits its execution UUID, input digest, attempt, argv and working directory before launch. A separate trusted wrapper accepts one input digest and creates one result. The coordinator matches the Core address and labels, checks the exit reason and validates the structured envelope before advancing. A missing or conflicting terminal never triggers automatic redispatch.
 
 ## Alternatives considered
 

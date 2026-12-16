@@ -1,6 +1,6 @@
 # ADR 0007. Measure recommendations in shadow mode
 
-Status is proposed. Recorded on 2026-12-15.
+Accepted on 2026-12-16 for iteration 06.
 
 ## Context
 
@@ -9,6 +9,10 @@ Showing a recommendation can bias the owner label. Counting retries can make one
 ## Decision
 
 Record a hidden recommendation before the decision. Pair it with the same candidate and count first attempts by logical task. Distinguish correctness, workflow outcome and later regressions.
+
+Use a deterministic local evaluator for the first shadow version. A score is visible only after the matching disposition. Compare delivery versions inside the writer transaction to settle races. Measure the first presented gate once per logical task. An explicit replacement links to a failed run only before that run has presented a candidate.
+
+Run the imported task scorer separately after acceptance or discard. Local classification uses fixed evidence checks. A model-backed classifier requires separate opt-in, one durable claim and a bounded background request. Keep scoring failures outside delivery authority.
 
 ## Alternatives considered
 

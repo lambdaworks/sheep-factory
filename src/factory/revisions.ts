@@ -1,0 +1,181 @@
+import { readObject, writeObject, validDigest } from "../artifacts.ts";
+import { transaction } from "../database.ts";
+import { hash } from "../jobs.ts";
+import type { Store } from "../store.ts";
+import type { Manifest, resolveFactory } from "./resolve.ts";
+import { adapters, canonical, checkRegistry } from "./profile.ts";
+
+export class RevisionError extends Error {}
+
+export function active(store: Store) {
+  const row = store.db
+    .prepare(
+      "SELECT revision,generation FROM factory_bindings WHERE project_id=?",
+    )
+    .get(store.projectId);
+  return {
+    activeRevision: row ? String(row.revision) : null,
+    generation: Number(row?.generation ?? 0),
+  };
+}
+
+function record(store: Store, revision: string) {
+  if (
+    !validDigest.test(revision) ||
+    !store.db
+      .prepare(
+        "SELECT 1 FROM factory_revisions WHERE project_id=? AND digest=?",
+      )
+      .get(store.projectId, revision)
+  )
+    throw new RevisionError("Select an imported revision in this project.");
+  try {
+    const manifest: Manifest = JSON.parse(
+      readObject(store.root, revision).toString("utf8"),
+    );
+    for (const file of manifest.files) readObject(store.root, file.digest);
+    return manifest;
+  } catch {
+    throw new RevisionError(
+      "Revision evidence is missing or changed. Restore the original objects before using this revision.",
+    );
+  }
+}
+
+export function ready(store: Store, revision: string) {
+  try {
+    const manifest = record(store, revision);
+    return (
+      canonical(manifest.adapters) === canonical(adapters) &&
+      manifest.settings.checks.every(
+        (check) => canonical(checkRegistry.get(check.id)) === canonical(check),
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+function select(store: Store, revision: string) {
+  const current = active(store);
+  if (current.activeRevision && current.activeRevision !== revision)
+    throw new RevisionError(
+      "This project is already bound. Import the candidate without switching the active revision.",
+    );
+  if (!ready(store, revision))
+    throw new RevisionError(
+      "Verify the imported revision and local check identities before binding.",
+    );
+  if (!current.activeRevision)
+    store.db
+      .prepare("INSERT INTO factory_bindings VALUES (?,?,1,?)")
+      .run(store.projectId, revision, new Date().toISOString());
+  return active(store);
+}
+
+export function bindFactory(store: Store, revision: string) {
+  return transaction(store.db, () => select(store, revision));
+}
+
+// The caller holds the writer lock. Generated revisions have no external import path.
+export function registerRevision(
+  store: Store,
+  input: ReturnType<typeof resolveFactory>,
+  now: string,
+) {
+  if (!store.db.isTransaction)
+    throw new RevisionError("Register a revision inside a transaction.");
+  const { manifest, revision, source } = input,
+    p = store.projectId;
+  const { activeRevision } = active(store);
+  store.db
+    .prepare("INSERT OR IGNORE INTO factory_revisions VALUES (?,?,?,?,?,?)")
+    .run(
+      p,
+      revision,
+      activeRevision,
+      manifest.sourceDigest,
+      manifest.upstream.version,
+      now,
+    );
+  for (const { path, digest } of manifest.files) {
+    writeObject(store.root, source.files.get(path)!, digest);
+    store.db
+      .prepare("INSERT OR IGNORE INTO factory_files VALUES (?,?,?,?)")
+      .run(p, revision, path, digest);
+  }
+  writeObject(store.root, Buffer.from(canonical(manifest)), revision);
+}
+
+export function importFactory(
+  store: Store,
+  input: ReturnType<typeof resolveFactory>,
+  bind = false,
+) {
+  const { manifest, revision, source } = input;
+  return transaction(store.db, () => {
+    const p = store.projectId,
+      now = new Date().toISOString();
+    const { activeRevision } = active(store);
+    if (bind && activeRevision && activeRevision !== revision)
+      throw new RevisionError(
+        "A different revision is active. Omit --bind to import a candidate.",
+      );
+    registerRevision(store, input, now);
+    store.db
+      .prepare("INSERT INTO factory_imports VALUES (?,?,?,?)")
+      .run(p, revision, source.root, now);
+    if (bind) select(store, revision);
+    return {
+      revision,
+      source: source.root,
+      sourceDigest: manifest.sourceDigest,
+      ...active(store),
+    };
+  });
+}
+
+export function showFactory(store: Store, digest?: string) {
+  const binding = active(store);
+  const revision = digest ?? binding.activeRevision;
+  if (!revision)
+    throw new RevisionError(
+      "No active revision. Bind a validated import or supply its digest.",
+    );
+  return { revision, ...binding, manifest: record(store, revision) };
+}
+
+export function factoryStatus(store: Store) {
+  const binding = active(store);
+  const latest = store.db
+    .prepare(
+      "SELECT revision,source,imported FROM factory_imports WHERE project_id=? ORDER BY rowid DESC LIMIT 1",
+    )
+    .get(store.projectId);
+  const revisions = store.db
+    .prepare(
+      "SELECT digest,source_digest AS sourceDigest,parent,imported FROM factory_revisions WHERE project_id=? ORDER BY rowid DESC",
+    )
+    .all(store.projectId);
+  const files = (revision: string | null) =>
+    new Map(
+      store.db
+        .prepare(
+          "SELECT path,digest FROM factory_files WHERE project_id=? AND revision=?",
+        )
+        .all(store.projectId, revision)
+        .map((row) => [String(row.path), String(row.digest)]),
+    );
+  const a = files(binding.activeRevision),
+    b = files(latest ? String(latest.revision) : null);
+  const changedFiles = [...new Set([...a.keys(), ...b.keys()])]
+    .filter((path) => a.get(path) !== b.get(path))
+    .sort();
+  return {
+    projectId: store.projectId,
+    ...binding,
+    latest: latest ?? null,
+    changedFiles,
+    revisions,
+  };
+}

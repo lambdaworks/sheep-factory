@@ -1,6 +1,6 @@
 # ADR 0002. Keep events and current state in SQLite
 
-Status is proposed. Recorded on 2026-12-15.
+Accepted in [iteration 02](../plans/02-store.md) on 2026-12-15.
 
 ## Context
 

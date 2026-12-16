@@ -1,6 +1,6 @@
 # ADR 0003. Implement a versioned Open Factory profile
 
-Status is proposed. Recorded on 2026-12-15.
+Accepted in [iteration 03](../plans/03-import.md) on 2026-12-16.
 
 ## Context
 

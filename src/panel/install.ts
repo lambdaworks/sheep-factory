@@ -1,0 +1,93 @@
+import {
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { execFileSync } from "node:child_process";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const marker = ".herdr-factory-owner";
+const signature = "herdr-factory v1\n";
+
+export function install(home: string, remove = false) {
+  const mods = join(home, "mods"),
+    dest = join(mods, "herdr-factory");
+  const existing = lstatSync(dest, { throwIfNoEntry: false });
+  if (
+    existing &&
+    (!existing.isDirectory() ||
+      !lstatSync(join(dest, marker), { throwIfNoEntry: false })?.isFile() ||
+      readFileSync(join(dest, marker), "utf8") !== signature)
+  )
+    throw Error("Refusing to replace an unmanaged mod at " + dest);
+  if (remove && !existing) return { removed: false, dest };
+  mkdirSync(mods, { recursive: true, mode: 0o700 });
+  if (!lstatSync(mods).isDirectory())
+    throw Error("Expected a local mods directory.");
+  const stage = mkdtempSync(join(home, ".factory-stage-"));
+  let previous: string | undefined;
+  try {
+    if (!remove) {
+      for (const file of [
+        "main.js",
+        "ui.js",
+        "bridge.js",
+        "model.js",
+        "mod.json",
+      ])
+        copyFileSync(join(root, "mod", file), join(stage, file));
+      writeFileSync(join(stage, marker), signature);
+      writeFileSync(
+        join(stage, "config.js"),
+        "export const node=" +
+          JSON.stringify(process.execPath) +
+          ",cli=" +
+          JSON.stringify(join(root, "src/cli.ts")) +
+          ";\n",
+      );
+      execFileSync("herdr-app", ["check", stage], {
+        timeout: 60000,
+        killSignal: "SIGKILL",
+        env: { ...process.env, HERDR_APP_HOME: home },
+      });
+    }
+    if (existing) {
+      const backups = join(home, "backups");
+      mkdirSync(backups, { recursive: true, mode: 0o700 });
+      previous = join(mkdtempSync(join(backups, "factory-")), "herdr-factory");
+      renameSync(dest, previous);
+    }
+    if (!remove) renameSync(stage, dest);
+    return { dest, previous, removed: remove };
+  } catch (error) {
+    if (previous && existsSync(previous) && !existsSync(dest))
+      renameSync(previous, dest);
+    throw error;
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+if (import.meta.main) {
+  const action = process.argv[2];
+  if (action !== "install" && action !== "uninstall")
+    throw Error("Use install or uninstall.");
+  console.log(
+    JSON.stringify(
+      install(
+        resolve(
+          process.env.HERDR_APP_HOME || join(homedir(), ".config/herdr-app"),
+        ),
+        action === "uninstall",
+      ),
+    ),
+  );
+}

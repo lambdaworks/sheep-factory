@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [ADR 0001](../adr/0001-desktop.md) · [ADR 0005](../adr/0005-trust.md) · [ADR 0010](../adr/0010-expansion.md)
 
-These capabilities follow the local improvement loop. They stay disabled until their own acceptance tests pass.
+Project separation is active. Schedules, count sharing and destination grants require explicit owner action.
 
 ```mermaid
 flowchart LR
@@ -39,3 +39,46 @@ On disconnection keep the last snapshot read-only. Reconcile by original machine
 ## Deferred scope
 
 Automatic merges, public webhooks, unrestricted external tasks, cross-machine failover and distributed policy updates require new decisions. Additional coding agents must pass the [runtime contract](02-runtime.md) and capability tests before selection.
+
+## Implemented local contract
+
+[ADR 0012](../adr/0012-machine.md) records the limits and threat review. [Operations](../operations.md) covers the commands.
+
+- **Projects** lists bound roots on the current machine and the current checkout. The project ID survives an explicit move when the original root is absent and the Git marker is unchanged. A new root with existing history cannot absorb another project's history. Rebinding pauses schedules and revokes grants.
+- The default capacity is two open deliveries per machine and store. An owner gate counts as an open delivery. SQLite serializes admission and enforces a single delivery writer per project. The limit can be set to 1–32.
+- Project counts are private by default. For shared patterns the last 100 distinct production tasks with a first owner decision on each active revision contribute. The same fixed category must reach ten confirmed defects in each of at least two opted-in projects. Only categories and counts cross the project boundary.
+- Schedules support one daily time in an IANA zone. A launch agent calls `schedule tick PROJECT_ID` every 30 seconds. A tick only admits the current UTC minute and one previously pending occurrence per schedule. A changed generation pauses that schedule. The scheduled task uses the same delivery validation and receipt transaction as Desktop. Coordinator wake follows commit. Scheduled offline comparisons retain the suite's budgets. Inspect a stranded benchmark claim by its experiment ID before starting another experiment.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Paused
+    Paused --> Enabled: Owner enables
+    Enabled --> Missed: Earlier minute
+    Enabled --> Pending: Due
+    Pending --> Coalesced: Another occurrence while busy
+    Pending --> Submitted: Slot and current generation
+    Pending --> Failed: Invalid launch
+    Pending --> Paused: Generation changed or owner disables
+    Submitted --> Observed: Wake or recover
+```
+
+## Remote bridge verification
+
+The bridge uses the destination's authenticated owner account. Grant read access before enrollment. A new grant rotates the identity. Strict SSH host checking, protocol version 1, the destination project ID and the matching enrollment identity are required. A read grant returns only status. Start requires an explicit destination grant and the same versioned panel payload used locally. The local cache contains machine and binding metadata plus up to 100 run summaries. The panel presents cached terminal addresses as destination-only text. Approval, raw evidence and terminal attachment stay on the destination.
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant SSH as Owner SSH connection
+    participant Host as Destination CLI
+    Client->>SSH: Pinned project, identity and request ID
+    SSH->>Host: Structured input to fixed command
+    Host->>Host: Verify permission and commit once
+    Host--xClient: Reply lost
+    Client->>Client: Keep read-only cached status
+    Client->>SSH: Retry the identical request
+    SSH->>Host: Same identity and request ID
+    Host-->>Client: Original receipt and current status
+```
+
+The [two-machine verification](../plans/12-remote.md) covers live observation across two independent SSH sessions, a lost start reply, stale status during review and grant revocation. The test uses a private bridge executable outside the login PATH. The normal client invokes the installed command by name.

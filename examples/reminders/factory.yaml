@@ -1,0 +1,42 @@
+schemaVersion: "0.2.0"
+name: Reminder fixes
+codeForges: [github]
+repositories:
+  - owner: example
+    name: reminders
+workerDefaults:
+  harness:
+    type: codex
+    model: gpt-5
+    reasoningLevel: medium
+x-herdr:
+  version: 1
+  maxAttempts: 3
+  checks: [node-test]
+  shadowThreshold: 8.8
+blueprint:
+  worker: foreman
+  start: { to: scope }
+  stages:
+    scope:
+      worker: foreman
+      prompt: State the expected behavior and a reproducible failing case.
+      to: implement
+    implement:
+      worker: builder
+      prompt: { file: stages/implement.md }
+      outputs: Patch and reproduction steps.
+      to: review
+    review:
+      worker: reviewer
+      prompt: Check the patch against the reported failure and look for missed cases.
+      outputs: Findings with supporting evidence.
+      gates:
+        disposition:
+          prompt: Inspect the diff, independent checks and findings.
+          outputs: Choose accept, rework with feedback, or discard.
+      to:
+        - stage: implement
+          when: The owner requested rework.
+        - stage: end
+          when: The owner accepted or discarded the patch.

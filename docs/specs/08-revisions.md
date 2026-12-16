@@ -45,3 +45,35 @@ Undo compares the expected current generation, revalidates the previous revision
 ## Acceptance
 
 Queue run A on revision 1. Approve revision 2 and create run B. Undo and create run C. The pinned revisions must be 1, 2 and 1. Repeat the approval request after undo. It returns its original receipt and leaves the active pointer unchanged.
+
+## Iteration 09 execution contract
+
+The [walkthrough](../../README.md#approve-and-undo-a-local-change) covers Desktop and JSON. [Decision envelopes](03-storage.md#panel-bridge) carry the reviewed digests. A threshold proposal digest covers the exact patch and protocol. A benchmark uses its plan digest as the proposal and the full result digest as the comparison. Compare the expected generation even when rollback has restored an earlier digest.
+
+```mermaid
+flowchart TD
+    Request[Owner request] --> Known{Saved request ID?}
+    Known -->|Same request and actor| Receipt[Return original receipt]
+    Known -->|Different payload| Conflict[Report conflict]
+    Known -->|New| Lock[Check decision under the writer lock]
+    Lock -->|Stale or missing evidence| Conflict
+    Lock -->|Reject with reason| Closed[Archive decision and keep binding]
+    Lock -->|Eligible approval| Switch[Commit pointer, history and receipt]
+    Lock -->|Undo latest approval| Switch
+    Switch --> Queue[Pin revision and generation on new runs]
+    Queue --> Observe[Compare production outcomes]
+    Observe -->|Regression| Alert[Show affected cases to owner]
+```
+
+### Revalidation
+
+- Threshold approval reconstructs the candidate from frozen files and verifies the sole scalar edit, original protocol and latest eligible replay. New holdout evidence requires a new comparison. The coordinator stores generated factory objects privately. The latest source import remains visible separately.
+- Benchmark approval revalidates the allowed builder edit, original environment, ordered trial outcomes and Git inputs. An inactive baseline or pre-generation plan remains viewable. Run again against the active revision to make a new proposal.
+- Dispatch checks the pinned adapter, stored files, executable permissions and applicable Codex credential. A missing capability pauses the delivery for inspection. Resume retries the checks using the pinned revision.
+- Undo verifies the prior snapshot and increments the generation. The current approval stays in history. Undoing the undo requires a new proposal and owner decision.
+
+### Follow-up
+
+Both protocols accept an optional integer `observationWindow` at least as large as `minPairs`. Omission uses `minPairs`. Record the prior window at approval and display it beside the latest comparable production cases of the new generation. The benchmark task family must match the production task type. Exclude demos, offline trials, duplicate logical tasks, unknown labels and missing check results. Threshold follow-up also requires an on-time score under the pinned evaluator and threshold.
+
+Stay pending until `minPairs` comparable tasks arrive. Report accepted counts and failed checks. For thresholds also show false positives and good changes held. Flag good changes that only the new threshold held above `maxExtraHolds`. For builder edits flag owner-confirmed defects above `maxLosses`. Any failed check exceeds the zero-check-regression allowance. These are observation alerts. They never approve a patch or trigger an automatic rollback.

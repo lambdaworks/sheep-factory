@@ -22,12 +22,26 @@ Requirements cover UI-2, DATA-3, CFG-1, QA-1, QA-2, QA-3.
 
 ## Acceptance checks
 
-- [ ] Reproduce the six-pair QA-3 example and add a late seventh score.
-- [ ] Test retries, canceled tasks, unknown labels, zero denominators, missing costs and a later revert.
-- [ ] Inspect panel and CLI responses before the decision. Confirm neither leaks the prediction.
+- [x] Reproduce the six-pair QA-3 example and add a late seventh score.
+- [x] Test retries, canceled tasks, unknown labels, zero denominators, missing costs and a later revert.
+- [x] Inspect panel and CLI responses before the decision. Confirm neither leaks the prediction.
 
 ## Exit criteria
 
-A Quality view backed by auditable events. Disable scoring independently if the evaluator fails. Keep delivery and owner labels available.
+Implemented on 2026-12-16. The [Quality walkthrough](../../README.md#inspect-quality) covers evidence filters, owner reasons, corrections, costs and opt-in scoring. [ADR 0007](../adr/0007-shadow.md) records the blinding and retry rules.
+
+## Verification
+
+```sh
+npm run typecheck
+npm test -- test/quality-live.ts test/panel-desktop.ts test/panel-native.ts test/panel-live.ts test/delivery-live.ts test/live.ts
+```
+
+Type checking and all 89 tests passed.
+
+- The [QA tests](../../test/quality.test.ts) reproduce precision 2/3, agreement 4/6 and coverage 6/7 after a late result. They cover unavailable ratios and incomplete costs.
+- [Delivery tests](../../test/delivery.test.ts) cover a failed builder followed by a linked replacement, late arrival, duplicate receipts, missing prediction storage, independent disablement and a later revert.
+- The [live bridge](../../test/panel-live.ts) checks CLI and panel responses before the first decision and compares their reports after rework and acceptance. The [Desktop test](../../test/panel-desktop.ts) opens Quality in a temporary Desktop home and checks the Demo cohort after accepting the second patch. Its retained tree is `c94014a41d2e24d6a100b1a405728d37959986fe`.
+- [Background scoring](../../test/quality-live.ts) runs a compiled stand-in through real Herdr Core and the Codex sandbox. It verifies one scoring claim, checks the rubric and diff, and excludes the private owner reason. The separate [live provider exercise](../../test/codex-live.ts) passed on 2026-12-16. The background model returned a valid task score after the synthetic patch was discarded.
 
 Continue with [07 Investigate a threshold change](../plans/07-threshold.md).

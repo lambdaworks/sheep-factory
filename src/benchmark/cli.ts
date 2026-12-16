@@ -1,0 +1,34 @@
+import { CommandError, Store } from "../store.ts";
+import { RevisionError } from "../factory/revisions.ts";
+import { benchmarkDemo } from "./demo.ts";
+import {
+  listBenchmarks,
+  runBenchmark,
+  showBenchmark,
+  cancelBenchmark,
+} from "./project.ts";
+
+export async function benchmarkCommand(root: string, args: string[]) {
+  const [cmd, key, suite, candidate, base] = args;
+  if (cmd === "demo" && key && args.length === 2) return benchmarkDemo(key);
+  const store = new Store(root);
+  try {
+    if (cmd === "list" && args.length === 1) return listBenchmarks(store);
+    if (cmd === "show" && key && args.length === 2)
+      return showBenchmark(store, key);
+    if (cmd === "cancel" && key && args.length === 2)
+      return cancelBenchmark(store, key);
+    if (cmd === "run" && key && suite && candidate && args.length <= 5)
+      return await runBenchmark(store, key, suite, candidate, base);
+    throw new CommandError(
+      "invalid",
+      "Use benchmark demo DIR, run ID SUITE CANDIDATE [BASELINE], list, show ID or cancel ID.",
+    );
+  } catch (e) {
+    if (e instanceof RevisionError)
+      throw new CommandError("conflict", e.message);
+    throw e;
+  } finally {
+    store.close();
+  }
+}

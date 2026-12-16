@@ -1,6 +1,6 @@
 # ADR 0006. Bind owner decisions to an exact candidate
 
-Status is proposed. Recorded on 2026-12-15.
+Accepted on 2026-12-16 for iteration 04.
 
 ## Context
 
@@ -9,6 +9,8 @@ A changed patch can invalidate a review. A worker can finish while checks fail.
 ## Decision
 
 Use a foreman for workflow judgment and deterministic checks for allowed transitions. Require a fresh independent reviewer and an explicit owner disposition on the reviewed snapshot. Cap rework at three builder attempts by default.
+
+The foreman proposes routes for all three possible dispositions at scope time. Validate those routes against the pinned blueprint before building. The owner chooses one at a fresh gate. Store the owner decision before branch creation and reconcile interrupted publication with an atomic Git reference update. The versioned JSON bridge records a receipt for each decision request.
 
 ## Alternatives considered
 
