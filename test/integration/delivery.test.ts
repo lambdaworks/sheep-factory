@@ -409,6 +409,12 @@ for (const auth of ["api-key", "chatgpt"] as const)
       }else if(!key || strcmp(key,"fixture-key") || fopen(marker,"r"))return 11;
       char prompt[65536]={0},schema[8192]={0};
       fread(prompt,1,sizeof(prompt)-1,stdin);
+      if(strstr(prompt,"Propose the smallest")){
+        if(!strstr(prompt,"reminders.mjs") || strstr(prompt,"rows.push"))return 12;
+        FILE *plan=fopen("answer.json","w");
+        fputs(${answer({ files: demoTask.files, reason: "Fix reminder retries and test them." })},plan);
+        return fclose(plan);
+      }
       if(!strstr(prompt,"reminders.mjs") || !strstr(prompt,"retry.test.mjs"))return 2;
       FILE *in=fopen("schema.json","r");
       fread(schema,1,sizeof(schema)-1,in);
@@ -468,6 +474,49 @@ for (const auth of ["api-key", "chatgpt"] as const)
     }
     const adapter = requireCodex(store, core);
     assert.equal(adapter.auth, auth);
+    const snapshot = panelCommand(store.root, core, "snapshot").result;
+    core.planFiles = (cwd, input) =>
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            fileURLToPath(
+              new URL("../../src/delivery/file-planner.ts", import.meta.url),
+            ),
+          ],
+          {
+            cwd,
+            input: JSON.stringify(input),
+            encoding: "utf8",
+            env: { ...process.env, CODEX_API_KEY: "fixture-key" },
+          },
+        ),
+      );
+    const plan = panelCommand(store.root, core, "prepare").result;
+    writeFileSync(
+      plan.path,
+      JSON.stringify({
+        version: 1,
+        command: "suggestFiles",
+        requestId: "suggest",
+        projectId: store.projectId,
+        runId: "mock",
+        expectedVersion: 0,
+        base: snapshot.base,
+        revision: snapshot.activeRevision,
+        generation: snapshot.generation,
+        adapter: "codex",
+        taskType: "Bug fix",
+        task: { ...demoTask, files: [] },
+        daily: null,
+      }),
+    );
+    const suggested = panelCommand(store.root, core, "send", plan.token);
+    assert.ok(suggested.ok, suggested.error?.message);
+    assert.deepEqual(suggested.result.files, demoTask.files);
+    assert.deepEqual(suggested.result.added, ["retry.test.mjs"]);
+    assert.equal(suggested.result.auth, auth);
+    assert.equal(store.db.prepare("SELECT 1 FROM deliveries").get(), undefined);
     create(
       store,
       "mock",

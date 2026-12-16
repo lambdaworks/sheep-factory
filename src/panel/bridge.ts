@@ -1,3 +1,4 @@
+import { suggestFiles } from "./suggest.ts";
 import { preflight } from "./preflight.ts";
 import { submit } from "../delivery/submit.ts";
 import { validateRequest, withReceipt } from "../storage/receipts.ts";
@@ -75,6 +76,7 @@ export function mutate(
   }
   validateRequest(store, data);
   if (data.command === "preflight") return preflight(store, core, data);
+  if (data.command === "suggestFiles") return suggestFiles(store, core, data);
   if (
     data.command === "approve" ||
     data.command === "undo" ||

@@ -1,6 +1,7 @@
 import { theme } from "herdr";
 import {
   active,
+  automatic,
   draftIssue,
   fileList,
   isTest,
@@ -46,8 +47,28 @@ function review(v, body) {
           (task.bugId ? "  ·  " + task.bugId : ""),
       ),
     )
-    .child(text("Files this run may edit").font_semibold())
-    .child(path(p.files.join("\n"), v.narrow));
+    .child(
+      text(
+        p.reason ? "Proposed file permissions" : "Allowed files",
+      ).font_semibold(),
+    );
+  if (p.reason) card.child(note(p.reason));
+  for (const file of p.files)
+    card.child(
+      path((p.added?.includes(file) ? "New · " : "") + file, v.narrow),
+    );
+  if (p.reason)
+    card.child(
+      row()
+        .child(button("edit-files", "Edit files", (cx) => v.back(cx)))
+        .child(
+          note(
+            daily
+              ? "Every occurrence uses this exact list."
+              : "Starting the run approves only these paths.",
+          ),
+        ),
+    );
   body.child(card);
   const settings = section("LAUNCH SETTINGS")
     .child(path(d.root, v.narrow))
@@ -165,7 +186,11 @@ export function intake(v, body) {
   if (s.preview) return review(v, body);
   if (s.checkingInput) {
     body
-      .child(heading("Checking your draft…"))
+      .child(
+        heading(
+          automatic(f) ? "Codex is proposing files…" : "Checking your draft…",
+        ),
+      )
       .child(note("No delivery or schedule has been created."));
     return;
   }
@@ -255,14 +280,20 @@ export function intake(v, body) {
     if (!d.codex && !f.daily)
       body.child(
         text(
-          "Codex was not found. Install the standalone CLI or set HERDR_FACTORY_CODEX to its absolute path in Desktop, then refresh.",
+          "Codex was not found. Install the standalone CLI or set HERDR_FACTORY_CODEX to its absolute path in Desktop.",
           theme().blocked,
         ),
       );
     body
       .child(field("What should change?", f.task, true))
       .child(field("How will we know it works?", f.acceptance, true));
-    files(v, body);
+    body.child(
+      note(
+        automatic(f)
+          ? "Automatic · Suggest files sends the task, acceptance criteria and up to 300 committed file names to Codex. Charges may apply. Review the list before starting."
+          : "Restricted · Only the files you choose in Advanced settings can change.",
+      ),
+    );
     body.child(
       row()
         .child(
@@ -278,7 +309,36 @@ export function intake(v, body) {
           note(f.type.value() + "  ·  " + f.seconds.value() + "s per stage"),
         ),
     );
-    if (f.advanced)
+    if (f.advanced) {
+      const permissions = section("FILE PERMISSIONS").child(
+        row()
+          .child(
+            button(
+              "automatic-files",
+              "Automatic",
+              (cx) => toggle(v, cx, "restricted", false),
+              !f.restricted ? "primary" : "",
+              s.pending,
+            ),
+          )
+          .child(
+            button(
+              "restricted-files",
+              "Restricted",
+              (cx) => toggle(v, cx, "restricted", true),
+              f.restricted ? "primary" : "",
+              s.pending,
+            ),
+          ),
+      );
+      if (f.restricted) files(v, permissions);
+      else
+        permissions.child(
+          note(
+            "Codex proposes an implementation scope and a new regression test. Choose Restricted to select files yourself.",
+          ),
+        );
+      body.child(permissions);
       body.child(
         section("ADVANCED SETTINGS")
           .child(field("Task type", f.type))
@@ -287,6 +347,7 @@ export function intake(v, body) {
           )
           .child(field("Seconds per stage · 1–300", f.seconds)),
       );
+    }
   }
   if (f.daily)
     body.child(
@@ -306,7 +367,8 @@ export function intakeActions(v) {
   const s = v.state,
     d = s.data,
     f = v.draft;
-  const issue = draftIssue(launchInput(f, d));
+  const suggest = automatic(f);
+  const issue = draftIssue(launchInput(f, d), suggest);
   const busy = !f.daily && d.runs.some(active);
   const blocked =
     !controls(v) ||
@@ -322,18 +384,24 @@ export function intakeActions(v) {
         ? f.daily
           ? "Starts paused"
           : "Local branch only"
-        : f.daily
-          ? "Preview upcoming times"
-          : "Review checks before launch");
+        : suggest
+          ? "Review files before approval"
+          : f.daily
+            ? "Preview upcoming times"
+            : "Review checks before launch");
   const title = s.checkingInput
-    ? "Checking…"
+    ? suggest
+      ? "Proposing…"
+      : "Checking…"
     : s.preview
       ? f.daily
         ? "Save paused schedule"
         : "Start delivery"
-      : f.daily
-        ? "Review schedule"
-        : "Review run";
+      : suggest
+        ? "Suggest files"
+        : f.daily
+          ? "Review schedule"
+          : "Review run";
   return row()
     .justify_between()
     .flex_none()
@@ -342,24 +410,12 @@ export function intakeActions(v) {
     .bg(theme().chrome)
     .child(note(message).flex_1())
     .child(
-      row()
-        .child(
-          button(
-            "intake-refresh",
-            "Refresh",
-            (cx) => v.refresh(cx),
-            "tab",
-            s.pending,
-          ),
-        )
-        .child(
-          button(
-            s.preview ? "launch" : "review-run",
-            title,
-            (cx) => (s.preview ? v.launch(cx) : v.reviewRun(cx)),
-            "primary",
-            blocked,
-          ),
-        ),
+      button(
+        s.preview ? "launch" : "review-run",
+        title,
+        (cx) => (s.preview ? v.launch(cx) : v.reviewRun(cx)),
+        "primary",
+        blocked,
+      ),
     );
 }

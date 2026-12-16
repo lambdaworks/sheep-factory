@@ -77,7 +77,7 @@ export function improveView(v, body) {
     );
     return;
   }
-  if (!s.data.activeRevision) {
+  if (s.page === "Setup") {
     factorySetup(v, body, data, locked);
     if (!s.setup && data.benchmarks?.length)
       body.child(

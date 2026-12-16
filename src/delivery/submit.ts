@@ -21,7 +21,7 @@ const fields = [
   "adapter",
 ];
 
-export function startDetails(store: Store, data: Record<string, unknown>) {
+export function checkTarget(store: Store, data: Record<string, unknown>) {
   const runId = id(data.runId);
   const { taskType, adapter, base, revision } = data;
   requireState(
@@ -41,6 +41,11 @@ export function startDetails(store: Store, data: Record<string, unknown>) {
       "stale",
       "Base commit or revision changed. Review the current settings.",
     );
+  return { runId, taskType, adapter, base, revision };
+}
+
+export function startDetails(store: Store, data: Record<string, unknown>) {
+  const { runId, taskType, adapter, base, revision } = checkTarget(store, data);
   const task = data.task as Task;
   requireState(
     Array.isArray(task?.files) &&

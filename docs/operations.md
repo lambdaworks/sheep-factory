@@ -4,7 +4,7 @@ From the Factory repository set `cli="$PWD/src/cli.ts"`. Keep that shell open an
 
 ## Projects
 
-Confirm the checkout, then select the checkout name in the header. Open another bound project by its full path. Confirm it before starting work. Switching Herdr spaces returns to the focused folder. Each project has one delivery slot. A gate waiting for an owner still holds its slot.
+The panel follows the focused local checkout. Select its name in the header to open another project by full path. A change of space, tab or focused folder returns to the current Herdr context. Each project has one delivery slot. A gate waiting for an owner still holds its slot.
 
 ```sh
 node "$cli" projects list
@@ -18,7 +18,7 @@ Before moving a checkout, finish active work, clean the delivery worktrees and u
 
 ## A daily task
 
-In **New run**, choose **Daily schedule**. Fill in the task and add a schedule ID, local time and IANA zone. Choose **Review schedule** to see the next three UTC occurrences. Select **Save paused schedule**, then open **Work → Schedules** to enable it. Previewing a paused schedule does not verify future worker availability or credentials. Enabling a Codex schedule can incur recurring charges. Each delivery uses the latest committed HEAD and the reviewed factory generation. Changes to the generation stop dispatch.
+In **New run**, choose **Daily schedule**. Fill in the task and add a schedule ID, local time and IANA zone. With **Automatic**, choose **Suggest files** once. This requires Codex sign-in and can incur a charge. For manual selection, choose **Restricted** in Advanced settings, add the files and select **Review schedule**. Check the exact file list and the next three UTC occurrences. Each occurrence reuses that list without requesting new suggestions. Select **Save paused schedule**, then open **Work → Schedules** to enable it. Previewing a paused schedule does not verify future worker availability or credentials. Enabling a Codex schedule can incur recurring charges. Each delivery uses the latest committed HEAD and the reviewed factory generation. Changes to the generation stop dispatch.
 
 To test with the [reminders example](../README.md#install-the-desktop-panel), run these commands in its unmodified checkout.
 

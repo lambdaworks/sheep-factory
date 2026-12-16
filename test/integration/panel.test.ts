@@ -287,6 +287,13 @@ test("space binding excludes inactive tabs, empty folders and remote projects", 
   const focus = { space: "s2", tab: "t2", cwd: "/other" };
   const first = model.context([active], focus, []);
   assert.equal(first.cwd, "/local");
+  const pane = { tab: "t1", focused: true, cwd: "/pane" };
+  assert.equal(model.context([active], focus, [pane]).cwd, "/pane");
+  assert.equal(
+    model.context([active], { space: "s1", tab: "t1", cwd: "/focused" }, [pane])
+      .cwd,
+    "/focused",
+  );
   assert.equal(model.context([{ ...active, folder: "" }], focus, []).cwd, "");
   assert.equal(
     model.context([{ ...active, machine: "work" }], focus, []).cwd,
@@ -366,7 +373,7 @@ test("picked files stay inside the selected checkout and new test names follow t
   assert.equal(model.suggestedTest(["src/save.mjs"]), "src/save.test.mjs");
   assert.equal(model.suggestedTest([]), "regression.test.mjs");
 });
-test("panel binds an imported revision only in the confirmed project and preserves source errors", (t) => {
+test("panel binds an imported revision only in the selected project and preserves source errors", (t) => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "hf-bind-"))),
     cwd = process.cwd();
   const project = join(dir, "checkout"),
@@ -454,9 +461,10 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   let folder = "/first",
     disconnected = false,
     posted = 0;
-  let setupMode = false;
+  let setupMode = false,
+    saved = false;
   let pendingRequest: Record<string, unknown> = {};
-  const calls: string[] = [];
+  const sends: string[] = [];
   const requests: string[] = [];
   const host = {
     context: () => folder,
@@ -464,7 +472,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
       pendingRequest = JSON.parse(payload);
     },
     async exec(_cmd: string, argv: string[], options: { cwd: string }) {
-      calls.push(options.cwd);
+      if (argv[2] === "send") sends.push(options.cwd);
       if (disconnected) throw Error("offline");
       const action = argv[2];
       requests.push(action!);
@@ -476,9 +484,11 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
           { kind: "benchmark", id: "test", comparison: "report" },
         ],
         runs: [],
+        generation: 1,
         activeRevision: setupMode ? null : "rev",
         root: options.cwd,
-        revisions: [],
+        revisions:
+          saved && options.cwd === "/second" ? [{ digest: "saved" }] : [],
         base: "base",
         refreshed: "now",
       };
@@ -502,21 +512,32 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
       if (action === "blueprint")
         Object.assign(result, {
           graph: {
-            revision: argv[3] || "rev",
+            revision: argv[3] || (setupMode ? "saved" : "rev"),
             sources: ["factory.yaml", "worker.md"],
             ready: true,
           },
         });
       if (action === "source")
-        result = {
-          projectId: options.cwd,
-          revision: "saved",
-          path: "worker.md",
-          content: "fixed instructions",
-        };
+        result =
+          argv[3] === "rev-0"
+            ? {
+                projectId: options.cwd,
+                revision: "rev",
+                path: "factory.yaml",
+                content: "name: Current",
+              }
+            : {
+                projectId: options.cwd,
+                revision: "saved",
+                path: "worker.md",
+                content: "fixed instructions",
+              };
       if (action === "prepare") result = { path: "request", token: "test" };
       if (action === "send") {
-        if (pendingRequest.command === "preflight") {
+        if (
+          pendingRequest.command === "preflight" ||
+          pendingRequest.command === "suggestFiles"
+        ) {
           return {
             code: 0,
             stdout: JSON.stringify({
@@ -524,6 +545,11 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
               requestId: pendingRequest.requestId,
               result: {
                 projectId: options.cwd,
+                generation: 1,
+                ...(pendingRequest.command === "suggestFiles" && {
+                  reason: "Fix save",
+                  added: ["save.test.js"],
+                }),
                 files: ["src/save.mjs", "save.test.js"],
                 auth: "api-key",
                 base: "base",
@@ -533,6 +559,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
           };
         }
         posted++;
+        if (setupMode) saved = true;
         if (setupMode)
           return {
             code: 0,
@@ -580,25 +607,46 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   );
   const view = new Panel();
   const jobs: Promise<void>[] = [];
+  let tick: () => void;
   const cx = {
     spawn: (job: (ctx: unknown) => Promise<void>) => jobs.push(job(cx)),
     focus_handle: () => ({ focus() {} }),
     notify() {},
     stop_propagation() {},
-    timer: { every() {} },
+    timer: {
+      every(interval: number, check: (context: unknown) => void) {
+        assert.equal(interval, 500);
+        tick = () => check(cx);
+      },
+    },
   };
   const settle = async () => {
     while (jobs.length) await jobs.shift();
   };
   view.init(null, cx);
   await settle();
-  view.state.confirmed = true;
-  view.keyboard(cx, "cmd-alt-2");
-  await settle();
-  assert.equal(view.state.page, "Improve");
+  assert.equal(view.state.page, "Work");
+  assert.equal(view.state.data.root, "/first");
+  assert.equal(posted, 0);
   view.keyboard(cx, "cmd-alt-3");
   await settle();
+  assert.equal(view.state.page, "Improve");
+  view.keyboard(cx, "cmd-alt-2");
+  await settle();
   assert.equal(view.state.page, "Blueprint");
+  view.state.stageIndex = 1;
+  view.showYaml(cx);
+  await settle();
+  assert.equal(view.state.source.path, "factory.yaml");
+  assert.equal(view.source.value(), "name: Current");
+  view.back(cx);
+  assert.equal(view.state.stageIndex, 1);
+  view.navigate(cx, "Revisions");
+  await settle();
+  view.showYaml(cx);
+  await settle();
+  assert.equal(view.state.source.path, "factory.yaml");
+  view.back(cx);
   view.state.stageIndex = 2;
   view.keyboard(cx, "cmd-k");
   await settle();
@@ -621,9 +669,8 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.search.set_value("elsewhere");
   view.openMatch(cx);
   await settle();
-  assert.equal(view.state.confirmed, false);
+  assert.equal(view.state.online, true);
   assert.equal(view.state.data.root, "/elsewhere");
-  view.confirmProject(cx);
   view.keyboard(cx, "cmd-shift-n");
   await settle();
   view.draft.task.set_value("Local draft");
@@ -640,9 +687,8 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.search.set_value("first");
   view.openMatch(cx);
   await settle();
-  assert.equal(view.state.confirmed, false);
+  assert.equal(view.state.online, true);
   assert.equal(view.draft, null);
-  view.confirmProject(cx);
   await settle();
   assert.equal(view.state.page, "Blueprint");
   assert.equal(view.state.stageIndex, 2);
@@ -767,6 +813,21 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.launch(cx);
   assert.equal(view.draft.task.value(), "Preserve this task");
   assert.equal(posted, 0);
+  assert.ok(model.automatic(view.draft));
+  view.draft.acceptance.set_value("No duplicate save");
+  const beforePlanning = sends.length;
+  view.reviewRun(cx);
+  view.reviewRun(cx);
+  await settle();
+  assert.equal(pendingRequest.command, "suggestFiles");
+  assert.deepEqual((pendingRequest.task as { files: string[] }).files, []);
+  assert.equal(sends.length, beforePlanning + 1);
+  assert.equal(posted, 0);
+  assert.equal(view.state.preview.reason, "Fix save");
+  view.back(cx);
+  assert.ok(view.draft.advanced && view.draft.restricted);
+  assert.equal(view.draft.files.value(), "src/save.mjs\nsave.test.js");
+  view.draft.files.set_value("");
   view.pickWrites(cx);
   await settle();
   assert.equal(view.draft.files.value(), "src/save.mjs");
@@ -776,6 +837,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.draft.files.set_value("src/save.mjs, save.test.js");
   view.reviewRun(cx);
   await settle();
+  assert.equal(pendingRequest.command, "preflight");
   assert.equal(view.state.preview.auth, "api-key");
   view.keyboard(cx, "cmd-[");
   assert.equal(view.state.preview, null);
@@ -801,22 +863,22 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.submit(cx, input);
   assert.equal(posted, 1);
   disconnected = false;
-  view.keyboard(cx, "cmd-r");
+  view.lastRead = Date.now() - 13000;
+  tick!();
   await settle();
   assert.equal(view.state.online, true);
   view.submit(cx, input);
+  setupMode = true;
   folder = "/second";
-  view.sync(cx);
+  tick!();
   await settle();
   assert.equal(posted, 2);
-  assert.equal(calls.at(-1), "/first");
+  assert.equal(sends.at(-1), "/first");
   assert.equal(view.state.data.projectId, "/second");
-  assert.equal(view.state.confirmed, false);
+  assert.equal(view.state.online, true);
   assert.equal(view.state.notice, "");
-  setupMode = true;
-  view.state.confirmed = true;
-  view.navigate(cx, "Improve");
-  await settle();
+  assert.equal(view.state.page, "Setup");
+  assert.equal(requests.at(-1), "improve");
   view.setup(cx, "demo");
   assert.equal(view.state.setup, "demo");
   assert.equal(posted, 2);
@@ -835,7 +897,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.equal(view.state.page, "Blueprint");
   assert.equal(view.state.revision, "saved");
   assert.equal(view.state.data.activeRevision, null);
-  view.navigate(cx, "Improve");
+  view.navigate(cx, "Setup");
   await settle();
   view.chooseFactory(cx);
   await settle();
@@ -866,6 +928,23 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.back(cx);
   await settle();
   assert.equal(view.state.page, "Revisions");
+  view.navigate(cx, "Revisions", null, "saved");
+  await settle();
+  assert.equal(requests.at(-1), "blueprint");
+  assert.equal(view.state.data.graph.revision, "saved");
+  assert.ok(model.canGoBack(view.state));
+  view.inspectSource(cx, "wrong", 1);
+  assert.equal(view.state.source, null);
+  view.inspectSource(cx, "saved", 1);
+  await settle();
+  assert.equal(view.state.source.loaded, true);
+  view.back(cx);
+  assert.equal(view.state.source, null);
+  assert.equal(view.state.revision, "saved");
+  view.back(cx);
+  await settle();
+  assert.equal(requests.at(-1), "revisions");
+  assert.equal(view.state.revision, null);
   assert.equal(posted, 4);
   view.switchProject(cx, {
     available: true,
@@ -873,9 +952,9 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
     projectId: "/third",
   });
   await settle();
-  assert.equal(view.state.confirmed, false);
+  assert.equal(view.state.online, true);
   assert.equal(view.state.data.root, "/third");
-  assert.equal(view.state.page, "Work");
+  assert.equal(view.state.page, "Setup");
   assert.equal(view.draft, null);
   assert.equal(view.state.review, null);
   view.switchProject(cx, {
@@ -886,6 +965,41 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   await settle();
   assert.equal(view.state.online, false);
   assert.match(view.state.error, /Project moved/);
+  assert.equal(view.state.data, null);
+  view.back(cx);
+  await settle();
+  assert.equal(view.state.data.root, "/third");
+  folder = "/first";
+  view.sync(cx);
+  folder = "/second";
+  await settle();
+  assert.equal(view.state.data.root, "/second");
+  assert.equal(view.state.page, "Blueprint");
+  assert.equal(view.state.data.graph.revision, "saved");
+  assert.equal(posted, 4);
+  setupMode = false;
+  folder = "/fourth";
+  tick!();
+  await settle();
+  view.navigate(cx, "New run");
+  await settle();
+  view.draft.task.set_value("Fix save");
+  view.draft.acceptance.set_value("One save");
+  view.reviewRun(cx);
+  view.draft.acceptance.set_value("Something else");
+  await settle();
+  assert.equal(view.state.preview, null);
+  view.reviewRun(cx);
+  await settle();
+  assert.equal(posted, 4);
+  view.launch(cx);
+  await settle();
+  assert.equal(pendingRequest.command, "start");
+  assert.deepEqual((pendingRequest.task as { files: string[] }).files, [
+    "src/save.mjs",
+    "save.test.js",
+  ]);
+  assert.equal(posted, 5);
 });
 
 test("setup creates an editable local factory, requires explicit binding and preserves the checkout", (t) => {

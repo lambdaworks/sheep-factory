@@ -73,7 +73,7 @@ export function factorySetup(v, body, data, locked) {
       .child(card)
       .child(
         note(
-          "Save an editable copy in private Factory storage. Review the blueprint before binding. No model runs or project files change during setup.",
+          "Save an editable copy in private Factory storage. Review the stages before binding. No model runs or project files change during setup.",
         ),
       )
       .child(
@@ -143,7 +143,7 @@ export function factorySetup(v, body, data, locked) {
     .child(heading("Set up a factory for " + projectName))
     .child(
       note(
-        "Review the blueprint and bind a revision to enable New run. Setup leaves your checkout untouched.",
+        "Choose how agents will build and review patches. You decide which changes to keep. Setup leaves your checkout untouched.",
       ),
     );
   if (saved) {
@@ -155,13 +155,13 @@ export function factorySetup(v, body, data, locked) {
             saved +
               " saved revision" +
               (saved === 1 ? "" : "s") +
-              " · Choose a revision in Blueprint to enable New run.",
+              " · Choose a revision in Factory to enable New run.",
           ),
         )
         .child(
           button(
             "review-saved",
-            "Review in Blueprint",
+            "Review in Factory",
             (cx) => v.navigate(cx, "Blueprint", null, d.graph?.revision),
             "primary",
             locked,

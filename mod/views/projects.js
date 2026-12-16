@@ -54,7 +54,9 @@ function remoteView(v, body, entry, now) {
         ),
       )
       .child(
-        note("Update the cache from a local terminal, then reload it here."),
+        note(
+          "Run this in a local terminal to update the cache. This view updates automatically.",
+        ),
       )
       .child(
         path(
@@ -106,7 +108,7 @@ export function projectList(v, body) {
       note(
         s.online && !s.error
           ? "Loading projects…"
-          : "Reload the local directory to retry.",
+          : "Retrying the local directory automatically.",
       ),
     );
   if (remote)
@@ -217,7 +219,7 @@ export function projectList(v, body) {
       .child(heading("Remote · Cached snapshots"))
       .child(
         note(
-          "Read only. Reload reads the local cache without contacting another machine.",
+          "Read only. The panel checks the local cache without contacting another machine.",
         ),
       );
   for (const dest of destinations) {

@@ -1,10 +1,10 @@
 import { exec, writeTextFile } from "herdr";
 import { node, cli } from "./config.js";
 
-async function invoke(cwd, args) {
+async function invoke(cwd, args, timeout = 30000) {
   const out = await exec(node, [cli, "panel", ...args], {
     cwd,
-    timeout: 30000,
+    timeout,
   });
   if (out.code !== 0)
     throw Error("The factory CLI is unavailable. Check the installation.");
@@ -16,13 +16,14 @@ async function invoke(cwd, args) {
 export async function read(cwd, runId, revision, filters, page) {
   if (page === "Projects" || page === "Schedules")
     return (await invoke(cwd, ["projects"])).result;
-  if (page === "Revisions") return (await invoke(cwd, ["revisions"])).result;
-  if (page === "Improve" || page === "Experiments")
+  if (page === "Revisions" && !revision)
+    return (await invoke(cwd, ["revisions"])).result;
+  if (page === "Setup" || page === "Improve" || page === "Experiments")
     return (await invoke(cwd, ["improve"])).result;
   if (filters)
     return (await invoke(cwd, ["quality", JSON.stringify(filters)])).result;
   const args =
-    page === "Blueprint"
+    page === "Blueprint" || page === "Revisions"
       ? revision
         ? ["blueprint", revision]
         : ["blueprint"]
@@ -37,7 +38,13 @@ export async function source(cwd, revision, index) {
 export async function send(cwd, request) {
   const { result } = await invoke(cwd, ["prepare"]);
   await writeTextFile(result.path, JSON.stringify(request), null);
-  const reply = await invoke(cwd, ["send", result.token]);
+  const reply = await invoke(
+    cwd,
+    ["send", result.token],
+    request.command === "suggestFiles"
+      ? (request.task.seconds + 90) * 1000
+      : undefined,
+  );
   if (reply.requestId !== request.requestId)
     throw Error("The response did not match the request.");
   return reply.result;

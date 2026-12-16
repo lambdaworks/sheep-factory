@@ -1,3 +1,4 @@
+import { fixturePlanner } from "../support/file-planner.ts";
 import { hostname } from "node:os";
 import { Store } from "../../src/storage/store.ts";
 import { test } from "node:test";
@@ -106,10 +107,13 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
   renameSync(path, join(dest, "controller.js"));
   writeFileSync(join(dest, "controller.js"), testSource);
   // Desktop may recreate the login environment. Keep the test store explicit.
+  // Exercise the real Core stdin transport with a local adapter and no provider call.
+  const { planner, proposal } = fixturePlanner(home);
+  mkdirSync(join(store, "codex-login"), { mode: 0o700 });
   const runner = join(home, "runner.mjs");
   writeFileSync(
     runner,
-    `process.env.HERDR_FACTORY_HOME=${JSON.stringify(store)};await import(${JSON.stringify(cli)});`,
+    `process.env.HERDR_FACTORY_HOME=${JSON.stringify(store)};process.env.HERDR_FACTORY_CODEX=${JSON.stringify(planner)};await import(${JSON.stringify(cli)});`,
   );
   writeFileSync(
     join(dest, "config.js"),
@@ -136,13 +140,12 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
        if(stopped||s.pending||s.loading)return;
        if(s.error||s.notice)return mark("failure",s.error||s.notice);
        if(!s.data)return;
-       if(!s.confirmed)return this.confirmProject(cx);
        if(!s.data.activeRevision){
          if(s.data.revisions.length){
            if(s.page!=="Blueprint"||!s.data.graph?.ready||!s.data.graph?.source)return mark("failure","Missing starter preview");
            return this.bindBlueprint(cx,s.data.graph.revision);
          }
-         if(s.page!=="Improve"||s.data.improve?.examples?.length!==2)return mark("failure","Missing setup choices");
+         if(s.page!=="Setup"||s.data.improve?.examples?.length!==2)return mark("failure","Missing setup choices");
          if(!this.setupVisible){
            this.setupVisible=Date.now();
            cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/setup","ready",null));
@@ -197,18 +200,51 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
            return this.back(cx);
          }
          if(this.checkFactory) {
+           if(s.page==="Revisions" && s.revision){
+             const b=s.data.graph;
+             if(b?.revision!==s.revision || !b.source || b.revision===s.data.activeRevision)return mark("failure","Wrong revision details");
+             if(!this.filesShown){
+               this.filesShown=Date.now();
+               cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/files","ready",null));
+               return;
+             }
+             if(Date.now()-this.filesShown<2000)return;
+             if(!this.checkedFile){
+               if(!s.source)return this.inspectSource(cx,b.revision,b.sources.indexOf(b.stages[1].workerSource));
+               if(s.source.error)return mark("failure",s.source.error);
+               if(!s.source.loaded)return;
+               if(!this.source.value().length)return mark("failure","Empty worker source");
+               this.checkedFile=true;
+               return this.back(cx);
+             }
+             return this.showYaml(cx);
+           }
            if(s.page==="Revisions"){
              if(!s.data.history?.undo||s.data.generation!==2)return mark("failure","Missing revision history");
              if(this.inspectedPrevious){
                this.roundTrip="picker";
                return this.keyboard(cx,"cmd-k");
              }
-             return this.navigate(cx,"Blueprint",null,s.data.history.undo.previous);
+             return this.navigate(cx,"Revisions",null,s.data.history.undo.previous);
            }
            const b=s.data.graph;
            if(!b?.ready || s.page!=="Blueprint" || b.stages[1].promptSource!=="stages/implement.md")return mark("failure","Missing pinned stage");
            if(s.revision){
              if(s.revision===s.data.activeRevision || b.revision!==s.revision)return mark("failure","Previous revision replaced active");
+             if(!this.checkedYaml){
+               if(!s.source)return this.showYaml(cx);
+               if(s.source.error)return mark("failure",s.source.error);
+               if(!s.source.loaded)return;
+               if(s.source.path!=="factory.yaml" || s.source.revision!==s.revision || !this.source.value().includes("blueprint:"))return mark("failure","Wrong YAML revision");
+               if(!this.yamlShown){
+                 this.yamlShown=Date.now();
+                 cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/yaml","ready",null));
+                 return;
+               }
+               if(Date.now()-this.yamlShown<2600)return;
+               this.checkedYaml=true;
+               return this.back(cx);
+             }
              this.inspectedPrevious=true;
              return this.back(cx);
            }
@@ -271,11 +307,27 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
        if(!r){
          if(s.page!=="New run")return this.navigate(cx,"New run");
          if(!this.formShown){
-           this.formShown=Date.now();this.draft.adapter="codex";cx.notify();
+           this.formShown=Date.now();this.draft.adapter="codex";
+           this.draft.task.set_value("Prevent duplicate reminders on retry.");
+           this.draft.acceptance.set_value("Two saves with the same request ID create one reminder.");
+           cx.notify();
            cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/intake","ready",null));
            return;
          }
          if(Date.now()-this.formShown<2200)return;
+         if(!this.proposed){
+           if(!s.preview)return this.reviewRun(cx);
+           if(s.preview.reason!==${JSON.stringify(proposal.reason)} || s.preview.added[0]!=="retry.test.mjs")return mark("failure","Incomplete suggestion");
+           if(!this.planShown){
+             this.planShown=Date.now();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/proposal","ready",null));
+             return;
+           }
+           if(Date.now()-this.planShown<2400)return;
+           this.proposed=true;
+           return this.back(cx);
+         }
+         if(!this.draft.restricted || !this.draft.files.value().includes("retry.test.mjs"))return mark("failure","Missing editable permissions");
          if(!s.preview){
            this.draft.adapter="demo";
            return this.reviewRun(cx);
@@ -444,7 +496,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
   const setupImage = join(home, "setup.png");
   remote("shot", setupImage);
   assert.ok(readFileSync(setupImage).length > 1000);
-  for (const step of ["intake", "preview"]) {
+  for (const step of ["intake", "proposal", "preview"]) {
     await waitFor(step);
     await delay(400);
     const shot = join(home, step + ".png");
@@ -478,6 +530,8 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
     "suggestions",
     "change",
     "blueprint",
+    "files",
+    "yaml",
     "projects",
   ]) {
     await waitFor(step);

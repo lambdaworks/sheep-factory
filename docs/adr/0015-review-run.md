@@ -2,6 +2,8 @@
 
 Accepted on 2026-12-16. Extends [ADR 0011](0011-setup.md) and [ADR 0014](0014-work.md).
 
+[ADR 0021](0021-file-permissions.md) updates file selection and adds an optional model request before review. The validation and launch rules still apply.
+
 ## Context
 
 A file picker returns absolute paths. A delivery needs a bounded set of exact project paths, including a regression test absent from the base commit. Finding the Codex executable alone also leaves the owner's sign-in and worker isolation unverified. Discovering those issues on Start delivery makes it difficult to tell whether a run exists.

@@ -293,7 +293,6 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
     },
   };
   for (const page of [
-    "Project",
     "Projects",
     "Remote",
     "MissingRemote",
@@ -309,6 +308,8 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
     "BuilderReview",
     "Experiments",
     "Revisions",
+    "RevisionFiles",
+    "RevisionReader",
     "Blueprint",
     "BuildStage",
     "ReviewStage",
@@ -325,6 +326,8 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
     "New run",
     "Daily",
     "LaunchReview",
+    "Restricted",
+    "Proposal",
     "Detail",
     "Progress",
     "Checks",
@@ -335,7 +338,7 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
     "Raw",
   ]) {
     const fixture = `if(checking()){
-   this.narrow=true;Object.assign(this.state,{location:{cwd:"/tmp"},data:${JSON.stringify(data)},page:"${page}",online:true,confirmed:${page !== "Project"},selected:${page === "Detail" ? '"fix"' : "null"}});
+   this.narrow=true;Object.assign(this.state,{location:{cwd:"/tmp"},data:${JSON.stringify(data)},page:"${page}",online:true,selected:${page === "Detail" ? '"fix"' : "null"}});
    if(["Projects","Schedules"].includes(this.state.page))this.state.data.directory={used:0,limit:2,projects:[{projectId:"project",root:"/demo",counts:1,runs:1,attention:0,available:true}],schedules:[{id:"daily",enabled:false,spec:{adapter:"demo",time:"09:00",zone:"UTC",task:{task:"Fix reminders",seconds:30,files:["reminders.mjs"]}},next:[],recent:[]}],destinations:[{name:"test",snapshot:{machine:"example",at:"now",runs:[]}}]};
    if(["Projects","Remote","MissingRemote"].includes(this.state.page)){
      const page=this.state.page;
@@ -345,7 +348,12 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
    }
    if(this.state.page==="Keys")Object.assign(this.state,{page:"Work",keys:true});
    if(this.state.page==="Revisions")this.state.data.history=this.state.data.improve;
-   if(this.state.page==="BuildStage")Object.assign(this.state,{page:"Blueprint",stageIndex:1,showSources:true});
+   if(["RevisionFiles","RevisionReader"].includes(this.state.page)){
+     const revision=this.state.data.graph.revision;
+     if(this.state.page==="RevisionReader")this.state.source={revision,path:"skills/retry/SKILL.md",loaded:true};
+     Object.assign(this.state,{page:"Revisions",revision});
+   }
+   if(this.state.page==="BuildStage")Object.assign(this.state,{page:"Blueprint",stageIndex:1});
    if(this.state.page==="ReviewStage")Object.assign(this.state,{page:"Blueprint",stageIndex:2});
    if(this.state.page==="OwnerRules")Object.assign(this.state,{page:"Blueprint",stageIndex:3});
    if(this.state.page==="SourceReader")Object.assign(this.state,{page:"Blueprint",source:{revision:this.state.data.graph.revision,path:"factory.yaml",loaded:true}});
@@ -382,7 +390,7 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
    }
    if(["Setup","Starter","Demo","Saved"].includes(this.state.page)){
      const mode=this.state.page;
-     this.state.page="Improve";
+     this.state.page="Setup";
      Object.assign(this.state.data,{activeRevision:null,revisions:mode==="Saved"?[{digest:"saved"}]:[],runs:[]});
      this.state.data.improve.benchmarks=[];
      this.state.data.improve.issue="Unbound";
@@ -396,6 +404,14 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
    this.prepareRows(cx);this.newDraft("codex");
    if(this.state.page==="Daily"){
      this.state.page="New run";this.draft.daily=true;this.draft.advanced=true;
+   }
+   if(this.state.page==="Restricted"){
+     this.state.page="New run";this.draft.advanced=true;this.draft.restricted=true;
+     this.draft.files.set_value("reminders.mjs, test/save.test.mjs");
+   }
+   if(this.state.page==="Proposal"){
+     this.state.page="New run";
+     this.state.preview={input:{adapter:"codex",taskType:"Bug fix",task:{task:"Retry",acceptance:"One save",seconds:90}},reason:"Fix the save path and cover repeated requests.",added:["test/save.test.mjs"],files:["reminders.mjs","test/save.test.mjs"],base:"base",revision:"rev",auth:"api-key"};
    }
    if(this.state.page==="LaunchReview"){
      this.state.page="New run";this.draft.daily=true;

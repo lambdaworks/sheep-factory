@@ -8,6 +8,18 @@ import { previewDelivery } from "../machine/schedules.ts";
 import type { Core } from "../runtime/core.ts";
 import type { Store } from "../storage/store.ts";
 
+export function checkAvailability(store: Store, core: Core, runId: string) {
+  checkSlot(store, runId);
+  try {
+    checkCore(core);
+  } catch {
+    throw new CommandError(
+      "conflict",
+      "Herdr Core is unavailable. Check that hc is installed and Core is running, then review again.",
+    );
+  }
+}
+
 // A preview grants no authority. Start and schedule still validate independently.
 export function preflight(
   store: Store,
@@ -49,15 +61,7 @@ export function preflight(
     });
     return { ...summary, next };
   }
-  checkSlot(store, runId);
-  try {
-    checkCore(core);
-  } catch {
-    throw new CommandError(
-      "conflict",
-      "Herdr Core is unavailable. Check that hc is installed and Core is running, then review again.",
-    );
-  }
+  checkAvailability(store, core, runId);
   const worker = adapter === "codex" ? requireCodex(store, core) : undefined;
   requireState(
     probe(worker?.binary),

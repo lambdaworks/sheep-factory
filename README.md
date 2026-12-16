@@ -5,12 +5,12 @@ Herdr Factory runs bounded tasks in a local checkout. You review each patch and 
 | Where | What to do |
 | --- | --- |
 | **Work** | Start with **Needs you** for patches, inspections and eligible factory changes. Open **All runs** for history or **Schedules** for daily tasks. |
+| **Factory** | Inspect the workflow, YAML and revision history, follow approved changes and [undo an activation](#approve-and-undo-a-local-change). |
 | **Improve** | Investigate suggestions, compare [offline experiments](#compare-builder-behavior) and inspect quality metrics. |
-| **Factory** | Inspect the blueprint and revision history, follow approved changes and [undo an activation](#approve-and-undo-a-local-change). |
 
 Use the checkout name in the header to [switch projects](#switch-projects-and-use-the-keyboard), manage delivery counts and inspect cached remote status. See the [operating guide](docs/operations.md) for generated experiments, launch agents and remote access over SSH.
 
-Read the [implementation guide](docs/README.md), [verification report](docs/plans/09-activate.md) or [native Work screenshot](docs/images/13-work.png).
+Read the [implementation guide](docs/README.md), [verification report](docs/plans/09-activate.md) or [native Factory screenshot](docs/images/19-visual.png).
 
 ## Install the Desktop panel
 
@@ -21,17 +21,17 @@ npm ci
 npm run panel:install
 ```
 
-Open **Herdr Factory** in the Desktop command palette. You can also toggle the overlay with `herdr-app do mod.open '{"name":"herdr-factory"}'`. The installer uses `$HERDR_APP_HOME/mods/herdr-factory`, defaulting to `~/.config/herdr-app/mods/herdr-factory`. It records absolute Node and CLI paths. Rerun the installer after moving the checkout or changing Node. Existing layouts, toolbar controls and shortcuts stay in place.
+Open **Herdr Factory** in the Desktop command palette. You can also toggle the overlay with `herdr-app do mod.open '{"name":"herdr-factory"}'`. The installer uses `$HERDR_APP_HOME/mods/herdr-factory`, defaulting to `~/.config/herdr-app/mods/herdr-factory`. It records absolute Node and CLI paths. Rerun the installer after moving the checkout or changing Node. Installation preserves Desktop layouts and global shortcuts.
 
 ### Switch projects and use the keyboard
 
-After confirming a checkout, press **⌘K** or select its name in the header. [Projects](docs/images/18-projects.png) searches local paths, destination names, machines and SSH aliases. Type enough to narrow the results to one match and press **Enter**, or choose a row's **Open** or **View snapshot** button.
+The panel follows the focused local Herdr terminal. It opens the enclosing Git checkout automatically, including when you work in a subdirectory. Press **⌘K** or select its name in the header. Projects searches local paths, destination names, machines and SSH aliases. Type enough to narrow the results to one match and press **Enter**, or choose a row's **Open** or **View snapshot** button.
 
-For a local project, check the full path and choose **Use this project**. While the panel stays open, it remembers where you were in each checkout. Closing Projects preserves your draft. Switching checkouts clears drafts and unsent feedback.
+Selecting a local project opens it until the focused space, tab or folder changes. While the panel stays open, it remembers where you were in each checkout. Closing Projects preserves your draft. Switching checkouts clears drafts and unsent feedback.
 
-Remote snapshots show the last recorded runs and the age of the data. **Reload cache** only reads local data. To contact the destination, run the `remote status` command shown in the snapshot from a local terminal, then reload the cache.
+Remote snapshots show the last recorded runs and the age of the data. The panel automatically rereads the local cache. To contact the destination, run the `remote status` command shown in the snapshot from a local terminal.
 
-Choose **Keys** in the footer for shortcuts. Use **⌥⌘1**, **⌥⌘2** and **⌥⌘3** for Work, Improve and Factory. **⇧⌘N** opens New run or setup. **⌘R** refreshes the current view. **Esc** or **⌥⌘B** goes back one step.
+Choose **Keys** in the footer for shortcuts. Use **⌥⌘1**, **⌥⌘2** and **⌥⌘3** for Work, Factory and Improve. **⇧⌘N** opens New run or setup. The panel updates automatically. **⌘R** checks immediately. **Esc** or **⌥⌘B** goes back one step.
 
 ### Try a patch without model credentials
 
@@ -43,7 +43,7 @@ node src/cli.ts delivery demo "$project"
 cd "$project"
 ```
 
-1. Open **Herdr Factory**, check the project path and choose **Use this project**.
+1. Open **Herdr Factory**. The project name in the header should be **reminders**.
 2. Open **New run**, choose **Reminders demo**, select **Review run** and confirm with **Start delivery**. Close the overlay at any point. A detached coordinator continues the work.
 3. Reopen the same project. **Work → Overview** shows deliveries in progress. A patch moves to **Needs you** when it is ready for review.
 4. Select **Review patch**. Expand the new test with **Show** or open **Full diff**. In **Checks & review**, inspect the reproduced failure on the base commit, the passing candidate suite and the independent review.
@@ -53,29 +53,35 @@ cd "$project"
 
 During a delivery, **View live** opens the progress view. A verified worker terminal can be opened there. **Timeline & details** contains the run ID, pinned revision, full digests and event history. **Decisions** shows completed attempts. Return to the current patch before deciding.
 
-Use **Refresh** or ⌘R to reconnect. Use Esc to close a feedback form or return to the list. Missing Core terminals leave the recorded evidence accessible. A space change requires a fresh project confirmation.
+The panel retries automatically after a disconnect. Use Esc to close a feedback form or return to the list. Missing Core terminals leave the recorded evidence accessible.
 
 ### Set up an unbound checkout
 
-Open Herdr Factory in a local Git checkout with at least one commit. Confirm the path with **Use this project**. If this project has no saved revision, **Improve** opens with three choices.
+Open Herdr Factory in a local Git checkout with at least one commit. If the project has no saved revision, [setup](docs/images/19-setup.png) opens with three choices.
 
 - **Preview setup** shows the Node starter for projects with self-contained tests. Check the name and Codex model. Open **Advanced settings** to change attempts or the shadow threshold. Choose **Create and review** to save the starter. Setup runs locally without calling a model.
 - **Import…** opens a folder picker. Choose the directory containing `factory.yaml`.
 - **Try demo** lets you compare two synthetic review histories. You can return to setup without creating a factory or starting a delivery.
 
-Creating or importing opens **Factory → Blueprint**. If you already saved a revision, the panel takes you there on project confirmation. Check the stages, model settings and source files, then select **Bind revision** to enable **New run**.
+Creating or importing opens **Factory → Visual**. If you already saved a revision, the panel opens its preview automatically. Check the stages, model settings and source files, then select **Bind revision** to enable **New run**.
 
-The starter's editable folder appears under **Sources, checkout and revision** in Blueprint. It lives under `$HERDR_FACTORY_HOME`, which defaults to `~/.local/state/herdr-factory/fixtures`. To preview edits, choose **Validate & import…** in Blueprint and select that folder again. Later imports leave the active revision intact.
+Find the starter's editable folder under **Factory → History → Files & details** for the imported revision. It lives under `$HERDR_FACTORY_HOME`, which defaults to `~/.local/state/herdr-factory/fixtures`. To preview edits, choose **Validate & import…** in Visual and select that folder again. Later imports leave the active revision intact.
 
-The deterministic adapter is available only for the reminders example. For model runs, set up [Codex sign-in](#optional-codex-adapter) once for Factory. In **New run**, describe the change and how to check it. Use **Choose files…** to select files in the project, then **Add regression test** to insert an editable suggestion for a new test. You can also type exact paths. **Advanced settings** contains the task type, optional bug ID and stage limit.
+The deterministic adapter is available only for the reminders example. For model runs, set up [Codex sign-in](#optional-codex-adapter) once for Factory. In [**New run**](docs/images/20-automatic.png), describe the change and how to check it.
 
-Select **Review run**. Factory checks file paths, the base commit, the active revision, capacity, Core, worker isolation and the selected adapter. For Codex it also checks sign-in. Review makes no model request. Use **Edit** to correct the draft or **Start delivery** to launch. For recurring work, switch to [Daily schedule](docs/operations.md#a-daily-task) instead.
+**Automatic** is the default for Codex. Select **Suggest files** to send your task, acceptance criteria and up to 300 committed file names to Codex. This request can incur charges. File contents stay local during this step. Check the [proposed paths](docs/images/20-proposal.png), including the new regression test. Use **Edit files** to adjust the list without paying for another suggestion.
+
+To choose the files yourself, open **Advanced settings → File permissions → Restricted**. Select **Choose files…** or type exact paths. **Add regression test** inserts an editable test name. Select **Review run** to check the draft without calling a model. Advanced settings also contains the task type, optional bug ID and stage limit.
+
+Both paths check the base commit, active revision, file permissions and worker readiness before a one-time run. **Start delivery** approves the displayed paths and launches the run. You review the resulting patch separately. For recurring work, switch to [Daily schedule](docs/operations.md#a-daily-task).
 
 ### Inspect a factory
 
-Open **Factory → Blueprint**. Choose **Scope**, **Build** or **Review** to inspect a worker's model, instructions, prompt and skills. A **Worker override** replaces the shared skill for that worker. Choose **Owner** for acceptance requirements, rework routing and scoring rules.
+Open [**Factory → Visual**](docs/images/19-visual.png). Choose **Scope**, **Build** or **Review** to inspect a worker's model, instructions, prompt and skills. A **Worker override** replaces the shared skill for that worker. Choose **Owner** for acceptance requirements, rework routing and scoring rules.
 
-Open a file to read its pinned contents. **Esc** returns to the same stage. Expand **Sources, checkout and revision** for all files, including shared skills hidden by an override. In **Factory → Revisions**, choose **Inspect** to preview a stored revision without activating it. **View active** returns to the current blueprint.
+Select [**YAML**](docs/images/19-yaml.png) for the exact read-only `factory.yaml` of the displayed revision. Choose **Visual** to return to the stage diagram. Open any linked file to read its pinned contents. **Esc** returns to the same stage.
+
+In **Factory → History**, choose [**Files & details**](docs/images/19-files.png) beside a revision for its full hash, original import folder when available and all pinned files, including shared skills hidden by an override. **Inspect** previews a stored workflow without activating it. **View active** returns to the current factory. Press **⌘K** for the checkout path.
 
 ### Remove the panel
 
@@ -199,7 +205,7 @@ Run the [benchmark example](#compare-builder-behavior) in a fresh checkout to tr
 
 1. Open **Work → Needs you** and select **Review change** for the eligible comparison. The same comparison appears in [Improve → Suggestions](docs/images/16-suggestions.png) and **Improve → Experiments**. Read the diff, cases, results, limits and rollback target. The example measures only its offline builder.
 2. Choose **Approve for future runs** to activate that exact revision, or choose **Reject**, enter a reason and confirm **Reject change**. If the base or evidence changed, refresh and compare again. Approval never edits your source factory, Git checkout or queued runs.
-3. Open **Improve → Suggestions → Decided** for the owner decision and production follow-up. **View quality** opens the approved revision. Use **Factory → Revisions** to inspect the active generation and undo target. Production reports count the first labeled candidate per logical task with the same task type and evaluator. The optional protocol field `observationWindow` sets the rolling sample size and defaults to `minPairs`. Alerts list affected tasks and never trigger an automatic change.
+3. Open **Improve → Suggestions → Decided** for the owner decision and production follow-up. **View quality** opens the approved revision. Use **Factory → History** to inspect the active generation and undo target. Production reports count the first labeled candidate per logical task with the same task type and evaluator. The optional protocol field `observationWindow` sets the rolling sample size and defaults to `minPairs`. Alerts list affected tasks and never trigger an automatic change.
 4. **Undo to …** restores the previous revision and increments the generation again. It remains available while follow-up is pending. If evidence is missing, restore the displayed revision before retrying.
 
 The CLI uses the same decision receipts. In the benchmark example checkout, keep `$cli` from the walkthrough. The following commands save and display the exact evidence and request for inspection.
@@ -238,7 +244,7 @@ node src/cli.ts delivery login
 node src/cli.ts delivery probe
 ```
 
-When `factoryLogin` shows `signed-in`, retry **Review run**. The `workerCredential` field can still say `missing` because it checks only the Core API key. Factory uses a dedicated `codex-login` directory under its state directory. Your personal Codex login stays separate. If you set `HERDR_FACTORY_HOME`, use the same absolute path in Desktop and the terminal.
+When `factoryLogin` shows `signed-in`, retry **Suggest files** or **Review run**. The `workerCredential` field can still say `missing` because it checks only the Core API key. Factory uses a dedicated `codex-login` directory under its state directory. Your personal Codex login stays separate. If you set `HERDR_FACTORY_HOME`, use the same absolute path in Desktop and the terminal.
 
 **API key users** can skip device sign-in when Herdr Core already has a nonempty `CODEX_API_KEY`. The probe reports `workerCredential` as `configured` in that case. The Core key takes precedence for new deliveries. Keep credentials out of task JSON, repository files and factory settings.
 
@@ -257,7 +263,7 @@ node "$cli" delivery start retry-model --codex <<'JSON'
 JSON
 ```
 
-In **Files this run may edit**, select or enter up to 24 exact file names separated by commas or new lines. Include a new regression test. For example, enter `reminders.mjs, retry.test.mjs` for the reminders project. A leading `./` and absolute paths inside the checkout are accepted. Directories, wildcards like `*.test.mjs`, hidden paths, links and `..` are rejected. The coordinator applies validated replacements in a detached worktree. Tests run without network access, child processes, dependencies outside the committed tree or writes to the checkout. The initial profile supports regular files only. See [trust boundaries](docs/adr/0005-trust.md) and [gate rules](docs/specs/05-delivery.md).
+Under **Advanced settings → File permissions → Restricted**, select or enter up to 24 exact file names separated by commas or new lines. Include a new regression test. For example, enter `reminders.mjs, retry.test.mjs` for the reminders project. A leading `./` and absolute paths inside the checkout are accepted. Directories, wildcards like `*.test.mjs`, hidden paths, links and `..` are rejected. The coordinator applies validated replacements in a detached worktree. Tests run without network access, child processes, dependencies outside the committed tree or writes to the checkout. The initial profile supports regular files only. See [trust boundaries](docs/adr/0005-trust.md) and [gate rules](docs/specs/05-delivery.md).
 
 ## Try the example factory
 

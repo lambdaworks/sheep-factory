@@ -15,7 +15,7 @@ import { load, save, type Run } from "./records.ts";
 import type { CodexAdapter } from "./codex.ts";
 import type { Task } from "./protocol.ts";
 
-export function checkTask(store: Store, task: Task) {
+export function checkDescription(store: Store, task: Task) {
   requireState(
     task &&
       typeof task.task === "string" &&
@@ -23,13 +23,6 @@ export function checkTask(store: Store, task: Task) {
       typeof task.acceptance === "string" &&
       task.acceptance.trim(),
     "Provide a task and a reproducible acceptance case.",
-  );
-  requireState(
-    Array.isArray(task.files) &&
-      task.files.length > 0 &&
-      task.files.length <= 24 &&
-      task.files.every((f) => typeof f === "string"),
-    "Provide up to 24 distinct approved file paths.",
   );
   requireState(
     Number.isInteger(task.seconds) && task.seconds >= 1 && task.seconds <= 300,
@@ -53,7 +46,18 @@ export function checkTask(store: Store, task: Task) {
     !store.root.startsWith(root + "/") && store.root !== root,
     "Keep factory storage outside the target repository.",
   );
-  return { ...task, files: approvedFiles(root, task.files) };
+}
+
+export function checkTask(store: Store, task: Task) {
+  checkDescription(store, task);
+  requireState(
+    Array.isArray(task.files) &&
+      task.files.length > 0 &&
+      task.files.length <= 24 &&
+      task.files.every((f) => typeof f === "string"),
+    "Provide up to 24 distinct approved file paths.",
+  );
+  return { ...task, files: approvedFiles(store.projectRoot, task.files) };
 }
 
 export function checkPlan(store: Store) {

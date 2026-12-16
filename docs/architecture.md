@@ -48,6 +48,11 @@ pending changes from [activation](../src/activation/service.ts). The [view model
 groups those changes and delivery states for Work. Validate every owner
 action again in the engine, even when a button was enabled in a recent snapshot.
 
+For Automatic file permissions, [suggestFiles](../src/panel/suggest.ts) selects
+up to 300 committed paths and asks the [file planner](../src/delivery/file-planner.ts)
+for a proposal through Core. The owner can edit those paths locally. The proposal
+has no delivery ID or durable receipt. Only **Suggest files** calls the planner.
+
 [Preflight](../src/panel/preflight.ts) checks a draft using the same intake and
 adapter functions as launch. Only a separate start request can register a delivery.
 A daily preview uses the scheduler's calendar and never enables dispatch.

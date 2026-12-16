@@ -3,6 +3,7 @@ import { theme } from "herdr";
 import {
   short,
   row,
+  stack,
   text,
   note,
   heading,
@@ -25,11 +26,20 @@ function sourceLink(v, b, file, title, id) {
   );
 }
 
-function reader(v, body, b, file) {
+export function reader(v, body, b, file) {
+  const header = row();
+  if (file.path !== "factory.yaml")
+    header.child(
+      button(
+        "close-source",
+        v.state.page === "Revisions" ? "← Files" : "← Visual",
+        (cx) => v.back(cx),
+      ),
+    );
+  const status =
+    b.revision === v.state.data.activeRevision ? "Active" : "Preview";
   body.child(
-    row()
-      .child(button("close-source", "← Blueprint", (cx) => v.back(cx)))
-      .child(note("Read only · Revision " + short(b.revision))),
+    header.child(note("Read only · " + status + " " + short(b.revision))),
   );
   body.child(path(file.path, v.narrow));
   if (file.error) {
@@ -39,7 +49,48 @@ function reader(v, body, b, file) {
   } else if (!file.loaded) body.child(note("Loading source…"));
   else
     body.child(
-      Editor.new(v.source).min_w(0).h(390).rounded(8).bg(theme().background),
+      Editor.new(v.source).min_w(0).h(425).rounded(8).bg(theme().background),
+    );
+}
+
+function workflow(v, body, b, current) {
+  const t = theme();
+  const steps = v.narrow ? stack() : row().justify_between();
+  phases.forEach((phase, index) => {
+    const stage = b.stages[index];
+    const selected = current === index;
+    const tile = (v.narrow ? row() : stack().flex_1())
+      .p(8)
+      .rounded(8)
+      .gap(6)
+      .border_1()
+      .border_color(selected ? t.solid : t.border)
+      .bg(selected ? t.selected : t.background)
+      .child(
+        button(
+          "stage-" + index,
+          phase,
+          (cx) => {
+            v.state.stageIndex = index;
+            cx.notify();
+          },
+          selected ? "primary" : "",
+          v.state.pending,
+        ),
+      )
+      .child(text(stage ? stage.worker : "You").font_semibold())
+      .child(note(stage ? stage.name : "Decide"));
+    if (index && !v.narrow) steps.child(note("→"));
+    steps.child(tile);
+  });
+  body
+    .child(steps)
+    .child(
+      note(
+        "↳ Rework returns to " +
+          b.stages[2].to[0].stage +
+          "  ·  Accept or discard ends the run",
+      ),
     );
 }
 
@@ -170,41 +221,6 @@ function rules(v, body, b) {
   body.child(scoring);
 }
 
-function sources(v, body, b) {
-  const s = v.state;
-  body.child(
-    row()
-      .child(
-        button(
-          "toggle-sources",
-          s.showSources ? "Hide sources" : "Sources, checkout and revision",
-          (cx) => {
-            s.showSources = !s.showSources;
-            cx.notify();
-          },
-        ),
-      )
-      .child(note(b.sources.length + " files")),
-  );
-  if (!s.showSources) return;
-  const files = section("PINNED SOURCES")
-    .child(path("Checkout · " + s.data.root, v.narrow))
-    .child(
-      b.source
-        ? path("Imported from · " + b.source, v.narrow)
-        : note("Stored factory revision"),
-    )
-    .child(path("Revision · " + b.revision, v.narrow));
-  b.sources.forEach((file, i) =>
-    files.child(
-      row()
-        .child(sourceLink(v, b, file, "View", i))
-        .child(path(file, v.narrow)),
-    ),
-  );
-  body.child(files);
-}
-
 export function blueprint(v, body) {
   const s = v.state,
     d = s.data,
@@ -215,7 +231,7 @@ export function blueprint(v, body) {
   const inspecting = s.revision && s.revision !== d.activeRevision;
   const title = row()
     .justify_between()
-    .child(heading(b?.name || "Blueprint"));
+    .child(heading(b?.name || "Factory"));
   title.child(
     button(
       "import",
@@ -230,7 +246,7 @@ export function blueprint(v, body) {
     body
       .child(
         text(
-          "Choose a local directory containing factory.yaml. Review the blueprint before binding it to this checkout.",
+          "Choose a local directory containing factory.yaml. Review the stages before binding it to this checkout.",
         ),
       )
       .child(
@@ -250,7 +266,7 @@ export function blueprint(v, body) {
     return body.child(note("Loading revision…"));
   if (d.diagnostic) body.child(text(d.diagnostic, theme().blocked));
   if (!b || !b.stages[0]?.promptSource) {
-    if (!d.diagnostic) body.child(note("Loading blueprint…"));
+    if (!d.diagnostic) body.child(note("Loading stages…"));
     return;
   }
   const active = b.revision === d.activeRevision;
@@ -275,17 +291,7 @@ export function blueprint(v, body) {
         ].join("   ·   "),
       ),
     );
-  const actions = row()
-    .child(
-      button(
-        "validate",
-        "Validate snapshot",
-        (cx) => v.refresh(cx),
-        "",
-        s.pending || s.loading,
-      ),
-    )
-    .child(note(b.ready ? "Validated" : "Unavailable"));
+  const actions = row();
   if (!d.activeRevision) {
     info.child(note("Binding enables New run in this checkout."));
     actions.child(
@@ -311,26 +317,10 @@ export function blueprint(v, body) {
       ),
     );
   }
-  body.child(info.child(actions));
-  const tabs = row(),
-    current = s.stageIndex ?? 0;
-  phases.forEach((title, index) => {
-    if (index) tabs.child(note("→"));
-    tabs.child(
-      button(
-        "stage-" + index,
-        title,
-        (cx) => {
-          s.stageIndex = index;
-          cx.notify();
-        },
-        index === current ? "primary" : "",
-        s.pending,
-      ),
-    );
-  });
-  body.child(tabs);
+  if (!d.activeRevision || inspecting) info.child(actions);
+  body.child(info);
+  const current = s.stageIndex ?? 0;
+  workflow(v, body, b, current);
   if (current === 3) rules(v, body, b);
   else stageView(v, body, b, current);
-  sources(v, body, b);
 }

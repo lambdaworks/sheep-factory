@@ -25,6 +25,8 @@ stateDiagram-v2
 
 ## FLOW-1 Candidate lifecycle
 
+Before queueing, [Desktop file selection](01-product.md#ui-1-project-and-intake) can ask Codex for a proposed list of paths. This step has no checkout access and grants no write permission. The owner approves exact paths on launch or when saving a paused schedule. The CLI continues to require explicit paths. The scope worker runs inside the approved limits and cannot expand them. See [ADR 0021](../adr/0021-file-permissions.md).
+
 | Step | Inputs and durable outputs |
 | --- | --- |
 | Queue | Bind task, trusted check plan, active revision and Git base. Allow one active writer per project initially. |

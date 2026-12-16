@@ -1,4 +1,5 @@
 import { theme } from "herdr";
+import { reader } from "./blueprint.js";
 import { label } from "../model.js";
 import {
   short,
@@ -10,6 +11,45 @@ import {
   button,
   path,
 } from "./shared.js";
+
+export function revisionFiles(v, body) {
+  const { data, revision, source } = v.state;
+  const b = data.graph;
+  if (b?.revision === revision && source?.revision === revision)
+    return reader(v, body, b, source);
+  body.child(
+    row()
+      .child(button("back-history", "← History", (cx) => v.back(cx)))
+      .child(heading("Revision " + short(revision))),
+  );
+  body.child(path(revision, v.narrow));
+  if (b?.revision !== revision)
+    return body.child(note(data.diagnostic || "Loading revision files…"));
+  body.child(
+    b.source
+      ? path("Imported from · " + b.source, v.narrow)
+      : note("Stored revision · No import directory"),
+  );
+  const files = section("PINNED FILES   /   " + b.sources.length);
+  b.sources.forEach((file, index) => {
+    const yaml = file === "factory.yaml";
+    files.child(
+      row()
+        .child(
+          button(
+            "revision-file-" + index,
+            yaml ? "YAML" : "View",
+            (cx) =>
+              yaml ? v.showYaml(cx) : v.inspectSource(cx, revision, index),
+            "",
+            !v.state.online || v.state.pending,
+          ),
+        )
+        .child(path(file, v.narrow)),
+    );
+  });
+  body.child(files);
+}
 
 export function revisionView(v, body, data, locked) {
   const snapshots = v.state.data.revisions;
@@ -33,14 +73,26 @@ export function revisionView(v, body, data, locked) {
       "",
       v.state.pending,
     );
+  const files = (digest) =>
+    button(
+      "files-" + digest,
+      "Files & details",
+      (cx) => v.navigate(cx, "Revisions", null, digest),
+      "",
+      v.state.pending,
+    );
   if (data.activeRevision)
-    active.child(row().child(inspect(data.activeRevision, "View blueprint")));
+    active.child(
+      row()
+        .child(inspect(data.activeRevision, "View factory"))
+        .child(files(data.activeRevision)),
+    );
   else
     active.child(
       note(
         snapshots.length
           ? "Inspect a stored revision to bind this checkout."
-          : "Validate and import a factory in Blueprint.",
+          : "Validate and import a factory in Factory → Visual.",
       ),
     );
   if (data.undo)
@@ -75,6 +127,7 @@ export function revisionView(v, body, data, locked) {
       list.child(
         row()
           .child(inspect(r.digest, "Inspect " + short(r.digest)))
+          .child(files(r.digest))
           .child(note(details.join(" · ") || "Stored"))
           .child(note(r.imported?.slice(0, 10) || "")),
       );

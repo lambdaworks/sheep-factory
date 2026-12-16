@@ -2,6 +2,8 @@
 
 Accepted on 2026-12-16. Extends [ADR 0012](0012-machine.md) and [ADR 0014](0014-work.md).
 
+The checkout confirmation step is superseded by [ADR 0020](0020-context.md).
+
 ## Context
 
 Opening the project directory used the same navigation state as a delivery or comparison. A temporary visit could discard an in-progress review. A remote snapshot alongside local controls could also suggest that local commands targeted the remote machine.

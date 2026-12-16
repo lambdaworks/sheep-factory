@@ -38,7 +38,7 @@ On disconnection keep the last snapshot read-only. Reconcile by original machine
 
 ### Cached destination view
 
-[Projects](01-product.md#ui-6-projects-and-keyboard-navigation) distinguishes local results from the last known remote state. Show the destination name, machine, age, snapshot timestamp, revision, base and recorded runs. A future timestamp prompts a clock check. Terminal addresses are plain text. The read-only view has no delivery or decision actions. Reload uses the local directory. A removed or replaced enrollment cannot silently change the target of an open snapshot.
+[Projects](01-product.md#ui-6-projects-and-keyboard-navigation) distinguishes local results from the last known remote state. Show the destination name, machine, age, snapshot timestamp, revision, base and recorded runs. A future timestamp prompts a clock check. Terminal addresses are plain text. The read-only view has no delivery or decision actions. Automatic updates reread the local cache. Only an explicit CLI request contacts the destination. A removed or replaced enrollment cannot silently change the target of an open snapshot.
 
 ## Deferred scope
 

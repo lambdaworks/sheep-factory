@@ -464,11 +464,7 @@ export function runActions(v, r) {
   }
   const ops = row();
   const locked = !controls(v);
-  let status = s.pending
-    ? "Saving…"
-    : !s.online
-      ? "Offline"
-      : "Updated " + s.data.refreshed.slice(11, 19) + " UTC";
+  let status = s.pending ? "Saving…" : !s.online ? "Offline" : "";
   if (["await_owner", "exhausted"].includes(r.state)) {
     if (v.run.tab === "history") {
       status = "Review history";
@@ -537,24 +533,10 @@ export function runActions(v, r) {
           ),
         );
   }
-  return bar.child(
-    row()
-      .justify_between()
-      .child(
-        row()
-          .child(
-            button(
-              "refresh",
-              "Refresh",
-              (cx) => {
-                if (!v.sync(cx)) v.refresh(cx);
-              },
-              "tab",
-              s.pending,
-            ),
-          )
-          .child(note(status)),
-      )
-      .child(ops),
-  );
+  if (
+    !status &&
+    !["inspection", "running", "canceling", "accepting"].includes(r.state)
+  )
+    return bar;
+  return bar.child(row().justify_between().child(note(status)).child(ops));
 }

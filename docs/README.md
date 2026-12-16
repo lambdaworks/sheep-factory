@@ -36,6 +36,8 @@ Use isolated fixtures for automated checks. A fake adapter can verify recovery l
 | [16 Review a factory change](plans/16-improve.md) | 15 | Follow a suggestion through paired evidence and owner review to production outcomes. |
 | [17 Inspect a factory by stage](plans/17-factory.md) | 16 | Inspect the worker, prompt, skills and rules for a pinned revision. |
 | [18 Switch projects and navigate by keyboard](plans/18-navigation.md) | 17 | Restore local context and distinguish cached remote runs from local work. |
+| [19 Follow the active project](plans/19-context.md) | 18 | Open the focused checkout and inspect its workflow or YAML without manual refresh. |
+| [20 Review file permissions](plans/20-file-permissions.md) | 19 | Describe a task, review suggested files or choose the exact paths manually. |
 
 Iteration 05 delivers a usable local factory. Iteration 07 shows the first evidence-backed suggestion. Iteration 09 completes the local improvement loop. Iterations 11 and 12 can proceed independently after project separation.
 
@@ -45,15 +47,15 @@ Each requirement prefix identifies a stable section. Follow the plan links for i
 
 | Specification | Sections | Iterations |
 | --- | --- | --- |
-| [Product and panel](specs/01-product.md) | UI | [05](plans/05-panel.md), [06](plans/06-quality.md), [07](plans/07-threshold.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [12](plans/12-remote.md), [13](plans/13-work.md), [14](plans/14-intake.md), [15](plans/15-review.md), [16](plans/16-improve.md), [17](plans/17-factory.md), [18](plans/18-navigation.md) |
+| [Product and panel](specs/01-product.md) | UI | [05](plans/05-panel.md), [06](plans/06-quality.md), [07](plans/07-threshold.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [12](plans/12-remote.md), [13](plans/13-work.md), [14](plans/14-intake.md), [15](plans/15-review.md), [16](plans/16-improve.md), [17](plans/17-factory.md), [18](plans/18-navigation.md), [19](plans/19-context.md), [20](plans/20-file-permissions.md) |
 | [Core execution and recovery](specs/02-runtime.md) | RUN | [01](plans/01-core.md), [02](plans/02-store.md), [04](plans/04-delivery.md), [05](plans/05-panel.md), [08](plans/08-benchmarks.md), [12](plans/12-remote.md) |
-| [Data and command contracts](specs/03-storage.md) | DATA | [02](plans/02-store.md), [03](plans/03-import.md), [04](plans/04-delivery.md), [05](plans/05-panel.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [11](plans/11-schedule.md), [12](plans/12-remote.md), [14](plans/14-intake.md), [15](plans/15-review.md), [16](plans/16-improve.md), [17](plans/17-factory.md) |
+| [Data and command contracts](specs/03-storage.md) | DATA | [02](plans/02-store.md), [03](plans/03-import.md), [04](plans/04-delivery.md), [05](plans/05-panel.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [11](plans/11-schedule.md), [12](plans/12-remote.md), [14](plans/14-intake.md), [15](plans/15-review.md), [16](plans/16-improve.md), [17](plans/17-factory.md), [20](plans/20-file-permissions.md) |
 | [Factory configuration and compatibility](specs/04-factory.md) | CFG | [03](plans/03-import.md), [04](plans/04-delivery.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md), [17](plans/17-factory.md) |
-| [Delivery and owner review](specs/05-delivery.md) | FLOW | [04](plans/04-delivery.md), [05](plans/05-panel.md), [14](plans/14-intake.md), [15](plans/15-review.md) |
+| [Delivery and owner review](specs/05-delivery.md) | FLOW | [04](plans/04-delivery.md), [05](plans/05-panel.md), [14](plans/14-intake.md), [15](plans/15-review.md), [20](plans/20-file-permissions.md) |
 | [Shadow scoring and quality metrics](specs/06-quality.md) | QA | [06](plans/06-quality.md), [07](plans/07-threshold.md), [16](plans/16-improve.md) |
 | [Proposals and replay](specs/07-improvement.md) | IMP | [07](plans/07-threshold.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [16](plans/16-improve.md) |
 | [Activation and rollback](specs/08-revisions.md) | REV | [03](plans/03-import.md), [09](plans/09-activate.md) |
-| [Projects, schedules and remote execution](specs/09-expansion.md) | EXT | [10](plans/10-projects.md), [11](plans/11-schedule.md), [12](plans/12-remote.md), [18](plans/18-navigation.md) |
+| [Projects, schedules and remote execution](specs/09-expansion.md) | EXT | [10](plans/10-projects.md), [11](plans/11-schedule.md), [12](plans/12-remote.md), [18](plans/18-navigation.md), [19](plans/19-context.md) |
 
 ## Architecture decision records
 
@@ -78,6 +80,8 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0017 Share one comparison across Work and Improve](adr/0017-change-review.md)
 - [0018 Inspect stage sources from the selected revision](adr/0018-blueprint.md)
 - [0019 Keep navigation local to the checkout](adr/0019-project-navigation.md)
+- [0020 Follow the active project](adr/0020-context.md)
+- [0021 Review suggested file permissions before delivery](adr/0021-file-permissions.md)
 
 ## Integration checks
 

@@ -46,8 +46,8 @@ export function canGoBack(s) {
   return !!(
     s.picker ||
     s.previous ||
-    (s.page === "Blueprint" && (s.source || s.revision)) ||
-    (s.page === "Improve" && s.setup) ||
+    (["Blueprint", "Revisions"].includes(s.page) && (s.source || s.revision)) ||
+    (s.page === "Setup" && s.setup) ||
     s.selected ||
     s.review ||
     s.proposal ||
@@ -118,7 +118,6 @@ export function initial() {
     review: null,
     selected: null,
     revision: null,
-    confirmed: false,
     online: false,
     pending: false,
     loading: false,
@@ -129,10 +128,6 @@ export function initial() {
 }
 export function applySnapshot(state, value) {
   const before = state.data;
-  if (before && before.projectId !== value.projectId) {
-    state.confirmed = false;
-    state.notice = "Checkout changed. Confirm this project again.";
-  }
   if (
     before?.detail?.gate &&
     value.detail?.runId === before.detail.runId &&
@@ -145,12 +140,11 @@ export function applySnapshot(state, value) {
       ". Inspect the current evidence before deciding.";
   }
   if (
-    state.page === "Blueprint" &&
+    ["Blueprint", "Revisions"].includes(state.page) &&
     before?.graph?.revision !== value.graph?.revision
   ) {
     state.source = null;
     state.stageIndex = 0;
-    state.showSources = false;
   }
   state.data = value;
   state.online = true;
@@ -203,6 +197,10 @@ export function pickedPaths(root, paths) {
   });
 }
 
+export function automatic(draft) {
+  return draft.adapter === "codex" && !draft.restricted;
+}
+
 export function launchInput(draft, data) {
   const demo = draft.adapter === "demo";
   const value = (key) => draft[key].value().trim();
@@ -219,7 +217,7 @@ export function launchInput(draft, data) {
       : {
           task: value("task"),
           acceptance: value("acceptance"),
-          files: fileList(value("files")),
+          files: automatic(draft) ? [] : fileList(value("files")),
           seconds: Number(value("seconds")),
           ...(value("bugId") ? { bugId: value("bugId") } : {}),
         },
@@ -230,14 +228,15 @@ export function launchInput(draft, data) {
 }
 
 const validId = (value) => /^[a-zA-Z0-9_-]{1,64}$/.test(value);
-export function draftIssue({ task, taskType, daily }) {
+export function draftIssue({ task, taskType, daily }, suggest = false) {
   if (!task) return "The demo requires the original reminders checkout.";
   if (!task.task) return "Describe what should change.";
   if (!task.acceptance) return "Describe how to verify the change.";
-  if (!task.files.length) return "Choose files this run may edit.";
+  if (!suggest && !task.files.length)
+    return "Choose files in Advanced settings.";
   if (task.files.length > 24)
     return "Choose up to 24 files, including a new regression test.";
-  if (!task.files.some(isTest))
+  if (!suggest && !task.files.some(isTest))
     return "Add a new .test.js, .test.mjs or .test.cjs file.";
   if (!taskType || taskType.length > 64)
     return "Use a task type of 1–64 characters in Advanced settings.";

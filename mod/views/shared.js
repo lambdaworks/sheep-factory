@@ -107,5 +107,5 @@ export function path(value, narrow) {
 }
 export function controls(v) {
   const s = v.state;
-  return !s.pending && s.online && s.confirmed;
+  return !s.pending && s.online && !!s.data;
 }

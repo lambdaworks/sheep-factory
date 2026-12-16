@@ -6,7 +6,9 @@ The first user is a developer who owns a trusted local Git project. They bring o
 
 ```mermaid
 flowchart LR
-    Project[Confirm local checkout] --> Work
+    Project[Detect local checkout] -->|Bound| Work
+    Project -->|Unconfigured| Setup
+    Project -->|Saved but unbound| Factory
     Project --> Picker[Project switcher]
     Picker -->|Choose another checkout| Project
     Work --> Needs[Needs you]
@@ -21,23 +23,24 @@ flowchart LR
     Improve --> Quality
     Suggestions -->|Eligible| Needs
     Experiments -->|Eligible| Needs
-    Factory --> Blueprint
-    Factory --> Revisions
-    Change -->|Approve or reject| Revisions
+    Factory --> Visual
+    Factory --> YAML[Read pinned factory.yaml]
+    Factory --> History
+    Change -->|Approve or reject| History
     Patch -->|Record outcome| Quality
 ```
 
 ## UI-1 Project and intake
 
-The panel shows the machine, canonical Git root, selected factory revision and dirty working tree status. Suggest the focused space folder. Require an explicit binding before the first run. An empty or missing folder disables launch. Switching spaces never redirects an existing request.
+Resolve the focused local terminal in the active tab, then the focused pane, then the space folder. Use the enclosing Git root and project ID returned by the CLI. A remote space or an empty location cannot select a local project. Opening a checkout requires no confirmation. Switching spaces never redirects an existing request.
 
-After **Use this project**, an unbound checkout opens Improve for [initial setup](../adr/0011-setup.md) or Blueprint if a saved revision exists. Improve replaces production discovery with setup choices until binding. Keep saved offline benchmarks accessible. Show validation errors beside the current setup flow and preserve form inputs. Clear the draft when switching projects.
+An unconfigured checkout opens [initial setup](../adr/0011-setup.md) directly. Hide the navigation for configured projects during setup. Keep saved offline benchmarks accessible. A saved but unbound revision opens in Factory for review. Only **Bind revision** enables the first run. Preserve form inputs on validation errors and clear drafts across checkout changes. See [ADR 0020](../adr/0020-context.md).
 
 ```mermaid
 flowchart TD
-    Confirm[Confirm unbound checkout] --> Saved{Saved revision?}
-    Saved -->|Yes| Review[Review in Blueprint]
-    Saved -->|No| Setup[Improve setup]
+    Open[Open unbound checkout] --> Saved{Saved revision?}
+    Saved -->|Yes| Review[Review in Visual]
+    Saved -->|No| Setup[Initial setup]
     Setup -->|Preview setup| Starter[Configure Node starter]
     Setup -->|Import| Folder[Select factory folder]
     Starter --> Validate[Validate and save revision]
@@ -50,34 +53,40 @@ flowchart TD
 
 The starter previews the stages, factory name and model. Validate those values, the positive attempt count and the 0–10 threshold before saving. The owner must still inspect and bind the saved revision.
 
-**New run** asks what should change, how to verify it and which files may be edited. Keep task type, optional bug ID and per-stage seconds under Advanced settings. File selection must stay in the confirmed checkout. Allow typed new paths and an editable test suggestion. Reject ambiguous picker names, duplicate paths, unsafe scopes and drafts missing a new regression test. The first example uses "Fix duplicate reminders on retry" and "Two saves with the same request ID create one reminder."
+[**New run**](../images/20-automatic.png) asks what should change and how to verify it. For example, enter “Fix duplicate reminders on retry” and “Two saves with the same request ID create one reminder.” Keep file permissions, task type, optional bug ID and per-stage seconds under **Advanced settings**.
+
+Default Codex drafts to **Automatic**. Before **Suggest files**, explain possible charges and what leaves the machine. Only this explicit action requests a proposal. Show the [reason and exact paths](../images/20-proposal.png), marking new files. **Edit files** or going back from the proposal opens **Restricted** with those paths filled in. Keep manual selection available after a failed proposal.
+
+In **Restricted**, offer the native picker, typed paths and an editable regression test suggestion. Keep the picker inside the selected checkout. Reject ambiguous names, duplicates, unsafe paths and drafts missing a new regression test. The reminders demo uses its fixed paths.
 
 ```mermaid
 flowchart TD
-    Draft[Task, acceptance and files] --> Check{Review draft}
-    Check -->|Invalid| Fix[Explain issue and keep fields]
-    Fix --> Draft
-    Check -->|Run once| Worker[Check capacity, Core, adapter and isolation]
-    Worker -->|Blocked| Fix
-    Worker --> Run[Review scope, base, revision, workers and checks]
-    Check -->|Daily| Calendar[Review zone and next three UTC occurrences]
-    Calendar -->|Save paused schedule| Schedules[Work / Schedules]
+    Draft[Task and acceptance] --> Mode{File permissions}
+    Mode -->|Automatic| Suggest[Suggest files with Codex]
+    Mode -->|Restricted| Pick[Pick or type exact paths]
+    Suggest -->|Invalid or stale| Draft
+    Suggest --> Check[Validate files and launch settings locally]
+    Pick -->|Review| Check
+    Check -->|Invalid| Draft
+    Check -->|Once| Run[Review files, base, workers and checks]
+    Check -->|Daily| Calendar[Review files and next three UTC times]
     Run -->|Start delivery| Launch[Revalidate and submit]
-    Run -->|Edit or stale| Draft
-    Calendar -->|Edit| Draft
+    Calendar -->|Save paused schedule| Saved[Reuse approved paths on each occurrence]
+    Run -->|Edit files| Pick
+    Calendar -->|Edit files| Pick
 ```
 
-Keep the primary action visible while scrolling. Disable duplicate submissions and explain missing fields. Never run a model, queue work or save a schedule during review. The owner may go back, correct the draft and review again. A project change clears the draft. See [ADR 0015](../adr/0015-review-run.md).
+Keep the primary action visible while scrolling. Disable duplicate submissions. A project change clears the draft. Review runs local checks without queuing work, saving a schedule or making a further model request. A daily proposal requires a signed-in planner. A manual daily preview works offline. See [ADR 0021](../adr/0021-file-permissions.md).
 
 ## UI-2 Views
 
-The header shows the local checkout name, dirty status and active revision. The project switcher exposes the full path, host, capacity, optional delivery counts, move recovery and cached remote status. Confirm the full checkout before using it. New run is a separate header action. Until binding, show Set up factory instead.
+The header shows the local checkout name, dirty status and active revision. The project switcher exposes the full path, host, capacity, optional delivery counts, move recovery and cached remote status. New run is a separate header action for a bound project. A saved unbound factory offers Setup options.
 
 | Destination | Sections | What the owner can do |
 | --- | --- | --- |
 | Work | Overview, All runs, Schedules | Review decisions, inspect activity and retained branches, enable or pause recurring work |
+| Factory | Visual, YAML, History | Inspect workers, skills and source files, validate imports, follow approved changes and undo the latest eligible activation |
 | Improve | Suggestions, Experiments, Quality | Inspect production cases, compare thresholds, review builder changes and explore metrics |
-| Factory | Blueprint, Revisions | Inspect workers, skills and source files, validate imports, follow approved changes and undo the latest eligible activation |
 
 [ADR 0014](../adr/0014-work.md) defines one project-scoped count for Work and **Needs you**. Show inspections, patch reviews and exhausted deliveries, oldest first within each priority. Then show each eligible, undecided threshold or benchmark comparison. Drafts, rejected changes, stale generations, cached remote results and synthetic examples do not contribute. If improvement evidence cannot be verified, show an unknown count and keep delivery rows accessible.
 
@@ -146,28 +155,35 @@ Keep the current comparison selected when returning from Quality. Show approval 
 
 ## UI-5 Factory
 
-Open **Blueprint** on the active factory or the latest stored snapshot when unbound. A newly imported revision opens as a preview. Show validation status, attempts, check commands, threshold and the owner requirement above the stage selector. Retain the configured stage and worker names alongside the delivery roles.
+Open **Visual** on the active factory or the latest stored snapshot when unbound. A newly imported revision opens as a preview. Show availability errors, attempts, check commands, threshold and the owner requirement above the stage selector. Retain the configured stage and worker names alongside the delivery roles.
 
 ```mermaid
 flowchart TD
-    Factory --> Blueprint
-    Factory --> Revisions
-    Revisions -->|Inspect stored revision| Blueprint
-    Blueprint --> Stage{Inspect}
+    Factory --> Visual
+    Factory --> YAML[Read pinned factory.yaml]
+    Factory --> History
+    History -->|Inspect stored revision| Visual
+    Visual --> Stage{Inspect}
     Stage -->|Scope, Build, Review| Worker[Worker, model, prompt and effective skills]
     Stage -->|Owner| Rules[Gate, routing and scoring]
-    Stage -->|Sources| Files[Checkout and pinned file list]
+    History -->|Files and details| Files[Revision hash, import folder and pinned files]
+    Files -->|factory.yaml| YAML
     Worker --> Reader[Read-only source]
     Rules --> Reader
     Files --> Reader
-    Reader -->|Back to selected stage| Blueprint
-    Blueprint -->|Validated and unbound| Bind[Bind revision]
-    Revisions -->|Latest eligible approval| Undo[Restore previous revision for future runs]
+    Reader -->|Back to selected stage| Visual
+    Reader -->|Back to revision files| Files
+    Visual -->|Validated and unbound| Bind[Bind revision]
+    History -->|Latest eligible approval| Undo[Restore previous revision for future runs]
 ```
 
-Show the independent checks in Build and Review. Distinguish a shared skill, a worker-only skill and an override. The reader shows the exact file and selected revision. Returning preserves the stage. A change of revision clears the reader. Keep the checkout, import directory when available, full digest and file list behind **Sources, checkout and revision**.
+Select a stage in the diagram to inspect its worker, inputs, outputs, prompt and skills. Show the configured rework destination and final owner decision. **YAML** reads the selected revision’s pinned `factory.yaml` through the source reader. Check the checkout, revision and file path before rendering. Returning to Visual preserves the selected stage.
 
-**Revisions** separates the active generation, other stored revisions and owner decisions. Show generation numbers for previously active revisions when recorded. An inspection leaves the active revision, future deliveries and existing runs unchanged. See [ADR 0018](../adr/0018-blueprint.md).
+Show the independent checks in Build and Review. Distinguish a shared skill, a worker-only skill and an override. Visual links directly to stage files. The reader shows the exact file and selected revision. Returning preserves the stage or file list. A change of revision clears the reader. The project switcher shows the checkout path.
+
+In **History**, each revision offers **Files & details**. Show its full digest, import directory when recorded and complete pinned file list. A generated revision may have no import directory. Opening YAML or Visual from this list keeps the selected revision.
+
+**History** separates the active generation, other stored revisions and owner decisions. Show generation numbers for previously active revisions when recorded. An inspection leaves the active revision, future deliveries and existing runs unchanged. See [ADR 0018](../adr/0018-blueprint.md).
 
 ## UI-6 Projects and keyboard navigation
 
@@ -175,33 +191,35 @@ Open Projects above the current view. Focus the search input. Match case-insensi
 
 ```mermaid
 flowchart TD
-    Local[Confirmed checkout] -->|Open Projects| Search[Search projects and machines]
+    Local[Local checkout] -->|Open Projects| Search[Search projects and machines]
     Search -->|Back| Local
     Search -->|Local match| Load[Read checkout and verify project ID]
     Load -->|Identity changed| Stop[Stop and show recovery]
-    Load -->|Identity matches| Confirm[Confirm full checkout path]
-    Confirm -->|Bound| Restore[Restore matching view from fresh data]
-    Confirm -->|Unbound| Setup[Set up or bind a revision]
+    Load -->|Identity matches| Open[Open checkout]
+    Open -->|Bound| Restore[Restore matching view from fresh data]
+    Open -->|Unbound| Setup[Set up or bind a revision]
     Search -->|Remote match| Cache[Read-only cached summary]
-    Cache -->|Reload local cache| Cache
+    Cache -->|Read local cache automatically| Cache
     Cache -->|Back to results| Search
 ```
 
-Keep confirmation, drafts, evidence and action forms scoped to the checkout. Closing the picker without switching preserves a draft. Switching to another checkout clears it. Reopening a confirmed checkout within the same panel restores its previous section. Fall back to the section if a selected run is gone. Restore a Blueprint stage only for the same revision. A changed gate always opens a fresh review. [ADR 0019](../adr/0019-project-navigation.md) defines what the panel remembers.
+Keep drafts, evidence and action forms scoped to the checkout. Closing the picker without switching preserves a draft. Switching to another checkout clears it. Reopening a selected checkout within the same panel restores its previous section. Fall back to the section if a selected run is gone. Restore a Visual stage only for the same revision. A changed gate always opens a fresh review. [ADR 0019](../adr/0019-project-navigation.md) defines what the panel remembers.
 
 | Shortcut | Action |
 | --- | --- |
 | ⌘K | Open Projects or step back within it |
-| ⌥⌘1, ⌥⌘2, ⌥⌘3 | Work, Improve, Factory |
+| ⌥⌘1, ⌥⌘2, ⌥⌘3 | Work, Factory, Improve |
 | ⇧⌘N | New run or initial setup |
 | Esc, ⌥⌘B | Back when a return target exists |
 | ⌘R | Refresh the current view or reload the local directory cache |
+
+Check the Herdr context every 500 ms. When idle between requests, check data after 2.2 seconds with an active delivery or 12 seconds otherwise. Retry on failure. Keep the last successful timestamp and status visible only on disconnect. Leave ⌘R available for an immediate check.
 
 Show the shortcut guide through **Keys**. Keep keyboard navigation local to the focused panel. Preserve the original run or comparison row focus on return to Work. Closing Projects restores the project button. No shortcut submits a delivery, enables a schedule or approves a change.
 
 ## Native panel
 
-[Open the panel](../../README.md#install-the-desktop-panel) from the command palette. The [Work screenshot](../images/13-work.png) shows a pending patch. The [feedback form](../images/15-feedback.png) shows the first attempt and the [review screenshot](../images/15-review.png) shows the second. Improve shows supporting cases, counterexamples, missing labels, the exact threshold diff, replay history and rejection reasons. Eligible comparisons offer **Approve for future runs**. The revision history shows the local owner, generation, previous revision, production outcomes and affected cases. Only the latest active approval offers undo. An unavailable rollback target shows its digest. Quality opens on production data for the current project. Switch to Demo for fixture evidence. The review form captures confirmed defects, scope changes and other reasons.
+[Open the panel](../../README.md#install-the-desktop-panel) from the command palette. See the [setup](../images/19-setup.png), [visual workflow](../images/19-visual.png) and [YAML preview](../images/19-yaml.png). The earlier [Work screenshot](../images/13-work.png) shows a pending patch. The [feedback form](../images/15-feedback.png) shows the first attempt and the [review screenshot](../images/15-review.png) shows the second. Improve shows supporting cases, counterexamples, missing labels, the exact threshold diff, replay history and rejection reasons. Eligible comparisons offer **Approve for future runs**. The revision history shows the local owner, generation, previous revision, production outcomes and affected cases. Only the latest active approval offers undo. An unavailable rollback target shows its digest. Quality opens on production data for the current project. Switch to Demo for fixture evidence. The review form captures confirmed defects, scope changes and other reasons.
 
 ```mermaid
 sequenceDiagram
@@ -211,7 +229,7 @@ sequenceDiagram
     participant DB as SQLite
     participant Coordinator
     participant Core
-    Owner->>Panel: Confirm checkout and submit
+    Owner->>Panel: Review run and submit
     Panel->>CLI: Versioned request for this project
     CLI->>DB: Commit queued run and receipt
     CLI->>Coordinator: Wake

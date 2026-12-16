@@ -13,6 +13,7 @@ import {
   fileList,
   pickedPaths,
   launchInput,
+  automatic,
   draftIssue,
   starterIssue,
   decision,
@@ -36,7 +37,6 @@ export default class Factory extends View {
   init(_props, cx) {
     this.rootFocus = cx.focus_handle();
     this.pickerFocus = cx.focus_handle();
-    this.confirmFocus = cx.focus_handle();
     this.visited = new Map();
     this.source = EditorState.new({
       readonly: true,
@@ -68,7 +68,7 @@ export default class Factory extends View {
   }
   reset(current) {
     const old = this.state;
-    if (old?.confirmed && old.data)
+    if (old?.data)
       this.visited.set(
         projectKey(old.data),
         bookmark(old, this.run, this.filter),
@@ -135,12 +135,23 @@ export default class Factory extends View {
           try {
             const result = await send(cwd, mutation);
             if (!current()) return;
-            if (mutation.command === "preflight") {
+            if (
+              mutation.command === "preflight" ||
+              mutation.command === "suggestFiles"
+            ) {
+              if (this.sync(cx)) return;
               const input = launchInput(this.draft, s.data);
               if (result.projectId !== s.data.projectId)
-                throw Error("Project changed. Refresh this checkout.");
-              if (JSON.stringify(input) === JSON.stringify(s.checkingInput))
-                s.preview = { input, ...result };
+                throw Error("Project changed. Review the current checkout.");
+              if (
+                JSON.stringify(input) === JSON.stringify(s.checkingInput) &&
+                result.revision === input.revision &&
+                result.base === input.base &&
+                result.generation === input.generation &&
+                Array.isArray(result.files) &&
+                result.files.length
+              )
+                s.preview = { ...result, input };
               else s.notice = "The draft changed. Review again.";
               return;
             }
@@ -186,7 +197,6 @@ export default class Factory extends View {
               s.page = "Blueprint";
               s.revision = result.revision;
               s.stageIndex = 0;
-              s.showSources = false;
               s.setup = null;
               this.starter = null;
             } else if (!s.picker) {
@@ -211,10 +221,16 @@ export default class Factory extends View {
               s.page === "Quality" && !s.selected ? this.filter : null,
               s.selected ? null : s.review ? "Improve" : s.page,
             );
-        if (!current()) return;
-        if (s.location.expected && data.projectId !== s.location.expected)
+        if (!current() || this.sync(cx)) return;
+        if (
+          s.location.expected &&
+          (data.projectId !== s.location.expected || data.root !== cwd)
+        )
           throw Error("Project moved. Reopen the checkout.");
-        if (s.data && data.projectId !== s.data.projectId) {
+        if (
+          s.data &&
+          (data.projectId !== s.data.projectId || data.root !== s.data.root)
+        ) {
           this.reset(s.location);
           this.refresh(cx);
           return;
@@ -257,7 +273,16 @@ export default class Factory extends View {
             this.run.tab = s.resume.tab;
           s.resume = null;
         }
-        if (firstRead && s.previous) this.confirmFocus.focus();
+        if (firstRead) this.openProject(cx);
+        else if (s.page === "Setup" && data.activeRevision) {
+          s.setup = null;
+          this.starter = null;
+          this.navigate(cx, "Work");
+        }
+        if (s.page === "Blueprint" && s.openYaml) {
+          s.openYaml = false;
+          this.showYaml(cx);
+        }
         if (restore) (this.rowFocus.get(restore) || this.rootFocus).focus();
       } catch (e) {
         if (!current()) return;
@@ -278,8 +303,8 @@ export default class Factory extends View {
     const s = this.state;
     const pages = {
       "cmd-alt-1": "Work",
-      "cmd-alt-2": "Improve",
-      "cmd-alt-3": "Blueprint",
+      "cmd-alt-2": "Blueprint",
+      "cmd-alt-3": "Improve",
     };
     if (key === "cmd-r") {
       cx.stop_propagation();
@@ -290,7 +315,7 @@ export default class Factory extends View {
     ) {
       cx.stop_propagation();
       this.back(cx);
-    } else if (s.confirmed && !s.pending) {
+    } else if (s.data && !s.pending) {
       if (key === "cmd-k") {
         cx.stop_propagation();
         if (s.picker) this.back(cx);
@@ -311,7 +336,7 @@ export default class Factory extends View {
             ? "New run"
             : s.data.revisions.length
               ? "Blueprint"
-              : "Improve",
+              : "Setup",
         );
       }
     }
@@ -348,7 +373,7 @@ export default class Factory extends View {
   back(cx) {
     const s = this.state;
     if (s.pending || this.sync(cx)) return;
-    if (!s.confirmed && s.previous) {
+    if (!s.data && s.previous) {
       this.reset(s.previous);
       this.refresh(cx);
     } else if (s.picker?.remote) {
@@ -360,10 +385,10 @@ export default class Factory extends View {
       s.picker = null;
       this.pickerFocus.focus();
       this.refresh(cx);
-    } else if (s.page === "Blueprint" && s.source) {
+    } else if (s.source) {
       s.source = null;
       cx.notify();
-    } else if (s.page === "Blueprint" && s.revision) {
+    } else if (["Blueprint", "Revisions"].includes(s.page) && s.revision) {
       this.navigate(cx, "Revisions");
     } else if (s.selected && this.run.action) {
       this.dismissDecision(cx);
@@ -375,10 +400,15 @@ export default class Factory extends View {
       s.notice = "";
       this.refresh(cx);
     } else if (s.page === "New run" && s.preview) {
+      if (automatic(this.draft)) {
+        this.draft.restricted = true;
+        this.draft.advanced = true;
+        this.draft.files.set_value(s.preview.files.join("\n"));
+      }
       s.preview = null;
       s.notice = "";
       cx.notify();
-    } else if (s.page === "Improve" && s.setup && !s.selected) {
+    } else if (s.page === "Setup" && s.setup && !s.selected) {
       this.setup(cx, null);
     } else if (s.selected) {
       const prior = s.selected;
@@ -420,8 +450,7 @@ export default class Factory extends View {
   }
   decideChange(cx, key, action) {
     const s = this.state;
-    if (s.loading || s.pending || !s.online || !s.confirmed || this.sync(cx))
-      return;
+    if (s.loading || s.pending || !s.online || !s.data || this.sync(cx)) return;
     const actions = changeActions(s);
     if (!actions || actions.key !== key) return;
     if (action === "start") {
@@ -462,7 +491,7 @@ export default class Factory extends View {
     if (s.pending || this.sync(cx)) return;
     const prior = s.selected || s.review?.comparison;
     if (page === "Projects") {
-      if (!s.confirmed || s.picker) return;
+      if (!s.data || s.picker) return;
       this.search.set_value("");
       s.picker = { focus: true, previousNotice: s.notice };
       s.notice = "";
@@ -470,6 +499,20 @@ export default class Factory extends View {
       return;
     }
     if (s.picker) return;
+    if (
+      !s.data?.activeRevision &&
+      page !== "Experiments" &&
+      page !== "Setup" &&
+      !(
+        s.data?.revisions.length &&
+        ["Blueprint", "YAML", "Revisions"].includes(page)
+      )
+    ) {
+      page = "Setup";
+      selected = revision = null;
+    }
+    s.openYaml = page === "YAML";
+    if (s.openYaml) page = "Blueprint";
     const overlay = page === "New run";
     if (overlay && !s.origin) {
       const {
@@ -503,7 +546,6 @@ export default class Factory extends View {
     s.source = null;
     if (page === "Blueprint") {
       s.stageIndex = 0;
-      s.showSources = false;
     }
     s.preview = null;
     s.page = page;
@@ -538,12 +580,9 @@ export default class Factory extends View {
     this.refresh(cx);
     cx.notify();
   }
-  confirmProject(cx) {
-    if (this.sync(cx)) return;
+  openProject(cx) {
     const s = this.state,
       d = s.data;
-    if (!d || !s.online || s.pending || s.loading || s.confirmed) return;
-    s.confirmed = true;
     s.previous = null;
     const saved = this.visited.get(projectKey(d));
     const resume = resumeView(saved, d);
@@ -559,7 +598,7 @@ export default class Factory extends View {
       return;
     }
     if (!d.activeRevision)
-      this.navigate(cx, d.revisions.length ? "Blueprint" : "Improve");
+      this.navigate(cx, d.revisions.length ? "Blueprint" : "Setup");
     else cx.notify();
   }
   setup(cx, screen) {
@@ -586,7 +625,7 @@ export default class Factory extends View {
     s.setup = screen;
     s.scenario = 0;
     s.notice = "";
-    if (s.page !== "Improve") this.navigate(cx, "Improve");
+    if (s.page !== "Setup") this.navigate(cx, "Setup");
     else cx.notify();
   }
   createFactory(cx) {
@@ -638,13 +677,29 @@ export default class Factory extends View {
       return;
     this.submit(cx, { command: "bind", revision });
   }
+  showYaml(cx) {
+    const s = this.state,
+      graph = s.data?.graph;
+    if (s.pending || s.picker || this.sync(cx)) return;
+    if (s.page !== "Blueprint")
+      return this.navigate(cx, "YAML", null, s.revision);
+    if (graph)
+      this.inspectSource(
+        cx,
+        graph.revision,
+        graph.sources.indexOf("factory.yaml"),
+      );
+  }
   inspectSource(cx, revision, index) {
     const s = this.state,
       graph = s.data?.graph;
     if (
-      s.page !== "Blueprint" ||
+      !(
+        s.page === "Blueprint" ||
+        (s.page === "Revisions" && s.revision === revision)
+      ) ||
       s.pending ||
-      !s.confirmed ||
+      !s.data ||
       !s.online ||
       this.sync(cx) ||
       !graph ||
@@ -669,7 +724,7 @@ export default class Factory extends View {
           file.revision !== revision ||
           file.path !== target.path
         )
-          throw Error("Source changed. Refresh the blueprint.");
+          throw Error("Source changed. Reopen the file.");
         this.source.set_value(file.content);
         target.loaded = true;
       } catch (e) {
@@ -682,6 +737,7 @@ export default class Factory extends View {
   newDraft(adapter = this.state.data?.demo ? "demo" : "codex") {
     this.draft = {
       adapter,
+      restricted: false,
       runId: newId(),
       scheduleName: InputState.new({ placeholder: "daily-check" }),
       time: InputState.new({ value: "09:00" }),
@@ -716,7 +772,8 @@ export default class Factory extends View {
   pickWrites(cx) {
     const s = this.state,
       draft = this.draft;
-    if (!draft || s.pending || s.preview || this.sync(cx)) return;
+    if (!draft || automatic(draft) || s.pending || s.preview || this.sync(cx))
+      return;
     cx.spawn(async (cx) => {
       try {
         const paths = await pickFiles({ multiple: true, prompt: "Add files" });
@@ -752,8 +809,7 @@ export default class Factory extends View {
       (s.picker.remote || !["counts", "rebind"].includes(action.command))
     )
       return;
-    if (this.sync(cx) || !s.online || !s.confirmed || s.pending || !s.data)
-      return;
+    if (this.sync(cx) || !s.online || s.pending || !s.data) return;
     s.notice = "";
     this.refresh(cx, {
       version: 1,
@@ -767,22 +823,27 @@ export default class Factory extends View {
     if (
       this.sync(cx) ||
       s.page !== "New run" ||
+      s.picker ||
       s.pending ||
       !s.online ||
-      !s.confirmed ||
+      !s.data ||
       !this.draft ||
       s.preview
     )
       return;
     const input = launchInput(this.draft, s.data);
-    const issue = draftIssue(input);
+    const suggest = automatic(this.draft);
+    const issue = draftIssue(input, suggest);
     if (issue) {
       s.notice = issue;
       cx.notify();
       return;
     }
     s.checkingInput = input;
-    this.submit(cx, { command: "preflight", ...input });
+    this.submit(cx, {
+      command: suggest ? "suggestFiles" : "preflight",
+      ...input,
+    });
   }
   launch(cx) {
     const s = this.state;
@@ -885,7 +946,7 @@ export default class Factory extends View {
       !this.sync(cx) &&
       !s.pending &&
       s.online &&
-      s.confirmed &&
+      s.data &&
       s.selected === r.runId &&
       this.run.tab !== "history" &&
       this.run.key === reviewKey(r) &&

@@ -7,52 +7,11 @@ import {
   text,
   note,
   heading,
-  section,
   button,
   badge,
   path,
 } from "./shared.js";
 
-export function project(v, body) {
-  const s = v.state,
-    d = s.data;
-  const card = section("LOCAL PROJECT")
-    .child(heading(d.root.split("/").pop()))
-    .child(path(d.root, v.narrow))
-    .child(
-      note(
-        [
-          d.machine,
-          short(d.base),
-          d.dirty ? "Uncommitted changes" : "Clean checkout",
-        ].join("   ·   "),
-      ),
-    )
-    .child(
-      text(
-        d.activeRevision
-          ? d.graph?.name + "   ·   " + short(d.activeRevision)
-          : "No active revision",
-      ),
-    );
-  const c = row().child(
-    button(
-      "confirm",
-      "Use this project",
-      (cx) => v.confirmProject(cx),
-      "primary",
-      !s.online || s.pending || s.loading,
-    ).track_focus(v.confirmFocus),
-  );
-  card
-    .child(
-      note(
-        "Only committed files enter a delivery. New work stays in a separate Git worktree.",
-      ),
-    )
-    .child(c);
-  body.child(card);
-}
 function item(title, meta, action) {
   const t = theme();
   return row()
@@ -113,7 +72,7 @@ export function listing(v, body, work) {
   if (work.count === null)
     body.child(
       text(
-        "Factory reviews unavailable. Refresh to check for pending changes.",
+        "Factory reviews unavailable. Retrying automatically.",
         theme().blocked,
       ),
     );
