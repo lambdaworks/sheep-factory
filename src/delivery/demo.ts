@@ -11,7 +11,6 @@ export const buggy = `export function save(rows, request) {
 export const demoTask = {
   task: "Fix duplicate reminders after retrying a lost save response.",
   acceptance: "Saving the same request ID twice creates one reminder.",
-  files: ["reminders.mjs", "retry.test.mjs"],
   seconds: 30,
 };
 

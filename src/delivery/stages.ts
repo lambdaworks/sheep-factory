@@ -1,3 +1,4 @@
+import { inventory, validateScope } from "./scope.ts";
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -70,16 +71,28 @@ export function prepare(store: Store, r: Run) {
         regression: r.regression,
         check: r.check,
       });
+    } else if (stage === "scope" && !r.task.files) {
+      context.paths = inventory(r).paths;
     } else {
+      requireState(
+        git(r.work, "rev-parse", "HEAD") === r.workHead &&
+          !git(r.work, "status", "--porcelain", "--ignored"),
+        "Unexpected worktree edits before reading source.",
+      );
       context.files = Object.fromEntries(
-        r.task.files.map((path) => {
+        (stage === "scope" ? r.task.files! : r.scope!.files).map((path) => {
           const full = pathFor(r.work, path);
           if (!existsSync(full)) return [path, null];
           requireState(
             lstatSync(full).isFile() && lstatSync(full).size < 65536,
             "Select small regular files.",
           );
-          return [path, readFileSync(full, "utf8")];
+          const bytes = readFileSync(full);
+          requireState(
+            !bytes.includes(0) && Buffer.from(bytes.toString()).equals(bytes),
+            "Only UTF-8 text files can be edited.",
+          );
+          return [path, bytes.toString()];
         }),
       );
     }
@@ -149,11 +162,13 @@ export function consume(store: Store, r: Run, job: Job) {
   retain(store, r, stage, bytes);
   if (stage === "scope") {
     r.scope = output(stage);
-    requireState(
-      r.scope.files.length &&
-        r.scope.files.every((p) => r.task.files.includes(p)),
-      "Foreman exceeded approved scope.",
-    );
+    const legacy = r.task.files;
+    if (legacy)
+      requireState(
+        r.scope.files.length && r.scope.files.every((p) => legacy.includes(p)),
+        "Foreman exceeded original scope.",
+      );
+    else validateScope(r, r.scope.files);
     const edges = showFactory(store, r.revision).manifest.blueprint.stages[2]!
       .to;
     const routes = r.scope.routes;
@@ -177,10 +192,15 @@ export function consume(store: Store, r: Run, job: Job) {
       "Unexpected worktree edits. Preserve them for inspection.",
     );
     apply(r.work, build.edits, r.scope!.files);
-    r.candidate = freeze(r.work, r.base, r.attempt, r.task.files);
+    r.candidate = freeze(r.work, r.base, r.attempt, r.scope!.files);
     r.workHead = r.candidate.commit;
     retain(store, r, "patch", Buffer.from(r.candidate.diff));
-    r.stage = "regression";
+    if (r.task.files)
+      requireState(
+        r.candidate.tests.length,
+        "Legacy delivery needs the original regression evidence.",
+      );
+    r.stage = r.candidate.tests.length ? "regression" : "check";
   } else if (stage === "regression") {
     r.regression = output(stage);
     r.stage = "check";

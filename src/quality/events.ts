@@ -105,11 +105,14 @@ export function completed(store: Store, r: Run) {
   if (scorer.model === "herdr-checks-v1") {
     const c = meta.inputs.checks;
     const clean =
-      meta.inputs.attempts === 1 && c.reproduced && c.passed && !c.blocking;
+      meta.inputs.attempts === 1 &&
+      c.reproduced !== false &&
+      c.passed &&
+      !c.blocking;
     return save({
       ...classify(scorer, {
         label: clean ? "clean" : "needs-work",
-        rationale: `${meta.inputs.attempts} attempt(s), reproduced ${c.reproduced}, suite passed ${c.passed}, ${c.blocking} blocking.`,
+        rationale: `${meta.inputs.attempts} attempt(s), reproduced ${c.reproduced ?? "not applicable"}, suite passed ${c.passed ?? "no tests"}, ${c.blocking} blocking.`,
       }),
       costUsd: 0,
     });

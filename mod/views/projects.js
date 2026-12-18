@@ -304,10 +304,7 @@ export function scheduleList(v, body) {
         ),
       )
       .child(note(schedule.next.slice(0, 3).join("   ·   ")));
-    if (spec.task)
-      card.child(
-        note(spec.task.seconds + "s per stage · " + spec.task.files.join(", ")),
-      );
+    if (spec.task) card.child(note(spec.task.seconds + "s per stage"));
     if (spec.adapter === "codex")
       card.child(note("Enabled runs can incur model charges."));
     for (const event of schedule.recent) {

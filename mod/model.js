@@ -172,35 +172,11 @@ export function chunkLines(text, length = 110) {
   return chunks;
 }
 
-export const fileList = (value) =>
-  value
-    .split(/[,\r\n]/)
-    .map((file) => file.trim())
-    .filter(Boolean);
-export const isTest = (file) => /\.test\.[cm]?js$/.test(file);
-
-export function suggestedTest(paths) {
-  const source = paths.find((file) => !isTest(file) && /\.[cm]?js$/.test(file));
-  return source
-    ? source.replace(/(\.[cm]?js)$/, ".test$1")
-    : "regression.test.mjs";
-}
-
-export function pickedPaths(root, paths) {
-  return paths.map((path) => {
-    if (!path.startsWith(root + "/"))
-      throw Error("Choose files inside " + root + ".");
-    const local = path.slice(root.length + 1);
-    if (/[,\n\r]/.test(local) || local.trim() !== local)
-      throw Error(
-        "Choose files without commas, line breaks or surrounding spaces.",
-      );
-    return local;
-  });
-}
-
-export function automatic(draft) {
-  return draft.adapter === "codex" && !draft.restricted;
+export function intakeAction(draft, state) {
+  if (!draft.daily) return state.pending ? "Starting…" : "Start run";
+  if (state.checkingInput) return "Checking…";
+  if (state.preview) return state.pending ? "Saving…" : "Save paused schedule";
+  return "Review schedule →";
 }
 
 export function launchInput(draft, data) {
@@ -219,7 +195,6 @@ export function launchInput(draft, data) {
       : {
           task: value("task"),
           acceptance: value("acceptance"),
-          files: automatic(draft) ? [] : fileList(value("files")),
           seconds: Number(value("seconds")),
           ...(value("bugId") ? { bugId: value("bugId") } : {}),
         },
@@ -230,16 +205,10 @@ export function launchInput(draft, data) {
 }
 
 const validId = (value) => /^[a-zA-Z0-9_-]{1,64}$/.test(value);
-export function draftIssue({ task, taskType, daily }, suggest = false) {
+export function draftIssue({ task, taskType, daily }) {
   if (!task) return "The demo requires the original reminders checkout.";
   if (!task.task) return "Describe what should change.";
   if (!task.acceptance) return "Describe how to verify the change.";
-  if (!suggest && !task.files.length)
-    return "Choose files in Advanced settings.";
-  if (task.files.length > 24)
-    return "Choose up to 24 files, including a new regression test.";
-  if (!suggest && !task.files.some(isTest))
-    return "Add a new .test.js, .test.mjs or .test.cjs file.";
   if (!taskType || taskType.length > 64)
     return "Use a task type of 1–64 characters in Advanced settings.";
   if (task.bugId && !validId(task.bugId))

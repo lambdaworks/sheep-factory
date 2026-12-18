@@ -1,7 +1,7 @@
 import { CommandError } from "../contract.ts";
 import { requireCodex } from "../delivery/codex.ts";
-import { git, requireState } from "../delivery/git.ts";
-import { checkTask, checkPlan, checkSlot } from "../delivery/intake.ts";
+import { requireState } from "../delivery/git.ts";
+import { checkDescription, checkPlan, checkSlot } from "../delivery/intake.ts";
 import { probe } from "../delivery/isolation.ts";
 import { checkCore, startDetails } from "../delivery/submit.ts";
 import { previewDelivery } from "../machine/schedules.ts";
@@ -33,14 +33,8 @@ export function preflight(
       "Factory changed. Refresh and review the new revision.",
     );
   const { task, runId, adapter, base } = startDetails(store, data);
-  const { files } = checkTask(store, task);
-  const tests = files.filter((file) => /\.test\.[cm]?js$/.test(file));
-  requireState(
-    tests.some((file) => !git(store.projectRoot, "ls-tree", base, "--", file)),
-    "Choose a new regression test path. The selected test files already exist in the base commit.",
-  );
+  checkDescription(store, task);
   const summary = {
-    files,
     base,
     revision,
     generation,

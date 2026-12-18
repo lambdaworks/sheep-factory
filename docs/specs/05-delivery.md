@@ -2,14 +2,15 @@
 
 [Documentation](../README.md) · [ADR 0004](../adr/0004-execution.md) · [ADR 0005](../adr/0005-trust.md) · [ADR 0006](../adr/0006-gates.md)
 
-The first complete workflow fixes one reproducible bug in a local worktree. The owner keeps control over the patch. The runtime enforces the approved graph and records every transition.
+Deliver one requested change in a detached local worktree. The owner keeps control over the patch. The runtime enforces the approved graph and records every transition.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Queued
     Queued --> Scope
     Scope --> Build
-    Build --> Regression: freeze candidate tree
+    Build --> Regression: new Node regression files
+    Build --> Check: no new regression files
     Regression --> Check: new tests on base
     Check --> Review: full candidate suite
     Review --> AwaitOwner
@@ -25,13 +26,13 @@ stateDiagram-v2
 
 ## FLOW-1 Candidate lifecycle
 
-Before queueing, [Desktop file selection](01-product.md#ui-1-project-and-intake) can ask Codex for a proposed list of paths. This step has no checkout access and grants no write permission. The owner approves exact paths on launch or when saving a paused schedule. The CLI continues to require explicit paths. The scope worker runs inside the approved limits and cannot expand them. See [ADR 0021](../adr/0021-file-permissions.md).
+[Start run](01-product.md#ui-1-project-and-intake) binds a task and acceptance criteria. The existing foreman scopes the work after launch. Owners review the resulting patch. See [ADR 0028](../adr/0028-task-intake.md).
 
 | Step | Inputs and durable outputs |
 | --- | --- |
 | Queue | Bind task, trusted check plan, active revision and Git base. Allow one active writer per project initially. |
-| Scope | Foreman records expected behavior, failing case and intended files. Require a nonempty acceptance case before queueing. |
-| Build | Create a separate worktree at the pinned base. Preserve prior changes during rework. Capture the reproduction, test edit and fix. |
+| Scope | Foreman records expected behavior, verification steps and intended files. Require a nonempty acceptance case before queueing. |
+| Build | Create a separate worktree at the pinned base. Preserve prior changes during rework. Capture the patch and any test edits. |
 | Check | Freeze the candidate tree including new files, deletions and modes. Run required checks on a clean materialization of that tree. |
 | Review | Give a fresh read-only reviewer the task, patch, checks and acceptance case. Require structured findings, severity and evidence. |
 | Await owner | Show the frozen diff and review. Capture disposition and reason. Record the outcome before revealing any shadow recommendation. |
@@ -66,7 +67,7 @@ Codex tasks may include an optional `bugId` of 1–64 letters, digits, underscor
 
 The operator selects `--demo` or `--codex` explicitly. Both use the same [delivery engine](../../src/delivery/engine.ts). The standalone scope, build and review stages return strict JSON. A scope response records expected behavior, reproduction, intended files and conditional routes. Builders submit complete file contents or deletions within that scope. A fresh reviewer receives the patch and independent check evidence. The trusted wrapper binds each response to its stage, execution ID and input digest.
 
-Desktop **Review run** checks the selected adapter before the owner confirms. Desktop **Start delivery** and CLI `delivery start --codex` use the same credential check before creating a run. The [isolation decision](../adr/0005-trust.md) keeps the personal Codex home outside the worker sandbox.
+Desktop **Start run** and CLI `delivery start --codex` use the same credential check before creating a run. The [isolation decision](../adr/0005-trust.md) keeps the personal Codex home outside the worker sandbox.
 
 ```mermaid
 flowchart TD
@@ -81,9 +82,9 @@ flowchart TD
   Probe -->|Fail| Stop
 ```
 
-Before queuing, convert file names with a leading `./` or an exact checkout prefix to project-relative paths. Store the resulting names as the approved scope and use them in every stage. Reject duplicate entries after conversion. Report the position of an invalid **Allowed writes** entry and how to correct it. Each entry names one file. Wildcards, directories, hidden components, parent traversal and links cannot expand the scope.
+The foreman receives up to 300 eligible names ranked by task terms from the pinned commit. The coordinator validates 1–24 exact paths before reading content. Existing paths must match the inventory. New paths must be unoccupied. Reject traversal, hidden entries, links, case collisions, sensitive names and non-text inputs. The builder receives only selected text under the stage budget. Both edits and the frozen diff must stay inside that scope.
 
-The local check plan runs only new regression files against the base with those files overlaid. It then runs the complete Node test suite on the candidate. Each run uses a separate index and disposable directory. Record the Node version, command, exit status, elapsed time and bounded redacted TAP excerpt. An invalid result, empty suite or infrastructure error stops execution. An ordinary test failure remains visible at review.
+When the candidate adds new `.test.js`, `.test.mjs` or `.test.cjs` files, run them on the base for comparison. Skip this stage otherwise. Always run the candidate Node suite on a disposable copy and record the command, version, duration, exit and bounded log. A successful empty TAP suite is labeled **No tests found** and can reach owner approval. A failing suite blocks acceptance. Infrastructure errors stop execution. Require evidence for every performed stage. For deliveries created under the old contract, preserve their original path restrictions and reproduction gate.
 
 The [JSON decision request](03-storage.md#data-2-commands-and-consistency) uses the version and gate fields from `delivery show ID`. Identical retries return the saved response. Continue a queued JSON rework with `delivery resume ID`. The interactive rework command continues immediately. The initial profile relies on the local OS user for owner identity.
 

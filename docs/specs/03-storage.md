@@ -87,9 +87,8 @@ The mod allocates a private request file with `panel prepare`, writes the JSON w
 | `createFactory` | `name` (1–120 characters), `model` (Codex ID), `maxAttempts` (positive integer), `shadowThreshold` (0–10) |
 | `import` | Absolute local factory directory selected by the owner |
 | `bind` | Imported revision digest |
-| `suggestFiles` | Same fields as preflight with `adapter: "codex"` and `task.files: []` |
 | `preflight` | Same fields as start plus generation and daily, either null or a schedule key, local time and zone |
-| `start` | Run ID, version zero, Git base, revision, task type, adapter and task with acceptance, files and seconds |
+| `start` | Run ID, version zero, Git base, revision, task type, adapter and task with acceptance, seconds and optional bug ID |
 | `cancel`, `resume` | Run ID and expected version |
 | `decide` | Run ID, expected version, gate ID, both digests, disposition and optional reason. Rework and discard require a reason. |
 
@@ -101,9 +100,9 @@ Automatic saves use a receipt and compare the previous token. Return the new tok
 
 Opening and reviewing a draft are reads. Review returns either a diagnostic or the exact candidate, comparison digest, base, generation and file changes. Save, discard and activation use separate command receipts. The request file limit is 96 KiB plus 8 MiB for the five commands carrying edits. All other commands retain the 96 KiB limit.
 
-[Suggest files](../../src/panel/suggest.ts) is a one-time advisory request. Check the project, commit, revision, generation, task, worker and either capacity or schedule details before contacting Codex. Send the task, acceptance and at most 300 committed paths to the [isolated planner](../../src/delivery/file-planner.ts) through Core stdin. Use the scope worker's model and reasoning settings. Validate the response and repeat preflight after inference. Return the preflight fields plus `reason` (1–1000 characters) and `added` (proposed paths absent from the base). No receipt or delivery records the proposal. A lost reply requires a new explicit request, which can incur another charge. Never replay a suggestion automatically.
+[Start](../../src/delivery/submit.ts) takes the task description, acceptance criteria, seconds and optional bug ID. Reject obsolete `task.files` requests so a caller never silently loses a requested restriction. Scope is determined after queueing.
 
-[Preflight](../../src/panel/preflight.ts) is a read through the private request channel. It validates project identity and returns normalized paths, project ID, base, revision, generation and either an authentication mode or the next three UTC occurrences. No receipt, worktree, schedule or delivery is created. Start and schedule require their own requests.
+[Preflight](../../src/panel/preflight.ts) is a read through the private request channel. It validates project identity and returns project ID, base, revision, generation and either an authentication mode or the next three UTC occurrences. No receipt, worktree, schedule or delivery is created. Start and schedule require their own requests.
 
 When discovery is available, `panel improve` includes `improve.monitor` with the active revision, evaluator, threshold, reviewed task count and labeled task count. Count each logical task once using its latest reviewed first candidate for this revision and evaluator. The labeled count requires a known outcome and usable score. This aggregate includes all task types. Discovery still uses the most recent 100 eligible tasks per type. Neither count changes replay eligibility.
 

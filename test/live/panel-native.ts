@@ -331,8 +331,7 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
     "New run",
     "Daily",
     "LaunchReview",
-    "Restricted",
-    "Proposal",
+    "Advanced",
     "Detail",
     "Progress",
     "Checks",
@@ -341,10 +340,12 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
     "Timeline",
     "Prior",
     "Raw",
+    "LargePatch",
+    "UnrecognizedPatch",
   ]) {
     const fixture = `if(checking()){
    this.narrow=true;Object.assign(this.state,{location:{cwd:"/tmp"},data:${JSON.stringify(data)},page:"${page}",online:true,selected:${page === "Detail" ? '"fix"' : "null"}});
-   if(["Projects","Schedules"].includes(this.state.page))this.state.data.directory={used:0,limit:2,projects:[{projectId:"project",root:"/demo",counts:1,runs:1,attention:0,available:true}],schedules:[{id:"daily",enabled:false,spec:{adapter:"demo",time:"09:00",zone:"UTC",task:{task:"Fix reminders",seconds:30,files:["reminders.mjs"]}},next:[],recent:[]}],destinations:[{name:"test",snapshot:{machine:"example",at:"now",runs:[]}}]};
+   if(["Projects","Schedules"].includes(this.state.page))this.state.data.directory={used:0,limit:2,projects:[{projectId:"project",root:"/demo",counts:1,runs:1,attention:0,available:true}],schedules:[{id:"daily",enabled:false,spec:{adapter:"demo",time:"09:00",zone:"UTC",task:{task:"Fix reminders",seconds:30}},next:[],recent:[]}],destinations:[{name:"test",snapshot:{machine:"example",at:"now",runs:[]}}]};
    if(["Projects","Remote","MissingRemote"].includes(this.state.page)){
      const page=this.state.page;
      const remote={name:"lab",projectId:"remote",snapshot:{machine:"Mac mini",identity:"cache",revision:"aaaaaaaaaaaaa",base:"bbbbbbbbbbbb",at:"2026-12-16T10:00:00Z",runs:[{runId:"example",state:"await_owner",terminal:"t123",updated:"2026-12-16T09:59:00Z"}]}};
@@ -396,7 +397,7 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
      Object.assign(this.state,{page:"Experiments",benchmark:"finished",comparison:"result"});
      this.state.data.improve.benchmarks[0].decision=this.state.data.improve.history[0];
    }
-   if(["Detail","Progress","Checks","Discard","Exhausted","Timeline","Prior","Raw"].includes(this.state.page)){
+   if(["Detail","Progress","Checks","Discard","Exhausted","Timeline","Prior","Raw","LargePatch","UnrecognizedPatch"].includes(this.state.page)){
      const page=this.state.page,r=this.state.data.detail;
      Object.assign(this.state,{selected:"fix",page:"Work"});
      if(page==="Progress")Object.assign(r,{state:"running",stage:"build",candidate:null,gate:null,review:null,check:null,regression:null,terminal:{terminal:"t123",executionId:"expected"}});
@@ -404,9 +405,11 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
      if(page==="Checks"){
        r.review.findings=[{severity:"blocking",evidence:"Duplicate rows"}];
        r.canAccept=false;
-       r.check={exit:1,log:"one failed test"};
+       r.check={exit:1,log:"expected <value> & got </pre>\\n".repeat(100)};
      }
      if(page==="Prior")r.quality={corrections:[],gates:[{gateId:"past",action:"rework",attempt:1,digest:"first",shadow:{status:"disabled"}}],evidence:[]};
+     if(page==="LargePatch")r.candidate.diff="diff --git a/README.md b/README.md\\n--- a/README.md\\n+++ b/README.md\\n@@ -1,450 +0,0 @@\\n"+"-A paragraph from a deleted document.\\n".repeat(450);
+     if(page==="UnrecognizedPatch")r.candidate.diff="Binary files a/icon and b/icon differ";
      this.updateRun(r);
      if(page==="Raw")this.run.raw=true;
      if(page==="Prior")this.run.tab="history";
@@ -430,17 +433,12 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
    if(this.state.page==="Daily"){
      this.state.page="New run";this.draft.daily=true;this.draft.advanced=true;
    }
-   if(this.state.page==="Restricted"){
-     this.state.page="New run";this.draft.advanced=true;this.draft.restricted=true;
-     this.draft.files.set_value("reminders.mjs, test/save.test.mjs");
-   }
-   if(this.state.page==="Proposal"){
-     this.state.page="New run";
-     this.state.preview={input:{adapter:"codex",taskType:"Bug fix",task:{task:"Retry",acceptance:"One save",seconds:90}},reason:"Fix the save path and cover repeated requests.",added:["test/save.test.mjs"],files:["reminders.mjs","test/save.test.mjs"],base:"base",revision:"rev",auth:"api-key"};
+   if(this.state.page==="Advanced"){
+     this.state.page="New run";this.draft.advanced=true;
    }
    if(this.state.page==="LaunchReview"){
      this.state.page="New run";this.draft.daily=true;
-     this.state.preview={input:{daily:{key:"daily",time:"09:00",zone:"UTC"},adapter:"codex",taskType:"Bug fix",task:{task:"Retry",acceptance:"One save",seconds:90}},next:["09:00"],files:["fix.test.mjs"],base:"base",revision:"rev"};
+     this.state.preview={input:{daily:{key:"daily",time:"09:00",zone:"UTC"},adapter:"codex",taskType:"Bug fix",task:{task:"Retry",acceptance:"One save",seconds:90}},next:["09:00"],base:"base",revision:"rev"};
    }
    return;
  }`;

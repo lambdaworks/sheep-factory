@@ -1,6 +1,6 @@
 # ADR 0021. Review suggested file permissions before delivery
 
-Accepted on 2026-12-16. Updates [ADR 0015](0015-review-run.md) and preserves [worker isolation](0005-trust.md).
+Superseded by [ADR 0028](0028-task-intake.md). Accepted on 2026-12-16. Updates [ADR 0015](0015-review-run.md) and preserves [worker isolation](0005-trust.md).
 
 ## Context
 

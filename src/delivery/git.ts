@@ -8,7 +8,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { CommandError } from "../contract.ts";
 import { hash } from "../digest.ts";
 import { canonical } from "../factory/profile.ts";
@@ -93,25 +93,6 @@ export function pathFor(root: string, path: string) {
   return current;
 }
 
-export function approvedFiles(root: string, files: string[]) {
-  const seen = new Set<string>();
-  return files.map((file, index) => {
-    try {
-      const path = relative(root, pathFor(root, file));
-      requireState(!seen.has(path), "Duplicate file. List each file once.");
-      seen.add(path);
-      return path;
-    } catch (error) {
-      if (!(error instanceof CommandError)) throw error;
-      const name = file.length > 80 ? "…" + file.slice(-80) : file;
-      throw new CommandError(
-        error.code,
-        `Allowed writes entry ${index + 1} (${JSON.stringify(name)}). ${error.message}`,
-      );
-    }
-  });
-}
-
 export type Edit = {
   path: string;
   content: string | null;
@@ -123,7 +104,7 @@ export function apply(root: string, edits: Edit[], allow: string[]) {
     "Duplicate edit.",
   );
   for (const e of edits) {
-    requireState(allow.includes(e.path), "Edit outside the approved files.");
+    requireState(allow.includes(e.path), "Edit outside the work scope.");
     const path = pathFor(root, e.path);
     if (e.content === null) {
       if (existsSync(path)) unlinkSync(path);
@@ -178,12 +159,10 @@ export function freeze(
     .filter(Boolean);
   requireState(
     paths.length && paths.every((path) => allow.includes(path)),
-    "Candidate must change only approved files.",
+    "The patch must change at least one file and stay within the work scope.",
   );
-  const tests = paths.filter((p) => /\.test\.[cm]?js$/.test(p));
-  requireState(
-    tests.length && tests.every((p) => !git(work, "ls-tree", base, "--", p)),
-    "Add a new regression test without changing existing tests.",
+  const tests = paths.filter(
+    (p) => /\.test\.[cm]?js$/.test(p) && !git(work, "ls-tree", base, "--", p),
   );
   const diff = git(
     work,

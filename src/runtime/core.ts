@@ -1,6 +1,4 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import type { PlanningInput } from "../delivery/file-planner.ts";
 import { labels, type Job } from "./jobs.ts";
 
 export type Terminal = {
@@ -15,7 +13,6 @@ export type Terminal = {
 };
 
 export interface Core {
-  planFiles?(root: string, input: PlanningInput): unknown;
   codexCredential?(): "configured" | "missing" | "unknown";
   capabilities(): { version: string; commands: Record<string, boolean> };
   launch(job: Job): string;
@@ -59,39 +56,6 @@ export function herdrCore(binary = "hc"): Core {
     return data;
   }
   return {
-    planFiles(root, input) {
-      const seconds = input.seconds + 10;
-      const response = JSON.parse(
-        execFileSync(
-          binary,
-          [
-            "exec",
-            "--json",
-            "--stdin",
-            "--timeout",
-            String(seconds),
-            "--cwd",
-            root,
-            "--",
-            process.execPath,
-            fileURLToPath(
-              new URL("../delivery/file-planner.ts", import.meta.url),
-            ),
-          ],
-          {
-            encoding: "utf8",
-            timeout: (seconds + 10) * 1000,
-            input: JSON.stringify(input),
-            stdio: ["pipe", "pipe", "pipe"],
-          },
-        ),
-      );
-      if (response.code !== 0 || response.timed_out || response.truncated)
-        throw Error("File planner failed");
-      return JSON.parse(
-        Buffer.from(response.stdout, "base64").toString("utf8"),
-      );
-    },
     codexCredential() {
       // Check the worker environment. Only a status word crosses the Core API.
       try {

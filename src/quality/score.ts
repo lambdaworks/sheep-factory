@@ -13,8 +13,8 @@ export function sampled(task: string, version: string, rate: number) {
 }
 export function facts(r: Run) {
   return {
-    reproduced: r.regression?.exit === 1,
-    passed: r.check?.exit === 0,
+    reproduced: r.regression ? r.regression.exit === 1 : null,
+    passed: r.check?.empty ? null : r.check?.exit === 0,
     blocking: r.review!.findings.filter((f) => f.severity === "blocking")
       .length,
     notes: r.review!.findings.filter((f) => f.severity === "note").length,
@@ -23,8 +23,8 @@ export function facts(r: Run) {
 export function judge(inputs: ReturnType<typeof facts>, threshold: number) {
   const { reproduced, passed, blocking, notes } = inputs;
   const components = [
-    reproduced ? 3 : 0,
-    passed ? 4 : 0,
+    ...(reproduced === null ? [] : [reproduced ? 3 : 0]),
+    passed ? (reproduced === null ? 7 : 4) : 0,
     blocking === 0 ? 2 : 0,
     notes === 0 ? 1 : 0,
   ];
@@ -34,7 +34,9 @@ export function judge(inputs: ReturnType<typeof facts>, threshold: number) {
     version: evaluator,
     inputs,
     rubric:
-      "Reproduction 3, passing suite 4, no blocking findings 2, no notes 1",
+      reproduced === null
+        ? "Passing suite 7, no blocking findings 2, no notes 1"
+        : "Reproduction 3, passing suite 4, no blocking findings 2, no notes 1",
     label: value >= threshold ? "accept" : "hold",
     value,
     threshold,

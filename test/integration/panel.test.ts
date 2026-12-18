@@ -240,7 +240,28 @@ test("patch view groups paths with spaces, counts only hunk edits and falls back
   assert.equal(files[0].added, 2);
   assert.equal(files[0].removed, 1);
   assert.equal(files[1].created, true);
-  assert.equal(files[1].raw, created);
+  assert.deepEqual(
+    files[0].rows.map((row: { kind: string }) => row.kind),
+    [
+      "header",
+      "header",
+      "header",
+      "header",
+      "hunk",
+      "removed",
+      "added",
+      "hunk",
+      "added",
+      "context",
+    ],
+  );
+  const view = runModel.runView({
+    candidate: { diff: source + "\n" + created },
+  });
+  assert.deepEqual(
+    view.rows.map((row: { line: string }) => row.line).join("\n"),
+    source + "\n" + created,
+  );
   assert.deepEqual(
     runModel.patchFiles(
       source + "\ndiff --git a/icon b/icon\nGIT binary patch",
@@ -248,6 +269,79 @@ test("patch view groups paths with spaces, counts only hunk edits and falls back
     [],
   );
   assert.deepEqual(runModel.patchFiles("unknown"), []);
+});
+test("large README deletions keep their colors without treating file headers as edits", () => {
+  const lines = [
+    "--- text",
+    ...Array.from(
+      { length: 449 },
+      (_, i) => "-Paragraph " + i + " from the previous document.",
+    ),
+  ];
+  const diff = [
+    "diff --git a/README.md b/README.md",
+    "--- a/README.md",
+    "+++ b/README.md",
+    "@@ -1,450 +0,0 @@",
+    ...lines,
+  ].join("\n");
+  const view = runModel.runView({ candidate: { diff } });
+  assert.equal(view.files[0].removed, 450);
+  assert.equal(view.rows[1].kind, "header");
+  assert.equal(view.rows[2].kind, "header");
+  assert.equal(view.rows[3].kind, "hunk");
+  assert.ok(
+    view.rows.slice(4).every((row: { kind: string }) => row.kind === "removed"),
+  );
+  const blocks = runModel.patchBlocks(view.rows);
+  assert.equal(
+    blocks.map((block: { value: string }) => block.value).join("\n"),
+    diff,
+  );
+  const file = view.files[0];
+  const visible = runModel.patchBlocks(file.rows, file.hunk);
+  assert.equal(visible[0].kind, "hunk");
+  assert.ok(
+    visible
+      .slice(1)
+      .every((block: { kind: string }) => block.kind === "removed"),
+  );
+  assert.equal(
+    visible
+      .slice(1)
+      .map((block: { value: string }) => block.value)
+      .join("\n"),
+    lines.join("\n"),
+  );
+});
+test("the review footer identifies failed tests even when the reviewer found no blockers", () => {
+  const run = {
+    ...reviewRun,
+    canAccept: false,
+    check: { exit: 1 },
+    review: { findings: [] },
+  };
+  assert.equal(runModel.canDecide(run, "accept"), false);
+  assert.equal(runModel.acceptanceBlocker(run), "Tests failed");
+  assert.equal(
+    runModel.acceptanceBlocker({
+      ...run,
+      issue: "Pinned factory is unavailable.",
+    }),
+    "Pinned factory is unavailable.",
+  );
+  assert.equal(
+    runModel.acceptanceBlocker({
+      ...run,
+      check: { exit: 0 },
+      review: { findings: [{ severity: "blocking" }] },
+    }),
+    "1 blocking finding",
+  );
+  assert.equal(
+    runModel.acceptanceBlocker({ ...run, check: { exit: 0 } }),
+    null,
+  );
 });
 test("owner controls respect the server verdict, exhaustion and missing evidence", () => {
   assert.ok(runModel.canDecide(reviewRun, "accept"));
@@ -360,18 +454,15 @@ test("a Work review requires the same change and exact comparison after refresh"
   assert.equal(model.currentChange({ changes: null }, change), false);
   assert.equal(model.currentChange({ changes: [] }, change), false);
 });
-test("picked files stay inside the selected checkout and new test names follow the source", () => {
-  assert.deepEqual(model.pickedPaths("/demo", ["/demo/src/save file.mjs"]), [
-    "src/save file.mjs",
-  ]);
-  for (const path of ["/demo-copy/src/main.js", "/demo/a,b", "/demo/a\nb"])
-    assert.throws(() => model.pickedPaths("/demo", [path]));
-  assert.deepEqual(model.fileList(" src/save.mjs,   \n tests/save.test.cjs"), [
-    "src/save.mjs",
-    "tests/save.test.cjs",
-  ]);
-  assert.equal(model.suggestedTest(["src/save.mjs"]), "src/save.test.mjs");
-  assert.equal(model.suggestedTest([]), "regression.test.mjs");
+test("Start run needs only a description and acceptance with the default settings", () => {
+  const task = {
+    task: "Clear README",
+    acceptance: "README is empty",
+    seconds: 90,
+  };
+  assert.equal(model.draftIssue({ task, taskType: "Documentation" }), "");
+  assert.equal(model.intakeAction({}, {}), "Start run");
+  assert.equal(model.intakeAction({}, { pending: true }), "Starting…");
 });
 test("panel binds an imported revision only in the selected project and preserves source errors", (t) => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "hf-bind-"))),
@@ -546,10 +637,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
         };
       }
       if (action === "send") {
-        if (
-          pendingRequest.command === "preflight" ||
-          pendingRequest.command === "suggestFiles"
-        ) {
+        if (pendingRequest.command === "preflight") {
           return {
             code: 0,
             stdout: JSON.stringify({
@@ -558,12 +646,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
               result: {
                 projectId: options.cwd,
                 generation: 1,
-                ...(pendingRequest.command === "suggestFiles" && {
-                  reason: "Fix save",
-                  added: ["save.test.js"],
-                }),
-                files: ["src/save.mjs", "save.test.js"],
-                auth: "api-key",
+                next: ["one", "two", "three"],
                 base: "base",
                 revision: "rev",
               },
@@ -596,8 +679,8 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
     "gpui-kit": "export class View{};export const div=()=>{};",
     "gpui-base": `const field={new:({value=""})=>({value:()=>value,set_value:v=>value=v,focus:()=>{},on:()=>{}})};
    export {field as InputState,field as TextareaState,field as EditorState};
-   export const Button={},Textarea={},Input={},Editor={},v_flex=()=>{},h_flex=()=>{};`,
-    herdr: `const host=globalThis.__factoryTest; export const pickFolder=()=>"/folder",pickFiles=()=>[host.context()+"/src/save.mjs"],exec=host.exec,writeTextFile=host.write,checking=()=>false,spaces=()=>[{active:true,id:host.context(),folder:host.context(),tabs:[]}],focused=()=>null,panes=()=>[],theme=()=>{},run=()=>{},terminals=()=>[];`,
+   export const Button={},Textarea={},Input={},Editor={},TextView={},v_flex=()=>{},h_flex=()=>{};`,
+    herdr: `const host=globalThis.__factoryTest; export const pickFolder=()=>"/folder",exec=host.exec,writeTextFile=host.write,checking=()=>false,spaces=()=>[{active:true,id:host.context(),folder:host.context(),tabs:[]}],focused=()=>null,panes=()=>[],theme=()=>{},run=()=>{},terminals=()=>[];`,
   };
   Object.assign(globalThis, { __factoryTest: host });
   const hooks = registerHooks({
@@ -825,36 +908,25 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.launch(cx);
   assert.equal(view.draft.task.value(), "Preserve this task");
   assert.equal(posted, 0);
-  assert.ok(model.automatic(view.draft));
   view.draft.acceptance.set_value("No duplicate save");
-  const beforePlanning = sends.length;
-  view.reviewRun(cx);
-  view.reviewRun(cx);
-  await settle();
-  assert.equal(pendingRequest.command, "suggestFiles");
-  assert.deepEqual((pendingRequest.task as { files: string[] }).files, []);
-  assert.equal(sends.length, beforePlanning + 1);
-  assert.equal(posted, 0);
-  assert.equal(view.state.preview.reason, "Fix save");
-  view.back(cx);
-  assert.ok(view.draft.advanced && view.draft.restricted);
-  assert.equal(view.draft.files.value(), "src/save.mjs\nsave.test.js");
-  view.draft.files.set_value("");
-  view.pickWrites(cx);
-  await settle();
-  assert.equal(view.draft.files.value(), "src/save.mjs");
-  view.draft.acceptance.set_value("No duplicate save");
-  view.reviewRun(cx);
-  assert.match(view.state.notice, /test/);
-  view.draft.files.set_value("src/save.mjs, save.test.js");
-  view.reviewRun(cx);
+  const action = () => model.intakeAction(view.draft, view.state);
+  assert.equal(action(), "Start run");
+  view.draft.daily = true;
+  view.draft.scheduleName.set_value("daily");
+  assert.equal(action(), "Review schedule →");
+  const before = sends.length;
+  view.launch(cx);
+  view.launch(cx);
+  assert.equal(action(), "Checking…");
   await settle();
   assert.equal(pendingRequest.command, "preflight");
-  assert.equal(view.state.preview.auth, "api-key");
+  assert.equal(sends.length, before + 1);
+  assert.equal(posted, 0);
+  assert.equal(action(), "Save paused schedule");
   view.keyboard(cx, "cmd-[");
   assert.equal(view.state.preview, null);
   assert.equal(view.state.page, "New run");
-  view.reviewRun(cx);
+  view.launch(cx);
   await settle();
   view.draft.acceptance.set_value("Edited since review");
   view.launch(cx);
@@ -1000,20 +1072,19 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   await settle();
   view.draft.task.set_value("Fix save");
   view.draft.acceptance.set_value("One save");
-  view.reviewRun(cx);
-  view.draft.acceptance.set_value("Something else");
-  await settle();
-  assert.equal(view.state.preview, null);
-  view.reviewRun(cx);
-  await settle();
   assert.equal(posted, 4);
+  const initial = sends.length;
+  view.launch(cx);
+  assert.equal(action(), "Starting…");
   view.launch(cx);
   await settle();
+  assert.equal(sends.length, initial + 1);
   assert.equal(pendingRequest.command, "start");
-  assert.deepEqual((pendingRequest.task as { files: string[] }).files, [
-    "src/save.mjs",
-    "save.test.js",
-  ]);
+  assert.deepEqual(pendingRequest.task, {
+    task: "Fix save",
+    acceptance: "One save",
+    seconds: 90,
+  });
   assert.equal(posted, 5);
 
   const { editorReply } = await import(

@@ -1,4 +1,4 @@
-import { fixturePlanner } from "../support/file-planner.ts";
+import { fixtureCatalog } from "../support/catalog.ts";
 import { hostname } from "node:os";
 import { Store } from "../../src/storage/store.ts";
 import { test } from "node:test";
@@ -107,13 +107,11 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
   renameSync(path, join(dest, "controller.js"));
   writeFileSync(join(dest, "controller.js"), testSource);
   // Desktop may recreate the login environment. Keep the test store explicit.
-  // Exercise the real Core stdin transport with a local adapter and no provider call.
-  const { planner, proposal } = fixturePlanner(home);
-  mkdirSync(join(store, "codex-login"), { mode: 0o700 });
+  const binary = fixtureCatalog(home);
   const runner = join(home, "runner.mjs");
   writeFileSync(
     runner,
-    `process.env.HERDR_FACTORY_HOME=${JSON.stringify(store)};process.env.HERDR_FACTORY_CODEX=${JSON.stringify(planner)};await import(${JSON.stringify(cli)});`,
+    `process.env.HERDR_FACTORY_HOME=${JSON.stringify(store)};process.env.HERDR_FACTORY_CODEX=${JSON.stringify(binary)};await import(${JSON.stringify(cli)});`,
   );
   writeFileSync(
     join(dest, "config.js"),
@@ -421,30 +419,24 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
            return;
          }
          if(Date.now()-this.formShown<2200)return;
-         if(!this.proposed){
-           if(!s.preview)return this.reviewRun(cx);
-           if(s.preview.reason!==${JSON.stringify(proposal.reason)} || s.preview.added[0]!=="retry.test.mjs")return mark("failure","Incomplete suggestion");
-           if(!this.planShown){
-             this.planShown=Date.now();
-             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/proposal","ready",null));
+         if(!this.scheduleChecked){
+           if(!this.draft.daily){
+             this.draft.daily=true;
+             this.draft.scheduleName.set_value("check");
+             return this.launch(cx);
+           }
+           if(s.preview?.next?.length!==3 || "files" in s.preview.input.task)return mark("failure","Bad schedule preview");
+           if(!this.previewShown){
+             this.previewShown=Date.now();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/preview","ready",null));
              return;
            }
-           if(Date.now()-this.planShown<2400)return;
-           this.proposed=true;
+           if(Date.now()-this.previewShown<2200)return;
+           this.scheduleChecked=true;
            return this.back(cx);
          }
-         if(!this.draft.restricted || !this.draft.files.value().includes("retry.test.mjs"))return mark("failure","Missing editable permissions");
-         if(!s.preview){
-           this.draft.adapter="demo";
-           return this.reviewRun(cx);
-         }
-         if(s.preview.auth!=="demo"||s.preview.files.length!==2)return mark("failure","Incorrect preview");
-         if(!this.previewShown){
-           this.previewShown=Date.now();
-           cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/preview","ready",null));
-           return;
-         }
-         if(Date.now()-this.previewShown<2200)return;
+         this.draft.daily=false;
+         this.draft.adapter="demo";
          this.started=true;
          return this.launch(cx);
        }
@@ -609,7 +601,6 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
     "visual",
     "diff",
     "intake",
-    "proposal",
     "preview",
   ]) {
     await waitFor(step);

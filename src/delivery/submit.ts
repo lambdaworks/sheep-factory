@@ -47,13 +47,6 @@ export function checkTarget(store: Store, data: Record<string, unknown>) {
 export function startDetails(store: Store, data: Record<string, unknown>) {
   const { runId, taskType, adapter, base, revision } = checkTarget(store, data);
   const task = data.task as Task;
-  requireState(
-    Array.isArray(task?.files) &&
-      task.files.some(
-        (path) => typeof path === "string" && /\.test\.[cm]?js$/.test(path),
-      ),
-    "Include a new regression file such as retry.test.mjs.",
-  );
   if (adapter === "demo") {
     requireState(
       isDemo(store.projectRoot) && canonical(task) === canonical(demoTask),

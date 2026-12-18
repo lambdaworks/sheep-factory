@@ -53,32 +53,21 @@ flowchart TD
 
 The starter previews the stages, factory name and model. Validate those values, the positive attempt count and the 0–10 threshold before saving. The owner must still inspect and bind the saved revision.
 
-[**New run**](../images/20-automatic.png) asks what should change and how to verify it. For example, enter “Fix duplicate reminders on retry” and “Two saves with the same request ID create one reminder.” Keep file permissions, task type, optional bug ID and per-stage seconds under **Advanced settings**.
+[**New run**](../images/27-start-run.png) asks what should change and how to verify it. **Start run** submits those answers immediately with the active factory revision and Git base. Keep task type, optional bug ID, stage budget and launch settings under **Advanced settings**. The demo uses fixed task text.
 
-Show model compatibility warnings before **Suggest files** and on the Codex launch review. Skip model checks in the deterministic demo.
-
-Default Codex drafts to **Automatic**. Before **Suggest files**, explain possible charges and what leaves the machine. Only this explicit action requests a proposal. Show the [reason and exact paths](../images/20-proposal.png), marking new files. **Edit files** or going back from the proposal opens **Restricted** with those paths filled in. Keep manual selection available after a failed proposal.
-
-In **Restricted**, offer the native picker, typed paths and an editable regression test suggestion. Keep the picker inside the selected checkout. Reject ambiguous names, duplicates, unsafe paths and drafts missing a new regression test. The reminders demo uses its fixed paths.
+Show model warnings and disclose the data sent to Codex and possible charges. Opening the draft and previewing a daily schedule never call a model. Keep the primary action visible while scrolling. Disable duplicate submissions, preserve inputs after validation failures and clear the draft on a project change. See [ADR 0028](../adr/0028-task-intake.md).
 
 ```mermaid
 flowchart TD
-    Draft[Task and acceptance] --> Mode{File permissions}
-    Mode -->|Automatic| Suggest[Suggest files with Codex]
-    Mode -->|Restricted| Pick[Pick or type exact paths]
-    Suggest -->|Invalid or stale| Draft
-    Suggest --> Check[Validate files and launch settings locally]
-    Pick -->|Review| Check
-    Check -->|Invalid| Draft
-    Check -->|Once| Run[Review files, base, workers and checks]
-    Check -->|Daily| Calendar[Review files and next three UTC times]
-    Run -->|Start delivery| Launch[Revalidate and submit]
-    Calendar -->|Save paused schedule| Saved[Reuse approved paths on each occurrence]
-    Run -->|Edit files| Pick
-    Calendar -->|Edit files| Pick
+    Draft[Task and acceptance] -->|Start run| Validate[Check project, revision, capacity and worker]
+    Draft -->|Review schedule| Calendar[Preview next three UTC times]
+    Calendar -->|Save paused schedule| Saved[Store task, timing and generation]
+    Saved -->|Enabled and due| Validate
+    Validate -->|Ready| Queue[Queue run]
+    Queue --> Scope[Foreman scopes the task]
+    Scope --> Build[Build and check patch]
+    Build --> Review[Owner reviews patch]
 ```
-
-Keep the primary action visible while scrolling. Disable duplicate submissions. A project change clears the draft. Review runs local checks without queuing work, saving a schedule or making a further model request. A daily proposal requires a signed-in planner. A manual daily preview works offline. See [ADR 0021](../adr/0021-file-permissions.md).
 
 ## UI-2 Views
 
@@ -100,14 +89,16 @@ Hide actions until their iteration exists. A view with no data explains what cre
 
 The run view shows the pinned revision, task, acceptance case, attempt and status. During delivery show scope, build, regression, suite and review progress. A terminal link requires a matching address and execution label both when rendered and when opened. Preserve recorded events if that terminal disappears.
 
-Keep the owner actions outside the scrollable evidence area. Summarize the regression on the base commit, candidate suite and blocking findings. A failed regression on the original code is the expected reproduction. Keep blocking findings visible while reviewing files.
+Keep the owner actions outside the scrollable evidence area. Show any base comparison, candidate suite and blocking findings. Distinguish an empty suite from passed tests. A failed regression on the original code is the expected reproduction. Keep blocking findings visible while reviewing files. When a failed check or blocking finding prevents acceptance, show it in the footer and let the owner open **Checks & review** there.
 
 | Section | Evidence |
 | --- | --- |
 | Patch | File names, additions, removals and new tests. Show one expanded file at a time and preserve the full raw diff. |
 | Checks & review | Independent findings, check commands, exit codes, runtime and read-only logs. |
 | Decisions | Earlier dispositions, reasons, available evidence and scores released after a decision. Hide current review controls here. |
-| Timeline & details | Run ID, base commit, pinned revision, candidate and evidence digests, allowed paths and recorded events. |
+| Timeline & details | Run ID, base commit, pinned revision, candidate and evidence digests and recorded events. |
+
+Use one page scrollbar in **Patch** and **Checks & review**. Base and candidate logs expand to fit their recorded output and allow text selection. Put the **Full diff** and **Show by file** switch above the patch. Both views always show additions in green, removals in red and hunk ranges in blue. Keep the original signs visible. File headers and unchanged lines stay neutral. Show unrecognized patches as selectable text.
 
 ```mermaid
 flowchart TD
@@ -238,7 +229,7 @@ sequenceDiagram
     participant DB as SQLite
     participant Coordinator
     participant Core
-    Owner->>Panel: Review run and submit
+    Owner->>Panel: Start run
     Panel->>CLI: Versioned request for this project
     CLI->>DB: Commit queued run and receipt
     CLI->>Coordinator: Wake

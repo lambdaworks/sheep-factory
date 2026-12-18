@@ -18,7 +18,7 @@ Before moving a checkout, finish active work, clean the delivery worktrees and u
 
 ## A daily task
 
-In **New run**, choose **Daily schedule**. Fill in the task and add a schedule ID, local time and IANA zone. With **Automatic**, choose **Suggest files** once. This requires Codex sign-in and can incur a charge. For manual selection, choose **Restricted** in Advanced settings, add the files and select **Review schedule**. Check the exact file list and the next three UTC occurrences. Each occurrence reuses that list without requesting new suggestions. Select **Save paused schedule**, then open **Work → Schedules** to enable it. Previewing a paused schedule does not verify future worker availability or credentials. Enabling a Codex schedule can incur recurring charges. Each delivery uses the latest committed HEAD and the reviewed factory generation. Changes to the generation stop dispatch.
+In **New run**, choose **Daily schedule**. Fill in the task and add a schedule ID, local time and IANA zone. Select [**Review schedule →**](images/27-schedule.png) to check the next three UTC occurrences. Each occurrence scopes its own work after launch. If an older Codex schedule includes file restrictions, recreate it under a new ID. The scheduler stops those schedules before dispatch to preserve the original limits. Select **Save paused schedule**, then open **Work → Schedules** to enable it. Previewing a paused schedule does not verify future worker availability or credentials. Enabling a Codex schedule can incur recurring charges. Each delivery uses the latest committed HEAD and the reviewed factory generation. Changes to the generation stop dispatch.
 
 To test with the [reminders example](../README.md#install-the-desktop-panel), run these commands in its unmodified checkout.
 
@@ -28,7 +28,7 @@ node "$cli" schedule preview morning
 node "$cli" schedule list
 ```
 
-For a Codex schedule supply `adapter` as `codex`, a `taskType` and a `task` object with the same fields as [Start delivery](../README.md#optional-codex-adapter). Each schedule saves paused. Install one timer per checkout when ready for automatic dispatch. The timer inherits the paths and state directory used to generate it. Regenerate it after relocating Node or Factory.
+For a Codex schedule supply `adapter` as `codex`, a `taskType` and a `task` object with the same fields as [Start run](../README.md#optional-codex-adapter). Each schedule saves paused. Install one timer per checkout when ready for automatic dispatch. The timer inherits the paths and state directory used to generate it. Regenerate it after relocating Node or Factory.
 
 ```sh
 agent=$(node "$cli" schedule agent)

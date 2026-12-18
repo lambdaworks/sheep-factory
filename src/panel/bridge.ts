@@ -3,7 +3,6 @@ import { visualFactory } from "../factory/visual.ts";
 import { modelCatalog } from "../delivery/models.ts";
 import { activateFactory, reviewFactory } from "../activation/manual.ts";
 import { saveDraft, discardDraft, draftInfo } from "../factory/editor.ts";
-import { suggestFiles } from "./suggest.ts";
 import { preflight } from "./preflight.ts";
 import { submit } from "../delivery/submit.ts";
 import { validateRequest, withReceipt } from "../storage/receipts.ts";
@@ -97,7 +96,6 @@ export function mutate(
   if (data.command === "openFactoryDraft") return openEditor(store, data);
   if (data.command === "reviewFactory") return reviewFactory(store, data);
   if (data.command === "preflight") return preflight(store, core, data);
-  if (data.command === "suggestFiles") return suggestFiles(store, core, data);
   if (
     data.command === "approve" ||
     data.command === "undo" ||

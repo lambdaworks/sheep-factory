@@ -11,7 +11,7 @@ import { current, update } from "./transitions.ts";
 
 export function passesReview(r: Run) {
   return (
-    r.regression?.exit === 1 &&
+    (!r.task.files || r.regression?.exit === 1) &&
     r.check?.exit === 0 &&
     !!r.review &&
     !r.review.findings.some((f) => f.severity === "blocking")
@@ -130,7 +130,7 @@ export function decide(
       if (action === "accept") {
         requireState(
           passesReview(r),
-          "Acceptance requires a reproduced failure, passing checks and no blocking finding.",
+          "Acceptance requires passing checks and no blocking finding.",
         );
         requireState(
           git(r.root, "rev-parse", r.candidate!.commit + "^{tree}") ===

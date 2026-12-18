@@ -59,7 +59,7 @@ For two good recommendations, one bad recommendation, one good hold and two corr
 
 ## Iteration 06 implementation
 
-The local `checks-v1` evaluator awards three points for reproducing the failure, four for a passing candidate suite, two for zero blocking findings and one for zero review notes. This starting rubric weights check evidence most heavily and makes the example threshold of 8.8 require both successful checks and a clear blocking review. The weights are uncalibrated. An owner must still decide every patch.
+The local `checks-v1` evaluator awards three points for reproducing the failure, four for a passing candidate suite, two for zero blocking findings and one for zero review notes. Without a base comparison the passing suite carries all seven check points. An empty suite earns no check points. This starting rubric weights check evidence most heavily and makes the example threshold of 8.8 require both successful checks and a clear blocking review. The weights are uncalibrated. An owner must still decide every patch.
 
 Sample by hashing the project, logical task and scorer version. Store the input facts, sample key, version, threshold, scale, rationale, UTC timestamp and elapsed milliseconds. A prediction after the disposition is late even if the timestamps match. The public report omits all shadow fields for an open review. Blinding applies to application responses. A local database administrator can read the underlying events.
 
@@ -87,7 +87,7 @@ sequenceDiagram
 
 The CLI and Desktop use the same [report](../../src/quality/report.ts). Filter by project checkout, task type, revision prefix, evaluator and inclusive UTC start dates. Demo and production are separate. Offline benchmarks have a dedicated [comparison report](07-improvement.md#iteration-08-benchmarks) in Improve. They contribute no delivery events or quality labels. A linked replacement retains its logical task key and prior builder failures. Each run contributes its own costs to its start-date window. Median review time covers all decided gates. Later corrections remain separate from original labels.
 
-The built-in `herdr-checks-v1` task classifier marks a task clean only on the first attempt with a reproduced failure, a passing suite and no blocking findings. Other task models require an explicit opt-in and a Codex delivery. The coordinator schedules one background Core job. Limit the prompt to 64 KiB, the invocation to the shorter of 30 seconds and the stage limit, and the request to a 60-second window. Missing provider costs stay unknown until the owner records a total. A timeout, unavailable worker, invalid classification or disabled scorer leaves the owner decision intact.
+The built-in `herdr-checks-v1` task classifier marks a task clean only on the first attempt with a passing nonempty suite, no blocking findings and a reproduced failure when a base comparison exists. Other task models require an explicit opt-in and a Codex delivery. The coordinator schedules one background Core job. Limit the prompt to 64 KiB, the invocation to the shorter of 30 seconds and the stage limit, and the request to a 60-second window. Missing provider costs stay unknown until the owner records a total. A timeout, unavailable worker, invalid classification or disabled scorer leaves the owner decision intact.
 
 ## Monthly trends
 

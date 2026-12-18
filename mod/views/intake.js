@@ -1,15 +1,7 @@
 import { modelSummary } from "./model-picker.js";
 import { planIssues } from "./model-checks.js";
 import { theme } from "herdr";
-import {
-  active,
-  automatic,
-  draftIssue,
-  fileList,
-  isTest,
-  launchInput,
-  suggestedTest,
-} from "../model.js";
+import { active, draftIssue, intakeAction, launchInput } from "../model.js";
 import {
   button,
   controls,
@@ -30,141 +22,59 @@ function toggle(v, cx, key, value) {
 }
 
 function review(v, body) {
-  const { data: d, preview: p } = v.state;
-  const { task, taskType, adapter, daily } = p.input;
-  const plan = d.graph;
-  const card = section(
-    daily
-      ? "DAILY SCHEDULE   /   STARTS PAUSED"
-      : "DELIVERY   /   " + taskType.toUpperCase(),
-  )
+  const { preview: p } = v.state;
+  const { task, daily } = p.input;
+  const card = section("DAILY SCHEDULE   /   STARTS PAUSED")
     .child(heading(task.task))
     .child(text(task.acceptance))
     .child(
       note(
         task.seconds +
           " seconds per stage  ·  " +
-          plan.settings.maxAttempts +
+          v.state.data.graph.settings.maxAttempts +
           " attempts" +
           (task.bugId ? "  ·  " + task.bugId : ""),
       ),
     )
+    .child(text(daily.key + "  ·  " + daily.time + " " + daily.zone))
+    .child(note("Next times if enabled (UTC)"))
+    .child(path(p.next.join("\n"), v.narrow))
     .child(
-      text(
-        p.reason ? "Proposed file permissions" : "Allowed files",
-      ).font_semibold(),
-    );
-  if (p.reason) card.child(note(p.reason));
-  for (const file of p.files)
-    card.child(
-      path((p.added?.includes(file) ? "New · " : "") + file, v.narrow),
-    );
-  if (p.reason)
-    card.child(
-      row()
-        .child(button("edit-files", "Edit files", (cx) => v.back(cx)))
-        .child(
-          note(
-            daily
-              ? "Every occurrence uses this exact list."
-              : "Starting the run approves only these paths.",
-          ),
-        ),
+      note(
+        "Each run uses the latest commit. Enable separately in Work → Schedules. Automatic dispatch requires the local launch agent.",
+      ),
     );
   body.child(card);
+  launchSettings(v, body, p.base, p.revision);
+}
+
+function launchSettings(v, body, base, revision) {
+  const d = v.state.data,
+    plan = d.graph;
   const settings = section("LAUNCH SETTINGS")
     .child(path(d.root, v.narrow))
-    .child(path("Base " + p.base, v.narrow))
+    .child(path("Base " + base, v.narrow))
     .child(
       note(
         "Revision " +
-          short(p.revision) +
+          short(revision) +
           "  ·  " +
           plan.stages.map((st) => st.worker).join(" → "),
       ),
     )
     .child(text(plan.settings.checks.map((c) => c.argv.join(" ")).join(", ")));
-  if (adapter === "codex") {
-    modelSummary(v, settings, plan, p.auth);
-    settings
-      .child(
-        note(
-          "Codex  ·  " +
-            [
-              ...new Set(plan.stages.map((st) => st.model).filter(Boolean)),
-            ].join(", "),
-        ),
-      )
-      .child(
-        text(
-          "Codex receives the task, approved file contents and review evidence. Model usage can incur charges.",
-        ),
-      );
-  }
-  if (daily) {
-    settings
-      .child(text(daily.key + "  ·  " + daily.time + " " + daily.zone))
-      .child(note("Next times if enabled (UTC)"))
-      .child(path(p.next.join("\n"), v.narrow))
-      .child(
-        note(
-          "Each occurrence uses the latest commit. Enable separately in Work → Schedules. Automatic dispatch requires the local launch agent.",
-        ),
-      );
-  } else {
+  if (v.draft.adapter === "codex") {
+    modelSummary(v, settings, plan);
     settings.child(
-      text(
-        "Core and isolation checked  ·  " +
-          (p.auth === "demo"
-            ? "Demo workers · No model calls"
-            : p.auth === "api-key"
-              ? "Core API key"
-              : "Factory sign-in"),
-        theme().done,
+      note(
+        "Codex  ·  " +
+          [...new Set(plan.stages.map((st) => st.model).filter(Boolean))].join(
+            ", ",
+          ),
       ),
     );
   }
   body.child(settings);
-}
-
-function files(v, body) {
-  const s = v.state,
-    f = v.draft;
-  const list = fileList(f.files.value()),
-    suggestion = suggestedTest(list);
-  const actions = row().child(
-    button(
-      "pick-writes",
-      "Choose files…",
-      (cx) => v.pickWrites(cx),
-      "",
-      s.pending,
-    ),
-  );
-  if (!list.some(isTest))
-    actions.child(
-      button(
-        "add-test",
-        "Add regression test",
-        (cx) => {
-          f.files.set_value([...list, suggestion].join(", "));
-          s.notice = "";
-          cx.notify();
-        },
-        "",
-        s.pending,
-      ),
-    );
-  body
-    .child(field("Files this run may edit", f.files, true))
-    .child(actions)
-    .child(
-      note(
-        "Use exact paths separated by commas or new lines. Include a new test such as " +
-          suggestion +
-          ".",
-      ),
-    );
 }
 
 export function intake(v, body) {
@@ -188,13 +98,7 @@ export function intake(v, body) {
   }
   if (s.preview) return review(v, body);
   if (s.checkingInput) {
-    body
-      .child(
-        heading(
-          automatic(f) ? "Codex is proposing files…" : "Checking your draft…",
-        ),
-      )
-      .child(note("No delivery or schedule has been created."));
+    body.child(heading("Checking schedule…"));
     return;
   }
   const demo = f.adapter === "demo";
@@ -276,7 +180,6 @@ export function intake(v, body) {
       section("DETERMINISTIC DEMO")
         .child(text(d.demo.task))
         .child(note(d.demo.acceptance))
-        .child(path(d.demo.files.join(", "), v.narrow))
         .child(note("No model requests  ·  30 seconds per stage")),
     );
   } else {
@@ -295,9 +198,9 @@ export function intake(v, body) {
       .child(field("How will we know it works?", f.acceptance, true));
     body.child(
       note(
-        automatic(f)
-          ? "Automatic · Suggest files sends the task, acceptance criteria and up to 300 committed file names to Codex. Charges may apply. Review the list before starting."
-          : "Restricted · Only the files you choose in Advanced settings can change.",
+        f.daily
+          ? "When enabled, each run sends the task, project file names, selected file contents and review evidence to Codex. Charges may apply."
+          : "Codex receives your task, project file names, selected file contents and review evidence. Charges may apply.",
       ),
     );
     body.child(
@@ -316,35 +219,6 @@ export function intake(v, body) {
         ),
     );
     if (f.advanced) {
-      const permissions = section("FILE PERMISSIONS").child(
-        row()
-          .child(
-            button(
-              "automatic-files",
-              "Automatic",
-              (cx) => toggle(v, cx, "restricted", false),
-              !f.restricted ? "primary" : "",
-              s.pending,
-            ),
-          )
-          .child(
-            button(
-              "restricted-files",
-              "Restricted",
-              (cx) => toggle(v, cx, "restricted", true),
-              f.restricted ? "primary" : "",
-              s.pending,
-            ),
-          ),
-      );
-      if (f.restricted) files(v, permissions);
-      else
-        permissions.child(
-          note(
-            "Codex proposes an implementation scope and a new regression test. Choose Restricted to select files yourself.",
-          ),
-        );
-      body.child(permissions);
       body.child(
         section("ADVANCED SETTINGS")
           .child(field("Task type", f.type))
@@ -353,6 +227,7 @@ export function intake(v, body) {
           )
           .child(field("Seconds per stage · 1–300", f.seconds)),
       );
+      launchSettings(v, body, d.base, d.activeRevision);
     }
   }
   if (f.daily)
@@ -373,8 +248,7 @@ export function intakeActions(v) {
   const s = v.state,
     d = s.data,
     f = v.draft;
-  const suggest = automatic(f);
-  const issue = draftIssue(launchInput(f, d), suggest);
+  const issue = draftIssue(launchInput(f, d));
   const busy = !f.daily && d.runs.some(active);
   const blocked =
     !controls(v) ||
@@ -383,31 +257,12 @@ export function intakeActions(v) {
     d.graph?.revision !== d.activeRevision ||
     busy ||
     !!issue;
-  const message = busy
-    ? "Project busy"
-    : issue ||
-      (s.preview
-        ? f.daily
-          ? "Starts paused"
-          : "Local branch only"
-        : suggest
-          ? "Review files before approval"
-          : f.daily
-            ? "Preview upcoming times"
-            : "Review checks before launch");
-  const title = s.checkingInput
-    ? suggest
-      ? "Proposing…"
-      : "Checking…"
-    : s.preview
-      ? f.daily
-        ? "Save paused schedule"
-        : "Start delivery"
-      : suggest
-        ? "Suggest files"
-        : f.daily
-          ? "Review schedule"
-          : "Review run";
+  const hint = f.daily
+    ? s.preview
+      ? "Starts paused"
+      : "Preview upcoming times."
+    : "Review the patch before accepting it.";
+  const message = busy ? "Project busy" : issue || hint;
   return row()
     .justify_between()
     .flex_none()
@@ -417,9 +272,9 @@ export function intakeActions(v) {
     .child(note(message).flex_1())
     .child(
       button(
-        s.preview ? "launch" : "review-run",
-        title,
-        (cx) => (s.preview ? v.launch(cx) : v.reviewRun(cx)),
+        f.daily && !s.preview ? "review-schedule" : "launch",
+        intakeAction(f, s),
+        (cx) => v.launch(cx),
         "primary",
         blocked,
       ),

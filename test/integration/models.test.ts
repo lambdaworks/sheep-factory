@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { seed } from "../../src/delivery/demo.ts";
 import { panelCommand } from "../../src/panel/bridge.ts";
 import { workspace } from "../support/checkout.ts";
-import { fixturePlanner } from "../support/file-planner.ts";
+import { fixtureCatalog } from "../support/catalog.ts";
 import { localCore } from "../support/core.ts";
 
 const { effectiveSettings, modelIssue, planIssues } = await import(
@@ -30,7 +30,7 @@ test("model discovery uses the isolated configured CLI without login, a worker o
     if (previous === undefined) delete process.env.HERDR_FACTORY_CODEX;
     else process.env.HERDR_FACTORY_CODEX = previous;
   });
-  process.env.HERDR_FACTORY_CODEX = fixturePlanner(project).planner;
+  process.env.HERDR_FACTORY_CODEX = fixtureCatalog(project);
   assert.deepEqual(lookup(), {
     source: "missing",
     projectId: store.projectId,
@@ -38,7 +38,7 @@ test("model discovery uses the isolated configured CLI without login, a worker o
   });
   process.env.HERDR_FACTORY_CODEX = process.execPath;
   assert.equal(lookup().source, "unavailable");
-  process.env.HERDR_FACTORY_CODEX = fixturePlanner(root).planner;
+  process.env.HERDR_FACTORY_CODEX = fixtureCatalog(root);
   const result = lookup();
   assert.equal(result.source, "bundled");
   assert.equal(result.projectId, store.projectId);

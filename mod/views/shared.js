@@ -1,5 +1,5 @@
 import { div } from "gpui-kit";
-import { Button, Input, Textarea, v_flex, h_flex } from "gpui-base";
+import { Button, Input, Textarea, TextView, v_flex, h_flex } from "gpui-base";
 import { theme } from "herdr";
 import { label, chunkLines } from "../model.js";
 
@@ -8,6 +8,17 @@ export const row = () => h_flex().items_center().flex_wrap().gap(8).min_w(0);
 export const stack = () => v_flex().gap(8).flex_none().min_w(0);
 export function text(value, color = theme().foreground, size = 13) {
   return div().min_w(0).text_size(size).text_color(color).child(String(value));
+}
+export function literalText(id, value) {
+  const escaped = value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+  return TextView.html(id, "<pre>" + escaped + "</pre>")
+    .scrollable(false)
+    .selectable(true)
+    .min_w(0)
+    .flex_none();
 }
 export function note(value) {
   return text(value, theme().muted, 12);

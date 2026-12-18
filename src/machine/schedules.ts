@@ -8,7 +8,8 @@ import { transaction } from "../storage/database.ts";
 import { showFactory, active } from "../factory/revisions.ts";
 
 import { demoTask, isDemo } from "../delivery/demo.ts";
-import { approvedFiles, git, requireState } from "../delivery/git.ts";
+import { checkDescription } from "../delivery/intake.ts";
+import { git, requireState } from "../delivery/git.ts";
 import type { Task } from "../delivery/protocol.ts";
 import { submit } from "../delivery/submit.ts";
 import { wake } from "../delivery/coordinator.ts";
@@ -22,6 +23,11 @@ type Spec = Daily & { revision: string; generation: number } & (
     | { adapter: "demo" | "codex"; taskType: string; task: Task }
     | { adapter: "benchmark"; candidate: string; suite: string }
   );
+function legacyScope(spec: Spec) {
+  return spec.adapter === "codex" && "files" in spec.task;
+}
+const obsoleteSchedule = "File permissions changed. Create a new schedule.";
+
 function specFor(store: Store, raw: any): Spec {
   const { revision, generation } = showFactory(store);
   const { time, zone, adapter } = raw ?? {};
@@ -61,30 +67,15 @@ function specFor(store: Store, raw: any): Spec {
     adapter === "codex" &&
       typeof raw.taskType === "string" &&
       raw.taskType.trim() &&
-      raw.taskType.length <= 64 &&
-      typeof task?.task === "string" &&
-      task.task.trim() &&
-      typeof task.acceptance === "string" &&
-      task.acceptance.trim() &&
-      Array.isArray(task.files) &&
-      task.files.length <= 24 &&
-      task.files.every((f: unknown) => typeof f === "string") &&
-      task.files.some((f: string) => /\.test\.[cm]?js$/.test(f)) &&
-      Number.isInteger(task.seconds) &&
-      task.seconds > 0 &&
-      task.seconds <= 300 &&
-      Object.keys(task).every((k) =>
-        ["files", "acceptance", "task", "seconds", "bugId"].includes(k),
-      ) &&
-      Buffer.byteLength(JSON.stringify(task)) < 65536,
-    "Provide a Codex task, taskType, acceptance, approved paths including a regression test and 1–300 seconds.",
+      raw.taskType.length <= 64,
+    "Provide a Codex task type.",
   );
-  if (task.bugId !== undefined) id(task.bugId);
+  checkDescription(store, task);
   return {
     ...daily,
     adapter,
     taskType: raw.taskType,
-    task: { ...task, files: approvedFiles(store.projectRoot, task.files) },
+    task,
   };
 }
 export function checkScheduleId(store: Store, key: string) {
@@ -150,12 +141,14 @@ export function configure(
       const row = schedules(store).find((s) => s.id === key);
       requireState(row, "Unknown schedule.");
       const enabled = action === "enable";
-      if (enabled)
+      if (enabled) {
+        requireState(!legacyScope(row.spec), obsoleteSchedule);
         requireState(
           active(store).generation === row.spec.generation &&
             active(store).activeRevision === row.spec.revision,
           "Review the changed factory and create a new schedule.",
         );
+      }
       if (enabled !== row.enabled)
         db.prepare(
           "UPDATE schedules SET enabled=?,cursor=? WHERE project_id=? AND id=?",
@@ -221,11 +214,16 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
             "UPDATE occurrences SET status=?,detail=?,run_id=? WHERE project_id=? AND id=? AND instant=?",
           )
           .run(status, detail, run, p, key, stamp);
+      const legacy = legacyScope(spec);
       if (
+        legacy ||
         active(store).generation !== spec.generation ||
         active(store).activeRevision !== spec.revision
       ) {
-        record("stale", "Factory changed. Review a new schedule.");
+        record(
+          "stale",
+          legacy ? obsoleteSchedule : "Factory changed. Review a new schedule.",
+        );
         db.prepare(
           "UPDATE schedules SET enabled=0 WHERE project_id=? AND id=?",
         ).run(p, key);
@@ -258,7 +256,7 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
           base: git(store.projectRoot, "rev-parse", "HEAD"),
           revision: spec.revision,
           adapter: spec.adapter,
-          task: spec.task,
+          task: spec.adapter === "demo" ? demoTask : spec.task,
           taskType: spec.taskType,
         });
         record("submitted", "", runId);

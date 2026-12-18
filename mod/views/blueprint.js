@@ -163,7 +163,7 @@ function stageView(v, body, b, index) {
       );
     checks.child(
       note(
-        "The regression test must fail on the original code and the suite must pass on the patch.",
+        "Checks run on the patch. New regression tests also run on the original code for comparison.",
       ),
     );
     body.child(checks);
@@ -185,7 +185,7 @@ function rules(v, body, b) {
   for (const edge of stage.to) card.child(text(edge.when + " → " + edge.stage));
   card.child(
     note(
-      "Acceptance requires a reproduced failure, a passing suite and no blocking findings. Accepted changes stay on a local branch.",
+      "Acceptance requires successful checks and no blocking findings. Accepted changes stay on a local branch.",
     ),
   );
   card.child(

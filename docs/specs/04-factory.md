@@ -65,7 +65,7 @@ An omitted network setting never expands machine permissions. An explicit deny p
 
 ## CFG-3 Blueprint excerpt
 
-This excerpt omits factory metadata, repository bindings, worker defaults and worker files. The [complete example](../../examples/reminders/factory.yaml) uses a file for the implementation prompt. Herdr runs independent checks between the builder and reviewer.
+This excerpt omits factory metadata, repository bindings, worker defaults and worker files. The [complete example](../../examples/reminders/factory.yaml) uses a file for the implementation prompt. Herdr runs independent checks between the builder and reviewer. This example asks for a regression test because it addresses a specific bug. A new starter accepts general tasks, including documentation changes, without requiring a new test file.
 
 ```yaml
 blueprint:

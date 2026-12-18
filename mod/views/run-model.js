@@ -40,11 +40,17 @@ export function checkSummary(r) {
     [
       "regression",
       r.regression,
-      r.regression?.exit === 1,
+      r.regression?.exit === 1 ? true : null,
       "Failure reproduced",
-      "Failure not reproduced",
+      "Also passes on base",
     ],
-    ["check", r.check, r.check?.exit === 0, "Tests passed", "Tests failed"],
+    [
+      "check",
+      r.check,
+      r.check?.empty ? null : r.check?.exit === 0,
+      "Tests passed",
+      r.check?.empty ? "No tests found" : "Tests failed",
+    ],
     [
       "review",
       r.review,
@@ -57,6 +63,12 @@ export function checkSummary(r) {
     .map(([key, , ok, yes, no]) => ({ key, ok, title: ok ? yes : no }));
 }
 
+export function acceptanceBlocker(r) {
+  if (r.issue) return r.issue;
+  const failed = checkSummary(r).find((item) => item.ok === false);
+  return failed?.title || null;
+}
+
 // Group only unambiguous Git text patches. Unrecognized output opens verbatim.
 export function patchFiles(diff) {
   if (!diff?.startsWith("diff --git ")) return [];
@@ -67,20 +79,49 @@ export function patchFiles(diff) {
     const hunk = lines.findIndex((line) => line.startsWith("@@ "));
     const match = /^diff --git a\/(.+) b\/\1$/.exec(header);
     if (!match || hunk < 0 || !lines[hunk - 1]?.startsWith("+++ ")) return [];
-    const body = lines.slice(hunk);
-    const added = body.filter((line) => line.startsWith("+")).length;
-    const removed = body.filter((line) => line.startsWith("-")).length;
+    const rows = lines.map((line, index) => {
+      if (index < hunk) return { line, kind: "header" };
+      if (line.startsWith("@@ ")) return { line, kind: "hunk" };
+      if (line.startsWith("+")) return { line, kind: "added" };
+      if (line.startsWith("-")) return { line, kind: "removed" };
+      return { line, kind: "context" };
+    });
+    const added = rows.filter((row) => row.kind === "added").length;
+    const removed = rows.filter((row) => row.kind === "removed").length;
     const created = lines[hunk - 2] === "--- /dev/null";
     const deleted = lines[hunk - 1] === "+++ /dev/null";
-    files.push({ name: match[1], added, removed, created, deleted, raw, body });
+    files.push({
+      name: match[1],
+      added,
+      removed,
+      created,
+      deleted,
+      rows,
+      hunk,
+    });
   }
   return files;
 }
 
+// Group consecutive lines to keep long patches cheap to lay out in the page.
+export function patchBlocks(rows, start = 0) {
+  const blocks = [];
+  for (let i = start; i < rows.length;) {
+    const kind = rows[i].kind;
+    const lines = [];
+    while (rows[i]?.kind === kind && lines.length < 48)
+      lines.push(rows[i++].line);
+    blocks.push({ kind, value: lines.join("\n") });
+  }
+  return blocks;
+}
+
 export function runView(r) {
+  const files = patchFiles(r?.candidate?.diff);
   return {
     key: reviewKey(r),
-    files: patchFiles(r?.candidate?.diff),
+    files,
+    rows: files.flatMap((file) => file.rows),
     file: 0,
     tab: "patch",
     raw: false,

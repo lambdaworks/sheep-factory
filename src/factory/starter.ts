@@ -11,19 +11,19 @@ const files = {
   "workers/foreman/worker.md": `---
 workerRole: foreman
 ---
-Scope the requested change. Identify the smallest reproducing case and route the result to independent review. Wait for the owner's decision.
+Scope the requested change. Select the relevant files and verification steps and route the result to independent review. Wait for the owner's decision.
 `,
   "workers/builder/worker.md": `---
 workerRole: implement
 ---
-Keep the patch small, preserve unrelated behavior and stay within the approved files. Include a focused Node regression test.
+Keep the patch small and preserve unrelated behavior. Add tests where they help verify the requested change.
 `,
-  "stages/implement.md": `Reproduce the reported behavior with a failing test, fix its cause and explain how to verify the result.
+  "stages/implement.md": `Implement the requested change and explain how to verify the result.
 `,
   "workers/reviewer/worker.md": `---
 workerRole: review
 ---
-Check the change against the reported behavior, regression test and independent check results. Cite concrete evidence for each finding.
+Check the change against the acceptance criteria and independent check results. Cite concrete evidence for each finding.
 `,
   "scorers/delivery/scorer.md": `---
 name: Delivery efficiency
@@ -35,7 +35,7 @@ labels:
   - {value: clean, score: 1}
   - {value: needs-work, score: 0}
 ---
-Mark clean only when the first attempt reproduces the failure, passes the suite and has no blocking findings.
+Mark clean only when the first attempt passes the available checks and has no blocking findings.
 `,
 };
 
@@ -98,13 +98,13 @@ export function createStarter(store: Store, input: Record<string, unknown>) {
         scope: {
           worker: "foreman",
           prompt:
-            "Describe the expected behavior and how to reproduce the failure.",
+            "Identify the affected paths and how to verify the expected result.",
           to: "implement",
         },
         implement: {
           worker: "builder",
           prompt: { file: "stages/implement.md" },
-          outputs: "Patch and reproduction steps.",
+          outputs: "Patch and verification steps.",
           to: "review",
         },
         review: {

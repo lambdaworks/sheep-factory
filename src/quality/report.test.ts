@@ -84,6 +84,12 @@ test("sampling is stable at percentage boundaries and the shadow rubric uses onl
   assert.equal(judge(inputs, 9.1).recommend, false);
 });
 
+test("no base comparison does not penalize a passing suite or invent test coverage", () => {
+  const inputs = { reproduced: null, passed: true, blocking: 0, notes: 0 };
+  assert.equal(judge(inputs, 9).value, 10);
+  assert.equal(judge({ ...inputs, passed: null }, 9).recommend, false);
+  assert.equal(judge({ ...inputs, passed: false }, 9).recommend, false);
+});
 test("invalid task labels, a prior failed build and missing judgments do not earn credit", () => {
   const scorer = resolveFactory("examples/reminders").manifest.scorer!;
   assert.equal(

@@ -1,7 +1,7 @@
 import { flushDraft, unsaved } from "./views/draft-save.js";
 import { View } from "gpui-kit";
 import { InputState, TextareaState, EditorState } from "gpui-base";
-import { checking, focused, spaces, panes, pickFolder, pickFiles } from "herdr";
+import { checking, focused, spaces, panes, pickFolder } from "herdr";
 import { read, send, source, catalog } from "./bridge.js";
 import {
   context,
@@ -11,10 +11,7 @@ import {
   active,
   canGoBack,
   currentChange,
-  fileList,
-  pickedPaths,
   launchInput,
-  automatic,
   draftIssue,
   starterIssue,
   decision,
@@ -59,14 +56,6 @@ export default class Factory extends View {
       soft_wrap: true,
       font_size: 12,
     });
-    this.editors = {};
-    for (const key of ["diff", "regression", "check", "file"])
-      this.editors[key] = EditorState.new({
-        readonly: true,
-        soft_wrap: true,
-        line_numbers: false,
-        font_size: 12,
-      });
     this.reset(location());
     if (checking()) return;
     this.refresh(cx);
@@ -163,10 +152,7 @@ export default class Factory extends View {
             const result = await send(cwd, mutation);
             if (!current() || this.sync(cx)) return;
             if (editorReply(this, cx, mutation, result)) return;
-            if (
-              mutation.command === "preflight" ||
-              mutation.command === "suggestFiles"
-            ) {
+            if (mutation.command === "preflight") {
               const input = launchInput(this.draft, s.data);
               if (result.projectId !== s.data.projectId)
                 throw Error("Project changed. Review the current checkout.");
@@ -175,8 +161,9 @@ export default class Factory extends View {
                 result.revision === input.revision &&
                 result.base === input.base &&
                 result.generation === input.generation &&
-                Array.isArray(result.files) &&
-                result.files.length
+                input.daily &&
+                Array.isArray(result.next) &&
+                result.next.length
               )
                 s.preview = { ...result, input };
               else s.notice = "The draft changed. Review again.";
@@ -480,11 +467,6 @@ export default class Factory extends View {
       s.notice = "";
       this.refresh(cx);
     } else if (s.page === "New run" && s.preview) {
-      if (automatic(this.draft)) {
-        this.draft.restricted = true;
-        this.draft.advanced = true;
-        this.draft.files.set_value(s.preview.files.join("\n"));
-      }
       s.preview = null;
       s.notice = "";
       cx.notify();
@@ -840,7 +822,6 @@ export default class Factory extends View {
   newDraft(adapter = this.state.data?.demo ? "demo" : "codex") {
     this.draft = {
       adapter,
-      restricted: false,
       runId: newId(),
       scheduleName: InputState.new({ placeholder: "daily-check" }),
       time: InputState.new({ value: "09:00" }),
@@ -856,10 +837,6 @@ export default class Factory extends View {
         rows: 2,
         placeholder: "Which observable behavior proves the fix?",
       }),
-      files: TextareaState.new({
-        rows: 2,
-        placeholder: "src/save.mjs, test/retry.test.mjs",
-      }),
       seconds: InputState.new({ value: "90" }),
     };
     for (const field of Object.values(this.draft)) {
@@ -871,39 +848,6 @@ export default class Factory extends View {
           }
         });
     }
-  }
-  pickWrites(cx) {
-    const s = this.state,
-      draft = this.draft;
-    if (!draft || automatic(draft) || s.pending || s.preview || this.sync(cx))
-      return;
-    cx.spawn(async (cx) => {
-      try {
-        const paths = await pickFiles({ multiple: true, prompt: "Add files" });
-        if (
-          !paths?.length ||
-          s !== this.state ||
-          draft !== this.draft ||
-          s.page !== "New run" ||
-          s.pending ||
-          s.preview ||
-          this.sync(cx)
-        )
-          return;
-        const files = [
-          ...new Set([
-            ...fileList(draft.files.value()),
-            ...pickedPaths(s.data.root, paths),
-          ]),
-        ];
-        draft.files.set_value(files.join(", "));
-        s.notice = "";
-      } catch (e) {
-        if (s === this.state)
-          s.notice = e.message || "Could not open the file picker.";
-      }
-      cx.notify();
-    });
   }
   submit(cx, action) {
     const s = this.state;
@@ -921,7 +865,7 @@ export default class Factory extends View {
       ...action,
     });
   }
-  reviewRun(cx) {
+  launch(cx) {
     const s = this.state;
     if (
       this.sync(cx) ||
@@ -930,61 +874,43 @@ export default class Factory extends View {
       s.pending ||
       !s.online ||
       !s.data ||
-      !this.draft ||
-      s.preview
+      !this.draft
     )
       return;
     const input = launchInput(this.draft, s.data);
-    const suggest = automatic(this.draft);
-    const issue = draftIssue(input, suggest);
+    const issue = draftIssue(input);
     if (issue) {
       s.notice = issue;
       cx.notify();
       return;
     }
-    s.checkingInput = input;
-    this.submit(cx, {
-      command: suggest ? "suggestFiles" : "preflight",
-      ...input,
-    });
-  }
-  launch(cx) {
-    const s = this.state;
-    if (
-      this.sync(cx) ||
-      s.page !== "New run" ||
-      !s.preview ||
-      s.pending ||
-      !this.draft
-    )
-      return;
-    const { input, files } = s.preview;
-    if (
-      JSON.stringify(input) !== JSON.stringify(launchInput(this.draft, s.data))
-    ) {
+    const { daily, generation, ...start } = input;
+    if (!daily && !s.preview)
+      return this.submit(cx, { command: "start", ...start });
+    if (!s.preview) {
+      s.checkingInput = input;
+      return this.submit(cx, { command: "preflight", ...input });
+    }
+    if (!daily || JSON.stringify(input) !== JSON.stringify(s.preview.input)) {
       s.preview = null;
-      s.notice = "The run changed. Review it again.";
+      s.notice = "The schedule changed. Review it again.";
       cx.notify();
       return;
     }
-    const { daily, generation, ...start } = input;
-    const task = { ...start.task, files };
-    if (daily)
-      return this.submit(cx, {
-        command: "schedule",
-        key: daily.key,
-        operation: "add",
-        revision: start.revision,
-        generation,
-        spec: {
-          time: daily.time,
-          zone: daily.zone,
-          adapter: start.adapter,
-          taskType: start.taskType,
-          task,
-        },
-      });
-    this.submit(cx, { command: "start", ...start, task });
+    this.submit(cx, {
+      command: "schedule",
+      key: daily.key,
+      operation: "add",
+      revision: start.revision,
+      generation,
+      spec: {
+        time: daily.time,
+        zone: daily.zone,
+        adapter: start.adapter,
+        taskType: start.taskType,
+        task: start.task,
+      },
+    });
   }
   filterQuality(cx, cohort) {
     if (this.sync(cx) || this.state.pending) return;
@@ -1018,15 +944,6 @@ export default class Factory extends View {
       this.reason.set_value("");
       this.reasonKind = "other";
       this.state.expanded = null;
-    }
-    for (const [key, editor] of Object.entries(this.editors)) {
-      const content =
-        (key === "diff"
-          ? r?.candidate?.diff
-          : key === "file"
-            ? this.run.files[this.run.file]?.raw
-            : r?.[key]?.log) || "";
-      if (editor.value() !== content) editor.set_value(content);
     }
   }
   dismissDecision(cx) {

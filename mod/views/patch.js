@@ -1,28 +1,31 @@
-import { Editor } from "gpui-base";
 import { theme } from "herdr";
-import { chunkLines, isTest } from "../model.js";
-import { row, stack, text, note, button } from "./shared.js";
+import { patchBlocks } from "./run-model.js";
+import { chunkLines } from "../model.js";
+import { row, stack, text, literalText, note, button } from "./shared.js";
 
-function code(v, file) {
+const isTest = (file) => /\.test\.[cm]?js$/.test(file);
+
+function code(rows, start = 0) {
   const t = theme();
-  if (file.body.length > 100 || file.raw.length > 10000)
-    return Editor.new(v.editors.file).min_w(0).h(320).bg(t.background);
-  const lines = stack().gap(0).px(12).py(8);
-  for (const line of file.body) {
-    const color = line.startsWith("+")
-      ? t.ansi2
-      : line.startsWith("-")
-        ? t.ansi1
-        : line.startsWith("@@")
-          ? t.muted
-          : t.foreground;
-    lines.child(
-      text(
-        chunkLines(line, v.narrow ? 36 : 85).join("\n") || " ",
-        color,
-        12,
-      ).font_family("Menlo"),
-    );
+
+  const colors = {
+    header: t.muted,
+    hunk: t.ansi4,
+    added: t.ansi2,
+    removed: t.ansi1,
+    context: t.foreground,
+  };
+  const lines = stack().gap(0).py(6);
+  for (const { kind, value } of patchBlocks(rows, start)) {
+    const color = colors[kind];
+    const content = text(value || " ", color, 12)
+      .font_family("Menlo")
+      .w_full()
+      .flex_none()
+      .px(12);
+    if (kind === "added" || kind === "removed" || kind === "hunk")
+      content.bg(color.slice(0, 7) + "16");
+    lines.child(content);
   }
   return lines;
 }
@@ -32,11 +35,21 @@ export function patch(v, body, r) {
     view = v.run;
   if (!r.candidate) return;
   if (r.summary) body.child(text(r.summary));
-  const raw = view.raw || !view.files.length;
-  if (raw) {
-    body.child(
-      Editor.new(v.editors.diff).min_w(0).h(340).rounded(8).bg(t.background),
+  const actions = row();
+  if (view.files.length) {
+    actions.child(
+      button("raw-diff", view.raw ? "Show by file" : "Full diff", (cx) => {
+        view.raw = !view.raw;
+        cx.notify();
+      }),
     );
+  }
+  actions.child(note("Candidate " + r.candidate.digest.slice(0, 12)));
+  body.child(actions);
+  if (!view.files.length) {
+    body.child(literalText("patch-" + view.key, r.candidate.diff));
+  } else if (view.raw) {
+    body.child(code(view.rows));
   } else {
     view.files.forEach((file, i) => {
       const open = view.file === i;
@@ -53,7 +66,6 @@ export function patch(v, body, r) {
         .child(
           button("file-" + i, open ? "Hide" : "Show", (cx) => {
             view.file = open ? -1 : i;
-            if (!open) v.editors.file.set_value(file.raw);
             cx.notify();
           }),
         )
@@ -73,18 +85,8 @@ export function patch(v, body, r) {
         .border_color(t.border)
         .bg(t.background)
         .child(bar);
-      if (open) card.child(code(v, file));
+      if (open) card.child(code(file.rows, file.hunk));
       body.child(card);
     });
   }
-  const actions = row();
-  if (view.files.length)
-    actions.child(
-      button("raw-diff", raw ? "Show by file" : "Full diff", (cx) => {
-        view.raw = !raw;
-        cx.notify();
-      }),
-    );
-  actions.child(note("Candidate " + r.candidate.digest.slice(0, 12)));
-  body.child(actions);
 }

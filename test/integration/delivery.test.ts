@@ -28,6 +28,7 @@ import { importFactory, bindFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { demoTask, demoEdits, seed } from "../../src/delivery/demo.ts";
 import { git } from "../../src/delivery/git.ts";
+import { inventory, validateScope } from "../../src/delivery/scope.ts";
 import {
   create,
   drive,
@@ -298,62 +299,51 @@ test("a worker result cannot approve, change identity or escape the approved pat
   };
   create(store, "bad");
   assert.equal(drive(store, core, "bad").state, "failed");
-  assert.throws(
-    () =>
-      create(store, "traversal", {
-        task: "bug",
-        acceptance: "case",
-        files: ["../a"],
-        seconds: 3,
-      }),
-    /relative/,
-  );
 });
 
-test("Start delivery normalizes project file names before saving the approved scope", (t) => {
+test("a worker cannot select hidden, linked, untracked, ambiguous or excluded content", (t) => {
   const { root, store } = setup(t);
-  const files = ["./reminders.mjs", join(root, "test cases/retry.test.mjs")];
-  const run = create(store, "paths", { ...demoTask, files });
-  assert.deepEqual(load(store, run.runId).task.files, [
-    "reminders.mjs",
-    "test cases/retry.test.mjs",
-  ]);
-  assert.equal(files[0], "./reminders.mjs");
-});
-
-test("Allowed writes identifies the invalid entry and refuses unsafe or ambiguous scopes before queuing", (t) => {
-  const { root, store } = setup(t);
+  const base = git(root, "rev-parse", "HEAD");
+  const run = { work: root, base, task: demoTask };
   mkdirSync(join(root, "lib"));
   symlinkSync(dirname(root), join(root, "linked"));
-  for (const [file, reason] of [
-    ["*.test.mjs", /wildcard.*retry.test.mjs/i],
-    ["lib", /directory/i],
-    ["lib/", /file/i],
-    ["../outside", /relative/i],
-    [root + "-other/file", /inside/i],
-    [root + "/lib/../file", /relative/i],
-    ["./.git/config", /hidden/i],
-    ["linked/file", /linked/i],
-    ["./reminders.mjs", /duplicate/i],
-    ["reminders.mjs/sub", /directory/i],
-  ] as const) {
-    assert.throws(
-      () =>
-        create(store, "invalid", {
-          ...demoTask,
-          files: ["reminders.mjs", file, "retry.test.mjs"],
-        }),
-      (err: Error) => {
-        assert.match(err.message, /Allowed writes.*2/);
-        assert.match(err.message, reason);
-        return true;
-      },
-    );
+  writeFileSync(join(root, "untracked.js"), "untracked");
+  const credential = "credentials.json";
+  writeFileSync(join(root, credential), "private");
+  git(root, "add", credential);
+  git(root, "commit", "-qm", "fixture");
+  run.base = git(root, "rev-parse", "HEAD");
+  assert.deepEqual(inventory(run).paths, ["reminders.mjs"]);
+  validateScope(run, ["reminders.mjs", "lib/new.mjs"]);
+  for (const file of [
+    "../outside",
+    "*.js",
+    ".git/config",
+    "./reminders.mjs",
+    join(root, "reminders.mjs"),
+    "linked/file",
+    "lib",
+    "reminders.mjs/sub",
+    "untracked.js",
+    "REMINDERS.MJS",
+    credential,
+    "secret.key",
+    "auth.json",
+    "node_modules/something.js",
+  ]) {
+    assert.throws(() => validateScope(run, [file]), file);
   }
-  assert.equal(
-    store.db.prepare("SELECT count(*) AS n FROM deliveries").get()?.n,
-    0,
+  assert.throws(() => validateScope(run, ["new", "NEW"]));
+  assert.throws(() => validateScope(run, []));
+  assert.throws(() =>
+    validateScope(
+      run,
+      Array.from({ length: 25 }, (_, i) => String(i)),
+    ),
   );
+  const obsolete = { ...demoTask, files: ["reminders.mjs"] };
+  assert.throws(() => create(store, "invalid", obsolete), /Use task/);
+  assert.equal(store.db.prepare("SELECT 1 FROM deliveries").get(), undefined);
 });
 
 for (const auth of ["api-key", "chatgpt"] as const)
@@ -368,7 +358,7 @@ for (const auth of ["api-key", "chatgpt"] as const)
     const scope = {
       behavior: demoTask.acceptance,
       reproduction: demoTask.task,
-      files: demoTask.files,
+      files: demoEdits(1).map((edit) => edit.path),
       routes: {
         accept: end,
         discard: end,
@@ -409,16 +399,17 @@ for (const auth of ["api-key", "chatgpt"] as const)
       }else if(!key || strcmp(key,"fixture-key") || fopen(marker,"r"))return 11;
       char prompt[65536]={0},schema[8192]={0};
       fread(prompt,1,sizeof(prompt)-1,stdin);
-      if(strstr(prompt,"Propose the smallest")){
-        if(!strstr(prompt,"reminders.mjs") || strstr(prompt,"rows.push"))return 12;
-        FILE *plan=fopen("answer.json","w");
-        fputs(${answer({ files: demoTask.files, reason: "Fix reminder retries and test them." })},plan);
-        return fclose(plan);
-      }
-      if(!strstr(prompt,"reminders.mjs") || !strstr(prompt,"retry.test.mjs"))return 2;
       FILE *in=fopen("schema.json","r");
       fread(schema,1,sizeof(schema)-1,in);
       FILE *out=fopen("answer.json","w");
+      if(strstr(prompt,"Clear README")){
+        if(!strstr(prompt,"README.md"))return 13;
+        if(strstr(schema,"routes") && strstr(prompt,"sample content"))return 14;
+        if(strstr(schema,"edits") && (!strstr(prompt,"sample content") || strstr(prompt,"rows.push")))return 15;
+        fputs(strstr(schema,"routes")?${answer({ ...scope, files: ["README.md"] })}:strstr(schema,"edits")?${answer({ summary: "Clear README", edits: [{ path: "README.md", content: "", executable: false }] })}:${answer({ summary: "Document empty", findings: [] })},out);
+        return fclose(out);
+      }
+      if(!strstr(prompt,"reminders.mjs"))return 2;
       fputs(strstr(schema,"routes")?${answer(scope)}:strstr(schema,"edits")?${answer(build)}:${answer(review)},out);
       return fclose(out);
     }
@@ -474,55 +465,7 @@ for (const auth of ["api-key", "chatgpt"] as const)
     }
     const adapter = requireCodex(store, core);
     assert.equal(adapter.auth, auth);
-    const snapshot = panelCommand(store.root, core, "snapshot").result;
-    core.planFiles = (cwd, input) =>
-      JSON.parse(
-        execFileSync(
-          process.execPath,
-          [
-            fileURLToPath(
-              new URL("../../src/delivery/file-planner.ts", import.meta.url),
-            ),
-          ],
-          {
-            cwd,
-            input: JSON.stringify(input),
-            encoding: "utf8",
-            env: { ...process.env, CODEX_API_KEY: "fixture-key" },
-          },
-        ),
-      );
-    const plan = panelCommand(store.root, core, "prepare").result;
-    writeFileSync(
-      plan.path,
-      JSON.stringify({
-        version: 1,
-        command: "suggestFiles",
-        requestId: "suggest",
-        projectId: store.projectId,
-        runId: "mock",
-        expectedVersion: 0,
-        base: snapshot.base,
-        revision: snapshot.activeRevision,
-        generation: snapshot.generation,
-        adapter: "codex",
-        taskType: "Bug fix",
-        task: { ...demoTask, files: [] },
-        daily: null,
-      }),
-    );
-    const suggested = panelCommand(store.root, core, "send", plan.token);
-    assert.ok(suggested.ok, suggested.error?.message);
-    assert.deepEqual(suggested.result.files, demoTask.files);
-    assert.deepEqual(suggested.result.added, ["retry.test.mjs"]);
-    assert.equal(suggested.result.auth, auth);
-    assert.equal(store.db.prepare("SELECT 1 FROM deliveries").get(), undefined);
-    create(
-      store,
-      "mock",
-      { ...demoTask, files: ["./reminders.mjs", join(root, "retry.test.mjs")] },
-      adapter,
-    );
+    create(store, "mock", demoTask, adapter);
     const r = drive(store, core, "mock");
     assert.equal(r.state, "await_owner", r.reason);
     assert.equal(r.check?.exit, 0);
@@ -549,6 +492,42 @@ for (const auth of ["api-key", "chatgpt"] as const)
       /already/,
     );
     assert.doesNotMatch(JSON.stringify(r), /fixture-key|offline-login-marker/);
+
+    writeFileSync(join(root, "README.md"), "sample content");
+    git(root, "add", "README.md");
+    if (auth === "chatgpt") {
+      writeFileSync(
+        join(root, "existing.test.mjs"),
+        'import test from "node:test";test("existing",()=>{});',
+      );
+      git(root, "add", "existing.test.mjs");
+    }
+    git(root, "commit", "-qm", "Example document");
+    create(
+      store,
+      "document",
+      { task: "Clear README", acceptance: "README is empty", seconds: 30 },
+      adapter,
+    );
+    const doc = drive(store, core, "document");
+    assert.equal(doc.state, "await_owner", doc.reason);
+    assert.equal(doc.check?.exit, 0);
+    assert.equal(!!doc.check?.empty, auth === "api-key");
+    assert.deepEqual(doc.candidate?.tests, []);
+    assert.equal(doc.regression, undefined);
+    assert.equal(doc.evidence.regression, undefined);
+    assert.equal(
+      panelCommand(store.root, core, "snapshot", "document").result.detail
+        .canAccept,
+      true,
+    );
+    const accepted = decide(store, "document", doc.gate!, "accept", "");
+    assert.equal(accepted.state, "accepted");
+    assert.equal(git(root, "show", accepted.branch + ":README.md"), "");
+    assert.equal(
+      readFileSync(join(root, "README.md"), "utf8"),
+      "sample content",
+    );
   });
 
 test("recovery binds a lost launch once and backup preserves decision evidence", (t) => {

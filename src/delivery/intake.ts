@@ -8,7 +8,7 @@ import { type Store } from "../storage/store.ts";
 import { transaction } from "../storage/database.ts";
 import { canonical } from "../factory/profile.ts";
 import { ready, showFactory } from "../factory/revisions.ts";
-import { git, approvedFiles, requireState } from "./git.ts";
+import { git, requireState } from "./git.ts";
 import { probe } from "./isolation.ts";
 import { demoTask } from "./demo.ts";
 import { load, save, type Run } from "./records.ts";
@@ -22,7 +22,7 @@ export function checkDescription(store: Store, task: Task) {
       task.task.trim() &&
       typeof task.acceptance === "string" &&
       task.acceptance.trim(),
-    "Provide a task and a reproducible acceptance case.",
+    "Provide a task and acceptance criteria.",
   );
   requireState(
     Number.isInteger(task.seconds) && task.seconds >= 1 && task.seconds <= 300,
@@ -31,9 +31,9 @@ export function checkDescription(store: Store, task: Task) {
   if (task.bugId !== undefined) id(task.bugId);
   requireState(
     Object.keys(task).every((k) =>
-      ["task", "files", "acceptance", "seconds", "bugId"].includes(k),
+      ["task", "acceptance", "seconds", "bugId"].includes(k),
     ) && Buffer.byteLength(JSON.stringify(task)) < 65536,
-    "Use task, acceptance, files, seconds and an optional bugId within 64 KiB.",
+    "Use task, acceptance, seconds and an optional bugId within 64 KiB.",
   );
   const root = store.projectRoot;
   requireState(
@@ -46,18 +46,6 @@ export function checkDescription(store: Store, task: Task) {
     !store.root.startsWith(root + "/") && store.root !== root,
     "Keep factory storage outside the target repository.",
   );
-}
-
-export function checkTask(store: Store, task: Task) {
-  checkDescription(store, task);
-  requireState(
-    Array.isArray(task.files) &&
-      task.files.length > 0 &&
-      task.files.length <= 24 &&
-      task.files.every((f) => typeof f === "string"),
-    "Provide up to 24 distinct approved file paths.",
-  );
-  return { ...task, files: approvedFiles(store.projectRoot, task.files) };
 }
 
 export function checkPlan(store: Store) {
@@ -107,7 +95,7 @@ export function create(
 ) {
   id(runId);
   const root = store.projectRoot;
-  task = checkTask(store, task);
+  checkDescription(store, task);
   requireState(
     git(root, "rev-parse", "--show-toplevel") === root,
     "Run from a trusted local Git checkout.",

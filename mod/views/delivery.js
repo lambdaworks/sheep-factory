@@ -1,10 +1,10 @@
-import { Editor } from "gpui-base";
 import { theme, run, terminals } from "herdr";
 import { label, terminalFor, elapsed } from "../model.js";
 import {
   stack,
   row,
   text,
+  literalText,
   note,
   heading,
   section,
@@ -16,7 +16,7 @@ import {
 } from "./shared.js";
 
 import { patch } from "./patch.js";
-import { canDecide, checkSummary } from "./run-model.js";
+import { acceptanceBlocker, canDecide, checkSummary } from "./run-model.js";
 
 function timeline(v, body, r) {
   const available = terminals();
@@ -28,10 +28,6 @@ function timeline(v, body, r) {
   if (r.candidate)
     meta.child(path("Candidate " + r.candidate.digest, v.narrow));
   if (r.gate) meta.child(path("Evidence " + r.gate.evidenceDigest, v.narrow));
-  if (r.task.files)
-    meta
-      .child(note("Allowed files"))
-      .child(path(r.task.files.join("\n"), v.narrow));
   body.child(meta);
   const stream = section("TIMELINE");
   for (const e of r.events) {
@@ -114,7 +110,7 @@ function history(v, body, r) {
             path(
               [
                 item.candidate.diff,
-                item.regression.log,
+                ...(item.regression ? [item.regression.log] : []),
                 item.check.log,
                 item.review.summary,
                 ...item.review.findings.map((f) => f.evidence),
@@ -143,17 +139,32 @@ function progress(body, r, results) {
   const stages = [
     ["scope", "Scope", r.scope],
     ["build", "Build", r.candidate],
-    ["regression", "Regression", r.regression],
+    ...(r.regression || r.stage === "regression"
+      ? [["regression", "Base comparison", r.regression]]
+      : []),
     ["check", "Tests", r.check],
     ["review", "Review", r.review],
   ];
   const steps = row();
   for (const [stage, title, complete] of stages) {
     const current = stage === r.stage && !complete;
-    const failed = results.some((item) => item.key === stage && !item.ok);
+    const failed = results.some(
+      (item) => item.key === stage && item.ok === false,
+    );
+    const neutral = results.some(
+      (item) => item.key === stage && item.ok === null,
+    );
     steps.child(
       text(
-        (failed ? "✕ " : complete ? "✓ " : current ? "● " : "") + title,
+        (neutral
+          ? "– "
+          : failed
+            ? "✕ "
+            : complete
+              ? "✓ "
+              : current
+                ? "● "
+                : "") + title,
         failed
           ? t.blocked
           : current
@@ -214,7 +225,7 @@ function checks(v, body, r) {
     const card = section(
       key === "check" ? "CANDIDATE SUITE" : "REGRESSION ON BASE",
     )
-      .child(text(title, ok ? t.done : t.blocked))
+      .child(text(title, ok === null ? t.muted : ok ? t.done : t.blocked))
       .child(
         note(
           [
@@ -228,7 +239,7 @@ function checks(v, body, r) {
       );
     if (check.argv?.length) card.child(path(check.argv.join(" "), v.narrow));
     if (check.log)
-      card.child(Editor.new(v.editors[key]).min_w(0).h(170).bg(t.background));
+      card.child(literalText("log-" + v.run.key + "-" + key, check.log));
     else card.child(note("No output recorded."));
     body.child(card);
   }
@@ -320,8 +331,8 @@ export function detail(v, body, r) {
     for (const result of results)
       status.child(
         text(
-          (result.ok ? "✓ " : "✕ ") + result.title,
-          result.ok ? t.ansi2 : t.blocked,
+          (result.ok === null ? "– " : result.ok ? "✓ " : "✕ ") + result.title,
+          result.ok === null ? t.muted : result.ok ? t.ansi2 : t.blocked,
           12,
         ).font_semibold(),
       );
@@ -464,6 +475,7 @@ export function runActions(v, r) {
   }
   const ops = row();
   const locked = !controls(v);
+  let blocker = null;
   let status = s.pending ? "Saving…" : !s.online ? "Offline" : "";
   if (["await_owner", "exhausted"].includes(r.state)) {
     if (v.run.tab === "history") {
@@ -475,13 +487,15 @@ export function runActions(v, r) {
         }),
       );
     } else {
-      status = locked
-        ? status
-        : r.state === "exhausted"
-          ? "Attempt limit reached"
-          : canDecide(r, "accept")
-            ? "Attempt " + r.attempt + "  ·  Local branch only"
-            : "Acceptance blocked";
+      if (!locked) {
+        if (r.state === "exhausted") status = "Attempt limit reached";
+        else if (canDecide(r, "accept"))
+          status = "Attempt " + r.attempt + "  ·  Local branch only";
+        else {
+          blocker = acceptanceBlocker(r);
+          status = blocker || "Acceptance blocked";
+        }
+      }
       ops.child(
         button(
           "discard",
@@ -538,5 +552,17 @@ export function runActions(v, r) {
     !["inspection", "running", "canceling", "accepting"].includes(r.state)
   )
     return bar;
-  return bar.child(row().justify_between().child(note(status)).child(ops));
+  const message =
+    blocker && !r.issue && v.run.tab !== "checks"
+      ? button(
+          "show-failed-check",
+          status + "  →",
+          (cx) => {
+            v.run.tab = "checks";
+            cx.notify();
+          },
+          "danger",
+        )
+      : note(status);
+  return bar.child(row().justify_between().child(message).child(ops));
 }

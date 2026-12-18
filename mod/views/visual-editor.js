@@ -368,7 +368,7 @@ export function visualEditor(v, body) {
       body.child(note(edge.when + " → " + edge.stage));
     body.child(
       note(
-        "Acceptance requires a reproduced failure, a passing suite and no blocking findings. Accepted changes stay on a local branch.",
+        "Acceptance requires successful checks and no blocking findings. Accepted changes stay on a local branch.",
       ),
     );
     const scoring = section("SHADOW SCORING · ADVISORY")
@@ -440,7 +440,7 @@ export function visualEditor(v, body) {
     checks();
     body.child(
       note(
-        "The regression test must fail on the original code and the suite must pass on the patch.",
+        "Checks run on the patch. New regression tests also run on the original code for comparison.",
       ),
     );
   }

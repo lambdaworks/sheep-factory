@@ -44,7 +44,7 @@ cd "$project"
 ```
 
 1. Open **Herdr Factory**. The project name in the header should be **reminders**.
-2. Open **New run**, choose **Reminders demo**, select **Review run** and confirm with **Start delivery**. Close the overlay at any point. A detached coordinator continues the work.
+2. Open **New run**, choose **Reminders demo**, select **Start run**. Close the overlay at any point. A detached coordinator continues the work.
 3. Reopen the same project. **Work → Overview** shows deliveries in progress. A patch moves to **Needs you** when it is ready for review.
 4. Select **Review patch**. Expand the new test with **Show** or open **Full diff**. In **Checks & review**, inspect the reproduced failure on the base commit, the passing candidate suite and the independent review.
 5. Choose **Request rework** in the footer. Select **Confirmed defect**, enter `Test offline replay` and submit the request.
@@ -67,13 +67,11 @@ Creating or importing opens **Factory → Visual**. The panel opens your private
 
 Find the starter's editable folder under **Factory → History → Files & details** for the imported revision. It lives under `$HERDR_FACTORY_HOME`, which defaults to `~/.local/state/herdr-factory/fixtures`. To preview edits, choose **Import factory…** in History and select that folder again. Later imports leave the active revision intact.
 
-The deterministic adapter is available only for the reminders example. For model runs, set up [Codex sign-in](#optional-codex-adapter) once for Factory. In [**New run**](docs/images/20-automatic.png), describe the change and how to check it.
+The deterministic adapter is available only for the reminders example. For model runs, set up [Codex sign-in](#optional-codex-adapter) once for Factory. In [**New run**](docs/images/27-start-run.png), describe the change and how to check it.
 
-**Automatic** is the default for Codex. Select **Suggest files** to send your task, acceptance criteria and up to 300 committed file names to Codex. This request can incur charges. File contents stay local during this step. Check the [proposed paths](docs/images/20-proposal.png), including the new regression test. Use **Edit files** to adjust the list without paying for another suggestion.
+Select **Start run**. The foreman identifies the relevant files after launch. Codex receives task details, project file names, selected file contents and review evidence. Model calls can incur charges. Review the resulting patch before accepting it. A documentation edit can be delivered without adding a test.
 
-To choose the files yourself, open **Advanced settings → File permissions → Restricted**. Select **Choose files…** or type exact paths. **Add regression test** inserts an editable test name. Select **Review run** to check the draft without calling a model. Advanced settings also contains the task type, optional bug ID and stage limit.
-
-Both paths check the base commit, active revision, file permissions and worker readiness before a one-time run. **Start delivery** approves the displayed paths and launches the run. You review the resulting patch separately. For recurring work, switch to [Daily schedule](docs/operations.md#a-daily-task).
+**Advanced settings** shows the task type, optional bug ID, stage limit and launch settings. For recurring work, switch to [Daily schedule](docs/operations.md#a-daily-task).
 
 ### Inspect a factory
 
@@ -284,26 +282,25 @@ node src/cli.ts delivery login
 node src/cli.ts delivery probe
 ```
 
-When `factoryLogin` shows `signed-in`, retry **Suggest files** or **Review run**. The `workerCredential` field can still say `missing` because it checks only the Core API key. Factory uses a dedicated `codex-login` directory under its state directory. Your personal Codex login stays separate. If you set `HERDR_FACTORY_HOME`, use the same absolute path in Desktop and the terminal.
+When `factoryLogin` shows `signed-in`, retry **Start run**. The `workerCredential` field can still say `missing` because it checks only the Core API key. Factory uses a dedicated `codex-login` directory under its state directory. Your personal Codex login stays separate. If you set `HERDR_FACTORY_HOME`, use the same absolute path in Desktop and the terminal.
 
 **API key users** can skip device sign-in when Herdr Core already has a nonempty `CODEX_API_KEY`. The probe reports `workerCredential` as `configured` in that case. The Core key takes precedence for new deliveries. Keep credentials out of task JSON, repository files and factory settings.
 
 The probe reports the resolved executable in `codex` and checks isolation and startup in `supported`. It makes no model request and prints no secrets. If neither sign-in method is available, Factory stops before queueing work.
 
-`--codex` sends task data, approved file contents, resolved instructions and review evidence to the configured model. It can incur API charges. The example below targets the untouched reminders checkout after closing the demo. It caps each subprocess at 90 seconds. The factory limits builder attempts. Neither limit is a spending cap.
+`--codex` sends task data, project file names, selected file contents, resolved instructions and review evidence to the configured model. It can incur API charges. The example below targets the untouched reminders checkout after closing the demo. It caps each subprocess at 90 seconds. The factory limits builder attempts. Neither limit is a spending cap.
 
 ```sh
 node "$cli" delivery start retry-model --codex <<'JSON'
 {
   "task": "Deduplicate saves after retrying a lost response.",
   "acceptance": "Saving the same request ID twice creates one reminder.",
-  "files": ["reminders.mjs", "retry.test.mjs"],
   "seconds": 90
 }
 JSON
 ```
 
-Under **Advanced settings → File permissions → Restricted**, select or enter up to 24 exact file names separated by commas or new lines. Include a new regression test. For example, enter `reminders.mjs, retry.test.mjs` for the reminders project. A leading `./` and absolute paths inside the checkout are accepted. Directories, wildcards like `*.test.mjs`, hidden paths, links and `..` are rejected. The coordinator applies validated replacements in a detached worktree. Tests run without network access, child processes, dependencies outside the committed tree or writes to the checkout. The initial profile supports regular files only. See [trust boundaries](docs/adr/0005-trust.md) and [gate rules](docs/specs/05-delivery.md).
+Omit the old `files` field from launch and schedule requests. The foreman selects relevant paths from the pinned commit and can name new files. The coordinator applies validated replacements in a detached worktree. Tests run without network access, child processes, dependencies outside the committed tree or writes to the checkout. The initial profile supports regular files only. See [trust boundaries](docs/adr/0005-trust.md) and [gate rules](docs/specs/05-delivery.md).
 
 ## Try the example factory
 

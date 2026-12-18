@@ -26,7 +26,7 @@ An aggregate view can show opt-in counts grouped by project. A repeated issue ac
 
 ## EXT-2 Scheduled intake
 
-Start with a machine-local schedule and the same validated create-run command as manual intake. Reuse Herdr Automations scheduling behavior where compatible. Keep this adapter separate from upstream automation support. Save paused with project, time zone, schedule, task template and budget. Preview the next occurrences. Require explicit enablement.
+Start with a machine-local schedule and the same validated create-run command as manual intake. Reuse Herdr Automations scheduling behavior where compatible. Keep this adapter separate from upstream automation support. Save paused with project, time zone, schedule, task template and budget. Preview the next occurrences. Require explicit enablement. Each occurrence scopes the task independently. Stop an older Codex schedule with fixed file permissions as stale before dispatch and require a replacement schedule.
 
 Use a unique schedule ID and scheduled UTC instant as the receipt key. Skip missed occurrences after downtime and record the skip. Skip a nonexistent local time and run once at the earlier instant for a repeated local time. If a writer is busy, retain at most one pending occurrence per schedule. Record coalesced occurrences. Disabling a schedule prevents future dispatch and cancels its unstarted requests. Active jobs require separate cancellation.
 

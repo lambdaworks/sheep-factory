@@ -28,7 +28,8 @@ export type Run = {
   adapter: "demo" | "codex";
   binary?: string;
   auth?: import("./codex.ts").CodexAdapter["auth"];
-  task: Task;
+  // Older snapshots retain the original ceiling on worker access.
+  task: Task & { files?: string[] };
   taskType?: string;
   measurement?: { threshold?: number; rate: number; version: string };
   stage: Stage;
@@ -144,7 +145,8 @@ export function openGate(r: Run) {
 }
 
 export function verifyEvidence(store: Store, r: Run) {
-  const keys = ["scope", "build", "regression", "check", "review", "patch"];
+  const keys = ["scope", "build", "check", "review", "patch"];
+  if (r.candidate?.tests.length || r.task.files) keys.push("regression");
   for (const key of keys) {
     const digest = r.evidence[key];
     if (!digest)

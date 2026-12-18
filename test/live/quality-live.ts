@@ -81,7 +81,7 @@ int main(int argc,char **argv){
   r.scope = {
     behavior: "save",
     reproduction: "retry",
-    files: demoTask.files,
+    files: ["reminders.mjs"],
     routes: {
       accept: end,
       discard: end,

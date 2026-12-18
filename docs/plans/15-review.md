@@ -19,6 +19,9 @@ Let the owner read a long patch, inspect checks and act on the current attempt w
 
 - [x] A narrow panel renders running, review, discard and exhausted states. The recorded timeline remains available without a live terminal.
 - [x] The [patch view](../images/15-review.png) identifies the attempt and file count separately. Ambiguous file boundaries fall back to the complete diff.
+- [x] Verify a 450-line deletion, mixed edits, hunk ranges and neutral file headers. Both file and full diff views retain colors. Unrecognized patches display their original text.
+- [x] Check that long test logs expand with the page and display markup literally. Keep one scrollbar in each review tab.
+- [x] Show **Tests failed** in the fixed footer when the suite fails even if the reviewer found no blocking issues. Link to **Checks & review**.
 - [x] The check summary distinguishes a reproduced failure from a failed candidate suite. Blocking findings remain visible above the patch.
 - [x] The [rework form](../images/15-feedback.png) keeps the current attempt visible. Empty reasons, pending submissions, offline state and stale reviews prevent submission.
 - [x] Earlier decisions show no current decision buttons. An exhausted run offers only discard.

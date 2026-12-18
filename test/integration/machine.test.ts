@@ -152,6 +152,36 @@ test("paused schedules, missed slots, coalescing, restart and disable preserve a
   assert.equal(schedules(other)[0]?.enabled, false);
   assert.equal(load(store, run).state, "running");
 });
+test("new schedules store task intent and legacy restrictions never expand silently", async (t) => {
+  const { project, advance } = fixture(t);
+  const { store } = project("legacy");
+  const spec = {
+    adapter: "codex",
+    zone: "UTC",
+    time: "12:01",
+    taskType: "Documentation",
+    task: { task: "Check README", acceptance: "Current usage", seconds: 90 },
+  };
+  const saved = configure(store, "daily", "add", spec)!;
+  assert.equal(saved.enabled, false);
+  assert.deepEqual(saved.spec, {
+    ...spec,
+    revision: active(store).activeRevision,
+    generation: 1,
+  });
+  configure(store, "daily", "enable");
+  store.db.prepare("UPDATE schedules SET spec=? WHERE id='daily'").run(
+    JSON.stringify({
+      ...saved.spec,
+      task: { ...spec.task, files: ["README.md", "retry.test.js"] },
+    }),
+  );
+  advance(1);
+  await tick(store, core, () => assert.fail("unexpected launch"));
+  assert.equal(history(store, "daily")[0]?.status, "stale");
+  assert.equal(schedules(store)[0]?.enabled, false);
+  assert.throws(() => configure(store, "daily", "enable"), /new schedule/);
+});
 test("generate one scoped edit from discovery and judge on frozen holdouts without activation", async (t) => {
   const { tmp, open, advance } = fixture(t);
   const demo = benchmarkDemo(join(tmp, "bench"));

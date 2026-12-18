@@ -118,13 +118,7 @@ function navigation(v, panel, body, work) {
             s.pending,
           ),
         )
-        .child(
-          heading(
-            s.preview
-              ? "Review " + (v.draft.daily ? "schedule" : "run")
-              : "New run",
-          ),
-        ),
+        .child(heading(s.preview ? "Review schedule" : "New run")),
     );
   } else if (!group) {
     body.child(

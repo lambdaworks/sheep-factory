@@ -48,13 +48,7 @@ export async function catalog(cwd, projectId) {
 export async function send(cwd, request) {
   const { result } = await invoke(cwd, ["prepare"]);
   await writeTextFile(result.path, JSON.stringify(request), null);
-  const reply = await invoke(
-    cwd,
-    ["send", result.token],
-    request.command === "suggestFiles"
-      ? (request.task.seconds + 90) * 1000
-      : undefined,
-  );
+  const reply = await invoke(cwd, ["send", result.token]);
   if (reply.requestId !== request.requestId)
     throw Error("The response did not match the request.");
   return reply.result;

@@ -6,7 +6,6 @@ export type Task = {
   bugId?: string;
   task: string;
   acceptance: string;
-  files: string[];
   seconds: number;
 };
 export type Finding = { severity: "blocking" | "note"; evidence: string };
@@ -26,6 +25,7 @@ export type Results = {
   review: { summary: string; findings: Finding[] };
 };
 export type Check = {
+  empty?: boolean;
   argv: string[];
   nodeVersion: string;
   exit: number;
@@ -62,6 +62,7 @@ const check = object({
   log: { type: "string" },
   durationMs: { type: "integer", minimum: 0 },
 });
+Object.assign(check.properties, { empty: { type: "boolean" } });
 const route = object({ to: string, reason: string });
 export const schemas = {
   scope: object({

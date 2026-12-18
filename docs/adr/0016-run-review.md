@@ -10,6 +10,12 @@ A long patch could push the decision buttons several screens below the task. The
 
 Put the current run's actions in a fixed footer outside the evidence scroll area. Show the task, acceptance case, check outcomes and any blocking findings before the evidence tabs. Open the first file in a text patch and keep the complete diff available. Fall back to the original diff when the file boundaries or format are ambiguous.
 
+Classify additions and removals inside hunks so file headers never count as changes. Keep colors on in both patch views. Group consecutive lines of the same color into short blocks to reduce the number of elements. Place the file and full diff switch above the patch so a long file cannot push it out of reach.
+
+Let the page handle scrolling for patches and check logs. Render logs and unrecognized patches as selectable, escaped text that expands to its content. This keeps the scroll target consistent when the pointer moves over a long log.
+
+Show the failed check or blocking finding in the footer and link to the recorded checks. Keep the server's acceptance decision authoritative.
+
 Keep feedback in memory for the displayed attempt. Compare the run, attempt, version, gate, candidate and evidence before dispatching a decision. Reset the form on a changed review. When the owner inspects prior decisions, replace current decision actions with a return to the current patch. The existing delivery engine rechecks every decision.
 
 ## Consequences

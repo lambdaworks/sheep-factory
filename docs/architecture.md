@@ -48,14 +48,11 @@ pending changes from [activation](../src/activation/service.ts). The [view model
 groups those changes and delivery states for Work. Validate every owner
 action again in the engine, even when a button was enabled in a recent snapshot.
 
-For Automatic file permissions, [suggestFiles](../src/panel/suggest.ts) selects
-up to 300 committed paths and asks the [file planner](../src/delivery/file-planner.ts)
-for a proposal through Core. The owner can edit those paths locally. The proposal
-has no delivery ID or durable receipt. Only **Suggest files** calls the planner.
-
-[Preflight](../src/panel/preflight.ts) checks a draft using the same intake and
-adapter functions as launch. Only a separate start request can register a delivery.
-A daily preview uses the scheduler's calendar and never enables dispatch.
+A one-time run goes directly to [submit](../src/delivery/submit.ts).
+[Preflight](../src/panel/preflight.ts) lets the panel preview a daily schedule offline.
+The [scope stage](../src/delivery/scope.ts) ranks committed names for the foreman
+after launch. The coordinator validates the selection before reading text for
+the builder. Neither the panel nor the launch command takes a list of files.
 
 Keep feature code independent of the panel. ESLint checks imports in delivery,
 machine, projects, runtime and storage. The [installer](../src/panel/install.ts)
