@@ -65,7 +65,7 @@ test("model checks follow live defaults, explicit overrides and Codex fallback",
   const check = () => modelIssue(catalog, effectiveSettings(fields, "1."));
   assert.equal(check(), undefined);
   fields["1.model"] = input("small");
-  assert.match(check(), /high.*Choose low or Unset/);
+  assert.match(check(), /high.*Choose low or Codex default/);
   fields.reasoning = input("low");
   assert.equal(check(), undefined);
   fields["1.reasoning"] = input("off");

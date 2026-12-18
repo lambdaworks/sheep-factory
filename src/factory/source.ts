@@ -1,5 +1,9 @@
 import { canonical } from "./profile.ts";
-import { Ajv2020 } from "ajv/dist/2020.js";
+import {
+  Ajv2020,
+  type ErrorObject,
+  type ValidateFunction,
+} from "ajv/dist/2020.js";
 import { parseDocument } from "yaml";
 import {
   closeSync,
@@ -16,6 +20,13 @@ import { hash } from "../digest.ts";
 
 export const rootFile = "factory.yaml";
 const vendor = new URL("../../vendor/open-factory/0.2.0/", import.meta.url);
+// Herdr's x-herdr extensions, layered over the pinned upstream schemas.
+export const localSchemas = new URL("../../schemas/", import.meta.url);
+export const localSchemaNames = [
+  "herdr-factory.schema.json",
+  "herdr-benchmark-suite.schema.json",
+  "herdr-benchmark-task.schema.json",
+] as const;
 const pin: { commit: string; version: string; sha256: Record<string, string> } =
   JSON.parse(readFileSync(new URL("pin.json", vendor), "utf8"));
 
@@ -47,7 +58,11 @@ export const upstream = {
 let schemas: Ajv2020 | undefined;
 function validators() {
   if (schemas) return schemas;
-  const ajv = new Ajv2020({ strict: false, ownProperties: true });
+  const ajv = new Ajv2020({
+    strict: false,
+    ownProperties: true,
+    verbose: true,
+  });
   for (const [path, digest] of Object.entries(pin.sha256)) {
     const bytes = readFileSync(new URL(path, vendor));
     if (hash(bytes) !== digest)
@@ -59,8 +74,70 @@ function validators() {
     if (path.startsWith("schemas/"))
       ajv.addSchema(JSON.parse(bytes.toString("utf8")), path.slice(8));
   }
+  for (const name of localSchemaNames)
+    ajv.addSchema(
+      JSON.parse(readFileSync(new URL(name, localSchemas), "utf8")),
+      name,
+    );
   schemas = ajv;
   return ajv;
+}
+
+// The verified upstream schemas, their license and the local extensions.
+export function schemaFiles() {
+  const files = new Map<string, Buffer>();
+  for (const [path, digest] of Object.entries(pin.sha256)) {
+    const bytes = readFileSync(new URL(path, vendor));
+    if (hash(bytes) !== digest)
+      invalid(
+        path,
+        "/",
+        "Restore the pinned schema bundle. A checksum differs.",
+      );
+    if (path === "LICENSE") files.set("LICENSE-open-factory", bytes);
+    else if (path.startsWith("schemas/")) files.set(path.slice(8), bytes);
+  }
+  for (const name of localSchemaNames)
+    files.set(name, readFileSync(new URL(name, localSchemas)));
+  return files;
+}
+
+// Validates only the x-herdr mapping of a factory, suite or task.
+export function herdrControls<T>(
+  name: "factory" | "benchmark-suite" | "benchmark-task",
+) {
+  return validators().getSchema<T>(
+    "herdr-" + name + ".schema.json#/$defs/controls",
+  ) as ValidateFunction<T>;
+}
+
+export function schemaErrors(errors: ErrorObject[] | null | undefined) {
+  return validators().errorsText(errors);
+}
+
+// Values outside the local profile are unsupported; malformed values are invalid.
+const profileKeywords = new Set([
+  "additionalProperties",
+  "const",
+  "enum",
+  "required",
+]);
+export function controlIssue(
+  file: string,
+  base: string,
+  error: ErrorObject,
+): never {
+  const key: string | undefined =
+    error.params.additionalProperty ?? error.params.missingProperty;
+  const schema =
+    error.keyword === "required"
+      ? error.parentSchema?.properties?.[key!]
+      : error.parentSchema;
+  const field = base + error.instancePath + (key ? "/" + key : "");
+  const message =
+    schema?.errorMessage ?? "Correct this Herdr control. " + error.message;
+  if (profileKeywords.has(error.keyword)) unsupported(file, field, message);
+  invalid(file, field, message);
 }
 
 export function validateSchema<T>(

@@ -15,6 +15,7 @@ import {
   controls,
 } from "./shared.js";
 
+import { diffText } from "./diff.js";
 import { patch } from "./patch.js";
 import { acceptanceBlocker, canDecide, checkSummary } from "./run-model.js";
 
@@ -105,11 +106,11 @@ function history(v, body, r) {
             },
           ),
         );
-        if (s.expanded === g.gateId)
+        if (s.expanded === g.gateId) {
+          card.child(diffText("prior-" + g.gateId, item.candidate.diff));
           card.child(
             path(
               [
-                item.candidate.diff,
                 ...(item.regression ? [item.regression.log] : []),
                 item.check.log,
                 item.review.summary,
@@ -118,6 +119,7 @@ function history(v, body, r) {
               v.narrow,
             ),
           );
+        }
       }
       body.child(card);
     }

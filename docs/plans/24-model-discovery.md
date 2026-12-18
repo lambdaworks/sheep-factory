@@ -22,6 +22,7 @@
 - [x] A custom model remains reviewable. The panel checks the proposed YAML settings before they become active.
 - [x] The local scorer is excluded from Codex compatibility checks. API key warnings use the confirmed launch authentication method.
 - [x] Desktop saves, reviews, activates and restores the edited revision in a disposable checkout.
+- [x] [Compare separate and combined controls](../prototypes/model-thinking-compare.html). Verify the [combined picker](../images/model-thinking.png) in Desktop, including an [inherited level warning](../images/model-thinking-warning.png) and independent model resets.
 
 ## Verification
 

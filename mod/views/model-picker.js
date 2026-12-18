@@ -1,6 +1,7 @@
+import { Button, Popover } from "gpui-base";
 import { theme } from "herdr";
 import { button, field, note, row, stack, text } from "./shared.js";
-import { modelIssue, planIssues } from "./model-checks.js";
+import { efforts, modelIssue, planIssues } from "./model-checks.js";
 
 function unavailable(catalog) {
   if (!catalog || catalog.source === "loading")
@@ -27,70 +28,249 @@ export function modelSummary(v, body, plan, auth) {
   );
 }
 
-export function chooseModel(v, input, id, cx) {
-  input.set_value(id);
-  v.state.modelPicker = null;
+const pageSize = 5;
+const levelName = (key) =>
+  key === "off"
+    ? "Codex default"
+    : key === "xhigh"
+      ? "Extra high"
+      : key[0].toUpperCase() + key.slice(1);
+
+function changed(v, cx) {
   v.state.notice = "";
   if (v.state.editing && v.factoryEdit) {
     v.factoryEdit.confirm = false;
+    v.factoryEdit.diagnostic = null;
     v.factoryEdit.status = "";
   }
   cx.notify();
 }
 
-export function modelField(v, title, input, settings, scorer = false) {
-  const s = v.state,
-    catalog = s.catalog;
-  const pane = stack().child(field(title, input));
-  const reason = unavailable(catalog);
-  const local = scorer && settings.model === "herdr-checks-v1";
-  if (reason) {
-    pane.child(note(reason));
-    if (!scorer) return pane;
+export function chooseModel(v, input, id, cx, { fallback, reasoning } = {}) {
+  if (v.state.pending) return;
+  if (fallback) fallback.set_value(id === "" ? "codex" : "inherit");
+  input.set_value(id ?? "");
+  v.state.customModel = false;
+  if (!reasoning) v.state.modelPicker = null;
+  changed(v, cx);
+}
+
+function thinkingChoices(v, menu, settings, { reasoning, defaults }, issue) {
+  const t = theme(),
+    s = v.state;
+  const available = s.catalog?.models.find(
+    (m) => m.id === settings.model,
+  )?.levels;
+  const current = reasoning.value();
+  const select = (key) => (cx) => {
+    reasoning.set_value(key);
+    changed(v, cx);
+  };
+  const levels = row().gap(3).bg(t.chrome).rounded(7).p(3);
+  for (const key of efforts) {
+    if (available && !available.includes(key)) continue;
+    const selected = settings.reasoning === key;
+    levels.child(
+      button(
+        "reasoning-" + key,
+        levelName(key),
+        select(key),
+        selected ? "primary" : "link",
+        s.pending,
+      )
+        .h(27)
+        .px(8)
+        .flex_auto()
+        .selected(selected),
+    );
   }
-  const open = s.modelPicker === input;
-  const choices = scorer
-    ? [{ id: "herdr-checks-v1" }, ...(catalog?.models ?? [])]
-    : catalog.models;
-  const actions = row().child(
+  menu.child(
+    row()
+      .justify_between()
+      .mt(4)
+      .child(text("Thinking").font_semibold())
+      .child(
+        note(
+          (current === "inherit" ? "Factory · " : "") +
+            levelName(settings.reasoning),
+        ),
+      ),
+  );
+  if (!available || efforts.some((key) => available.includes(key)))
+    menu.child(levels);
+  const resets = row().gap(4);
+  if (defaults)
+    resets.child(
+      button(
+        "reasoning-inherit",
+        "Factory · " + levelName(defaults.reasoning),
+        select("inherit"),
+        current === "inherit" ? "selected" : "link",
+        s.pending,
+      ),
+    );
+  resets.child(
     button(
-      "choose-model",
-      open ? "Close list" : "Choose model…",
-      (cx) => {
-        s.modelPicker = open ? null : input;
-        cx.notify();
-      },
-      "",
+      "reasoning-off",
+      "Codex default",
+      select("off"),
+      current === "off" ? "selected" : "link",
       s.pending,
     ),
   );
-  if (local) actions.child(note("Local checks · No model call"));
-  else if (!reason) {
-    const issue = modelIssue(catalog, settings);
-    if (!issue) actions.child(note("Matches bundled Codex catalog"));
-    else pane.child(text(issue, theme().blocked, 12));
-  }
-  pane.child(actions);
-  if (open) {
-    const list = row();
-    choices.forEach(({ id }, i) =>
-      list.child(
-        button(
-          "model-option-" + i,
-          id,
-          (cx) => chooseModel(v, input, id, cx),
-          settings.model === id ? "selected" : "",
-          s.pending,
-        ),
-      ),
+  menu.child(resets);
+  if (!issue && settings.reasoning !== "off")
+    menu.child(note("Higher levels can take longer and use more tokens."));
+}
+
+export function modelField(v, title, input, settings, options = {}) {
+  const s = v.state,
+    t = theme();
+  const { scorer, reasoning, defaults, fallback } = options;
+  const id = input.value().trim();
+  const local = scorer && id === "herdr-checks-v1";
+  const model =
+    settings.model || (reasoning ? "Codex default" : "Choose model");
+  const inherited = defaults && !id && fallback?.value() !== "codex";
+  const overrides = [];
+  if (defaults && !inherited) overrides.push("Model");
+  if (defaults && reasoning.value() !== "inherit") overrides.push("Thinking");
+  const description = [
+    title,
+    model,
+    reasoning && levelName(settings.reasoning),
+    defaults &&
+      (overrides.length
+        ? "Worker override · " + overrides.join(" and ")
+        : "Uses factory defaults"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const info = unavailable(s.catalog);
+  const issue = local || info ? null : modelIssue(s.catalog, settings);
+  const models = (s.catalog?.models ?? []).map((m) => m.id);
+  if (scorer) models.unshift("herdr-checks-v1");
+  const open = s.modelPicker === input;
+  const trigger = Button.new("model-trigger")
+    .h(36)
+    .px(12)
+    .rounded(8)
+    .bg(t.raised)
+    .text_color(t.foreground)
+    .tab_stop(true)
+    .disabled(s.pending)
+    .cursor_pointer()
+    .hover((el) => el.bg(t.selected))
+    .accessibility_label(description)
+    .child(
+      text(model)
+        .font_medium()
+        .max_w(v.narrow ? 135 : 280)
+        .truncate(),
     );
-    pane
-      .child(list)
-      .child(
-        note(
-          "You can also type a custom ID. The local list does not verify account access.",
-        ),
+  if (reasoning)
+    trigger.child(
+      text("    │    " + levelName(settings.reasoning), t.foreground, 12),
+    );
+  if (overrides.length) trigger.child(text("  ●", t.accent, 10));
+  trigger.child(note("    ▾"));
+  const picker = Popover.new("model-picker")
+    .open(open)
+    .on_open_change((next, cx) => {
+      if (s.pending && next) return;
+      s.modelPicker = next ? input : null;
+      s.modelPage = Math.max(
+        0,
+        Math.floor(models.indexOf(settings.model) / pageSize),
       );
+      s.customModel = !!id && !models.includes(id);
+      cx.notify();
+    })
+    .trigger(trigger);
+  if (open) {
+    const menu = stack()
+      .w(v.narrow ? 316 : 392)
+      .gap(5)
+      .p(12)
+      .rounded(10)
+      .bg(t.popover)
+      .border_1()
+      .border_color(t.border)
+      .shadow_lg();
+    const head = row().justify_between().child(text("Model").font_semibold());
+    const page = s.modelPage ?? 0;
+    if (models.length > pageSize) {
+      const pages = Math.ceil(models.length / pageSize);
+      const step = (by) => (cx) => {
+        s.modelPage = page + by;
+        cx.notify();
+      };
+      head.child(
+        row()
+          .child(button("models-prev", "‹", step(-1), "link", page === 0))
+          .child(note(page + 1 + " / " + pages))
+          .child(
+            button("models-next", "›", step(1), "link", page + 1 === pages),
+          ),
+      );
+    }
+    menu.child(head);
+    const choice = (key, name, value, selected) => {
+      menu.child(
+        button(
+          "model-" + key,
+          text((selected ? "✓  " : "") + name, t.foreground, 12).truncate(),
+          (cx) => chooseModel(v, input, value, cx, options),
+          selected ? "selected" : "link",
+          s.pending,
+        )
+          .w_full()
+          .bg(selected ? t.selected : t.popover)
+          .hover((el) => el.bg(t.hover))
+          .accessibility_label(name)
+          .justify_start()
+          .selected(!!selected),
+      );
+    };
+    if (defaults)
+      choice(
+        "inherit",
+        "Use factory default · " + (defaults.model || "Codex default"),
+        null,
+        inherited,
+      );
+    models
+      .slice(page * pageSize, (page + 1) * pageSize)
+      .forEach((name, i) => choice(i, name, name, id === name));
+    if (reasoning) choice("codex", "Codex default", "", !id && !inherited);
+    if (s.customModel || (id && !models.includes(id))) {
+      menu.child(field("Custom model ID", input));
+    } else
+      menu.child(
+        button(
+          "model-custom",
+          "Custom model ID…",
+          (cx) => {
+            s.customModel = true;
+            cx.notify();
+          },
+          "link",
+          s.pending,
+        )
+          .bg(t.popover)
+          .text_color(t.accent)
+          .justify_start(),
+      );
+    if (reasoning) thinkingChoices(v, menu, settings, options, issue);
+    if (issue) menu.child(text(issue, t.blocked, 12));
+    if (info) menu.child(note(info));
+    picker.content(menu);
   }
+  const pane = stack().gap(5);
+  if (!reasoning) pane.child(note(title));
+  pane.child(row().id("model-hint").tooltip(description).child(picker));
+  if (local) pane.child(note("Local checks · No model call"));
+  else if (!open && info) pane.child(note(info));
+  else if (issue && !open) pane.child(text(issue, t.blocked, 12));
   return pane;
 }

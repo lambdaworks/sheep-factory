@@ -23,6 +23,10 @@ import {
   showFactory,
 } from "../../src/factory/revisions.ts";
 import { FactoryError } from "../../src/factory/source.ts";
+import { modeline, writeSchemas } from "../../src/factory/schemas.ts";
+import { checkRegistry } from "../../src/factory/profile.ts";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { parse } from "yaml";
 import { Store } from "../../src/storage/store.ts";
 import { backup, restore, cleanup } from "../../src/storage/database.ts";
 
@@ -414,3 +418,151 @@ for (const [before, after] of [
     edit("scorers/delivery/scorer.md", before, after);
     assert.throws(() => resolveFactory(tree), FactoryError);
   });
+
+const controlsBlock =
+  "x-herdr:\n  version: 1\n  maxAttempts: 3\n  checks: [node-test]\n  shadowThreshold: 8.8\n";
+for (const [controls, code, field, message] of [
+  ["x-herdr: 3\n", "invalid", "/x-herdr", /versioned controls mapping/],
+  ["x-herdr: {}\n", "unsupported", "/x-herdr/version", /Set version to 1/],
+  ["x-herdr: {version: 2}\n", "unsupported", "/x-herdr/version", /version/],
+  [
+    "x-herdr: {version: 1, retries: 2}\n",
+    "unsupported",
+    "/x-herdr/retries",
+    /maxAttempts/,
+  ],
+  [
+    "x-herdr: {version: 1, maxAttempts: 0}\n",
+    "invalid",
+    "/x-herdr/maxAttempts",
+    /positive integer/,
+  ],
+  [
+    "x-herdr: {version: 1, maxAttempts: 1.5}\n",
+    "invalid",
+    "/x-herdr/maxAttempts",
+    /positive integer/,
+  ],
+  [
+    "x-herdr: {version: 1, checks: []}\n",
+    "invalid",
+    "/x-herdr/checks",
+    /nonempty list/,
+  ],
+  [
+    "x-herdr: {version: 1, checks: [node-test, node-test]}\n",
+    "invalid",
+    "/x-herdr/checks",
+    /distinct/,
+  ],
+  [
+    "x-herdr: {version: 1, checks: [shell]}\n",
+    "unsupported",
+    "/x-herdr/checks/0",
+    /registered check ID/,
+  ],
+  [
+    "x-herdr: {version: 1, shadowThreshold: 11}\n",
+    "invalid",
+    "/x-herdr/shadowThreshold",
+    /between 0 and 10/,
+  ],
+  [
+    "x-herdr: {version: 1, shadowSamplingRate: -1}\n",
+    "invalid",
+    "/x-herdr/shadowSamplingRate",
+    /0 to 100/,
+  ],
+] as const)
+  test("x-herdr schema rejects " + controls.trim(), (t) => {
+    const { tree, edit } = setup(t);
+    edit(root, controlsBlock, controls);
+    assert.throws(
+      () => resolveFactory(tree),
+      (e: unknown) => {
+        assert.ok(e instanceof FactoryError, String(e));
+        assert.equal(e.diagnostic.file, root);
+        assert.equal(e.diagnostic.code, code);
+        assert.equal(e.diagnostic.field, field);
+        assert.match(e.diagnostic.message, message);
+        return true;
+      },
+    );
+  });
+
+test("x-herdr schema defaults omitted controls and lists every registered check", (t) => {
+  const { tree, edit } = setup(t);
+  edit(root, controlsBlock, "");
+  const { settings } = resolveFactory(tree).manifest;
+  assert.equal(settings.maxAttempts, 3);
+  assert.deepEqual(
+    settings.checks.map((c) => c.id),
+    ["node-test"],
+  );
+  const schema = JSON.parse(
+    readFileSync("schemas/herdr-factory.schema.json", "utf8"),
+  );
+  assert.deepEqual(schema.$defs.controls.properties.checks.items.enum, [
+    ...checkRegistry.keys(),
+  ]);
+});
+
+test("factory schemas writes a self-contained bundle and editor comments", (t) => {
+  const { tree } = setup(t);
+  const before = resolveFactory(tree).manifest;
+  const tasks = join(tree, "benchmarks/records/tasks");
+  mkdirSync(tasks, { recursive: true });
+  writeFileSync(join(tree, "benchmarks/records/suite.yaml"), "name: records\n");
+  writeFileSync(
+    join(tasks, "retry.yaml"),
+    "# yaml-language-server: $schema=old.json\ntitle: retry\n",
+  );
+  const first = writeSchemas(tree);
+  assert.equal(first.directory, ".schemas/open-factory-0.2.0");
+  assert.deepEqual(first.annotated, [
+    "factory.yaml",
+    "benchmarks/records/suite.yaml",
+    "benchmarks/records/tasks/retry.yaml",
+  ]);
+  assert.match(
+    readFileSync(join(tree, root), "utf8"),
+    /^# yaml-language-server: \$schema=\.schemas\/open-factory-0\.2\.0\/herdr-factory\.schema\.json\nschemaVersion/,
+  );
+  assert.equal(
+    readFileSync(join(tasks, "retry.yaml"), "utf8"),
+    "# yaml-language-server: $schema=../../../.schemas/open-factory-0.2.0/herdr-benchmark-task.schema.json\ntitle: retry\n",
+  );
+  assert.equal(
+    modeline(
+      "benchmarks/records/suite.yaml",
+      "herdr-benchmark-suite.schema.json",
+    ),
+    "# yaml-language-server: $schema=../../.schemas/open-factory-0.2.0/herdr-benchmark-suite.schema.json\n",
+  );
+  assert.deepEqual(writeSchemas(tree).annotated, []);
+
+  // An editor resolves every reference from the written folder alone.
+  const folder = join(tree, first.directory);
+  const ajv = new Ajv2020({ strict: false });
+  for (const name of readdirSync(folder))
+    if (name.endsWith(".json"))
+      ajv.addSchema(JSON.parse(readFileSync(join(folder, name), "utf8")), name);
+  const validate = ajv.getSchema("herdr-factory.schema.json")!;
+  const yaml = readFileSync(join(tree, root), "utf8");
+  assert.ok(validate(parse(yaml)), JSON.stringify(validate.errors));
+  assert.equal(
+    validate(parse(yaml.replace("version: 1", "version: 2"))),
+    false,
+  );
+
+  rmSync(join(tree, "benchmarks"), { recursive: true });
+  assert.deepEqual(resolveFactory(tree).manifest.settings, before.settings);
+});
+
+test("factory schemas refuses a linked bundle folder", (t) => {
+  const { dir, tree } = setup(t);
+  mkdirSync(join(dir, "elsewhere"));
+  symlinkSync(join(dir, "elsewhere"), join(tree, ".schemas"));
+  assert.throws(() => writeSchemas(tree), /Links are not followed/);
+  assert.deepEqual(readdirSync(join(dir, "elsewhere")), []);
+});

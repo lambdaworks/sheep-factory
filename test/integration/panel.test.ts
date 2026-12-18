@@ -92,6 +92,9 @@ test("checkout bookmarks omit drafts, approval forms and missing run targets", (
     null,
   );
 });
+const diffModel = await import(
+  new URL("../../mod/views/diff-model.js", import.meta.url).href
+);
 const runModel = await import(
   new URL("../../mod/views/run-model.js", import.meta.url).href
 );
@@ -213,6 +216,81 @@ const reviewRun = {
   gate: { gateId: "gate", candidateDigest: "patch", evidenceDigest: "checks" },
   candidate: { digest: "patch" },
 };
+test("factory and threshold diffs distinguish headers, context and signed edits", () => {
+  const diff = [
+    "--- a/factory.yaml",
+    "+++ b/factory.yaml",
+    "@@ -6,3 +6,3 @@",
+    "     type: codex",
+    "-    model: old",
+    "-    reasoningLevel: medium",
+    "+    model: new",
+    "+    reasoningLevel: high",
+    "@@ -15 +15 @@",
+    "--- removed content",
+    "+++ added content",
+    "\\ No newline at end of file",
+  ].join("\n");
+  const rows = diffModel.unifiedRows(diff);
+  assert.equal(rows.map((row: { line: string }) => row.line).join("\n"), diff);
+  assert.deepEqual(
+    rows.map((row: { kind: string }) => row.kind),
+    [
+      "header",
+      "header",
+      "hunk",
+      "context",
+      "removed",
+      "removed",
+      "added",
+      "added",
+      "hunk",
+      "removed",
+      "added",
+      "context",
+    ],
+  );
+  assert.equal(
+    diffModel.unifiedRows(
+      "--- /dev/null\n+++ b/skill.md\n@@ -0,0 +1 @@\n+new",
+    )[3].kind,
+    "added",
+  );
+  assert.equal(
+    diffModel.unifiedRows(
+      "--- a/skill.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-old",
+    )[3].kind,
+    "removed",
+  );
+  assert.deepEqual(diffModel.unifiedRows("not a diff\n+ output"), []);
+});
+test("instruction comparisons keep both complete versions with unchanged lines neutral", () => {
+  const patch = {
+    before: "Title\nOld rule\nKeep this\nRemove this\nEnd\n",
+    after: "Title\nNew rule\nAnother rule\nKeep this\nEnd\n",
+  };
+  const rows = diffModel.instructionRows(patch);
+  for (const key of ["before", "after"] as const)
+    assert.equal(
+      rows[key].map((row: { line: string }) => row.line.slice(1)).join("\n"),
+      patch[key],
+    );
+  assert.deepEqual(
+    rows.before.map((row: { kind: string }) => row.kind),
+    ["context", "removed", "context", "removed", "context", "context"],
+  );
+  assert.deepEqual(
+    rows.after.map((row: { kind: string }) => row.kind),
+    ["context", "added", "added", "context", "context", "context"],
+  );
+  assert.equal(rows.before[1].line, "-Old rule");
+  assert.equal(rows.after[1].line, "+New rule");
+  const appended = diffModel.instructionRows({
+    before: "original",
+    after: "original\n+literal",
+  });
+  assert.deepEqual(appended.after[1], { kind: "added", line: "++literal" });
+});
 test("patch view groups paths with spaces, counts only hunk edits and falls back to the full diff", () => {
   const source = [
     "diff --git a/src/save file.js b/src/save file.js",
@@ -234,7 +312,7 @@ test("patch view groups paths with spaces, counts only hunk edits and falls back
     "@@ -0,0 +1 @@",
     "+test()",
   ].join("\n");
-  const files = runModel.patchFiles(source + "\n" + created);
+  const files = diffModel.patchFiles(source + "\n" + created);
   assert.equal(files.length, 2);
   assert.equal(files[0].name, "src/save file.js");
   assert.equal(files[0].added, 2);
@@ -263,12 +341,12 @@ test("patch view groups paths with spaces, counts only hunk edits and falls back
     source + "\n" + created,
   );
   assert.deepEqual(
-    runModel.patchFiles(
+    diffModel.patchFiles(
       source + "\ndiff --git a/icon b/icon\nGIT binary patch",
     ),
     [],
   );
-  assert.deepEqual(runModel.patchFiles("unknown"), []);
+  assert.deepEqual(diffModel.patchFiles("unknown"), []);
 });
 test("large README deletions keep their colors without treating file headers as edits", () => {
   const lines = [
@@ -293,13 +371,13 @@ test("large README deletions keep their colors without treating file headers as 
   assert.ok(
     view.rows.slice(4).every((row: { kind: string }) => row.kind === "removed"),
   );
-  const blocks = runModel.patchBlocks(view.rows);
+  const blocks = diffModel.patchBlocks(view.rows);
   assert.equal(
     blocks.map((block: { value: string }) => block.value).join("\n"),
     diff,
   );
   const file = view.files[0];
-  const visible = runModel.patchBlocks(file.rows, file.hunk);
+  const visible = diffModel.patchBlocks(file.rows, file.hunk);
   assert.equal(visible[0].kind, "hunk");
   assert.ok(
     visible
@@ -370,6 +448,57 @@ test("owner controls respect the server verdict, exhaustion and missing evidence
     [true, false, false],
   );
   assert.equal(statuses[2].title, "1 blocking finding");
+});
+test("workflow names the assigned workers and exposes only configured scoring controls", () => {
+  const stages = ["planner", "implementer", "inspector"].map((worker) => ({
+    worker,
+  }));
+  assert.deepEqual(model.workflowSections({ stages }), [
+    [4, "Defaults", "Model, attempts & skills"],
+    [0, "Scope", "planner"],
+    [1, "Build", "implementer"],
+    [2, "Review", "inspector"],
+    [3, "Owner & scoring", "Approval & threshold"],
+  ]);
+  assert.match(
+    model
+      .workflowSections({ stages, scorer: "scorers/delivery/scorer.md" })
+      .at(-1)[2],
+    /rubric/,
+  );
+});
+test("factory navigation groups definitions without changing source indices", () => {
+  const paths = [
+    "workers/reviewer/worker.md",
+    "workers/builder/skills/retry/SKILL.md",
+    "scorers/delivery/scorer.md",
+    "factory.yaml",
+    null,
+    "skills/retry/SKILL.md",
+    "workers/builder/worker.md",
+    "stages/implement.md",
+    "custom/prompt.md",
+  ];
+  const groups = model.fileGroups(paths);
+  assert.deepEqual(
+    groups.map(([name]: [string]) => name),
+    [
+      "",
+      "Stage prompts",
+      "Worker instructions",
+      "Shared skills",
+      "Scoring rubrics",
+      "Other files",
+    ],
+  );
+  assert.deepEqual(
+    groups[2][1].map((item: { index: number }) => item.index),
+    [6, 1, 0],
+  );
+  assert.equal(groups[2][1][1].nested, true);
+  for (const [, items] of groups)
+    for (const item of items) assert.equal(item.path, paths[item.index]);
+  assert.equal(model.fileGroups(["factory.yaml"]).length, 1);
 });
 test("space binding excludes inactive tabs, empty folders and remote projects", () => {
   const active = {
@@ -679,7 +808,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
     "gpui-kit": "export class View{};export const div=()=>{};",
     "gpui-base": `const field={new:({value=""})=>({value:()=>value,set_value:v=>value=v,focus:()=>{},on:()=>{}})};
    export {field as InputState,field as TextareaState,field as EditorState};
-   export const Button={},Textarea={},Input={},Editor={},TextView={},v_flex=()=>{},h_flex=()=>{};`,
+   export const Button={},Popover={},Textarea={},Input={},Editor={},TextView={},v_flex=()=>{},h_flex=()=>{};`,
     herdr: `const host=globalThis.__factoryTest; export const pickFolder=()=>"/folder",exec=host.exec,writeTextFile=host.write,checking=()=>false,spaces=()=>[{active:true,id:host.context(),folder:host.context(),tabs:[]}],focused=()=>null,panes=()=>[],theme=()=>{},run=()=>{},terminals=()=>[];`,
   };
   Object.assign(globalThis, { __factoryTest: host });
@@ -710,8 +839,9 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
     stop_propagation() {},
     timer: {
       every(interval: number, check: (context: unknown) => void) {
-        assert.equal(interval, 500);
-        tick = () => check(cx);
+        // 500 ms drives polling and autosave; 200 ms follows the editor caret.
+        assert.ok(interval === 500 || interval === 200, String(interval));
+        if (interval === 500) tick = () => check(cx);
       },
     },
   };
@@ -1102,6 +1232,10 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.state.visualIndex = 4;
   editorReply(view, cx, { command: "openFactoryDraft" }, opened);
   const draft = view.factoryEdit;
+  // Opening a file runs the local schema check before any save.
+  assert.deepEqual(draft.files[0].issues, [
+    { line: 1, field: "/", message: "This value must be object." },
+  ]);
   const name = draft.visual.inputs.name;
   name.set_value("first");
   tick!();
@@ -1132,6 +1266,41 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.equal(saves[2]?.projectId, folder);
   assert.equal(view.state.page, "Work");
   assert.equal(view.state.editing, false);
+
+  const { chooseModel } = await import(
+    new URL("../../mod/views/model-picker.js", import.meta.url).href
+  );
+  const { visualState, visualChanges } = await import(
+    new URL("../../mod/views/visual-editor.js", import.meta.url).href
+  );
+  const editor = visualState(
+    view,
+    {
+      skills: [],
+      values: {
+        model: "factory-model",
+        reasoning: "medium",
+        "1.model": "",
+        "1.reasoning": "high",
+        "1.fallback": "inherit",
+      },
+    },
+    1,
+  );
+  const worker = editor.inputs["1.model"];
+  const options = {
+    reasoning: editor.inputs["1.reasoning"],
+    fallback: editor.inputs["1.fallback"],
+  };
+  view.state.modelPicker = worker;
+  chooseModel(view, worker, "other", cx, options);
+  assert.equal(view.state.modelPicker, worker);
+  assert.deepEqual(visualChanges(editor).changes, { "1.model": "other" });
+  chooseModel(view, worker, "", cx, options);
+  assert.deepEqual(visualChanges(editor).changes, { "1.fallback": "codex" });
+  chooseModel(view, worker, null, cx, options);
+  assert.deepEqual(visualChanges(editor).changes, {});
+  assert.equal(options.reasoning.value(), "high");
 });
 
 test("setup creates an editable local factory, requires explicit binding and preserves the checkout", (t) => {

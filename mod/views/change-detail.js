@@ -1,6 +1,8 @@
 import { theme } from "herdr";
 import { label } from "../model.js";
 import { changeActions } from "./change-model.js";
+import { instructionRows } from "./diff-model.js";
+import { coloredRows, diffText } from "./diff.js";
 import { discoveryLinks, replayView } from "./replay.js";
 import { followup } from "./revisions.js";
 import {
@@ -74,7 +76,7 @@ export function changeDetail(v, body, c) {
     const patch = section("WHAT CHANGES").child(text(plan.patch.path));
     if (c.instruction)
       patch
-        .child(text("+ " + c.instruction, theme().done).font_family("Menlo"))
+        .child(coloredRows([{ kind: "added", line: "+ " + c.instruction }]))
         .child(
           row().child(
             button(
@@ -87,13 +89,14 @@ export function changeDetail(v, body, c) {
             ),
           ),
         );
-    if (!c.instruction || s.fullInstructions === c.id)
-      patch.child(
-        path(
-          "Before\n" + plan.patch.before + "\nAfter\n" + plan.patch.after,
-          v.narrow,
-        ),
-      );
+    if (!c.instruction || s.fullInstructions === c.id) {
+      const rows = instructionRows(plan.patch);
+      patch
+        .child(note("Before"))
+        .child(coloredRows(rows.before))
+        .child(note("After"))
+        .child(coloredRows(rows.after));
+    }
     body.child(patch);
   }
   const card = section(
@@ -173,7 +176,7 @@ function threshold(v, body, c, locked) {
     rules = d.protocol;
   const card = section("WHAT CHANGES")
     .child(text(d.diagnosis))
-    .child(path(d.patch, v.narrow))
+    .child(diffText("threshold-" + d.digest, d.patch))
     .child(note(d.expectedEffect))
     .child(note(d.costRisk));
   discoveryLinks(v, card, d, d.digest);

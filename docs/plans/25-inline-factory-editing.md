@@ -15,11 +15,14 @@
 
 ## Acceptance checks
 
-- [x] Setup and the active factory open directly in [Visual](../images/25-visual.png). The [YAML editor](../images/25-editor.png) uses the same changes.
+- [x] Setup and the active factory open directly in [Workflow](../images/factory-workflow.png). The [Source files editor](../images/factory-files.png) uses the same changes.
 - [x] Typing through a save keeps the input control and serializes the next save against the returned token.
 - [x] Reopening an incomplete form or broken YAML recovers the input and a diagnostic. A corrected draft can be reviewed.
 - [x] Identical retries return the original receipt. A stale token fails. Reverting all edits removes the draft.
 - [x] A historical revision opens read-only. The [review](../images/25-diff.png) precedes activation and the old factory can be restored.
+- [x] [Factory changes](../images/factory-diff.png) use the same colors as run patches for edits and restores. Check file headers, multiple files, added and removed lines, and scrolling with the page.
+- [x] Workflow identifies the worker for each stage and shows which sections contain shared settings and scoring. The view switcher remains visible when scrolling.
+- [x] The [grouped file list](../images/factory-files.png) puts worker skills beneath their owner and preserves the source index for each file.
 
 ## Verification
 

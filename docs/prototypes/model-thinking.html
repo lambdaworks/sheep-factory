@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Herdr Factory · Model and thinking</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: dark;
+      --text: #f2f2f4;
+      --dim: #a2a6ae;
+      --line: #34363b;
+      --accent: #a9c7ff;
+    }
+    body {
+      margin: 0;
+      background: #101113;
+      color: var(--text);
+      font:
+        14px/1.5 -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+    }
+    main {
+      width: min(738px, 94%);
+      margin: clamp(24px, 9vh, 100px) auto 380px;
+    }
+    header,
+    nav,
+    .bar,
+    button,
+    form {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    header,
+    .bar {
+      justify-content: space-between;
+    }
+    header {
+      margin-bottom: 16px;
+    }
+    h1,
+    h2 {
+      margin: 0;
+      font-weight: 550;
+      letter-spacing: -0.02em;
+    }
+    h1 {
+      font-size: 18px;
+    }
+    h2 {
+      font-size: 16px;
+    }
+    small,
+    .sub {
+      color: var(--dim);
+      font-size: 12px;
+    }
+    button,
+    input {
+      color: inherit;
+      font: inherit;
+      font-size: 13px;
+      border: 0;
+      border-radius: 7px;
+      min-height: 34px;
+      padding: 7px 12px;
+    }
+    button {
+      cursor: pointer;
+      background: none;
+      color: var(--dim);
+      font-weight: 500;
+      text-align: left;
+    }
+    button:hover:not(:disabled),
+    button[aria-pressed="true"] {
+      background: #303237;
+      color: var(--text);
+    }
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    nav {
+      gap: 4px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    section {
+      background: #191a1e;
+      border: 1px solid #303136;
+      border-radius: 13px;
+      padding: clamp(14px, 3vw, 22px);
+    }
+    .bar {
+      min-height: 31px;
+      margin-bottom: 15px;
+    }
+    #reset {
+      color: var(--accent);
+      font-size: 12px;
+      min-height: 28px;
+      padding: 4px 8px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 13px;
+    }
+    .picker {
+      position: relative;
+      min-width: 0;
+    }
+    .trigger {
+      width: 100%;
+      min-height: 47px;
+      color: var(--text);
+      background: #222428;
+      border: 1px solid #393c42;
+      padding: 9px 12px;
+      gap: 9px;
+      border-radius: 9px;
+    }
+    .trigger[aria-expanded="true"] {
+      border-color: var(--accent);
+      background: #242932;
+    }
+    svg {
+      flex: none;
+      width: 17px;
+      height: 17px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.65;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      color: var(--dim);
+    }
+    .trigger svg:last-child {
+      width: 15px;
+    }
+    .value {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: 14px;
+      font-weight: 550;
+    }
+    .source {
+      font-weight: 450;
+      font-size: 11px;
+      color: #b7bbc4;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: #303239;
+    }
+    .source.override {
+      color: #bbd5ff;
+      background: #2a3649;
+    }
+    .caption {
+      color: #bec1c8;
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+    .menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      z-index: 2;
+      background: #202126;
+      border: 1px solid #404248;
+      border-radius: 11px;
+      padding: 5px;
+      width: 100%;
+      box-shadow: 0 12px 30px #0008;
+    }
+    .menu button {
+      width: 100%;
+      color: var(--text);
+      padding: 8px 9px;
+      font-weight: 450;
+      gap: 7px;
+    }
+    .menu button[aria-pressed="true"] {
+      background: #2a3445;
+      color: #d6e5ff;
+    }
+    .menu button:disabled {
+      color: #83878e;
+      cursor: default;
+    }
+    .menu .option {
+      flex: 1;
+      overflow-wrap: anywhere;
+    }
+    .menu .sub {
+      display: block;
+      font-weight: 400;
+    }
+    .tick {
+      color: var(--accent);
+      min-width: 14px;
+      font-weight: 650;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid var(--line);
+      margin: 5px;
+    }
+    form {
+      padding: 6px;
+      gap: 6px;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      background: #15161a;
+      border: 1px solid #43464d;
+    }
+    form button {
+      background: #34363d;
+      padding: 6px 10px;
+      color: var(--text);
+      width: auto !important;
+    }
+    #warning {
+      margin: 14px 0 0;
+      color: #f1c483;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    footer {
+      padding: 13px 3px;
+      color: var(--dim);
+      font-size: 12px;
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 615px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      nav button {
+        padding: 6px 9px;
+      }
+    }
+    .combined .grid {
+      display: block;
+    }
+    .combined .picker + .picker,
+    .combined .caption,
+    .combined .source {
+      display: none;
+    }
+    .combined .trigger .value {
+      flex: 0 1 auto;
+      margin-right: auto;
+    }
+    .combined .menu {
+      max-width: 440px;
+      padding: 12px;
+    }
+    .combined .menu button {
+      min-height: 30px;
+      padding: 5px 9px;
+    }
+    .segments {
+      display: flex;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+    .menu .segments button {
+      width: auto;
+      flex: 1;
+      white-space: nowrap;
+      background: #2d3035;
+      justify-content: center;
+    }
+    .menu .segments button[aria-pressed="true"] {
+      background: #e7e9ed;
+      color: #191a1e;
+    }
+    .segments .tick {
+      display: none;
+    }
+    @media (max-width: 800px) {
+      main {
+        margin: 20px auto 0;
+      }
+    }
+    .combined .menu .sub {
+      display: inline;
+      margin-left: 10px;
+    }
+    .combined .menu > small {
+      display: block;
+      padding: 4px 9px;
+    }
+    .combined .menu p {
+      font-size: 12px;
+      color: var(--dim);
+      margin: 8px 9px;
+    }
+  </style>
+  <main>
+    <header>
+      <h1>Factory draft</h1>
+      <small>Interactive prototype</small>
+    </header>
+    <nav aria-label="Factory stage"></nav>
+    <section>
+      <div class="bar">
+        <h2 id="title"></h2>
+        <button id="reset" hidden>Use factory defaults</button>
+      </div>
+      <div class="grid">
+        <div class="picker">
+          <span class="caption" id="model-label">Model</span>
+          <button
+            class="trigger"
+            id="model"
+            aria-expanded="false"
+            aria-controls="models"
+            aria-labelledby="model-label model-value model-source"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10" />
+            </svg>
+            <span class="value" id="model-value"></span
+            ><span class="source" id="model-source"></span>
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="m5 8 5 5 5-5" />
+            </svg>
+          </button>
+          <div
+            class="menu"
+            id="models"
+            role="group"
+            aria-labelledby="model-label"
+            hidden
+          ></div>
+        </div>
+        <div class="picker">
+          <span class="caption" id="thinking-label">Thinking</span>
+          <button
+            class="trigger"
+            id="thinking"
+            aria-expanded="false"
+            aria-controls="levels"
+            aria-labelledby="thinking-label thinking-value thinking-source"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 19v-4m5 4v-8m5 8V7m5 12V3" stroke-width="2.7" />
+            </svg>
+            <span class="value" id="thinking-value"></span
+            ><span class="source" id="thinking-source"></span>
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="m5 8 5 5 5-5" />
+            </svg>
+          </button>
+          <div
+            class="menu"
+            id="levels"
+            role="group"
+            aria-labelledby="thinking-label"
+            hidden
+          ></div>
+        </div>
+      </div>
+      <p id="warning" role="status" hidden></p>
+    </section>
+    <footer>
+      Sample models and thinking levels. Changes stay in this preview.
+    </footer>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const catalog = new Map([
+      ["gpt-6.3-astra", ["low", "medium", "high", "xhigh"]],
+      ["gpt-5", ["minimal", "low", "medium", "high"]],
+      ["gpt-5-mini", ["low", "medium"]],
+    ]);
+    const levels = new Map([
+      ["minimal", "Minimal"],
+      ["low", "Low"],
+      ["medium", "Medium"],
+      ["high", "High"],
+      ["xhigh", "Extra high"],
+      ["off", "Codex default"],
+    ]);
+    const defaults = { model: "gpt-6.3-astra", thinking: "medium" };
+    const stages = {
+      Defaults: defaults,
+      Scope: {},
+      Build: { thinking: "high" },
+      Review: {},
+    };
+    let stage = "Build",
+      open = null;
+    const combined = new URLSearchParams(location.search).has("combined");
+    const effort = document.createElement("span");
+    if (combined) {
+      document.body.classList.add("combined");
+      $("model").insertBefore(effort, $("model").lastElementChild);
+      $("model").removeAttribute("aria-labelledby");
+    }
+    const menus = { model: $("models"), thinking: $("levels") };
+    const current = () => stages[stage];
+    const effective = (key) => current()[key] ?? defaults[key];
+    const label = (key, value) =>
+      key === "model" ? value || "Codex default" : levels.get(value);
+
+    function close(focus = false) {
+      if (!open) return;
+      const trigger = $(open);
+      menus[open].hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+      open = null;
+      if (focus) trigger.focus();
+    }
+    function choose(key, value) {
+      if (value === undefined) delete current()[key];
+      else current()[key] = value;
+      if (!combined) close(true);
+      render();
+      if (combined) show("model", true);
+    }
+    function render() {
+      const isDefault = current() === defaults;
+      $("title").textContent = isDefault
+        ? "Factory defaults"
+        : stage + " worker";
+      $("reset").hidden = isDefault || !Object.keys(current()).length;
+      for (const button of document.querySelectorAll("nav button"))
+        button.setAttribute(
+          "aria-pressed",
+          String(button.textContent === stage),
+        );
+      for (const key of Object.keys(menus)) {
+        const value = label(key, effective(key));
+        $(key + "-value").textContent = value;
+        $(key).title = value;
+        const badge = $(key + "-source");
+        badge.hidden = isDefault;
+        badge.textContent = isDefault
+          ? ""
+          : key in current()
+            ? "Override"
+            : "Factory";
+        badge.classList.toggle("override", key in current());
+      }
+      const model = effective("model"),
+        level = effective("thinking"),
+        supported = catalog.get(model);
+      if (combined) {
+        effort.textContent =
+          label("thinking", level) +
+          (stage !== "Defaults" && Object.keys(current()).length ? "  ●" : "");
+        $("model").title =
+          $("model-value").textContent + " · " + effort.textContent;
+      }
+      const message = !model
+        ? "Codex chooses the model at runtime."
+        : !supported
+          ? "Custom model. Thinking levels are unverified."
+          : level !== "off" && !supported.includes(level)
+            ? model +
+              " doesn’t list " +
+              levels.get(level) +
+              " thinking. Choose another level or use the Codex default."
+            : "";
+      $("warning").textContent = message;
+      $("warning").hidden = !message;
+    }
+    function show(key, refresh = false) {
+      if (open === key && !refresh) return close(true);
+      close();
+      open = key;
+      const menu = menus[key];
+      menu.replaceChildren();
+      let destination = menu;
+      const heading = (title) => {
+        const h = document.createElement("small");
+        h.textContent = title;
+        menu.append(h);
+      };
+      if (combined) heading("Model");
+      function option(
+        value,
+        title,
+        detail = "",
+        disabled = false,
+        setting = key,
+      ) {
+        const button = document.createElement("button");
+        const selected = current()[setting] === value;
+        button.setAttribute("aria-pressed", String(selected));
+        button.disabled = disabled;
+        const tick = document.createElement("span");
+        tick.className = "tick";
+        tick.textContent = selected ? "✓" : "";
+        const name = document.createElement("span");
+        name.className = "option";
+        name.textContent = title;
+        if (detail) {
+          const sub = document.createElement("span");
+          sub.className = "sub";
+          sub.textContent = detail;
+          name.append(sub);
+        }
+        button.append(tick, name);
+        button.onclick = () => choose(setting, value);
+        destination.append(button);
+      }
+      if (current() !== defaults) {
+        option(undefined, "Use factory default", label(key, defaults[key]));
+        menu.append(document.createElement("hr"));
+      }
+      if (key === "model") {
+        for (const id of catalog.keys()) option(id, id);
+        option("", "Codex default", "Choose at runtime");
+        menu.append(document.createElement("hr"));
+        const custom = current().model && !catalog.has(current().model);
+        const existing = custom ? current().model : "";
+        const button = document.createElement("button");
+        button.textContent = custom
+          ? "✓   Edit custom ID…"
+          : "+   Custom model ID…";
+        const form = document.createElement("form");
+        form.hidden = true;
+        const input = document.createElement("input");
+        input.placeholder = "Model ID";
+        input.setAttribute("aria-label", "Custom model ID");
+        input.required = true;
+        input.value = existing;
+        const submit = document.createElement("button");
+        submit.textContent = "Use";
+        form.append(input, submit);
+        button.onclick = () => {
+          button.hidden = true;
+          form.hidden = false;
+          input.focus();
+        };
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          if (input.value.trim()) choose("model", input.value.trim());
+        };
+        menu.append(button, form);
+      } else {
+        const allowed = catalog.get(effective("model"));
+        for (const [id, title] of levels) {
+          const disabled = id !== "off" && allowed && !allowed.includes(id);
+          option(
+            id,
+            title,
+            disabled ? "Unavailable for this model" : "",
+            disabled,
+          );
+        }
+      }
+      if (combined) {
+        menu.append(document.createElement("hr"));
+        heading("Thinking · " + label("thinking", effective("thinking")));
+        const supported = catalog.get(effective("model"));
+        destination = document.createElement("div");
+        destination.className = "segments";
+        menu.append(destination);
+        for (const [id, title] of levels)
+          if (id !== "off" && (!supported || supported.includes(id)))
+            option(id, title, "", false, "thinking");
+        destination = menu;
+        if (current() !== defaults)
+          option(
+            undefined,
+            "Use factory default",
+            label("thinking", defaults.thinking),
+            false,
+            "thinking",
+          );
+        option("off", "Codex default", "", false, "thinking");
+        const hint = document.createElement("p");
+        hint.textContent =
+          $("warning").textContent ||
+          "Higher thinking levels can take longer and use more tokens.";
+        menu.append(hint);
+      }
+      menu.hidden = false;
+      $(key).setAttribute("aria-expanded", "true");
+      (
+        menu.querySelector('button[aria-pressed="true"]:enabled') ||
+        menu.querySelector("button:enabled")
+      ).focus({ preventScroll: true });
+    }
+    for (const name of Object.keys(stages)) {
+      const button = document.createElement("button");
+      button.textContent = name;
+      button.onclick = () => {
+        close();
+        stage = name;
+        render();
+      };
+      document.querySelector("nav").append(button);
+    }
+    $("reset").onclick = () => {
+      close();
+      stages[stage] = {};
+      render();
+      $("model").focus();
+    };
+    for (const key of Object.keys(menus)) $(key).onclick = () => show(key);
+    function outside(e) {
+      if (open && !$(open).parentElement.contains(e.target)) close();
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") close(true);
+      if (
+        !open ||
+        e.target.tagName === "INPUT" ||
+        !["ArrowDown", "ArrowUp"].includes(e.key)
+      )
+        return;
+      e.preventDefault();
+      const options = [
+        ...menus[open].querySelectorAll("button:enabled"),
+      ].filter((b) => b.getClientRects().length);
+      const i = options.indexOf(e.target);
+      options[
+        (i + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length
+      ]?.focus();
+    });
+    render();
+  </script>
+</html>

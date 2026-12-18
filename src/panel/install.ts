@@ -43,6 +43,7 @@ export function install(home: string, remove = false) {
         "ui.js",
         "bridge.js",
         "model.js",
+        "check.js",
         "mod.json",
       ])
         copyFileSync(join(root, "mod", file), join(stage, file));

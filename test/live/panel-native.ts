@@ -176,7 +176,8 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
             diagnosis: "Duplicate saves",
             costRisk: "Extra holds",
             expectedEffect: "Fewer recommendations",
-            patch: "- 8.8\n+ 9.1",
+            patch:
+              "--- a/factory.yaml\n+++ b/factory.yaml\n@@ -6 +6 @@\n-  shadowThreshold: 8.8\n+  shadowThreshold: 9.1",
             protocol: illustration,
           },
           comparisons: [
@@ -380,7 +381,7 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
      this.factoryEdit={file,files:[file],token:null,source:this.state.data.activeRevision,diagnostic:{file:file.path,field:"/workerDefaults",line:1,message:"Choose a model."}};
    }
    if(this.state.page==="Restore"){
-     Object.assign(this.state,{page:"Revisions",factoryReview:{kind:"restore",base:"base",candidate:"next",changes:[{path:"factory.yaml",kind:"Modified"}]}});
+     Object.assign(this.state,{page:"Revisions",factoryReview:{kind:"restore",base:"base",candidate:"next",changes:[{path:"factory.yaml",kind:"Modified",patch:"--- a/factory.yaml\\n+++ b/factory.yaml\\n@@ -6,2 +6,2 @@\\n-    model: gpt-5\\n-    reasoningLevel: medium\\n+    model: gpt-6.3-astra\\n+    reasoningLevel: high"}]}});
    }
    if(this.state.page==="SourceReader")Object.assign(this.state,{page:"Blueprint",source:{revision:this.state.data.graph.revision,path:"factory.yaml",loaded:true}});
    if(this.state.page==="PreviewBlueprint"){
@@ -407,12 +408,12 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
        r.canAccept=false;
        r.check={exit:1,log:"expected <value> & got </pre>\\n".repeat(100)};
      }
-     if(page==="Prior")r.quality={corrections:[],gates:[{gateId:"past",action:"rework",attempt:1,digest:"first",shadow:{status:"disabled"}}],evidence:[]};
+     if(page==="Prior")r.quality={corrections:[],gates:[{gateId:"past",action:"rework",attempt:1,digest:"first",shadow:{status:"disabled"}}],evidence:[{candidate:r.candidate,check:{log:"- test output"},review:r.review}]};
      if(page==="LargePatch")r.candidate.diff="diff --git a/README.md b/README.md\\n--- a/README.md\\n+++ b/README.md\\n@@ -1,450 +0,0 @@\\n"+"-A paragraph from a deleted document.\\n".repeat(450);
      if(page==="UnrecognizedPatch")r.candidate.diff="Binary files a/icon and b/icon differ";
      this.updateRun(r);
      if(page==="Raw")this.run.raw=true;
-     if(page==="Prior")this.run.tab="history";
+     if(page==="Prior"){this.run.tab="history";this.state.expanded="past";}
      if(page==="Checks"||page==="Timeline")this.run.tab=page.toLowerCase();
      if(page==="Discard")this.run.action="discard";
    }

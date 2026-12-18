@@ -34,7 +34,7 @@ export function reader(v, body, b, file) {
     header.child(
       button(
         "close-source",
-        v.state.page === "Revisions" ? "← Files" : "← Visual",
+        v.state.page === "Revisions" ? "← Files" : "← Workflow",
         (cx) => v.back(cx),
       ),
     );

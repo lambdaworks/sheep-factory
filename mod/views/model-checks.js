@@ -33,8 +33,8 @@ export function modelIssue(catalog, { model, reasoning }, api = false) {
     reasoning +
     " reasoning. " +
     (allowed.length
-      ? "Choose " + allowed.join(", ") + " or Unset."
-      : "Choose Unset.")
+      ? "Choose " + allowed.join(", ") + " or Codex default."
+      : "Choose Codex default.")
   );
 }
 

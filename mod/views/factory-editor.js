@@ -1,3 +1,4 @@
+import { fileGroups } from "../model.js";
 import {
   value,
   draftInput,
@@ -5,6 +6,8 @@ import {
   unsaved,
   flushDraft,
 } from "./draft-save.js";
+import { diffText } from "./diff.js";
+import { checkFile } from "../check.js";
 import { modelSummary } from "./model-picker.js";
 import {
   visualState,
@@ -26,10 +29,44 @@ import {
   text,
 } from "./shared.js";
 
+// Schema problems for one file, checked locally after a short pause in typing.
+// Parsing takes 10-20 ms in Desktop, so it never runs on each keystroke.
+const checkDelay = 250;
+function checkNow(file) {
+  const text = value(file);
+  if (text === null || file.checkedText === text) return;
+  file.checkedText = text;
+  file.issues = checkFile(file.path, text);
+}
+
+// Desktop reports no event when only the caret moves, so poll its line.
+const cursorPoll = 200;
+function lineAt(text, offset) {
+  let line = 1;
+  for (
+    let i = text.indexOf("\n");
+    i >= 0 && i < offset;
+    i = text.indexOf("\n", i + 1)
+  )
+    line++;
+  return line;
+}
+function trackCursor(v, cx) {
+  const d = v.factoryEdit,
+    file = d?.file;
+  if (!file?.editor || file.current === null || d.visual || !v.state.editing)
+    return;
+  const line = lineAt(file.editor.value(), file.editor.selected_range().start);
+  if (line === file.cursorLine) return;
+  file.cursorLine = line;
+  cx.notify();
+}
+
 function select(v, cx, file, line) {
   const draft = v.factoryEdit;
   if (!file || !draft) return;
   draft.file = file;
+  v.cursorTimer ??= cx.timer.every(cursorPoll, (cx) => trackCursor(v, cx));
   if (!file.editor) {
     file.editor = EditorState.new({
       language: /\.ya?ml$/i.test(file.path) ? "yaml" : "markdown",
@@ -44,10 +81,19 @@ function select(v, cx, file, line) {
       draft.diagnostic = null;
       draft.confirm = false;
       v.state.notice = "";
+      file.pendingCheck?.cancel();
+      file.pendingCheck = cx.timer.after(checkDelay, (cx) => {
+        file.pendingCheck = null;
+        if (draft !== v.factoryEdit) return;
+        checkNow(file);
+        cx.notify();
+      });
       cx.notify();
     });
   }
+  checkNow(file);
   if (line) {
+    file.cursorLine = line;
     const content = file.editor.value();
     const start = content
       .split("\n")
@@ -204,8 +250,8 @@ export function openEditor(v, cx, file, index) {
     if (v.factoryEdit.diagnostic) {
       if (!!v.factoryEdit.visual === (index !== undefined)) return cx.notify();
       s.notice = v.factoryEdit.visual
-        ? "Fix the highlighted issue before opening YAML."
-        : "Fix the file error before opening Visual.";
+        ? "Fix the highlighted issue before opening Source files."
+        : "Fix the file error before opening Workflow.";
       cx.notify();
       return;
     }
@@ -382,10 +428,77 @@ export function editorReply(v, cx, request, result) {
     ...result,
     input: { mode, source, base, generation, token, edits },
   };
-  v.factoryDiff.set_value(
-    result.changes.map((f) => f.patch || f.kind + " " + f.path).join("\n"),
-  );
   return true;
+}
+
+// One line under the editor: the problem on the caret's line, or a count with
+// controls to step through problems. Desktop's editor cannot mark lines itself.
+function problemLine(v, d, file, problems) {
+  const s = v.state,
+    t = theme();
+  const line = row().justify_between().h(28).flex_none();
+  if (!problems.length) return line;
+  const here = problems.filter(
+    (p) => p.file === file.path && p.line === file.cursorLine,
+  );
+  const elsewhere = problems[0].file !== file.path;
+  const label = here.length
+    ? "Line " +
+      here[0].line +
+      " · " +
+      here[0].message +
+      (here.length > 1 ? "  (+" + (here.length - 1) + " on this line)" : "")
+    : elsewhere
+      ? problems[0].file +
+        " · line " +
+        problems[0].line +
+        " · " +
+        problems[0].message
+      : problems.length +
+        (problems.length === 1 ? " problem" : " problems") +
+        " in this file";
+  const jump = (target) => (cx) =>
+    select(
+      v,
+      cx,
+      d.files.find((f) => f.path === target.file),
+      target.line,
+    );
+  const step = (direction) => {
+    const lines = problems.map((p) => p.line);
+    const at = file.cursorLine ?? 0;
+    const next =
+      direction > 0
+        ? (problems.find((p) => p.line > at) ?? problems[0])
+        : (problems.findLast((p) => p.line < at) ?? problems[lines.length - 1]);
+    return jump(next);
+  };
+  const controlsRow = row().gap(2);
+  if (elsewhere)
+    controlsRow.child(
+      button(
+        "problem-open",
+        "Open",
+        jump(problems[0]),
+        "link",
+        s.pending || !d.files.some((f) => f.path === problems[0].file),
+      ),
+    );
+  else
+    controlsRow
+      .child(
+        button("problem-previous", "‹", step(-1), "link", s.pending).tooltip(
+          "Previous problem",
+        ),
+      )
+      .child(
+        button("problem-next", "›", step(1), "link", s.pending).tooltip(
+          "Next problem",
+        ),
+      );
+  return line
+    .child(text(label, t.blocked, 12).flex_1().truncate())
+    .child(controlsRow);
 }
 
 export function factoryEditor(v, body) {
@@ -420,11 +533,13 @@ export function factoryEditor(v, body) {
           t.blocked,
         ),
       );
-    for (const change of r.changes)
+    for (const change of r.changes) {
       body.child(path(change.kind + " · " + change.path, v.narrow));
-    body.child(
-      Editor.new(v.factoryDiff).min_w(0).h(350).rounded(8).bg(t.background),
-    );
+      if (change.patch)
+        body.child(
+          diffText("factory-" + r.candidate + "-" + change.path, change.patch),
+        );
+    }
     return;
   }
   const file = d.file;
@@ -495,25 +610,45 @@ export function factoryEditor(v, body) {
       ),
     );
   if (d.visual) return visualEditor(v, body);
-  const nav = v.narrow ? row() : stack().w(185);
-  for (const [i, f] of d.files.entries()) {
-    if (f.current === null && f.content === null) continue;
-    const title = f.path
-      .replace(/^workers\//, "")
-      .replace(/\/worker\.md$/, " · worker")
-      .replace(/^scorers\//, "")
-      .replace(/\/scorer\.md$/, " · scorer")
-      .replace(/^stages\//, "");
+  const nav = stack().gap(4);
+  if (!v.narrow) nav.w(185);
+  const paths = d.files.map((f) =>
+    f.current === null && f.content === null ? null : f.path,
+  );
+  for (const [group, entries] of fileGroups(paths)) {
     nav.child(
-      button(
-        "draft-file-" + i,
-        (value(f) === null ? "− " : value(f) !== f.content ? "• " : "") +
-          (title.length > 24 ? "…" + title.slice(-23) : title),
-        (cx) => select(v, cx, f),
-        f === file ? "selected" : "link",
-        s.pending,
-      ),
+      text((group || "Workflow & defaults").toUpperCase(), t.muted, 11)
+        .font_semibold()
+        .mt(7)
+        .px(5),
     );
+    const list = v.narrow ? row().gap(4) : stack().gap(2);
+    for (const { index, title, nested } of entries) {
+      const f = d.files[index];
+      const name =
+        (value(f) === null
+          ? "− "
+          : f.issues?.length
+            ? "! "
+            : value(f) !== f.content
+              ? "• "
+              : "") + title;
+      list.child(
+        button(
+          "draft-file-" + index,
+          text(name, t.foreground, 12)
+            .max_w(nested ? 122 : 151)
+            .truncate(),
+          (cx) => select(v, cx, f),
+          f === file ? "selected" : "link",
+          s.pending,
+        )
+          .justify_start()
+          .px(nested ? 29 : 15)
+          .accessibility_label(f.path),
+      );
+    }
+    nav.child(list);
   }
   const pane = stack()
     .flex_1()
@@ -543,28 +678,24 @@ export function factoryEditor(v, body) {
           ),
         ),
     );
+  // Text set without a change event, such as a revert or a merged form,
+  // is checked here. Typing waits for its scheduled check instead.
+  if (!file.pendingCheck) checkNow(file);
+  const live = file.current === null ? [] : (file.issues ?? []);
   const issue = d.diagnostic;
-  if (issue) {
-    const target = d.files.find((f) => f.path === issue.file);
-    pane.child(text(issue.message, t.blocked)).child(
-      row()
-        .child(
-          button(
-            "jump-issue",
-            issue.file + " · line " + issue.line,
-            (cx) => select(v, cx, target, issue.line),
-            "",
-            !target || s.pending,
-          ),
-        )
-        .child(note(issue.field)),
-    );
-  }
+  // The local check covers schema problems first; the saved check adds
+  // references and topology once this file passes.
+  const problems = live.length
+    ? live.map((p) => ({ ...p, file: file.path }))
+    : issue
+      ? [{ ...issue, line: issue.line ?? 1 }]
+      : [];
   pane.child(
     file.current === null
       ? note("Removed from this draft. Revert the file to restore it.")
       : Editor.new(file.editor).min_w(0).h(365).rounded(8).bg(t.background),
   );
+  if (file.current !== null) pane.child(problemLine(v, d, file, problems));
   body.child((v.narrow ? stack() : row().items_start()).child(nav).child(pane));
 }
 

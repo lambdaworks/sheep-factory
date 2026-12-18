@@ -1,6 +1,6 @@
 import { theme } from "herdr";
 import { reader } from "./blueprint.js";
-import { label } from "../model.js";
+import { fileGroups, label } from "../model.js";
 import {
   short,
   row,
@@ -31,23 +31,26 @@ export function revisionFiles(v, body) {
       : note("Stored revision · No import directory"),
   );
   const files = section("PINNED FILES   /   " + b.sources.length);
-  b.sources.forEach((file, index) => {
-    const yaml = file === "factory.yaml";
-    files.child(
-      row()
-        .child(
-          button(
-            "revision-file-" + index,
-            yaml ? "YAML" : "View",
-            (cx) =>
-              yaml ? v.showYaml(cx) : v.inspectSource(cx, revision, index),
-            "",
-            !v.state.online || v.state.pending,
-          ),
-        )
-        .child(path(file, v.narrow)),
-    );
-  });
+  for (const [group, entries] of fileGroups(b.sources)) {
+    if (group) files.child(note(group).font_semibold().mt(5));
+    for (const { path: file, index } of entries) {
+      const yaml = file === "factory.yaml";
+      files.child(
+        row()
+          .child(
+            button(
+              "revision-file-" + index,
+              yaml ? "YAML" : "View",
+              (cx) =>
+                yaml ? v.showYaml(cx) : v.inspectSource(cx, revision, index),
+              "",
+              !v.state.online || v.state.pending,
+            ),
+          )
+          .child(path(file, v.narrow)),
+      );
+    }
+  }
   body.child(files);
 }
 
@@ -92,7 +95,7 @@ export function revisionView(v, body, data, locked) {
       note(
         snapshots.length
           ? "Inspect a stored revision to bind this checkout."
-          : "Validate and import a factory in Factory → Visual.",
+          : "Validate and import a factory in Factory → Workflow.",
       ),
     );
   if (data.undo)

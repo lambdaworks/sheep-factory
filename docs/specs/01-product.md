@@ -23,8 +23,8 @@ flowchart LR
     Improve --> Quality
     Suggestions -->|Eligible| Needs
     Experiments -->|Eligible| Needs
-    Factory --> Visual
-    Factory --> YAML[Read pinned factory.yaml]
+    Factory --> Visual[Workflow]
+    Factory --> YAML[Source files]
     Factory --> History
     Change -->|Approve or reject| History
     Patch -->|Record outcome| Quality
@@ -39,7 +39,7 @@ An unconfigured checkout opens [initial setup](../adr/0011-setup.md) directly. H
 ```mermaid
 flowchart TD
     Open[Open unbound checkout] --> Saved{Saved revision?}
-    Saved -->|Yes| Review[Review in Visual]
+    Saved -->|Yes| Review[Review in Workflow]
     Saved -->|No| Setup[Initial setup]
     Setup -->|Preview setup| Starter[Configure Node starter]
     Setup -->|Import| Folder[Select factory folder]
@@ -76,7 +76,7 @@ The header shows the local checkout name, dirty status and active revision. The 
 | Destination | Sections | What the owner can do |
 | --- | --- | --- |
 | Work | Overview, All runs, Schedules | Review decisions, inspect activity and retained branches, enable or pause recurring work |
-| Factory | Visual, YAML, History | Inspect and edit factory files, validate drafts, review diffs and restore earlier revisions |
+| Factory | Workflow, Source files, History | Inspect and edit factory files, validate drafts, review diffs and restore earlier revisions |
 | Improve | Suggestions, Experiments, Quality | Inspect production cases, compare thresholds, review builder changes and explore metrics |
 
 [ADR 0014](../adr/0014-work.md) defines one project-scoped count for Work and **Needs you**. Show inspections, patch reviews and exhausted deliveries, oldest first within each priority. Then show each eligible, undecided threshold or benchmark comparison. Drafts, rejected changes, stale generations, cached remote results and synthetic examples do not contribute. If improvement evidence cannot be verified, show an unknown count and keep delivery rows accessible.
@@ -99,6 +99,8 @@ Keep the owner actions outside the scrollable evidence area. Show any base compa
 | Timeline & details | Run ID, base commit, pinned revision, candidate and evidence digests and recorded events. |
 
 Use one page scrollbar in **Patch** and **Checks & review**. Base and candidate logs expand to fit their recorded output and allow text selection. Put the **Full diff** and **Show by file** switch above the patch. Both views always show additions in green, removals in red and hunk ranges in blue. Keep the original signs visible. File headers and unchanged lines stay neutral. Show unrecognized patches as selectable text.
+
+Use the same colors and signs for earlier attempts in **Decisions**, factory edits and restores, threshold proposals, and builder instruction or skill changes. In comparisons that show both complete versions, mark removed lines in **Before** and added lines in **After**. Keep logs, review comments and editable sources separate from the diff.
 
 ```mermaid
 flowchart TD
@@ -148,12 +150,12 @@ Keep the current comparison selected when returning from Quality. Show approval 
 
 ## UI-5 Factory
 
-Open the [Visual editor](../images/25-visual.png) directly on the active factory or during first setup. Resume the checkout’s private draft automatically. A later import opens as a preview. History retains read-only access to the exact pinned files.
+Open the [Workflow editor](../images/factory-workflow.png) directly on the active factory or during first setup. Resume the checkout’s private draft automatically. A later import opens as a preview. History retains read-only access to the exact pinned files.
 
 ```mermaid
 flowchart TD
-    Factory --> Visual[Editable settings]
-    Visual <-->|Same draft| YAML[Editable YAML and Markdown]
+    Factory --> Visual[Workflow]
+    Visual <-->|Same draft| YAML[Source files]
     Visual --> Save[Autosave and validate]
     YAML --> Save
     Save -->|Incomplete| Issue[Preserve input and show diagnostic]
@@ -169,19 +171,21 @@ flowchart TD
     Diff -->|Bind, activate or restore| History
 ```
 
-Use one stage row in the order **Defaults → Scope → Build → Review → Owner**. Show the configured stage, worker, model, reasoning, instructions, prompt, skills, inputs and outputs. Keep the independent checks in Build and Review. Show rework routes, gate requirements and scoring in Owner. Keep imports in Defaults and History.
+Keep **Workflow**, **Source files** and **History** visible while scrolling. In Workflow, show **Defaults**, the three workers by stage and **Owner & scoring**. Pair Scope, Build and Review with the configured worker names. Describe the settings in Defaults and Owner & scoring, mentioning the rubric only when configured. Use compact wrapping controls on narrow panels. Show the configured stage, worker, model, reasoning, instructions, prompt, skills, inputs and outputs. Keep the independent checks in Build and Review. Show rework routes, gate requirements and scoring in Owner & scoring. Keep imports in Defaults and History.
 
-[**YAML**](../images/25-editor.png) and stage file links open the same draft as files. **Visual** returns to the selected stage. **Revert file** restores one file. Keep drafts scoped to the checkout. Show the starting revision and warn when it differs from the active revision.
+[**Source files**](../images/factory-files.png) and stage file links open the same draft. Put `factory.yaml` first. Group the remaining files by stage prompts, worker instructions, shared skills, scoring rubrics and other files. List each worker’s skills directly beneath it. Hide empty groups. Show the full path above the editor and use the same group order in revision history. **Workflow** returns to the selected stage. **Revert file** restores one file. Keep drafts scoped to the checkout. Show the starting revision and warn when it differs from the active revision.
 
 Save and validate automatically after typing pauses. Save on navigation and allow **⌘S** to flush immediately. Keep the native input and selection on background replies. Serialize writes per draft. Ignore outdated diagnostics and retry an ambiguous save with the same receipt ID. On conflict preserve local input and offer to load the other saved copy. Recover incomplete input on reopen. Show YAML errors with a file and line link. Require correction before switching views or reviewing.
 
-Show save status, **Discard** when there are edits and **Review changes** in the footer. Ask before discarding. Offer **Bind revision** for an unchanged initial setup. Review the [full diff](../images/25-diff.png) for edits. A changed generation invalidates the review. Include schedule warnings and a way back to editing. Only an explicit owner action can change the binding. See [ADR 0026](../adr/0026-inline-factory-editing.md).
+Show save status, **Discard** when there are edits and **Review changes** in the footer. Ask before discarding. Offer **Bind revision** for an unchanged initial setup. Show each file name above its [full diff](../images/factory-diff.png) and scroll all changes with the page. A changed generation invalidates the review. Include schedule warnings and a way back to editing. Only an explicit owner action can change the binding. See [ADR 0026](../adr/0026-inline-factory-editing.md).
 
-In **History**, each revision offers **Files & details**. Show its full digest, import directory when recorded and complete pinned file list. A generated revision may have no import directory. Opening YAML or Visual from this list keeps the selected revision.
+In **History**, each revision offers **Files & details**. Show its full digest, import directory when recorded and complete pinned file list. A generated revision may have no import directory. Opening factory.yaml or Workflow from this list keeps the selected revision.
 
 **History** separates the active generation, other stored revisions and owner decisions. Show generation numbers for previously active revisions when recorded. An inspection leaves the active revision, future deliveries and existing runs unchanged. See [ADR 0018](../adr/0018-blueprint.md).
 
-Offer [**Choose model…**](../images/24-models.png) beside manual entry in setup, defaults, each worker and the scorer. Show the effective ID for inherited settings. Changing a model or default immediately updates [reasoning warnings](../images/24-warning.png). Keep inherited and unset choices distinct. Disable unsupported explicit levels when the local list supplies reasoning metadata. Preserve typed IDs and other form inputs while discovery runs.
+Show the effective model and thinking level on [one button](../images/model-thinking.png) for workers and factory defaults. Mark worker overrides with a dot and explain them on hover. The model and thinking controls inherit independently. **Use factory default** follows the factory model. Under **Thinking**, **Factory** follows the factory level. **Codex default** delegates the corresponding setting to Codex. Setup and the scorer choose only a model.
+
+Keep the picker open when choosing a model for a worker or the factory. Offer the supported explicit levels and preserve the selected value even if it is incompatible. Display a [compatibility warning](../images/model-thinking-warning.png) in the picker and after it closes. Keep manual entry available during discovery and on failure. Persist changes through the existing draft autosave and review flow.
 
 Show compatibility for the selected snapshot and for the exact candidate at review, including YAML edits, imports and restorations. Group identical warnings by stage. Distinguish missing Codex, unavailable metadata and custom IDs from confirmed catalog matches. See [CFG-6](04-factory.md#cfg-6-model-discovery-and-compatibility).
 
@@ -203,7 +207,7 @@ flowchart TD
     Cache -->|Back to results| Search
 ```
 
-Keep drafts, evidence and action forms scoped to the checkout. Closing the picker without switching preserves a draft. Switching to another checkout clears it. Reopening a selected checkout within the same panel restores its previous section. Fall back to the section if a selected run is gone. Restore a Visual stage only for the same revision. A changed gate always opens a fresh review. [ADR 0019](../adr/0019-project-navigation.md) defines what the panel remembers.
+Keep drafts, evidence and action forms scoped to the checkout. Closing the picker without switching preserves a draft. Switching to another checkout clears it. Reopening a selected checkout within the same panel restores its previous section. Fall back to the section if a selected run is gone. Restore a Workflow stage only for the same revision. A changed gate always opens a fresh review. [ADR 0019](../adr/0019-project-navigation.md) defines what the panel remembers.
 
 | Shortcut | Action |
 | --- | --- |

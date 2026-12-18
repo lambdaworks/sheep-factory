@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Herdr benchmark task (Open Factory 0.2.0)",
+  "description": "An Open Factory 0.2.0 benchmark task with the Herdr x-herdr acceptance settings.",
+  "allOf": [{ "$ref": "benchmark-task.schema.json" }],
+  "properties": {
+    "x-herdr": { "$ref": "#/$defs/controls" }
+  },
+  "required": ["x-herdr"],
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "controls": {
+      "description": "Herdr acceptance settings for this task.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "bugId", "checks", "acceptance", "files"],
+      "properties": {
+        "version": { "const": 1 },
+        "bugId": { "$ref": "#/$defs/text" },
+        "checks": { "$ref": "#/$defs/text" },
+        "acceptance": { "$ref": "#/$defs/text" },
+        "files": {
+          "description": "Frozen check modules copied into each trial.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\\.mjs$"
+          }
+        }
+      }
+    }
+  }
+}

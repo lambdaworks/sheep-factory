@@ -236,3 +236,68 @@ export function starterIssue(f) {
     return "Use a shadow threshold from 0 to 10.";
   return "";
 }
+
+export function workflowSections(form) {
+  return [
+    [4, "Defaults", "Model, attempts & skills"],
+    ...["Scope", "Build", "Review"].map((name, i) => [
+      i,
+      name,
+      form.stages[i].worker,
+    ]),
+    [
+      3,
+      "Owner & scoring",
+      form.scorer ? "Approval, threshold & rubric" : "Approval & threshold",
+    ],
+  ];
+}
+
+// Keep the original indices for revision reads and draft selection.
+export function fileGroups(paths) {
+  const groups = new Map(
+    [
+      "",
+      "Stage prompts",
+      "Worker instructions",
+      "Shared skills",
+      "Scoring rubrics",
+      "Other files",
+    ].map((name) => [name, []]),
+  );
+  paths.forEach((path, index) => {
+    if (!path) return;
+    const [folder, name, part, skill, file] = path.split("/");
+    let group = "Other files",
+      title = path,
+      nested = false;
+    if (path === "factory.yaml") group = "";
+    else if (folder === "stages") {
+      group = "Stage prompts";
+      title = path.slice(folder.length + 1);
+    } else if (
+      folder === "workers" &&
+      (part === "worker.md" || (part === "skills" && file === "SKILL.md"))
+    ) {
+      group = "Worker instructions";
+      nested = part === "skills";
+      title = nested ? "↳ " + skill : name;
+    } else if (folder === "skills" && part === "SKILL.md") {
+      group = "Shared skills";
+      title = name;
+    } else if (folder === "scorers" && part === "scorer.md") {
+      group = "Scoring rubrics";
+      title = name;
+    }
+    groups.get(group).push({ index, path, title, nested, worker: name });
+  });
+  groups
+    .get("Worker instructions")
+    .sort(
+      (a, b) =>
+        a.worker.localeCompare(b.worker) ||
+        Number(a.nested) - Number(b.nested) ||
+        a.title.localeCompare(b.title),
+    );
+  return [...groups].filter(([, files]) => files.length);
+}

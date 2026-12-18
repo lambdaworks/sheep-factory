@@ -33,8 +33,8 @@ const groups = [
   [
     "Factory",
     [
-      ["Blueprint", "Visual"],
-      ["YAML", "YAML"],
+      ["Blueprint", "Workflow"],
+      ["YAML", "Source files"],
       ["Revisions", "History"],
     ],
   ],
@@ -139,7 +139,7 @@ function navigation(v, panel, body, work) {
       links.child(
         button(
           "section-" + page,
-          title,
+          page === "YAML" && s.revision ? "factory.yaml" : title,
           (cx) => {
             if (page === "YAML") return v.showYaml(cx);
             if (page === "Blueprint" && s.editing) {
@@ -172,7 +172,20 @@ function navigation(v, panel, body, work) {
         ),
       );
     }
-    body.child(links);
+    if (group[0] === "Factory") {
+      const bar = row()
+        .px(v.narrow ? 12 : 18)
+        .pt(10)
+        .justify_between()
+        .child(links);
+      if (!v.narrow && s.editing && !s.factoryReview)
+        bar.child(
+          note(
+            current === "YAML" ? "YAML & Markdown" : "Models, prompts & skills",
+          ),
+        );
+      panel.child(bar);
+    } else body.child(links);
   }
 }
 

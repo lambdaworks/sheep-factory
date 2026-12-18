@@ -2,6 +2,7 @@ import { CommandError } from "../contract.ts";
 import { Store } from "../storage/store.ts";
 import { FactoryError } from "./source.ts";
 import { resolveFactory } from "./resolve.ts";
+import { writeSchemas } from "./schemas.ts";
 import {
   bindFactory,
   importFactory,
@@ -17,6 +18,8 @@ export function factoryCommand(root: string, args: string[]) {
       const { revision, manifest } = resolveFactory(target);
       return { valid: true, revision, manifest };
     }
+    if (command === "schemas" && target && args.length === 2)
+      return writeSchemas(target);
     const input =
       command === "import" &&
       target &&
@@ -38,7 +41,7 @@ export function factoryCommand(root: string, args: string[]) {
       }
       throw new CommandError(
         "invalid",
-        "Use factory validate DIR, import DIR [--bind], bind DIGEST, status, show [DIGEST] or graph [DIGEST].",
+        "Use factory validate DIR, schemas DIR, import DIR [--bind], bind DIGEST, status, show [DIGEST] or graph [DIGEST].",
       );
     } finally {
       store.close();

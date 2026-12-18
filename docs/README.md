@@ -96,7 +96,8 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0026 Automatic drafts and inline editing](adr/0026-inline-factory-editing.md)
 - [0027 Name the two run actions](adr/0027-run-actions.md)
 - [0028 Scope work after launch](adr/0028-task-intake.md)
-- [0028 Scope work after launch](adr/0028-task-intake.md)
+- [0029 Share local control schemas with editors](adr/0029-editor-schemas.md)
+- [0030 Check schemas in the panel before saving](adr/0030-local-schema-check.md)
 
 ## Integration checks
 

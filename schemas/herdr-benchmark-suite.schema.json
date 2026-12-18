@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Herdr benchmark suite (Open Factory 0.2.0)",
+  "description": "An Open Factory 0.2.0 benchmark suite with the Herdr x-herdr comparison limits.",
+  "allOf": [{ "$ref": "benchmark-suite.schema.json" }],
+  "properties": {
+    "x-herdr": { "$ref": "#/$defs/controls" }
+  },
+  "required": ["x-herdr"],
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "controls": {
+      "description": "Herdr comparison limits for this suite.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "taskFamily",
+        "discovery",
+        "repetitions",
+        "timeoutMs",
+        "maxTrials",
+        "costCeilingUsd"
+      ],
+      "properties": {
+        "version": { "const": 1 },
+        "taskFamily": { "$ref": "#/$defs/text" },
+        "discovery": {
+          "description": "Cases used only to discover candidates.",
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "bugId", "prompt"],
+            "properties": {
+              "id": { "$ref": "#/$defs/text" },
+              "bugId": { "$ref": "#/$defs/text" },
+              "prompt": { "$ref": "#/$defs/text" }
+            }
+          }
+        },
+        "repetitions": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 60000 },
+        "maxTrials": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "costCeilingUsd": { "type": "number", "minimum": 0 },
+        "protocol": {
+          "description": "The pinned acceptance comparison.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "metric",
+            "minPairs",
+            "minGain",
+            "maxLosses",
+            "maxCheckRegressions"
+          ],
+          "properties": {
+            "metric": { "const": "acceptance" },
+            "minPairs": { "type": "integer", "minimum": 1, "maximum": 1000 },
+            "observationWindow": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "minGain": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "maxLosses": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "maxCheckRegressions": { "const": 0 }
+          }
+        }
+      }
+    }
+  }
+}

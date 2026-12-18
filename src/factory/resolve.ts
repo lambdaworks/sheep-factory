@@ -10,6 +10,8 @@ import {
   unsupported,
   upstream,
   validateSchema,
+  controlIssue,
+  herdrControls,
 } from "./source.ts";
 
 type Repo = {
@@ -67,83 +69,30 @@ type Factory = Permissions & {
   "x-herdr"?: unknown;
 };
 
-function controls(value: unknown) {
-  const path = "/x-herdr";
-  if (value === undefined) value = { version: 1 };
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    invalid(rootFile, path, "Use a versioned controls mapping.");
-  const options = value as Record<string, unknown>;
-  for (const key of Object.keys(options))
-    if (
-      ![
-        "version",
-        "maxAttempts",
-        "checks",
-        "shadowThreshold",
-        "shadowSamplingRate",
-      ].includes(key)
-    )
-      unsupported(
-        rootFile,
-        path + "/" + key,
-        "Use version, maxAttempts, checks, shadowThreshold or shadowSamplingRate.",
-      );
-  if (options.version !== 1)
-    unsupported(rootFile, path + "/version", "Set version to 1.");
-  const { shadowSamplingRate } = options;
-  if (
-    shadowSamplingRate !== undefined &&
-    (typeof shadowSamplingRate !== "number" ||
-      shadowSamplingRate < 0 ||
-      shadowSamplingRate > 100)
-  )
-    invalid(
-      rootFile,
-      path + "/shadowSamplingRate",
-      "Use a percentage from 0 to 100.",
-    );
-  const { maxAttempts = 3, checks = ["node-test"], shadowThreshold } = options;
-  if (
-    typeof maxAttempts !== "number" ||
-    !Number.isSafeInteger(maxAttempts) ||
-    maxAttempts < 1
-  )
-    invalid(rootFile, path + "/maxAttempts", "Use a positive integer.");
-  if (
-    shadowThreshold !== undefined &&
-    (typeof shadowThreshold !== "number" ||
-      shadowThreshold < 0 ||
-      shadowThreshold > 10)
-  )
-    invalid(
-      rootFile,
-      path + "/shadowThreshold",
-      "Use a number between 0 and 10.",
-    );
-  if (
-    !Array.isArray(checks) ||
-    !checks.length ||
-    new Set(checks).size !== checks.length
-  )
-    invalid(
-      rootFile,
-      path + "/checks",
-      "Supply a nonempty list of distinct trusted check IDs.",
-    );
+type Controls = {
+  version: 1;
+  maxAttempts?: number;
+  checks?: string[];
+  shadowThreshold?: number;
+  shadowSamplingRate?: number;
+};
+
+// The rules live in schemas/herdr-factory.schema.json, shared with editors.
+function controls(value: unknown = { version: 1 }) {
+  const check = herdrControls<Controls>("factory");
+  if (!check(value)) controlIssue(rootFile, "/x-herdr", check.errors![0]!);
+  const {
+    maxAttempts = 3,
+    checks = ["node-test"],
+    shadowThreshold,
+    shadowSamplingRate,
+  } = value;
   return {
     version: 1,
     maxAttempts,
     shadowThreshold,
     shadowSamplingRate,
-    checks: checks.map((key, i) => {
-      if (typeof key !== "string" || !checkRegistry.has(key))
-        unsupported(
-          rootFile,
-          path + "/checks/" + i,
-          "Select a registered check ID such as node-test.",
-        );
-      return checkRegistry.get(key)!;
-    }),
+    checks: checks.map((key) => checkRegistry.get(key)!),
   };
 }
 

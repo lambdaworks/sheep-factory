@@ -1,7 +1,8 @@
-import { Ajv2020 } from "ajv/dist/2020.js";
 import {
+  herdrControls,
   invalid,
   mapping,
+  schemaErrors,
   unsupported,
   validateSchema,
   type Source,
@@ -36,73 +37,6 @@ type TaskSettings = {
   acceptance: string;
 };
 const slug = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-const text = { type: "string", pattern: "\\S" };
-const count = (maximum: number, minimum = 1) => ({
-  type: "integer",
-  minimum,
-  maximum,
-});
-const object = (
-  properties: Record<string, unknown>,
-  required = Object.keys(properties),
-) => ({
-  type: "object",
-  additionalProperties: false,
-  properties,
-  required,
-});
-const ajv = new Ajv2020({ ownProperties: true });
-const controls = {
-  version: { const: 1 },
-  taskFamily: text,
-  discovery: {
-    type: "array",
-    items: object({ id: text, bugId: text, prompt: text }),
-    maxItems: 500,
-  },
-  repetitions: count(10),
-  timeoutMs: count(60000),
-  maxTrials: count(1000),
-  costCeilingUsd: { type: "number", minimum: 0 },
-};
-const limits = ajv.compile<Limits>(
-  object(
-    {
-      ...controls,
-      protocol: object(
-        {
-          metric: { const: "acceptance" },
-          minPairs: count(1000),
-          observationWindow: count(Number.MAX_SAFE_INTEGER),
-          minGain: { type: "number", exclusiveMinimum: 0, maximum: 1 },
-          maxLosses: count(1000, 0),
-          maxCheckRegressions: { const: 0 },
-        },
-        ["metric", "minPairs", "minGain", "maxLosses", "maxCheckRegressions"],
-      ),
-    },
-    Object.keys(controls),
-  ),
-);
-const settings = ajv.compile<TaskSettings>(
-  object({
-    version: { const: 1 },
-    bugId: text,
-    checks: text,
-    acceptance: text,
-    files: {
-      type: "array",
-      minItems: 1,
-      maxItems: 32,
-      uniqueItems: true,
-      items: {
-        type: "string",
-        pattern: "^(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\\.mjs$",
-      },
-    },
-  }),
-);
-
 export function overlaps(a: Case, b: Case) {
   return (
     normalize(a.id) === normalize(b.id) ||
@@ -120,8 +54,9 @@ function task(source: Source, dir: string, id: string, repo: Repo) {
     "x-herdr"?: unknown;
   }>(file, "benchmark-task", mapping(file, source.read(file)));
   const opts = data["x-herdr"];
-  if (!settings(opts))
-    invalid(file, "/x-herdr", ajv.errorsText(settings.errors));
+  // The rules live in schemas/herdr-benchmark-task.schema.json.
+  const settings = herdrControls<TaskSettings>("benchmark-task");
+  if (!settings(opts)) invalid(file, "/x-herdr", schemaErrors(settings.errors));
   if (
     new Set(opts.files.map((f) => f.toLowerCase())).size !== opts.files.length
   )
@@ -206,8 +141,9 @@ export function suites(
       invalid(file, "/name", "Choose a unique suite name.");
     names.add(key);
     const config = suite["x-herdr"];
-    if (!limits(config))
-      invalid(file, "/x-herdr", ajv.errorsText(limits.errors));
+    // The rules live in schemas/herdr-benchmark-suite.schema.json.
+    const limits = herdrControls<Limits>("benchmark-suite");
+    if (!limits(config)) invalid(file, "/x-herdr", schemaErrors(limits.errors));
     if (
       config.protocol?.observationWindow !== undefined &&
       config.protocol.observationWindow < config.protocol.minPairs

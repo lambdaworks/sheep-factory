@@ -8,9 +8,11 @@ The factory preview and editor presented the same stages twice. Owners had to fi
 
 ## Decision
 
-Open the editable Visual view for the current factory and during initial setup. Resume any private draft for the checkout. Keep explicit revision inspections read-only. Use the same file draft in YAML and Visual.
+Open the editable Workflow view for the current factory and during initial setup. Resume any private draft for the checkout. Keep explicit revision inspections read-only. Use the same draft in Workflow and Source files. Keep both views and History visible above the scrolling content. The name Source files covers YAML configuration and Markdown instructions. Show the configured worker beside each stage so the owner can find the right settings before opening it.
 
 Save after a pause in typing. Serialize requests per draft and compare the content sent with the current controls before displaying validation results. Keep the controls mounted when a save completes. Use the draft token to detect concurrent writers and a request receipt for exact retries. A validated form becomes file edits. If conversion fails, store the unfinished fields and skill changes alongside the underlying file edits so reopening can recover the invalid input. A draft with all changes reverted clears automatically.
+
+Group the Source files sidebar and revision file list by definition type. Keep local skills with their worker. Preserve the original paths, source indices and editor objects when ordering the list so selection, diagnostics, reverts and saved edits still refer to the same file.
 
 ## Consequences
 

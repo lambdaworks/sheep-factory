@@ -1,10 +1,10 @@
 import { modelField, modelSummary } from "./model-picker.js";
-import { effectiveSettings, efforts } from "./model-checks.js";
+import { effectiveSettings } from "./model-checks.js";
 import { InputState, TextareaState } from "gpui-base";
 import { theme } from "herdr";
-import { button, field, note, row, section, text } from "./shared.js";
+import { button, field, note, row, section, stack, text } from "./shared.js";
+import { workflowSections } from "../model.js";
 
-const tabs = ["Scope", "Build", "Review", "Owner", "Defaults"];
 const multi = (key) => /instructions$|prompt$|^gate$|^rubric$/.test(key);
 
 function changed(v, cx) {
@@ -229,82 +229,43 @@ function skillList(v, worker) {
 
 function modelSettings(v, prefix) {
   const { inputs } = v.factoryEdit.visual;
-  const model = inputs[prefix + "model"],
-    reasoning = inputs[prefix + "reasoning"];
-  const fallback = inputs[prefix + "fallback"];
-  const useCodex =
-    prefix && !model.value().trim() && fallback?.value() === "codex";
-  const useDefault = prefix && !model.value().trim() && !useCodex;
-  const defaultModel = inputs.model.value() || "Codex default";
-  const label = useCodex
-    ? "Model · Codex default"
-    : useDefault
-      ? "Model · Inherits " + defaultModel
-      : prefix
-        ? "Model · Worker override"
-        : "Default model";
-  const settings = effectiveSettings(inputs, prefix);
-  const pane = modelField(v, label, model, settings);
-  const available = v.state.catalog?.models.find(
-    (item) => item.id === settings.model,
-  )?.levels;
-  const levels = row();
-  const options = ["off", ...efforts];
-  if (prefix) options.unshift("inherit");
-  for (const key of options) {
-    const title =
-      key === "inherit"
-        ? "Inherit · " + inputs.reasoning.value()
-        : key === "off"
-          ? "Unset"
-          : key === "xhigh"
-            ? "Extra high"
-            : key[0].toUpperCase() + key.slice(1);
-    levels.child(
-      button(
-        "reasoning-" + key,
-        title,
-        (cx) => {
-          reasoning.set_value(key);
-          changed(v, cx);
-        },
-        key === reasoning.value() ? "selected" : "link",
-        v.state.pending ||
-          (available && efforts.includes(key) && !available.includes(key)),
-      ),
-    );
-  }
-  pane.child(note("Reasoning")).child(levels);
-  if (prefix && !useDefault)
-    pane.child(
-      row().child(
-        button(
-          "inherit-model",
-          "Use factory model",
-          (cx) => {
-            fallback?.set_value("inherit");
-            model.set_value("");
-            changed(v, cx);
-          },
-          "link",
-          v.state.pending,
-        ),
-      ),
-    );
-  return pane;
+  return modelField(
+    v,
+    "Model and thinking",
+    inputs[prefix + "model"],
+    effectiveSettings(inputs, prefix),
+    {
+      reasoning: inputs[prefix + "reasoning"],
+      fallback: inputs[prefix + "fallback"],
+      defaults: prefix ? effectiveSettings(inputs, "") : null,
+    },
+  );
 }
 
 export function visualEditor(v, body) {
   const editor = v.factoryEdit.visual;
-  const { index, form, inputs } = editor;
-  const nav = row();
-  for (const i of [4, 0, 1, 2, 3]) {
-    const title = tabs[i];
-    if (i !== 4 && !v.narrow) nav.child(note("→"));
+  const { index, form } = editor;
+  const nav = v.narrow ? row().gap(4) : stack().w(185).gap(3);
+  for (const [i, title, detail] of workflowSections(form)) {
+    if (!v.narrow && (i === 0 || i === 3))
+      nav.child(
+        note(i === 0 ? "Workers" : "Decision")
+          .font_semibold()
+          .mt(8)
+          .px(9),
+      );
+    const caption = v.narrow
+      ? text(i < 3 ? title + " · " + detail : title, theme().foreground, 12)
+          .max_w(180)
+          .truncate()
+      : stack()
+          .gap(1)
+          .child(text(title, theme().foreground, 13).font_medium())
+          .child(note(detail).max_w(166).truncate());
     nav.child(
       button(
         "visual-tab-" + i,
-        title,
+        caption,
         (cx) => {
           editor.index = i;
           v.state.stageIndex = i;
@@ -313,10 +274,20 @@ export function visualEditor(v, body) {
         },
         index === i ? "selected" : "link",
         v.state.pending,
-      ),
+      )
+        .h(v.narrow ? 29 : 49)
+        .px(9)
+        .justify_start()
+        .accessibility_label(title + " · " + detail),
     );
   }
-  body.child(nav);
+  const pane = stack().flex_1().gap(13);
+  workflowPane(v, pane);
+  body.child((v.narrow ? stack() : row().items_start()).child(nav).child(pane));
+}
+
+function workflowPane(v, body) {
+  const { index, form, inputs } = v.factoryEdit.visual;
   const input = (title, key) => field(title, inputs[key], multi(key));
   const fileLink = (id, title, file) =>
     button(
@@ -384,7 +355,7 @@ export function visualEditor(v, body) {
               "Scorer model",
               inputs.scorerModel,
               { model: inputs.scorerModel.value().trim() },
-              true,
+              { scorer: true },
             ),
           )
           .child(input("Passing score", "passing"))
@@ -393,7 +364,7 @@ export function visualEditor(v, body) {
     if (form.scorer)
       body.child(
         row()
-          .child(fileLink("rubric", "Scorer file", form.scorer))
+          .child(fileLink("rubric", "Open scoring rubric", form.scorer))
           .child(
             note(
               (form.scorerName ?? "Task scorer") +
@@ -430,10 +401,16 @@ export function visualEditor(v, body) {
   );
   if (stage.inputs) details.child(note("Input · " + stage.inputs));
   if (stage.outputs) details.child(note("Output · " + stage.outputs));
-  const links = row().child(fileLink("worker", "Worker file", stage.file));
+  const links = row().child(
+    fileLink("worker", "Open worker instructions", stage.file),
+  );
   if (!stage.promptFile || /\.(md|markdown)$/i.test(stage.promptFile))
     links.child(
-      fileLink("prompt", "Prompt source", stage.promptFile ?? "factory.yaml"),
+      fileLink(
+        "prompt",
+        stage.promptFile ? "Open prompt file" : "Open factory.yaml",
+        stage.promptFile ?? "factory.yaml",
+      ),
     );
   body.child(details.child(links));
   if (index > 0) {

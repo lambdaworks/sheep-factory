@@ -1,34 +1,9 @@
 import { theme } from "herdr";
-import { patchBlocks } from "./run-model.js";
+import { coloredRows } from "./diff.js";
 import { chunkLines } from "../model.js";
 import { row, stack, text, literalText, note, button } from "./shared.js";
 
 const isTest = (file) => /\.test\.[cm]?js$/.test(file);
-
-function code(rows, start = 0) {
-  const t = theme();
-
-  const colors = {
-    header: t.muted,
-    hunk: t.ansi4,
-    added: t.ansi2,
-    removed: t.ansi1,
-    context: t.foreground,
-  };
-  const lines = stack().gap(0).py(6);
-  for (const { kind, value } of patchBlocks(rows, start)) {
-    const color = colors[kind];
-    const content = text(value || " ", color, 12)
-      .font_family("Menlo")
-      .w_full()
-      .flex_none()
-      .px(12);
-    if (kind === "added" || kind === "removed" || kind === "hunk")
-      content.bg(color.slice(0, 7) + "16");
-    lines.child(content);
-  }
-  return lines;
-}
 
 export function patch(v, body, r) {
   const t = theme(),
@@ -49,7 +24,7 @@ export function patch(v, body, r) {
   if (!view.files.length) {
     body.child(literalText("patch-" + view.key, r.candidate.diff));
   } else if (view.raw) {
-    body.child(code(view.rows));
+    body.child(coloredRows(view.rows));
   } else {
     view.files.forEach((file, i) => {
       const open = view.file === i;
@@ -85,7 +60,7 @@ export function patch(v, body, r) {
         .border_color(t.border)
         .bg(t.background)
         .child(bar);
-      if (open) card.child(code(file.rows, file.hunk));
+      if (open) card.child(coloredRows(file.rows, file.hunk));
       body.child(card);
     });
   }

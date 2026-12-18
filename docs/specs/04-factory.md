@@ -35,7 +35,7 @@ The blueprint routes scope to implementation and independent review, with an own
 | `x-herdr` | Versioned local metadata for attempt limits, trusted check IDs and shadow threshold |
 | Automations, webhooks, imported scopes, shared components, custom runners and hooks | Report unsupported until a dedicated adapter enforces their semantics |
 
-The [example factory](../../examples/reminders/factory.yaml) uses the local profile. Its versioned `x-herdr` mapping has these fields.
+The [example factory](../../examples/reminders/factory.yaml) uses the local profile. Its versioned `x-herdr` mapping has these fields. The [factory controls schema](../../schemas/herdr-factory.schema.json) defines them.
 
 | Field | Allowed values |
 | --- | --- |
@@ -54,7 +54,7 @@ The first delivery profile uses one builder stage and one gated review stage. Re
 ## CFG-2 Validation order
 
 1. Parse YAML as data. Reject duplicate keys, path escapes, symlink escapes and ambiguous resource identities.
-2. Select schemas by declared version. Resolve references locally. Report file, field path, severity and corrective action for each failure.
+2. Select schemas by declared version. Resolve references locally. Validate `x-herdr` with the [local schemas](#editor-schemas). Report file, field path, severity and corrective action for each failure.
 3. Resolve worker defaults independently of scorer defaults. Require exactly one of `model` or `harness` in worker defaults. Apply upstream replacement, inheritance and null rules before checking local capabilities.
 4. Resolve all worker, repository, skill, prompt and scorer references. Require the root worker to be the foreman. Reject `spawnableBy` with a blueprint.
 5. Check reserved names, sibling edges and reachability of `end`. Preserve conditional edge order. Reject any route that bypasses the owner gate.
@@ -142,9 +142,21 @@ x-herdr:
     maxCheckRegressions: 0
 ```
 
+## Editor schemas
+
+The local schemas in [`schemas/`](../../schemas) add the `x-herdr` controls to the pinned upstream schemas for factories, benchmark suites and benchmark tasks. The importer and editors use the same definitions. A key outside the profile, a missing `version` or an unregistered value is `unsupported`. Any other schema failure is `invalid`.
+
+`factory schemas DIR` copies the verified upstream schemas, their license and the local schemas into `DIR/.schemas/open-factory-0.2.0/`. It adds this first line to `factory.yaml`, each `benchmarks/<suite>/suite.yaml` and each task, with a path relative to the file:
+
+```yaml
+# yaml-language-server: $schema=.schemas/open-factory-0.2.0/herdr-factory.schema.json
+```
+
+Editors that use yaml-language-server, such as VS Code with the Red Hat YAML extension, Zed and Neovim, then complete fields and report schema errors offline. They do not check Markdown frontmatter, references between files or the delivery topology. Run `factory validate` for the complete check. The comment changes the file bytes, so the next import creates a new revision with the same settings. Rerunning the command replaces the bundle and the comments. [ADR 0029](../adr/0029-editor-schemas.md) records this decision.
+
 ## CFG-4 Editing a snapshot
 
-Start from the selected immutable revision. Load the pinned YAML and Markdown files into the editor. Carry all other resources forward byte for byte. Each edit must identify an existing editable path or a new standalone skill as defined in CFG-5. Use each path once and enforce the import limits. Save after a pause in typing. Keep invalid files editable and retain unfinished Visual input until it can be converted to file edits. See [ADR 0026](../adr/0026-inline-factory-editing.md). A missing reference, invalid graph, unsupported worker setting or invalid schema blocks activation.
+Start from the selected immutable revision. Load the pinned YAML and Markdown files into the editor. Carry all other resources forward byte for byte. Each edit must identify an existing editable path or a new standalone skill as defined in CFG-5. Use each path once and enforce the import limits. Save after a pause in typing. Keep invalid files editable and retain unfinished Workflow input until it can be converted to file edits. See [ADR 0026](../adr/0026-inline-factory-editing.md). A missing reference, invalid graph, unsupported worker setting or invalid schema blocks activation.
 
 ```mermaid
 flowchart LR
@@ -156,6 +168,8 @@ flowchart LR
     Candidate --> Review[Compare with active factory]
 ```
 
+Before each save, the panel checks the selected file locally. It finds every schema problem in `factory.yaml` and in worker and scorer frontmatter, or the first YAML syntax problem. One status line under the editor shows the problem on the caret's line, or the count with previous and next controls. The local check runs when a file opens and 250 ms after the last edit. It never blocks saving. The saved resolve remains authoritative. See [ADR 0030](../adr/0030-local-schema-check.md).
+
 Resolve all references within the private copy. Discard the copy on success or failure. Resolve inherited errors against the default setting when possible. If a broken reference names an unavailable prompt file, point to the declaration in the workflow. Reject edits to a file that the new configuration no longer references. Show removed references in the diff. Only the owner can activate a reviewed snapshot. See [ADR 0022](../adr/0022-factory-editor.md).
 
 ## CFG-5 Visual editing
@@ -163,8 +177,8 @@ Resolve all references within the private copy. Discard the copy on success or f
 Resolve the private draft before rendering settings. Apply changes to their source documents and resolve the complete result again. Keep unedited files byte-for-byte intact. A YAML write may normalize formatting. Keep inline prompts inline and preserve Markdown file references. Prompt files in other formats require a directory import. Preserve frontmatter when changing instructions or a rubric. Reject conflicting writes to one source.
 
 - **Defaults** controls the factory name, Codex model, reasoning level, maximum attempts and shared skills.
-- **Scope**, **Build** and **Review** edit the worker instructions, stage prompt, model, reasoning and skills. An omitted or null worker model inherits the factory model. An explicitly empty harness model uses the Codex environment default. **Use factory model** removes the override. Reasoning can inherit, be explicitly unset or use `minimal`, `low`, `medium`, `high` or `xhigh`. Model shorthand clears inherited reasoning. Convert shorthand to harness fields when editing model settings.
-- **Owner** edits the disposition prompt, shadow threshold and sampling percentage. A blank threshold disables shadow scoring. Expose the model, passing score and rubric when a task scorer exists. Keep mandatory checks and owner approval intact.
+- **Scope**, **Build** and **Review** edit the worker instructions, stage prompt, model, reasoning and skills. An omitted or null worker model inherits the factory model. An explicitly empty harness model uses the Codex environment default. **Use factory default** removes the model override. Reasoning can inherit, be explicitly unset or use `minimal`, `low`, `medium`, `high` or `xhigh`. Model shorthand clears inherited reasoning. Convert shorthand to harness fields when editing model settings.
+- **Owner & scoring** edits the disposition prompt, shadow threshold and sampling percentage. A blank threshold disables shadow scoring. Expose the model, passing score and rubric when a task scorer exists. Keep mandatory checks and owner approval intact.
 
 Create standalone skills at `skills/<name>/SKILL.md` or `workers/<worker>/skills/<name>/SKILL.md` for an existing worker. New names contain 1–64 lowercase letters, digits, dashes or underscores and start with a letter or digit. A local skill of the same name overrides a shared one. Removing the override restores the shared skill. Allow deletion only for an existing standalone skill. Require directory import for other additions.
 
@@ -176,7 +190,7 @@ Discover models from the trusted standalone Codex executable with `debug models 
 
 ```mermaid
 flowchart TD
-    Editor[Setup, Visual or YAML review] --> Settings[Resolve worker model and reasoning independently]
+    Editor[Setup, Workflow or Source files review] --> Settings[Resolve worker model and reasoning independently]
     Settings --> Runtime{Explicit model ID?}
     Runtime -->|No| Default[Codex selects at runtime]
     Runtime -->|Yes| Known{Listed in bundled catalog?}

@@ -9,6 +9,7 @@
     "factory": "node src/cli.ts",
     "test": "node --test \"src/**/*.test.ts\" \"test/integration/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
+    "build:mod-check": "node scripts/build-mod-check.mjs",
     "panel:install": "node src/panel/install.ts install",
     "panel:uninstall": "node src/panel/install.ts uninstall",
     "test:unit": "node --test \"src/**/*.test.ts\"",
@@ -17,14 +18,15 @@
     "test:desktop": "node --test --test-concurrency=1 test/live/panel-native.ts test/live/panel-desktop.ts",
     "doctor": "node scripts/doctor.mjs",
     "lint": "eslint src mod test scripts eslint.config.js",
-    "format": "prettier --write src mod test scripts eslint.config.js package.json tsconfig.json",
-    "format:check": "prettier --check src mod test scripts eslint.config.js package.json tsconfig.json",
-    "check": "npm run format:check && npm run lint && npm run typecheck",
+    "format": "prettier --write src mod test scripts schemas eslint.config.js package.json tsconfig.json",
+    "format:check": "prettier --check src mod test scripts schemas eslint.config.js package.json tsconfig.json",
+    "check": "npm run format:check && node scripts/build-mod-check.mjs --check && npm run lint && npm run typecheck",
     "verify": "npm run check && npm test"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
     "@typescript-eslint/parser": "8.76.0",
+    "esbuild": "0.28.2",
     "eslint": "10.17.0",
     "prettier": "3.10.3",
     "typescript": "5.9.3"

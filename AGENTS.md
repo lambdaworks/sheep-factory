@@ -31,6 +31,8 @@ Paths in the last column are relative to `test/integration/` unless they start w
   macOS sandbox are needed for the full offline suite.
 - Run a single file with `node --test test/integration/panel.test.ts`.
   `npm test -- path` adds a file to the full offline suite.
+- After changing `schemas/`, `vendor/open-factory/` or `src/panel/schema-check.ts`,
+  run `npm run build:mod-check` and commit `mod/check.js`. `npm run check` fails when it is stale.
 - Put focused tests beside the module as `*.test.ts`. Use `test/integration/` for
   cross-feature tests and `test/support/` for isolated checkout and Core fixtures.
 - `npm run test:unit` and `npm run test:integration` run those groups separately.

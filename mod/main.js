@@ -44,13 +44,6 @@ export default class Factory extends View {
     this.pickerFocus = cx.focus_handle();
     this.visited = new Map();
     this.factoryDrafts = new Map();
-    this.factoryDiff = EditorState.new({
-      readonly: true,
-      soft_wrap: true,
-      line_numbers: false,
-      language: "diff",
-      font_size: 13,
-    });
     this.source = EditorState.new({
       readonly: true,
       soft_wrap: true,

@@ -326,6 +326,19 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
            if(!this.corrected){
              if(!draft.token||draft.saving)return;
              if(draft.diagnostic?.field!=="/x-herdr/maxAttempts")return mark("failure","Missing draft diagnostic");
+             // The local schema check reports the same field after a pause in typing.
+             if(draft.file.issues?.[0]?.field!=="/x-herdr/maxAttempts")return;
+             // The status line follows the caret, which Desktop reports only by polling.
+             const target=draft.file.issues[0].line;
+             if(draft.file.cursorLine!==target){
+               if(!this.cursorMoved){
+                 this.cursorMoved=true;
+                 const text=draft.file.editor.value();
+                 const at=text.split("\\n").slice(0,target-1).join("\\n").length+1;
+                 draft.file.editor.set_selected_range({start:at,end:at});
+               }
+               return;
+             }
              draft.file.editor.set_value(this.initialText.replace("reasoningLevel: medium","reasoningLevel: high"));
              this.invalidToken=draft.token;
              this.corrected=true;
@@ -333,6 +346,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
            }
            if(draft.token===this.invalidToken || draft.saving)return;
            if(!draft.token || draft.diagnostic)return mark("failure","Expected corrected saved draft");
+           if(draft.file.issues?.length)return;
            if(!this.editorShown){
              this.editorShown=Date.now();
              cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/editor","ready",null));
@@ -356,14 +370,15 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
              }
              if(Date.now()-this.modelList<2300)return;
              if(!this.modelWarning){
-               chooseModel(this,visual.inputs["1.model"],s.catalog.models[1].id,cx);
+               chooseModel(this,visual.inputs["1.model"],s.catalog.models[1].id,cx,{reasoning:visual.inputs["1.reasoning"],fallback:visual.inputs["1.fallback"]});
                const selected=effectiveSettings(visual.inputs,"1.");
-               if(s.modelPicker||!modelIssue(s.catalog,selected)?.includes("high"))return mark("failure","Missing inherited reasoning warning");
+               if(s.modelPicker!==visual.inputs["1.model"]||!modelIssue(s.catalog,selected)?.includes("high"))return mark("failure","Missing inherited reasoning warning");
                this.modelWarning=Date.now();
                cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/warning","ready",null));
                return;
              }
              if(Date.now()-this.modelWarning<2300)return;
+             s.modelPicker=null;
              this.workerUpdated=true;
              this.savedToken=draft.token;
              visual.inputs["1.reasoning"].set_value("medium");
@@ -394,7 +409,8 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
              return this.factoryAction(cx,"review");
            }
            if(!this.diffShown){
-             if(!this.factoryDiff.value().includes("reasoningLevel: high")||!this.factoryDiff.value().includes("Keep the change small")||!this.factoryDiff.value().includes("skills/retry/SKILL.md"))return mark("failure","Missing diff");
+             const diff=s.factoryReview.changes.map(change=>change.patch).join("\\n");
+             if(!diff.includes("reasoningLevel: high")||!diff.includes("Keep the change small")||!diff.includes("skills/retry/SKILL.md"))return mark("failure","Missing diff");
              this.diffShown=Date.now();
              cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/diff","ready",null));
              return;
