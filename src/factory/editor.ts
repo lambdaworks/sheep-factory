@@ -73,6 +73,16 @@ export function applyDraft(store: Store, input: Input) {
   const files = pinned(store, input.source);
   const edits = input.edits as Edit[];
   requireState(Array.isArray(edits), "Supply YAML and Markdown edits.");
+  const newWorkers = new Set(
+    edits
+      .filter(
+        (e) =>
+          e &&
+          typeof e.content === "string" &&
+          /^workers\/[a-z0-9][a-z0-9_-]{0,63}\/worker\.md$/.test(e.path),
+      )
+      .map((e) => e.path),
+  );
   const seen = new Set<string>();
   for (const e of edits) {
     requireState(
@@ -87,14 +97,18 @@ export function applyDraft(store: Store, input: Input) {
     const existing = files.has(e.path);
     if (!existing) {
       requireState(
-        skill && (!skill[1] || files.has("workers/" + skill[1] + "/worker.md")),
-        "Only standalone skills for known workers can be added or removed.",
+        newWorkers.has(e.path) ||
+          (skill &&
+            (!skill[1] ||
+              files.has("workers/" + skill[1] + "/worker.md") ||
+              newWorkers.has("workers/" + skill[1] + "/worker.md"))),
+        "Add a worker definition or a standalone skill for an existing worker.",
       );
       requireState(
         ![...files.keys()].some(
           (p) => p.toLowerCase() === e.path.toLowerCase(),
         ),
-        "A skill with this name already exists.",
+        "A file with this name already exists.",
       );
     }
     if (e.content === null) {

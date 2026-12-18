@@ -18,7 +18,7 @@ flowchart TD
 
 ## Local starter
 
-The [starter generator](../../src/factory/starter.ts) writes six files under a private `starter-*` folder in Factory storage. They define the factory, three workers, a builder prompt and a local task scorer. The repository metadata uses owner `local` and the checkout folder name. The panel defaults to that name, model `gpt-6.2-sol`, three attempts and a shadow threshold of 8.8.
+The [starter generator](../../src/factory/starter.ts) writes six files under a private `starter-*` folder in Factory storage. They define the factory, three workers, a builder prompt and a local task scorer. The repository metadata uses owner `local` and the checkout folder name. The panel defaults to that name, model `gpt-6.2-sol`, medium thinking, three attempts and a shadow threshold of 8.8.
 
 The blueprint routes scope to implementation and independent review, with an owner gate for acceptance, rework or discard. It uses `node-test` and `herdr-checks-v1`. The [setup command](03-storage.md#panel-bridge) validates the generated files through the same profile as an imported directory. It returns the directory and revision digest. A repeated request with the same identity and payload returns the original receipt. A fresh creation request after binding fails as stale.
 
@@ -156,7 +156,7 @@ Editors that use yaml-language-server, such as VS Code with the Red Hat YAML ext
 
 ## CFG-4 Editing a snapshot
 
-Start from the selected immutable revision. Load the pinned YAML and Markdown files into the editor. Carry all other resources forward byte for byte. Each edit must identify an existing editable path or a new standalone skill as defined in CFG-5. Use each path once and enforce the import limits. Save after a pause in typing. Keep invalid files editable and retain unfinished Workflow input until it can be converted to file edits. See [ADR 0026](../adr/0026-inline-factory-editing.md). A missing reference, invalid graph, unsupported worker setting or invalid schema blocks activation.
+Start from the selected immutable revision. Load the pinned YAML and Markdown files into the editor. Carry all other resources forward byte for byte. Each edit must identify an existing editable path, a new worker definition or a new standalone skill as defined in CFG-5. Use each path once and enforce the import limits. Save after a pause in typing. Keep invalid files editable and retain unfinished Workflow input until it can be converted to file edits. See [ADR 0026](../adr/0026-inline-factory-editing.md). A missing reference, invalid graph, unsupported worker setting or invalid schema blocks activation.
 
 ```mermaid
 flowchart LR
@@ -180,7 +180,22 @@ Resolve the private draft before rendering settings. Apply changes to their sour
 - **Scope**, **Build** and **Review** edit the worker instructions, stage prompt, model, reasoning and skills. An omitted or null worker model inherits the factory model. An explicitly empty harness model uses the Codex environment default. **Use factory default** removes the model override. Reasoning can inherit, be explicitly unset or use `minimal`, `low`, `medium`, `high` or `xhigh`. Model shorthand clears inherited reasoning. Convert shorthand to harness fields when editing model settings.
 - **Owner & scoring** edits the disposition prompt, shadow threshold and sampling percentage. A blank threshold disables shadow scoring. Expose the model, passing score and rubric when a task scorer exists. Keep mandatory checks and owner approval intact.
 
-Create standalone skills at `skills/<name>/SKILL.md` or `workers/<worker>/skills/<name>/SKILL.md` for an existing worker. New names contain 1–64 lowercase letters, digits, dashes or underscores and start with a letter or digit. A local skill of the same name overrides a shared one. Removing the override restores the shared skill. Allow deletion only for an existing standalone skill. Require directory import for other additions.
+Use **+** to insert a read-only reporting stage between worker stages. Validate unique names and nonempty prompts. Removal reconnects the neighboring stages. Keep Scope, Build and Review. Only Scope requires the original foreman. Build requires an implementation worker and Review requires an independent reviewer. An added stage may use any local worker. The picker can create a worker under `workers/<name>/worker.md` and assign it in the same change. Reject path separators and case collisions. List every stage that shares the selected worker.
+
+```mermaid
+flowchart LR
+    Scope --> Build --> Checks
+    Checks --> Verify[Optional verification] --> Review
+    Review --> Decision{Owner}
+    Decision -->|Rework| Build
+    Decision -->|Accept or discard| Done
+    Foreman -. runs .-> Scope
+    Foreman -. runs .-> Verify
+```
+
+See [ADR 0031](../adr/0031-workflow-stages.md) for execution and compatibility.
+
+Create standalone skills at `skills/<name>/SKILL.md` or `workers/<worker>/skills/<name>/SKILL.md` for an existing worker. New names contain 1–64 lowercase letters, digits, dashes or underscores and start with a letter or digit. A local skill of the same name overrides a shared one. Removing the override restores the shared skill. Allow deletion only for an existing standalone skill. Require directory import for other resource types.
 
 [ADR 0024](../adr/0024-visual-editor.md) · [Iteration 23](../plans/23-visual-editor.md)
 

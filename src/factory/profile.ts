@@ -17,3 +17,16 @@ export function canonical(value: unknown): string {
       : entry,
   );
 }
+
+// Owner rework identifies the sole stage allowed to produce a patch.
+export function buildIndex(
+  stages: { name: string; to: string | { stage: string }[] }[],
+) {
+  const routes = stages.at(-1)!.to;
+  if (!Array.isArray(routes)) throw Error("Missing review routes.");
+  return stages.findIndex((stage) => stage.name === routes[0]!.stage);
+}
+
+export function workflowAdapters(count: number) {
+  return count === 3 ? adapters : { ...adapters, analysis: "read-only-v1" };
+}

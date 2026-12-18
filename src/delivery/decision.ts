@@ -167,7 +167,17 @@ export function decide(
       delete r.regression;
       delete r.summary;
       delete r.candidate;
-      r.evidence = { scope: r.evidence.scope! };
+      const scopeEvidence: Record<string, string> = {
+        scope: r.evidence.scope!,
+      };
+      if (r.reports) {
+        r.reports = r.reports.filter((report) => report.beforeBuild);
+        for (const report of r.reports) {
+          const key = "analysis-" + report.index;
+          scopeEvidence[key] = r.evidence[key]!;
+        }
+      }
+      r.evidence = scopeEvidence;
       save(store, r, "rework_queued");
     }
     if (requestId)

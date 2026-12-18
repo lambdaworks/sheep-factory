@@ -23,8 +23,8 @@ flowchart LR
     Improve --> Quality
     Suggestions -->|Eligible| Needs
     Experiments -->|Eligible| Needs
-    Factory --> Visual[Workflow]
-    Factory --> YAML[Source files]
+    Factory --> Visual[Visual]
+    Factory --> YAML[YAML and Markdown]
     Factory --> History
     Change -->|Approve or reject| History
     Patch -->|Record outcome| Quality
@@ -34,24 +34,28 @@ flowchart LR
 
 Resolve the focused local terminal in the active tab, then the focused pane, then the space folder. Use the enclosing Git root and project ID returned by the CLI. A remote space or an empty location cannot select a local project. Opening a checkout requires no confirmation. Switching spaces never redirects an existing request.
 
-An unconfigured checkout opens [initial setup](../adr/0011-setup.md) directly. Hide the navigation for configured projects during setup. Keep saved offline benchmarks accessible. A saved but unbound revision opens in Factory for review. Only **Bind revision** enables the first run. Preserve form inputs on validation errors and clear drafts across checkout changes. See [ADR 0020](../adr/0020-context.md).
+An unconfigured checkout opens [initial setup](../adr/0011-setup.md) directly. Hide the navigation for configured projects during setup. Keep saved offline benchmarks accessible. A saved but unbound revision opens in Factory for review. The Basics, Workflow and Review steps share one draft. **Use this factory** enables the first run. See [ADR 0032](../adr/0032-setup-workflow.md). Preserve form inputs on validation errors and clear drafts across checkout changes. See [ADR 0020](../adr/0020-context.md).
 
 ```mermaid
 flowchart TD
     Open[Open unbound checkout] --> Saved{Saved revision?}
-    Saved -->|Yes| Review[Review in Workflow]
-    Saved -->|No| Setup[Initial setup]
-    Setup -->|Preview setup| Starter[Configure Node starter]
+    Saved -->|Yes| Review[Edit workflow]
+    Saved -->|No| Setup[Basics]
+    Setup -->|Edit workflow| Starter[Create Node starter]
     Setup -->|Import| Folder[Select factory folder]
     Starter --> Validate[Validate and save revision]
     Folder --> Validate
     Validate --> Review
     Setup -->|Try demo| Demo[Compare synthetic reviews]
     Demo -->|Return to setup| Setup
-    Review -->|Bind revision| Bound[Enable New run and production discovery]
+    Review -->|Back to basics| Basics[Edit draft defaults]
+    Basics --> Review
+    Review -->|Review setup| Confirm[Inspect workflow, settings and changes]
+    Confirm -->|Back to workflow| Review
+    Confirm -->|Use this factory| Bound[Enable New run and production discovery]
 ```
 
-The starter previews the stages, factory name and model. Validate those values, the positive attempt count and the 0–10 threshold before saving. The owner must still inspect and bind the saved revision.
+Basics shows the factory name, default model and thinking level. Validate those values, the positive attempt count and the 0–10 threshold before saving. The owner must still inspect and bind the saved revision.
 
 [**New run**](../images/27-start-run.png) asks what should change and how to verify it. **Start run** submits those answers immediately with the active factory revision and Git base. Keep task type, optional bug ID, stage budget and launch settings under **Advanced settings**. The demo uses fixed task text.
 
@@ -71,12 +75,12 @@ flowchart TD
 
 ## UI-2 Views
 
-The header shows the local checkout name, dirty status and active revision. The project switcher exposes the full path, host, capacity, optional delivery counts, move recovery and cached remote status. New run is a separate header action for a bound project. A saved unbound factory offers Setup options.
+The header shows the local checkout name, dirty status and active revision. The project switcher exposes the full path, host, capacity, optional delivery counts, move recovery and cached remote status. New run is a separate header action for a bound project. A saved unbound factory offers Back to basics.
 
 | Destination | Sections | What the owner can do |
 | --- | --- | --- |
 | Work | Overview, All runs, Schedules | Review decisions, inspect activity and retained branches, enable or pause recurring work |
-| Factory | Workflow, Source files, History | Inspect and edit factory files, validate drafts, review diffs and restore earlier revisions |
+| Factory | Visual, YAML, History | Inspect and edit factory files, validate drafts, review diffs and restore earlier revisions |
 | Improve | Suggestions, Experiments, Quality | Inspect production cases, compare thresholds, review builder changes and explore metrics |
 
 [ADR 0014](../adr/0014-work.md) defines one project-scoped count for Work and **Needs you**. Show inspections, patch reviews and exhausted deliveries, oldest first within each priority. Then show each eligible, undecided threshold or benchmark comparison. Drafts, rejected changes, stale generations, cached remote results and synthetic examples do not contribute. If improvement evidence cannot be verified, show an unknown count and keep delivery rows accessible.
@@ -154,8 +158,8 @@ Open the [Workflow editor](../images/factory-workflow.png) directly on the activ
 
 ```mermaid
 flowchart TD
-    Factory --> Visual[Workflow]
-    Visual <-->|Same draft| YAML[Source files]
+    Factory --> Visual[Visual]
+    Visual <-->|Same draft| YAML[YAML and Markdown]
     Visual --> Save[Autosave and validate]
     YAML --> Save
     Save -->|Incomplete| Issue[Preserve input and show diagnostic]
@@ -163,7 +167,8 @@ flowchart TD
     Save -->|Valid| Draft[Private draft]
     Draft -->|Review changes| Diff[Review the full diff]
     Draft -->|Confirm discard| Visual
-    Visual -->|Unchanged initial setup| Bind[Bind revision]
+    Visual -->|Review setup| Setup[Review workflow and changes]
+    Setup -->|Use this factory| Work
     Factory --> History
     History -->|Inspect| Read[Read-only revision and files]
     Read -->|Review import or restore| Diff
@@ -171,13 +176,17 @@ flowchart TD
     Diff -->|Bind, activate or restore| History
 ```
 
-Keep **Workflow**, **Source files** and **History** visible while scrolling. In Workflow, show **Defaults**, the three workers by stage and **Owner & scoring**. Pair Scope, Build and Review with the configured worker names. Describe the settings in Defaults and Owner & scoring, mentioning the rubric only when configured. Use compact wrapping controls on narrow panels. Show the configured stage, worker, model, reasoning, instructions, prompt, skills, inputs and outputs. Keep the independent checks in Build and Review. Show rework routes, gate requirements and scoring in Owner & scoring. Keep imports in Defaults and History.
+In the editor, keep **Visual** and **YAML** together on the right and **History** accessible. Show the ordered workflow, assigned workers, independent checks, owner decision and rework route. Use wrapping controls on narrow panels. The small + between worker stages previews an insertion. Cancel or Escape leaves the draft unchanged. Show confirmation and Undo after insertion. **View YAML changes** shows the validated workflow diff beside the source tree. **Edit file** opens the source editor. Keep this preview separate from activation review.
 
-[**Source files**](../images/factory-files.png) and stage file links open the same draft. Put `factory.yaml` first. Group the remaining files by stage prompts, worker instructions, shared skills, scoring rubrics and other files. List each worker’s skills directly beneath it. Hide empty groups. Show the full path above the editor and use the same group order in revision history. **Workflow** returns to the selected stage. **Revert file** restores one file. Keep drafts scoped to the checkout. Show the starting revision and warn when it differs from the active revision.
+Selecting a stage opens its prompt and assignment. Configured workflows also show model, thinking and worker instructions inline. **Rework** shows the return route and attempt limit. **Edit worker** lists affected stages and opens Settings. **Edit skills** opens the same worker’s Skills tab. The picker shows compatible workers, current uses and **Create worker** where allowed. **Factory defaults** manages settings, imports and shared skills. **Decision** manages gate and scoring settings.
 
-Save and validate automatically after typing pauses. Save on navigation and allow **⌘S** to flush immediately. Keep the native input and selection on background replies. Serialize writes per draft. Ignore outdated diagnostics and retry an ambiguous save with the same receipt ID. On conflict preserve local input and offer to load the other saved copy. Recover incomplete input on reopen. Show YAML errors with a file and line link. Require correction before switching views or reviewing.
+[**YAML**](../images/factory-files.png) and stage file links open the same draft. Switching from a stage to YAML selects its definition. A separate prompt file links back to its stage. Put `factory.yaml` first. Group the remaining files by stage prompts, worker instructions, shared skills, scoring rubrics and other files. List each worker’s skills directly beneath it. Hide empty groups. Show the full path above the editor and use the same group order in revision history. **Visual** returns to the selected stage. **Revert file** restores one file. Keep drafts scoped to the checkout. Show the starting revision and warn when it differs from the active revision.
 
-Show save status, **Discard** when there are edits and **Review changes** in the footer. Ask before discarding. Offer **Bind revision** for an unchanged initial setup. Show each file name above its [full diff](../images/factory-diff.png) and scroll all changes with the page. A changed generation invalidates the review. Include schedule warnings and a way back to editing. Only an explicit owner action can change the binding. See [ADR 0026](../adr/0026-inline-factory-editing.md).
+Save and validate automatically after typing pauses. Save on navigation and allow **⌘S** to flush immediately. Keep the native input and selection on background replies. Serialize writes per draft. Ignore outdated diagnostics and retry an ambiguous save with the same receipt ID. On conflict preserve local input and offer to load the other saved copy. Recover incomplete input on reopen. Keep navigation, the mode switch, the file toolbar and the footer visible as the source or generated diff scrolls. Let a long file list scroll independently.
+
+Mark each affected line once in a full-file overview along the editor’s right edge. Clicking a mark selects the source line. Show the active line number and source in red beside the correction, even when the line has scrolled out of view. Keep the full message and field available on hover. Previous and next cycle through every problem, including multiple missing fields on the same line. Clear marks after successful validation. Require correction before switching views or reviewing.
+
+Show save status, **Discard** when there are edits and **Review changes** in the footer. Ask before discarding. During setup, show the saved status beside **Review setup**. Offer discard from Basics. Show each file name above its [full diff](../images/factory-diff.png) and scroll all changes with the page. A changed generation invalidates the review. Include schedule warnings and a way back to editing. Only an explicit owner action can change the binding. See [ADR 0026](../adr/0026-inline-factory-editing.md).
 
 In **History**, each revision offers **Files & details**. Show its full digest, import directory when recorded and complete pinned file list. A generated revision may have no import directory. Opening factory.yaml or Workflow from this list keeps the selected revision.
 

@@ -57,13 +57,13 @@ The panel retries automatically after a disconnect. Use Esc to close a feedback 
 
 ### Set up an unbound checkout
 
-Open Herdr Factory in a local Git checkout with at least one commit. If the project has no saved revision, [setup](docs/images/19-setup.png) opens with three choices.
+Open Herdr Factory in a local Git checkout with at least one commit. A new checkout opens **Basics** directly.
 
-- **Preview setup** shows the Node starter for projects with self-contained tests. Check the name and Codex model. Open **Advanced settings** to change attempts or the shadow threshold. Choose **Create and review** to save the starter. Setup runs locally without calling a model.
-- **Import…** opens a folder picker. Choose the directory containing `factory.yaml`.
-- **Try demo** lets you compare two synthetic review histories. You can return to setup without creating a factory or starting a delivery.
+1. Check the factory name, Codex model and thinking level. **Advanced settings** controls attempts and the shadow threshold. **Import factory…** accepts a folder containing `factory.yaml`. **Try demo** shows synthetic reviews.
+2. Choose **Edit workflow**. Select a stage to edit its prompt, worker and skills. **Back to basics** edits the same draft. Setup runs locally without calling a model.
+3. Choose **Review setup**. Check the workflow, settings and any file changes. **Use this factory** enables **New run**.
 
-Creating or importing opens **Factory → Workflow**. The panel opens your private draft automatically when one exists. Check the stages, model settings and source files, then select **Bind revision** to enable **New run**.
+A saved, unbound workflow reopens for editing. To find saved revisions or start again, use **Back to basics**.
 
 Find the starter's editable folder under **Factory → History → Files & details** for the imported revision. It lives under `$HERDR_FACTORY_HOME`, which defaults to `~/.local/state/herdr-factory/fixtures`. To preview edits, choose **Import factory…** in History and select that folder again. Later imports leave the active revision intact.
 
@@ -75,30 +75,34 @@ Select **Start run**. The foreman identifies the relevant files after launch. Co
 
 ### Inspect a factory
 
-Open [**Factory → Workflow**](docs/images/factory-workflow.png). Settings are editable immediately. Choose **Scope**, **Build** or **Review** to inspect a worker's model, instructions, prompt and skills. A **Worker override** replaces the shared skill for that worker. Choose **Owner & scoring** for acceptance requirements, rework routing and scoring rules.
+Open **Factory → Workflow**. The configured factory shows the stage prompt, worker instructions and model controls together in **Visual**. Select a stage to edit its prompt. Open **Worker** to reassign it or create a compatible worker. **Edit worker** shows which stages share its instructions and model. **Edit skills** opens its skills directly.
 
-Select [**Source files**](docs/images/factory-files.png) to edit the YAML and Markdown behind the same draft. Find stage prompts, worker instructions, shared skills and scoring rubrics by purpose. **Workflow** returns to the selected stage. Use **History → Files & details** to read the exact files of a saved revision.
+Use **+** between stages to preview a read-only step such as Verify. Select **Add stage** to update the draft or press Escape to cancel. **View YAML changes** shows the generated diff with **Undo** and **Edit file**. Each added stage makes another worker call and can add cost. Reports before Build help plan the patch. Reports after Build use the independent checks and reach Review. Rework repeats the steps after Build.
+
+A **Worker override** replaces the shared skill for that worker. Choose **Decision** for acceptance requirements, rework routing and scoring rules.
+
+Select [**YAML**](docs/images/factory-files.png) to edit the YAML and Markdown behind the same draft. Find stage prompts, worker instructions, shared skills and scoring rubrics by purpose. **Visual** returns to the selected stage. Use **History → Files & details** to read the exact files of a saved revision.
 
 In **Factory → History**, choose [**Files & details**](docs/images/19-files.png) beside a revision for its full hash, original import folder when available and all pinned files, including shared skills hidden by an override. **Inspect** previews a stored workflow without activating it. **View active** returns to the current factory. Press **⌘K** for the checkout path.
 
 ### Change prompts and models
 
-1. Open [**Factory → Workflow → Build**](docs/images/model-thinking.png). Select the button showing the model and thinking level. Pick a model or choose **Custom model ID…**. **Use factory default** removes the model override.
-2. Under **Thinking**, choose a level, follow the **Factory** value or let **Codex default** decide at runtime. A blue dot marks a worker override. Hover over the button to see which settings differ. **Defaults** changes the factory settings. **Owner & scoring** edits the decision prompt, shadow scoring and an existing scorer.
+1. Open [**Factory → Visual → Build → Edit worker**](docs/images/model-thinking.png). Select the button showing the model and thinking level. Pick a model or choose **Custom model ID…**. **Use factory default** removes the model override.
+2. Under **Thinking**, choose a level, follow the **Factory** value or let **Codex default** decide at runtime. A blue dot marks a worker override. Hover over the button to see which settings differ. **Defaults & scoring** opens the factory settings. **Decision** edits the decision prompt, shadow scoring and an existing scorer.
 3. Changes save and validate locally after a short pause. Wait for **Draft saved** before closing the panel. **⌘S** saves immediately. A saved draft has no effect on deliveries.
-4. Select **Review changes** and read the [file diff](docs/images/25-diff.png). **Activate revision** applies the reviewed files to future deliveries. An unbound factory offers **Bind revision** instead.
+4. Select **Review changes** and read the [file diff](docs/images/25-diff.png). **Activate revision** applies the reviewed files to future deliveries. During setup, choose **Review setup** and then **Use this factory**.
 
-Under **Defaults**, use **+ Add shared skill** for instructions that apply across workers. In a worker, use **+ Add worker skill** or **Override** on a shared skill. To remove a saved override, choose **Edit → Use shared**.
+Under **Factory defaults**, use **+ Add shared skill** for instructions that apply across workers. In a worker, use **+ Add skill** or **Override** on a shared skill. To remove a saved override, choose **Edit → Use shared**.
 
 ### Check model compatibility
 
-The picker lists models from your installed Codex CLI. Setup and the scorer offer model selection only. In **Defaults** and worker stages the picker also shows thinking levels. If a [warning](docs/images/model-thinking-warning.png) appears, choose a supported level, **Codex default** or a different model. The screenshots use a test catalog.
+The picker lists models from your installed Codex CLI. Setup and the scorer offer model selection only. In **Factory defaults** and worker stages the picker also shows thinking levels. If a [warning](docs/images/model-thinking-warning.png) appears, choose a supported level, **Codex default** or a different model. The screenshots use a test catalog.
 
 The panel shows warnings before activation and on **New run**. Custom IDs are allowed. If the list is unavailable, keep typing IDs manually. To inspect the local list, run `node src/cli.ts panel models | jq '.result'` from the checkout. Reopen the panel after upgrading Codex. Discovery runs offline and makes no paid requests. Only the provider can confirm account access.
 
 ### Edit the same draft as files
 
-Switch between **Workflow** and **Source files** to edit settings or their source files. Both views save unfinished work. Correct any inline error before switching views or reviewing. Select a file error to jump to its line. **Revert file** restores a single file. **Discard** asks before removing the entire draft.
+Switch between **Visual** and **YAML** to edit settings or their source files. Both views save unfinished work. Correct any inline error before switching views or reviewing. Select a file error to jump to its line. **Revert file** restores a single file. **Discard** asks before removing the entire draft.
 
 | To change | Edit |
 | --- | --- |
@@ -115,7 +119,7 @@ harness:
   reasoningLevel: high
 ```
 
-The editor works on a private copy. The original folder remains unchanged. To add resources other than standalone skills, edit the source folder and use **History → Import factory…** followed by **Review changes**. Review the full diff because that folder can predate changes made inside the panel.
+The editor works on a private copy. The original folder remains unchanged. To add resources other than workers and standalone skills, edit the source folder and use **History → Import factory…** followed by **Review changes**. Review the full diff because that folder can predate changes made inside the panel.
 
 ### Restore an earlier factory
 
@@ -424,6 +428,7 @@ npm run verify
 | `npm run verify` | Static checks followed by both offline groups. |
 | `npm run test:live` | Local Herdr Core recovery, patch delivery, scoring with a stand-in and the panel bridge. |
 | `npm run test:desktop` | Native rendering, installation and a review in a temporary Desktop window. |
+| `npm run test:screenshots` | Capture setup, workflow editing and YAML in a private Herdr window. Run from a graphical macOS session. PNGs named for the screens in `docs/design.pen` stay in a new `artifacts/screenshots/workflow-*` folder. |
 
 The full offline suite needs macOS, Git, Command Line Tools and access to the
 macOS sandbox. It uses synthetic work and local

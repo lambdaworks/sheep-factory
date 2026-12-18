@@ -1,9 +1,11 @@
+import { showPane } from "./views/workflow.js";
 import { flushDraft, unsaved } from "./views/draft-save.js";
 import { View } from "gpui-kit";
 import { InputState, TextareaState, EditorState } from "gpui-base";
 import { checking, focused, spaces, panes, pickFolder } from "herdr";
 import { read, send, source, catalog } from "./bridge.js";
 import {
+  buildStage,
   context,
   initial,
   newId,
@@ -202,6 +204,7 @@ export default class Factory extends View {
               mutation.command === "import"
             ) {
               s.editing = false;
+              this.factoryEdit = null;
               s.page = "Blueprint";
               s.revision = result.revision;
               s.stageIndex = 0;
@@ -209,7 +212,17 @@ export default class Factory extends View {
               this.starter = null;
             } else if (!s.picker) {
               s.revision = null;
-              if (mutation.command === "bind") s.setup = null;
+              if (
+                mutation.command === "bind" ||
+                (mutation.command === "activateFactory" && !mutation.base)
+              ) {
+                s.setup = null;
+                s.page = "Work";
+                s.editing = false;
+                s.factoryReview = null;
+                this.factoryEdit = null;
+                s.justBound = true;
+              }
             }
             if (!s.picker) s.source = null;
             s.notice = "";
@@ -352,6 +365,30 @@ export default class Factory extends View {
       "cmd-alt-2": "Blueprint",
       "cmd-alt-3": "Improve",
     };
+    const visual = this.factoryEdit?.visual;
+    if (
+      key === "escape" &&
+      s.editing &&
+      !s.factoryReview &&
+      !s.picker &&
+      !s.pending &&
+      visual &&
+      !s.modelPicker &&
+      (visual.preview || visual.menu || visual.pane)
+    ) {
+      cx.stop_propagation();
+      if (visual.menu) {
+        visual.menu = false;
+        return cx.notify();
+      }
+      return showPane(
+        this,
+        cx,
+        visual.pane === "shared" || visual.preview?.kind === "override"
+          ? "skills"
+          : null,
+      );
+    }
     if (key === "cmd-s" && s.editing && !s.factoryReview && !s.picker) {
       cx.stop_propagation();
       return this.factoryAction(cx, "save");
@@ -440,10 +477,17 @@ export default class Factory extends View {
       cx.notify();
     } else if (s.editing) {
       if (s.modelPicker) s.modelPicker = null;
+      else if (
+        this.factoryEdit.visual?.preview ||
+        this.factoryEdit.visual?.menu ||
+        this.factoryEdit.visual?.pane
+      )
+        return showPane(this, cx, null);
       else if (this.factoryEdit.confirm) this.factoryEdit.confirm = false;
       else if (!this.factoryEdit.visual)
         return this.editFactory(cx, null, s.stageIndex ?? 0);
-      else return this.navigate(cx, s.data.activeRevision ? "Work" : "Setup");
+      else if (!s.data.activeRevision) return showPane(this, cx, "basics");
+      else return this.navigate(cx, "Work");
       cx.notify();
     } else if (s.source) {
       s.source = null;
@@ -570,6 +614,7 @@ export default class Factory extends View {
       selected = revision = null;
     }
     s.editing = false;
+    s.justBound = false;
     s.factoryReview = null;
     s.openYaml = page === "YAML";
     if (s.openYaml) page = "Blueprint";
@@ -605,10 +650,12 @@ export default class Factory extends View {
     }
     s.source = null;
     if (page === "Blueprint") {
-      s.stageIndex = 0;
+      s.stageIndex = buildStage(s.data?.graph);
     }
     s.preview = null;
     s.page = page;
+    if (page === "Setup" && s.data && !this.starter && s.setup !== "demo")
+      this.setup(cx, null);
     s.selected = selected;
     s.revision = revision;
     s.notice = "";
@@ -666,11 +713,12 @@ export default class Factory extends View {
     if (this.sync(cx) || this.state.pending) return;
     const s = this.state;
     if (!s.data || s.data.activeRevision) return;
-    if (screen === "create" && !this.starter) {
+    if (screen !== "demo" && !this.starter) {
       const name = s.data.root.split("/").pop();
       this.starter = {
         name: InputState.new({ value: name }),
         model: InputState.new({ value: "gpt-6.2-sol" }),
+        reasoning: InputState.new({ value: "medium" }),
         attempts: InputState.new({ value: "3" }),
         threshold: InputState.new({ value: "8.8" }),
       };
@@ -702,6 +750,7 @@ export default class Factory extends View {
       command: "createFactory",
       name: f.name.value().trim(),
       model: f.model.value().trim(),
+      reasoning: f.reasoning.value(),
       maxAttempts: Number(f.attempts.value()),
       shadowThreshold: Number(f.threshold.value()),
     });

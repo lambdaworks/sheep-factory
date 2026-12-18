@@ -306,6 +306,10 @@ test("visual changes round trip through raw edits, validation and immutable acti
   assert.equal(form.values["0.reasoning"], "inherit");
   assert.equal(form.values["2.reasoning"], "high");
   assert.equal(form.stages[1].promptFile, "stages/implement.md");
+  assert.equal(
+    input.edits[0]!.content.split("\n")[form.stages[1].yamlLine - 1]?.trim(),
+    "implement:",
+  );
   const changes = {
     model: "next",
     reasoning: "low",
@@ -639,4 +643,133 @@ test("autosave rejects unknown form controls and protects duplicate skill names"
     send("openFactoryDraft", { source: revision }).result.edits,
     [],
   );
+});
+
+test("workflow edits preserve shared workers, assign a specialist and round trip through activation", (t) => {
+  const { send, review, revision, store, edit } = fixture(t);
+  const draft = {
+    source: revision,
+    token: null,
+    edits: [] as { path: string; content: string }[],
+  };
+  const change = (workflow: object, changes = {}, skills: object[] = []) => {
+    const reply = send("visualFactory", {
+      ...draft,
+      workflow,
+      changes,
+      skills,
+    });
+    assert.ok(reply.ok, reply.error?.message);
+    assert.ok(reply.result.form, JSON.stringify(reply.result.diagnostic));
+    draft.edits = reply.result.edits;
+    return reply.result.form;
+  };
+  const insert = {
+    kind: "insert",
+    stage: "implement",
+    worker: "foreman",
+    name: "verify",
+    prompt: "Compare the test output with the patch.",
+  };
+  const shared = change(insert, { "0.instructions": "Check evidence." });
+  assert.deepEqual(
+    shared.stages.map((s: { kind: string }) => s.kind),
+    ["scope", "build", "analysis", "review"],
+  );
+  assert.equal(shared.values["2.instructions"], "Check evidence.");
+  assert.equal(shared.values["2.prompt"], insert.prompt);
+  assert.equal(shared.routes[0].stage, "implement");
+  const definition = {
+    kind: "create",
+    stage: "verify",
+    name: "verifier",
+    instructions: "Identify missing evidence.",
+    model: "custom",
+    reasoning: "high",
+    fallback: "inherit",
+  };
+  for (const workflow of [
+    insert,
+    { ...insert, name: "../bad" },
+    { ...definition, name: "../bad" },
+    { ...definition, name: "builder" },
+    { ...definition, stage: "scope" },
+    { kind: "remove", stage: "implement" },
+    {
+      kind: "insert",
+      stage: "review",
+      name: "bad",
+      worker: "builder",
+      prompt: "skip",
+    },
+  ]) {
+    assert.equal(
+      send("visualFactory", { ...draft, workflow, changes: {}, skills: [] }).ok,
+      false,
+    );
+  }
+  const assigned = change(definition);
+  assert.equal(assigned.stages[2].worker, "verifier");
+  assert.equal(assigned.values["2.instructions"], definition.instructions);
+  assert.equal(assigned.values["2.model"], "custom");
+  assert.equal(assigned.values["2.reasoning"], "high");
+  assert.equal(assigned.values["0.instructions"], "Check evidence.");
+  const reassign = change(
+    { kind: "assign", stage: "verify", worker: "foreman" },
+    {},
+    [
+      {
+        worker: "verifier",
+        name: "retry",
+        fresh: true,
+        body: "Use retained evidence.",
+      },
+    ],
+  );
+  assert.equal(reassign.stages[2].worker, "foreman");
+  assert.ok(
+    reassign.workers.some((w: { name: string }) => w.name === "verifier"),
+  );
+  change({ kind: "assign", stage: "verify", worker: "verifier" });
+  change({
+    kind: "insert",
+    name: "plan",
+    stage: "scope",
+    worker: "foreman",
+    prompt: "Outline the changes.",
+  });
+  const token = send("autosaveFactory", {
+    ...draft,
+    visual: {
+      index: 6,
+      changes: { gate: "Inspect all evidence." },
+      skills: [],
+    },
+  }).result.token;
+  assert.ok(token);
+  const saved = send("openFactoryDraft", { source: revision }).result;
+  assert.equal(saved.form.stages[2].kind, "build");
+  assert.equal(saved.form.values.gate, "Inspect all evidence.");
+  assert.equal(saved.form.stages[3].worker, "verifier");
+  assert.equal(showFactory(store).revision, revision);
+  const { activate } = review({ ...edit, edits: saved.edits, token });
+  const result = send("activateFactory", activate);
+  assert.ok(result.ok, result.error?.message);
+  const active = showFactory(store);
+  assert.equal(active.manifest.blueprint.stages.length, 5);
+  assert.equal(
+    active.manifest.workers.verifier?.skills.retry,
+    "workers/verifier/skills/retry/SKILL.md",
+  );
+  const removed = send("visualFactory", {
+    source: active.revision,
+    token: null,
+    edits: [],
+    changes: {},
+    skills: [],
+    workflow: { kind: "remove", stage: "verify" },
+  }).result;
+  assert.equal(removed.form.stages.length, 4);
+  assert.equal(removed.form.stages[3].name, "review");
+  assert.match(removed.edits[0].content, /to: review/);
 });

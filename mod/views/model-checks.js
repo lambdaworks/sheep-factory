@@ -47,7 +47,12 @@ export function planIssues(catalog, plan, api) {
     groups.get(issue).push(role);
   };
   plan.stages.forEach((stage, i) =>
-    add(["Scope", "Build", "Review"][i], stage),
+    add(
+      plan.stages.length === 3
+        ? ["Scope", "Build", "Review"][i]
+        : stage.name || stage.worker || "Stage " + (i + 1),
+      stage,
+    ),
   );
   if (plan.scorer && plan.scorer.model !== "herdr-checks-v1")
     add("Scorer", plan.scorer);

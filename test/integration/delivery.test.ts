@@ -15,6 +15,7 @@ import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
   symlinkSync,
   mkdirSync,
   rmSync,
@@ -36,7 +37,14 @@ import {
   cancel,
   clean,
 } from "../../src/delivery/engine.ts";
-import { load, history } from "../../src/delivery/records.ts";
+import { prepare, consume } from "../../src/delivery/stages.ts";
+import {
+  load,
+  history,
+  save,
+  verifyEvidence,
+  type Run,
+} from "../../src/delivery/records.ts";
 
 function setup(t: TestContext, env = process.env) {
   const { root: base, open } = workspace(t);
@@ -746,4 +754,112 @@ test("two projects can review the same run ID without sharing owner authority", 
     );
   }
   assert.deepEqual(load(other, "overlap").gate, second.gate);
+});
+
+test("read-only stages pass evidence to Build and Review and rework repeats only post-build reports", (t) => {
+  const { root: dir, open } = workspace(t);
+  const root = join(dir, "project"),
+    { base } = seed(root);
+  const store = open(root);
+  const factory = join(dir, "workflow");
+  cpSync(new URL("../../examples/reminders", import.meta.url), factory, {
+    recursive: true,
+  });
+  const config = join(factory, "factory.yaml");
+  writeFileSync(
+    config,
+    readFileSync(config, "utf8")
+      .replace(
+        "to: implement",
+        "to: plan\n    plan:\n      worker: foreman\n      prompt: Outline the approach.\n      to: implement",
+      )
+      .replace(
+        "to: review",
+        "to: verify\n    verify:\n      worker: foreman\n      prompt: Compare checks.\n      to: review",
+      ),
+  );
+  const { revision } = importFactory(store, resolveFactory(factory), true);
+  const work = join(store.root, "delivery-fixture", "work");
+  git(root, "worktree", "add", "--detach", work, base);
+  const run: Run = {
+    projectId: store.projectId,
+    runId: "staged",
+    version: 0,
+    revision,
+    attempt: 1,
+    limit: 3,
+    root,
+    work,
+    workHead: base,
+    base,
+    adapter: "demo",
+    task: demoTask,
+    stage: "scope",
+    state: "running",
+    evidence: {},
+  };
+  save(store, run, "queued");
+  const { core } = localCore();
+  const step = (stage: Run["stage"]) => {
+    const r = load(store, run.runId);
+    assert.equal(r.stage, stage);
+    const job = prepare(store, r);
+    const input = JSON.parse(
+      readFileSync(join(job.directory, "input.json"), "utf8"),
+    );
+    if (stage === "regression" || stage === "check") {
+      // Fixed TAP evidence keeps this state-machine test independent of the OS sandbox.
+      writeFileSync(
+        join(job.directory, "result.json"),
+        JSON.stringify({
+          stage,
+          executionId: job.executionId,
+          inputDigest: job.inputDigest,
+          payload: {
+            exit: stage === "check" ? 0 : 1,
+            argv: ["--test"],
+            nodeVersion: process.version,
+            log: "fixture",
+            durationMs: 1,
+          },
+        }),
+      );
+    } else core.launch(job);
+    consume(store, r, job);
+    return input;
+  };
+  step("scope");
+  const plan = step("analysis");
+  assert.match(plan.instructions, /Outline the approach/);
+  assert.ok(plan.context.files["reminders.mjs"]);
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const build = step("build");
+    assert.deepEqual(
+      build.context.stageReports.map((r: { name: string }) => r.name),
+      ["plan"],
+    );
+    step("regression");
+    step("check");
+    const verify = step("analysis");
+    assert.equal(verify.context.check.exit, 0);
+    assert.ok(verify.context.diff);
+    assert.equal(verify.context.files, undefined);
+    const review = step("review");
+    assert.equal(review.context.stageReports[1].name, "verify");
+    const gated = load(store, run.runId);
+    assert.equal(gated.state, "await_owner");
+    assert.ok(gated.evidence["analysis-1"] && gated.evidence["analysis-3"]);
+    verifyEvidence(store, gated);
+    if (attempt === 1)
+      decide(
+        store,
+        run.runId,
+        gated.gate!,
+        "rework",
+        "Test offline retries",
+        gated.version,
+        undefined,
+        "defect",
+      );
+  }
 });

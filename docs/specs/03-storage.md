@@ -84,7 +84,7 @@ The mod allocates a private request file with `panel prepare`, writes the JSON w
 | `discardFactoryDraft` | Expected draft token |
 | `reviewFactory` | Source, base digest or null, generation, mode (`edit` or `revision`), token and edits. Revision mode requires a null token and empty edits. |
 | `activateFactory` | Reviewed input plus exact candidate and comparison digests |
-| `createFactory` | `name` (1–120 characters), `model` (Codex ID), `maxAttempts` (positive integer), `shadowThreshold` (0–10) |
+| `createFactory` | `name` (1–120 characters), `model` (Codex ID), optional `reasoning` (defaults to `medium`, `off` uses the Codex default), `maxAttempts` (positive integer), `shadowThreshold` (0–10) |
 | `import` | Absolute local factory directory selected by the owner |
 | `bind` | Imported revision digest |
 | `preflight` | Same fields as start plus generation and daily, either null or a schedule key, local time and zone |
@@ -92,7 +92,9 @@ The mod allocates a private request file with `panel prepare`, writes the JSON w
 | `cancel`, `resume` | Run ID and expected version |
 | `decide` | Run ID, expected version, gate ID, both digests, disposition and optional reason. Rework and discard require a reason. |
 
-`visualFactory` is a read. Return the resolved form with `values`, `stages`, `skills` and optional scorer path. After a valid change also return the complete updated edits relative to the starting snapshot. On a resolution error return a diagnostic. Conversion never saves a draft or switches revisions.
+`visualFactory` is a read. Return the resolved form with `values`, ordered `stages`, available `workers`, `skills` and optional scorer path. After a valid change also return the complete updated edits relative to the starting snapshot. On a resolution error return a diagnostic. Conversion never saves a draft or switches revisions.
+
+The optional `workflow` object names a source `stage` and one `kind`. Use `insert` with a new name, worker and prompt to insert after that stage. Use `remove` to reconnect its neighbors or `assign` with an existing worker. Use `create` with name, instructions, model, reasoning and fallback to create and assign a worker atomically. Convert the validated response to ordinary file edits before autosaving. Keep unconfirmed previews in the panel.
 
 Field keys are `name`, `model`, `reasoning`, `attempts`, `threshold`, `sampling`, `gate` and, when configured, `rubric`, `passing` and `scorerModel`. Prefix worker fields with the zero-based stage index, for example `1.model`, `1.fallback`, `1.reasoning`, `1.instructions` and `1.prompt`. Each skill edit carries a worker name (empty for shared), name and body. A null body removes a skill. File edits use null content only for deleted standalone skills. See [CFG-5](04-factory.md#cfg-5-visual-editing).
 

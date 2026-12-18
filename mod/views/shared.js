@@ -76,23 +76,23 @@ export function button(id, title, click, style = "", disabled = false) {
     })
     .child(title);
 }
-export function field(title, state, multi = false) {
+export function field(title, state, multi = false, height) {
   const t = theme();
-  return stack()
-    .child(note(title))
-    .child(
-      (multi ? Textarea : Input)
-        .new(state)
-        .h(multi ? 62 : 34)
-        .min_w(0)
-        .px(9)
-        .rounded(6)
-        .text_size(13)
-        .text_color(t.foreground)
-        .bg(t.background)
-        .border_1()
-        .border_color(t.input),
-    );
+  const group = stack().gap(height ? 5 : 8);
+  if (title) group.child(height ? text(title, theme().muted, 13) : note(title));
+  return group.child(
+    (multi ? Textarea : Input)
+      .new(state)
+      .h(height ?? (multi ? 62 : 34))
+      .min_w(0)
+      .px(9)
+      .rounded(6)
+      .text_size(13)
+      .text_color(t.foreground)
+      .bg(t.background)
+      .border_1()
+      .border_color(t.input),
+  );
 }
 export function badge(state) {
   const t = theme();

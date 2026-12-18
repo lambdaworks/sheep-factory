@@ -805,7 +805,8 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
     },
   };
   const modules: Record<string, string> = {
-    "gpui-kit": "export class View{};export const div=()=>{};",
+    "gpui-kit":
+      "export const svg=()=>{};export class View{};export const div=()=>{};",
     "gpui-base": `const field={new:({value=""})=>({value:()=>value,set_value:v=>value=v,focus:()=>{},on:()=>{}})};
    export {field as InputState,field as TextareaState,field as EditorState};
    export const Button={},Popover={},Textarea={},Input={},Editor={},TextView={},v_flex=()=>{},h_flex=()=>{};`,
@@ -1095,6 +1096,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.deepEqual(requests.slice(-2), ["improve", "models"]);
   assert.equal(view.state.catalog.source, "unavailable");
   const lookups = requests.filter((r) => r === "models").length;
+  assert.equal(view.starter.name.value(), "second");
   view.setup(cx, "demo");
   assert.equal(view.state.setup, "demo");
   assert.equal(posted, 2);
@@ -1106,10 +1108,12 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.starter.threshold.set_value("11");
   assert.match(model.starterIssue(view.starter), /threshold/);
   view.starter.threshold.set_value("9.2");
+  view.starter.reasoning.set_value("high");
   view.createFactory(cx);
   await settle();
   assert.equal(pendingRequest.command, "createFactory");
   assert.equal(pendingRequest.shadowThreshold, 9.2);
+  assert.equal(pendingRequest.reasoning, "high");
   assert.equal(view.state.page, "Blueprint");
   assert.equal(requests.filter((r) => r === "models").length, lookups);
   assert.equal(view.state.revision, "saved");
@@ -1337,6 +1341,7 @@ test("setup creates an editable local factory, requires explicit binding and pre
   for (const changes of [
     { name: "  " },
     { model: "--help" },
+    { reasoning: "unknown" },
     { maxAttempts: 0 },
     { shadowThreshold: 11 },
     { shadowThreshold: null },
@@ -1354,6 +1359,10 @@ test("setup creates an editable local factory, requires explicit binding and pre
   assert.equal(resolved.revision, revision);
   assert.equal(resolved.manifest.repository.name, "service with spaces");
   assert.equal(resolved.manifest.name, "My project: tests");
+  assert.equal(
+    resolved.manifest.workers.builder!.harness.reasoningLevel,
+    "medium",
+  );
   assert.equal(resolved.manifest.settings.shadowThreshold, 8.5);
   assert.equal(resolved.manifest.settings.maxAttempts, 4);
   assert.equal(resolved.manifest.scorer?.model, "herdr-checks-v1");
@@ -1366,6 +1375,19 @@ test("setup creates an editable local factory, requires explicit binding and pre
   assert.equal(preview.graph.source, directory);
   assert.equal(preview.graph.ready, true);
   assert.equal(preview.graph.stages.length, 3);
+  for (const reasoning of ["off", "high"]) {
+    const reply = send({
+      ...input,
+      requestId: "setup-" + reasoning,
+      reasoning,
+    });
+    assert.ok(reply.ok, JSON.stringify(reply.error));
+    const createdFactory = resolveFactory(reply.result.directory);
+    assert.equal(
+      createdFactory.manifest.workers.builder!.harness.reasoningLevel,
+      reasoning === "off" ? null : reasoning,
+    );
+  }
   assert.equal(preview.runs.length, 0);
   assert.equal(
     send({

@@ -47,6 +47,15 @@ export function install(home: string, remove = false) {
         "mod.json",
       ])
         copyFileSync(join(root, "mod", file), join(stage, file));
+      const icons = join(root, "mod", "icons");
+      mkdirSync(join(stage, "icons"), { mode: 0o700 });
+      for (const entry of readdirSync(icons, { withFileTypes: true })) {
+        if (entry.isFile() && entry.name.endsWith(".svg"))
+          copyFileSync(
+            join(icons, entry.name),
+            join(stage, "icons", entry.name),
+          );
+      }
       const views = join(root, "mod", "views");
       mkdirSync(join(stage, "views"), { mode: 0o700 });
       for (const file of readdirSync(views, { withFileTypes: true })) {

@@ -75,7 +75,13 @@ const fields = {
   schedule: ["key", "operation", "spec", "revision", "generation"],
   counts: ["value"],
   rebind: ["value"],
-  createFactory: ["name", "model", "maxAttempts", "shadowThreshold"],
+  createFactory: [
+    "name",
+    "model",
+    "reasoning",
+    "maxAttempts",
+    "shadowThreshold",
+  ],
   import: ["directory"],
   bind: ["revision"],
   cancel: ["runId", "expectedVersion"],
@@ -119,7 +125,11 @@ export function mutate(
   const command = data.command as keyof typeof fields;
   if (typeof command !== "string" || !Object.hasOwn(fields, command))
     throw new CommandError("unsupported", "Unknown panel command.");
-  const result = withReceipt(store, data, fields[command], () => {
+  const expected =
+    command === "createFactory" && !Object.hasOwn(data, "reasoning")
+      ? fields.createFactory.filter((key) => key !== "reasoning")
+      : fields[command];
+  const result = withReceipt(store, data, expected, () => {
     if (command === "autosaveFactory") return autosave(store, data);
     if (command === "saveFactoryDraft") return saveDraft(store, data);
     if (command === "discardFactoryDraft")

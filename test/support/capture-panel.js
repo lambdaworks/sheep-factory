@@ -1,0 +1,244 @@
+// Copied into the private mod by panel-screenshots.ts. Use the real controller,
+// bridge and native views. Only the user actions and fixture project are scripted.
+import Factory from "./controller.js";
+import { appHome, checking, readTextFile, writeTextFile } from "herdr";
+import { InputState, TextareaState } from "gpui-base";
+import { addSkill } from "./views/visual-editor.js";
+import { showPane, startPreview, workflowPreview } from "./views/workflow.js";
+
+function input(_v, value, large, placeholder) {
+  return large
+    ? TextareaState.new({ value, rows: 3, placeholder })
+    : InputState.new({ value, placeholder });
+}
+
+function journey(v) {
+  const state = v.state;
+  let yaml;
+  const editor = () => v.factoryEdit.visual;
+  const preview = (cx, kind, name, body) => {
+    startPreview(v, cx, input, kind, editor().index);
+    editor().preview.name.set_value(name);
+    editor().preview.body.set_value(body);
+  };
+  // Each action runs only after Herdr has saved the named screen.
+  return {
+    A01: () => {
+      state.moreSetup = true;
+    },
+    C01: (cx) => {
+      state.moreSetup = false;
+      v.createFactory(cx);
+    },
+    A02: (cx) => showPane(v, cx, "rework", editor().form.stages.length),
+    A02a: (cx) => {
+      showPane(v, cx, null, 1);
+      v.showYaml(cx);
+    },
+    A02b: (cx) => v.editFactory(cx, "stages/implement.md"),
+    A02c: (cx) => v.factoryAction(cx, "review"),
+    A03: (cx) => {
+      if (!state.factoryReview || state.factoryReview.changes.length)
+        throw Error("Expected a pristine starter review");
+      state.factoryReview = null;
+      v.editFactory(cx, "factory.yaml");
+      const file = v.factoryEdit.file.editor;
+      yaml = file.value();
+      file.set_value(yaml.replace("maxAttempts: 3", "maxAttempts: 0"));
+      v.factoryAction(cx, "save");
+    },
+    A02d: (cx) => {
+      v.factoryEdit.file.editor.set_value(yaml);
+      v.editFactory(cx, null, 1);
+    },
+    L04a: (cx) =>
+      preview(
+        cx,
+        "insert",
+        "Verify",
+        "Match each acceptance criterion to a test result. Flag any gaps for the reviewer.",
+      ),
+    L04b: (cx) => v.factoryAction(cx, "workflow", workflowPreview(editor())),
+    L04c: (cx) => {
+      if (editor().added !== "verify") throw Error("Verify was not inserted");
+      v.factoryAction(cx, "changes");
+    },
+    L04d: (cx) => {
+      if (!editor().diff?.length) throw Error("Missing workflow diff");
+      showPane(v, cx, null);
+      editor().menu = true;
+    },
+    L04e: (cx) =>
+      preview(
+        cx,
+        "create",
+        "Verifier",
+        "Read the results and report any gaps.",
+      ),
+    L04f: (cx) => showPane(v, cx, "worker"),
+    L04g: (cx) => {
+      showPane(v, cx, "skills");
+      addSkill(
+        v,
+        cx,
+        "",
+        "retry",
+        "Check that repeated requests create only one reminder.",
+      );
+      addSkill(
+        v,
+        cx,
+        "foreman",
+        "evidence-map",
+        "Match each acceptance criterion to a test result.",
+      );
+      for (const skill of editor().skills) skill.expanded = false;
+      v.factoryAction(cx, "save");
+    },
+    L04h: () => {
+      const skill = editor().skills.find((s) => !s.worker);
+      editor().preview = {
+        kind: "override",
+        worker: "foreman",
+        name: skill.name.value(),
+        body: input(v, skill.body.value(), true),
+      };
+    },
+    L04i: (cx) => {
+      showPane(v, cx, "shared");
+      editor().skills.find((s) => !s.worker).expanded = true;
+    },
+    L04j: (cx) => v.factoryAction(cx, "review"),
+    "A03-edited": (cx) => {
+      if (!state.factoryReview?.changes.length)
+        throw Error("Missing setup changes");
+      v.factoryAction(cx, "activate");
+    },
+    A04: (cx) => {
+      if (!state.justBound || state.page !== "Work")
+        throw Error("Expected the newly bound project");
+      v.navigate(cx, "Blueprint");
+    },
+    F19: (cx) => {
+      editor().inputs["1.prompt"].set_value(
+        "Implement the requested change. Verify retries and cite the checks you ran.",
+      );
+      v.factoryAction(cx, "save");
+    },
+    "F19-edited": (cx) => v.showYaml(cx),
+    F20: (cx) => {
+      if (v.factoryEdit.visual || !v.factoryEdit.file?.editor)
+        throw Error("Missing YAML editor");
+      v.editFactory(cx, "stages/implement.md");
+    },
+    F21: (cx) => {
+      if (
+        v.factoryEdit.file.path !== "stages/implement.md" ||
+        !v.factoryEdit.file.editor.value().includes("Verify retries")
+      )
+        throw Error("Missing edited Build prompt");
+      v.editFactory(cx, "factory.yaml");
+      const source = v.factoryEdit.file.editor;
+      yaml = source.value();
+      const invalid = yaml
+        .replace("maxAttempts: 3", "maxAttempts: 0")
+        .replace("shadowThreshold: 8.8", "shadowThreshold: 12");
+      source.set_value(invalid);
+      source.set_selected_range({ start: invalid.length, end: invalid.length });
+      source.focus();
+      v.factoryAction(cx, "save");
+    },
+    "F20-errors": (cx) => {
+      if (v.factoryEdit.file.issues?.length !== 2)
+        throw Error("Expected two YAML errors");
+      const source = v.factoryEdit.file.editor;
+      const invalid = yaml.replace(
+        "    implement:\n",
+        "    consider:\n      worker: foreman\n    implement:\n",
+      );
+      const start = invalid.indexOf("    consider:");
+      source.set_value(invalid);
+      source.set_selected_range({ start, end: invalid.indexOf("\n", start) });
+      source.focus();
+      v.factoryAction(cx, "save");
+    },
+    "F20-stage-errors": (cx) => {
+      const issues = v.factoryEdit.file.issues;
+      if (issues?.length !== 2 || issues[0].line !== issues[1].line)
+        throw Error("Expected two errors on the same stage");
+      v.factoryEdit.file.editor.set_value(yaml);
+      v.factoryAction(cx, "save");
+    },
+  };
+}
+
+export default class Capture extends Factory {
+  render(cx) {
+    try {
+      return super.render(cx);
+    } catch (error) {
+      // The native host can keep showing the previous frame on render errors.
+      this.renderError = String(error);
+      throw error;
+    }
+  }
+  init(props, cx) {
+    super.init(props, cx);
+    if (checking()) return;
+    const frames = Object.entries(journey(this));
+    let index = 0,
+      ready = false,
+      busy = false,
+      stopped = false;
+    cx.timer.every(150, (cx) => {
+      const s = this.state,
+        draft = this.factoryEdit;
+      if (stopped || busy || s.pending || s.loading || draft?.saving) return;
+      busy = true;
+      cx.spawn(async (cx) => {
+        try {
+          const [name, advance] = frames[index] ?? ["done"];
+          const failure =
+            this.renderError || s.error || s.notice || draft?.failure;
+          if (name === "A02d" || name === "F20-errors") {
+            if (draft?.diagnostic?.field !== "/x-herdr/maxAttempts")
+              throw Error("Missing validation error");
+          } else if (name === "F20-stage-errors") {
+            if (
+              draft?.diagnostic?.field !== "/blueprint/stages/consider/prompt"
+            )
+              throw Error(
+                "Missing stage prompt error " + draft?.diagnostic?.field,
+              );
+          } else if (draft?.diagnostic) throw Error(draft.diagnostic.message);
+          if (failure) throw Error(failure);
+          if (
+            !s.data ||
+            (!index && (!this.starter || s.catalog?.source === "loading"))
+          )
+            return;
+          const marker = appHome() + "/frame-" + index;
+          if (!ready) {
+            if (name === "L04a") {
+              showPane(this, cx, null, 1);
+              draft.visual.hover = 1;
+            }
+            await writeTextFile(marker, name, null);
+            ready = true;
+            stopped = name === "done";
+          } else if ((await readTextFile(marker + ".saved")) === name) {
+            advance(cx);
+            cx.notify();
+            ready = false;
+            index++;
+          }
+        } catch (error) {
+          stopped = true;
+          await writeTextFile(appHome() + "/failure", String(error), null);
+        } finally {
+          busy = false;
+        }
+      });
+    });
+  }
+}

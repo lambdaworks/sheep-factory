@@ -4,7 +4,7 @@ import { requireState } from "../delivery/git.ts";
 import { ready, showFactory } from "../factory/revisions.ts";
 import { mapping, markdown } from "../factory/source.ts";
 import type { Manifest } from "../factory/resolve.ts";
-import { canonical } from "../factory/profile.ts";
+import { canonical, buildIndex } from "../factory/profile.ts";
 import { digestOf } from "../improve/replay.ts";
 import { CommandError } from "../contract.ts";
 import { type Store } from "../storage/store.ts";
@@ -73,7 +73,7 @@ function file(store: Store, m: Manifest, path: string) {
   return readObject(store.root, entry.digest).toString("utf8");
 }
 function builder(store: Store, m: Manifest) {
-  const stage = m.blueprint.stages[1]!,
+  const stage = m.blueprint.stages[buildIndex(m.blueprint.stages)]!,
     worker = m.workers[stage.worker]!;
   const skills = Object.values(worker.skills)
     .sort()
@@ -95,7 +95,7 @@ function change(store: Store, a: Manifest, b: Manifest) {
   const path = changed[0]!.path,
     before = file(store, a, path),
     after = file(store, b, path);
-  const stage = a.blueprint.stages[1]!,
+  const stage = a.blueprint.stages[buildIndex(a.blueprint.stages)]!,
     worker = a.workers[stage.worker]!;
   const factory = mapping("factory.yaml", file(store, a, "factory.yaml")) as {
     blueprint: {
@@ -133,7 +133,7 @@ function change(store: Store, a: Manifest, b: Manifest) {
     blueprint: {
       ...m.blueprint,
       stages: m.blueprint.stages.map((s, i) =>
-        i === 1 ? { ...s, prompt: null } : s,
+        i === buildIndex(m.blueprint.stages) ? { ...s, prompt: null } : s,
       ),
     },
   });

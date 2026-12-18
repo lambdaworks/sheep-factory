@@ -74,9 +74,14 @@ export function reviewFactory(store: Store, input: Record<string, unknown>) {
   return {
     ...result.review,
     modelPlan: {
-      stages: blueprint.stages.map(({ worker }) => {
+      stages: blueprint.stages.map(({ worker, name }) => {
         const { model, reasoningLevel } = workers[worker]!.harness;
-        return { worker, model, reasoning: reasoningLevel };
+        return {
+          ...(blueprint.stages.length > 3 ? { name } : {}),
+          worker,
+          model,
+          reasoning: reasoningLevel,
+        };
       }),
       scorer: scorer && { model: scorer.model },
     },

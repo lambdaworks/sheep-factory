@@ -40,7 +40,18 @@ Mark clean only when the first attempt passes the available checks and has no bl
 };
 
 export function createStarter(store: Store, input: Record<string, unknown>) {
-  const { name, model, maxAttempts, shadowThreshold } = input;
+  const {
+    name,
+    model,
+    reasoning = "medium",
+    maxAttempts,
+    shadowThreshold,
+  } = input;
+  if (
+    typeof reasoning !== "string" ||
+    !["off", "minimal", "low", "medium", "high", "xhigh"].includes(reasoning)
+  )
+    throw new CommandError("invalid", "Choose a supported thinking level.");
   if (
     typeof name !== "string" ||
     !name.trim() ||
@@ -83,7 +94,11 @@ export function createStarter(store: Store, input: Record<string, unknown>) {
     name: name.trim(),
     repositories: [{ owner: "local", name: basename(root) }],
     workerDefaults: {
-      harness: { type: "codex", model, reasoningLevel: "medium" },
+      harness: {
+        type: "codex",
+        model,
+        reasoningLevel: reasoning === "off" ? null : reasoning,
+      },
     },
     "x-herdr": {
       version: 1,

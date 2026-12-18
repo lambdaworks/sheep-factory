@@ -1,4 +1,5 @@
-import { isMap, parseDocument, stringify } from "yaml";
+import { buildIndex } from "./profile.ts";
+import { isMap, isScalar, LineCounter, parseDocument, stringify } from "yaml";
 import { requireState } from "../delivery/git.ts";
 import type { Store } from "../storage/store.ts";
 import { applyDraft, prepareDraft, type Edit } from "./editor.ts";
@@ -47,15 +48,31 @@ function modelFields(doc: ReturnType<typeof parseDocument>, defaults: boolean) {
 function project(resolved: Prepared) {
   const { manifest, source } = resolved;
   const { settings, blueprint } = manifest;
-  const root = documentFor(rootFile, source.read(rootFile)).doc;
+  const lineCounter = new LineCounter();
+  const root = parseDocument(source.read(rootFile), {
+    stringKeys: true,
+    lineCounter,
+  });
+  const mappings = root.getIn(["blueprint", "stages"], true);
+  const stageLines = new Map<string, number>();
+  if (isMap(mappings)) {
+    for (const { key } of mappings.items) {
+      if (isScalar(key) && key.range)
+        stageLines.set(
+          String(key.value),
+          lineCounter.linePos(key.range[0]).line,
+        );
+    }
+  }
   const values: Values = {
     ...modelFields(root, true),
     name: manifest.name,
     attempts: String(settings.maxAttempts),
     threshold: String(settings.shadowThreshold ?? ""),
     sampling: String(settings.shadowSamplingRate ?? 100),
-    gate: blueprint.stages[2]!.gates!.disposition!.prompt,
+    gate: blueprint.stages.at(-1)!.gates!.disposition!.prompt,
   };
+  const build = buildIndex(blueprint.stages);
   const stages = blueprint.stages.map((stage, index) => {
     const worker = manifest.workers[stage.worker]!;
     const { doc } = documentFor(worker.file, source.read(worker.file));
@@ -75,6 +92,15 @@ function project(resolved: Prepared) {
     values[index + ".prompt"] = stage.prompt;
     return {
       name: stage.name,
+      yamlLine: stageLines.get(stage.name),
+      kind:
+        index === 0
+          ? "scope"
+          : index === build
+            ? "build"
+            : index === blueprint.stages.length - 1
+              ? "review"
+              : "analysis",
       inputs: stage.inputs,
       outputs: stage.outputs,
       mode: stage.mode,
@@ -107,11 +133,15 @@ function project(resolved: Prepared) {
   return {
     values,
     stages,
+    workers: Object.entries(manifest.workers).map(([name, w]) => ({
+      name,
+      role: w.role,
+    })),
     skills,
     scorer,
     checks: settings.checks,
-    routes: blueprint.stages[2]!.to,
-    gateOutput: blueprint.stages[2]!.gates!.disposition!.outputs,
+    routes: blueprint.stages.at(-1)!.to,
+    gateOutput: blueprint.stages.at(-1)!.gates!.disposition!.outputs,
     scorerName: manifest.scorer?.name,
     scorerRate: manifest.scorer?.samplingRate,
   };
@@ -164,11 +194,127 @@ function bodyText(text: string, value: string) {
   );
 }
 
+function updateWorkflow(
+  doc: ReturnType<typeof parseDocument>,
+  form: ReturnType<typeof project>,
+  operation: unknown,
+  put: (path: string, value: string) => void,
+) {
+  requireState(
+    operation && typeof operation === "object",
+    "Choose a workflow action.",
+  );
+  const {
+    kind,
+    stage,
+    worker,
+    name,
+    prompt,
+    instructions,
+    model,
+    reasoning,
+    fallback,
+  } = operation as Record<string, unknown>;
+  const index = form.stages.findIndex((s) => s.name === stage);
+  const current = form.stages[index];
+  requireState(current, "Select an existing stage.");
+  const path = ["blueprint", "stages"];
+  const setTarget = (from: string, to: string) =>
+    doc.setIn([...path, from, "to"], to);
+  if (kind === "remove") {
+    requireState(
+      current.kind === "analysis",
+      "Scope, Build and Review are required.",
+    );
+    setTarget(form.stages[index - 1]!.name, form.stages[index + 1]!.name);
+    doc.deleteIn([...path, current.name]);
+    return;
+  }
+  if (kind === "assign" || kind === "insert") {
+    requireState(
+      typeof worker === "string" && form.workers.some((w) => w.name === worker),
+      "Select an existing worker.",
+    );
+    if (kind === "assign") {
+      doc.setIn([...path, current.name, "worker"], worker);
+      return;
+    }
+    const next = form.stages[index + 1];
+    requireState(next, "Insert a stage before Review.");
+    requireState(
+      typeof name === "string" &&
+        /^[a-z][a-z0-9_-]{0,63}$/.test(name) &&
+        ![
+          "start",
+          "end",
+          "foreman",
+          "build",
+          "decision",
+          "scope",
+          "review",
+        ].includes(name) &&
+        !form.stages.some((s) => s.name.toLowerCase() === name),
+      "Choose a unique stage name beginning with a lowercase letter.",
+    );
+    requireState(
+      typeof prompt === "string" && prompt.trim(),
+      "Write a stage prompt.",
+    );
+    setTarget(current.name, name);
+    doc.setIn(
+      [...path, name],
+      doc.createNode({ worker, prompt: prompt.trim(), to: next.name }),
+    );
+    const stages = doc.getIn(path, true);
+    if (isMap(stages)) {
+      const pos = stages.items.findIndex(
+        (pair) => String(pair.key) === current.name,
+      );
+      stages.items.splice(pos + 1, 0, stages.items.pop()!);
+    }
+    return;
+  }
+  requireState(
+    kind === "create" && current.kind !== "scope",
+    "Keep the original foreman for Scope.",
+  );
+  requireState(
+    typeof name === "string" &&
+      /^[a-z0-9][a-z0-9_-]{0,63}$/.test(name) &&
+      !form.workers.some((w) => w.name.toLowerCase() === name),
+    "Choose a distinct lowercase worker name.",
+  );
+  requireState(
+    typeof instructions === "string" && instructions.trim(),
+    "Write worker instructions.",
+  );
+  requireState(
+    typeof model === "string" &&
+      typeof reasoning === "string" &&
+      typeof fallback === "string",
+    "Choose a worker model and thinking level.",
+  );
+  const role =
+    current.kind === "build"
+      ? "implement"
+      : current.kind === "review"
+        ? "review"
+        : "custom";
+  const workerDoc = parseDocument(stringify({ workerRole: role }));
+  updateModel(workerDoc, [], model, reasoning, fallback);
+  put(
+    "workers/" + name + "/worker.md",
+    "---\n" + workerDoc.toString() + "---\n" + instructions.trim() + "\n",
+  );
+  doc.setIn([...path, current.name, "worker"], name);
+}
+
 function changeFiles(
   resolved: Prepared,
   form: ReturnType<typeof project>,
   changes: Values,
   skills: SkillChange[],
+  workflow: unknown,
 ) {
   const out = new Map<string, string | null>();
   const put = (path: string, value: string | null) => {
@@ -266,7 +412,7 @@ function changeFiles(
       [
         "blueprint",
         "stages",
-        form.stages[2]!.name,
+        form.stages.at(-1)!.name,
         "gates",
         "disposition",
         "prompt",
@@ -292,6 +438,10 @@ function changeFiles(
       content = scorer.write();
     }
     put(file, changed("rubric") ? bodyText(content, val("rubric")) : content);
+  }
+  if (workflow !== undefined) {
+    updateWorkflow(doc, form, workflow, put);
+    dirty = true;
   }
   if (dirty) put(rootFile, root.write());
   for (const skill of skills) {
@@ -359,8 +509,19 @@ export function visualFactory(store: Store, input: Record<string, unknown>) {
       Array.isArray(skills),
     "Supply visual changes and skill edits.",
   );
-  if (!Object.keys(changes).length && !skills.length) return { form };
-  const output = changeFiles(before.resolved, form, changes as Values, skills);
+  if (
+    input.workflow === undefined &&
+    !Object.keys(changes).length &&
+    !skills.length
+  )
+    return { form };
+  const output = changeFiles(
+    before.resolved,
+    form,
+    changes as Values,
+    skills,
+    input.workflow,
+  );
   const edits = new Map(
     (input.edits as Edit[]).map((e) => [e.path, e.content]),
   );

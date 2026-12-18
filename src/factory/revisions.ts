@@ -3,7 +3,7 @@ import { transaction } from "../storage/database.ts";
 import { hash } from "../digest.ts";
 import type { Store } from "../storage/store.ts";
 import type { Manifest, resolveFactory } from "./resolve.ts";
-import { adapters, canonical, checkRegistry } from "./profile.ts";
+import { workflowAdapters, canonical, checkRegistry } from "./profile.ts";
 
 export class RevisionError extends Error {}
 
@@ -46,7 +46,8 @@ export function ready(store: Store, revision: string) {
   try {
     const manifest = record(store, revision);
     return (
-      canonical(manifest.adapters) === canonical(adapters) &&
+      canonical(manifest.adapters) ===
+        canonical(workflowAdapters(manifest.blueprint.stages.length)) &&
       manifest.settings.checks.every(
         (check) => canonical(checkRegistry.get(check.id)) === canonical(check),
       )

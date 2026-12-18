@@ -9,10 +9,14 @@ stateDiagram-v2
     [*] --> Queued
     Queued --> Scope
     Scope --> Build
+    Scope --> Planning: optional reports
+    Planning --> Build
     Build --> Regression: new Node regression files
     Build --> Check: no new regression files
     Regression --> Check: new tests on base
     Check --> Review: full candidate suite
+    Check --> Verification: optional reports
+    Verification --> Review
     Review --> AwaitOwner
     AwaitOwner --> Build: rework within budget
     AwaitOwner --> Accepting: valid evidence and owner accepts
@@ -37,6 +41,8 @@ stateDiagram-v2
 | Review | Give a fresh read-only reviewer the task, patch, checks and acceptance case. Require structured findings, severity and evidence. |
 | Await owner | Show the frozen diff and review. Capture disposition and reason. Record the outcome before revealing any shadow recommendation. |
 | Accept | Preserve a local branch pointing at the reviewed tree. Record the branch and digest. Leave the original checkout and remotes untouched. |
+
+Optional stages return a read-only summary of up to 4096 characters. Before Build they see the scoped files. After checks they see the frozen patch and check results. Forward reports to subsequent workers, retain each under its stage index and bind each digest to the owner gate. Rework starts at Build, retains planning reports and reruns downstream stages. Unsupported routes fail during validation. See [ADR 0031](../adr/0031-workflow-stages.md).
 
 A new review opens a new gate ID. When the owner requests rework, the reviewer session ends and the foreman dispatches a fresh builder with the prior patch and feedback.
 

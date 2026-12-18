@@ -56,6 +56,13 @@ export type Run = {
     reasonKind?: string;
   };
   scope?: Results["scope"];
+  analysisIndex?: number;
+  reports?: {
+    index: number;
+    name: string;
+    summary: string;
+    beforeBuild: boolean;
+  }[];
   summary?: string;
   candidate?: ReturnType<typeof freeze>;
   regression?: Results["regression"];
@@ -147,6 +154,7 @@ export function openGate(r: Run) {
 export function verifyEvidence(store: Store, r: Run) {
   const keys = ["scope", "build", "check", "review", "patch"];
   if (r.candidate?.tests.length || r.task.files) keys.push("regression");
+  for (const report of r.reports ?? []) keys.push("analysis-" + report.index);
   for (const key of keys) {
     const digest = r.evidence[key];
     if (!digest)

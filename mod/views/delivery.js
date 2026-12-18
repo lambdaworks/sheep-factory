@@ -138,13 +138,25 @@ function history(v, body, r) {
 
 function progress(body, r, results) {
   const t = theme();
+  const reports = (beforeBuild) =>
+    (r.reports ?? [])
+      .filter((item) => item.beforeBuild === beforeBuild)
+      .map((item) => ["analysis-" + item.index, item.name, true]);
   const stages = [
     ["scope", "Scope", r.scope],
+    ...reports(true),
+    ...(r.stage === "analysis" && !r.candidate
+      ? [["analysis", r.analysisName || "Analysis", false]]
+      : []),
     ["build", "Build", r.candidate],
     ...(r.regression || r.stage === "regression"
       ? [["regression", "Base comparison", r.regression]]
       : []),
     ["check", "Tests", r.check],
+    ...reports(false),
+    ...(r.stage === "analysis" && r.candidate
+      ? [["analysis", r.analysisName || "Analysis", false]]
+      : []),
     ["review", "Review", r.review],
   ];
   const steps = row();
@@ -221,6 +233,12 @@ function checks(v, body, r) {
       );
     body.child(card);
   }
+  for (const report of r.reports ?? [])
+    body.child(
+      section(report.name.toUpperCase() + " · READ ONLY").child(
+        text(report.summary),
+      ),
+    );
   for (const { key, title, ok } of checkSummary(r)) {
     if (key === "review") continue;
     const check = r[key];

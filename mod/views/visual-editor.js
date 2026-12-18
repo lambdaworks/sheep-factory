@@ -1,9 +1,17 @@
+import { title, link, rule, split, label, icon } from "./workflow-ui.js";
 import { modelField, modelSummary } from "./model-picker.js";
 import { effectiveSettings } from "./model-checks.js";
 import { InputState, TextareaState } from "gpui-base";
 import { theme } from "herdr";
 import { button, field, note, row, section, stack, text } from "./shared.js";
-import { workflowSections } from "../model.js";
+import { stageTitle } from "../model.js";
+import {
+  diagram,
+  previewPane,
+  stagePane,
+  workerUsage,
+  showPane,
+} from "./workflow.js";
 
 const multi = (key) => /instructions$|prompt$|^gate$|^rubric$/.test(key);
 
@@ -68,9 +76,22 @@ export function visualState(v, form, index, pending) {
       else skill.body.set_value(change.body);
     }
   }
+  if (form.stages?.length && index > form.stages.length + 1) index = 0;
+  const invalidSkill = pending?.diagnostic && pending.skills?.[0];
+  const pane = invalidSkill
+    ? invalidSkill.worker
+      ? "skills"
+      : "shared"
+    : pending?.diagnostic &&
+        Object.keys(pending.changes).some(
+          (key) => key.endsWith(".instructions") || key.endsWith(".model"),
+        )
+      ? "worker"
+      : null;
   return {
     form,
     index,
+    pane,
     inputs,
     skills,
   };
@@ -113,10 +134,25 @@ export function addSkill(v, cx, worker, name = "", body = "") {
 function skillList(v, worker) {
   const editor = v.factoryEdit.visual;
   const shared = !worker;
-  const list = section(shared ? "SHARED SKILLS" : "SKILLS");
-  const visible = editor.skills.filter(
-    (skill) => skill.worker === worker || (!shared && !skill.worker),
+  const list = stack().gap(12);
+  const add = button(
+    "visual-add-skill",
+    shared ? "+ Add shared skill" : "+ Add skill",
+    (cx) => addSkill(v, cx, worker),
+    "link",
+    v.state.pending,
+  ).text_color(theme().accent);
+  list.child(
+    row()
+      .justify_between()
+      .child(text(shared ? "Shared skills" : "Worker skills").font_semibold())
+      .child(add),
   );
+  const visible = editor.skills
+    .filter((skill) => skill.worker === worker || (!shared && !skill.worker))
+    .sort((a, b) => Number(!!b.worker) - Number(!!a.worker));
+  if (!shared && !visible.some((s) => s.worker))
+    list.child(note("No skills specific to this worker."));
   const duplicate = (skill, who) =>
     editor.skills.find(
       (other) =>
@@ -125,10 +161,25 @@ function skillList(v, worker) {
         !other.remove &&
         other.name.value() === skill.name.value(),
     );
+  const defaults = () =>
+    row()
+      .justify_between()
+      .child(text("Shared skills").font_medium())
+      .child(
+        link(
+          "shared-skills",
+          "Factory defaults",
+          (cx) => showPane(v, cx, "shared"),
+          "settings",
+          v.state.pending,
+        ),
+      );
   for (const [i, skill] of visible.entries()) {
     const local = !!skill.worker;
     const override = local && duplicate(skill, "");
     const hidden = !shared && !local && duplicate(skill, worker);
+    if (!shared && !local && (i === 0 || visible[i - 1].worker))
+      list.child(rule()).child(defaults());
     const label = skill.remove
       ? "Will remove"
       : hidden
@@ -136,39 +187,62 @@ function skillList(v, worker) {
         : override
           ? "Worker override"
           : local
-            ? "Worker only"
-            : "Shared";
-    const actions = row().child(note(label));
+            ? displayName(worker) + " only"
+            : shared
+              ? "Shared"
+              : "Inherited from factory defaults";
+    const actions = row();
     const disabled = v.state.pending;
     const line = row()
       .justify_between()
-      .child(text(skill.name.value() || "New skill").font_semibold());
+      .child(
+        stack()
+          .gap(2)
+          .flex_1()
+          .child(text(skill.name.value() || "New skill").font_family("Menlo"))
+          .child(note(label)),
+      );
     const btn = (id, title, click, style = "") =>
       button("visual-skill-" + i + id, title, click, style, disabled);
     if (!skill.remove) {
-      actions.child(
-        btn("toggle", skill.expanded ? "Done" : "Edit", (cx) => {
-          skill.expanded = !skill.expanded;
-          cx.notify();
-        }),
-      );
-      if (!shared && !local && !hidden && skill.name.value())
+      if (shared || local)
         actions.child(
-          btn("override", "Override", (cx) =>
-            addSkill(v, cx, worker, skill.name.value(), skill.body.value()),
-          ),
+          btn("toggle", skill.expanded ? "Done" : "Edit", (cx) => {
+            skill.expanded = !skill.expanded;
+            cx.notify();
+          }),
+        );
+      if (
+        !shared &&
+        !local &&
+        !hidden &&
+        skill.name.value() &&
+        !visible.some(
+          (s) => s.worker && s.remove && s.name.value() === skill.name.value(),
+        )
+      )
+        actions.child(
+          btn("override", "Override", (cx) => {
+            editor.preview = {
+              kind: "override",
+              worker,
+              name: skill.name.value(),
+              body: control(v, skill.body.value(), true),
+            };
+            cx.notify();
+          }),
         );
     }
-    if (skill.expanded || skill.remove)
+    if ((shared || local) && (skill.expanded || skill.remove))
       actions.child(
         btn(
           "remove",
           skill.remove
             ? "Undo"
-            : skill.fresh
-              ? "Cancel"
-              : override
-                ? "Use shared"
+            : override
+              ? "Use shared"
+              : skill.fresh
+                ? "Cancel"
                 : "Remove",
           (cx) => {
             if (skill.fresh)
@@ -180,7 +254,10 @@ function skillList(v, worker) {
         ),
       );
     list.child(line.child(actions));
-    if (!skill.expanded || skill.remove) continue;
+    if ((!shared && !local) || !skill.expanded || skill.remove) continue;
+    if (skill.fresh && !skill.fixedName)
+      list.child(field("Skill name", skill.name));
+    list.child(field("Skill instructions", skill.body, true, 74));
     if (!skill.fresh)
       list.child(
         row().child(
@@ -200,30 +277,41 @@ function skillList(v, worker) {
           ),
         ),
       );
-    if (!local)
+    if (!local) {
+      const inherits = (editor.form.workers ?? [])
+        .filter((w) => !duplicate(skill, w.name))
+        .map((w) => displayName(w.name));
       list.child(
-        note("Shared edits affect every worker without its own override."),
+        note(
+          "Inherited by " +
+            (inherits.join(", ") || "no workers") +
+            ". " +
+            (editor.form.workers ?? [])
+              .filter((w) => duplicate(skill, w.name))
+              .map((w) => displayName(w.name) + " keeps its own version.")
+              .join(" "),
+        ),
       );
-    if (skill.fresh) list.child(field("Skill name", skill.name));
-    list.child(field("Instructions", skill.body, true));
+    }
+    if (skill.fresh && override)
+      list.child(
+        note(
+          "Override for " +
+            displayName(worker) +
+            " only. The shared instructions stay unchanged.",
+        ),
+      );
   }
+  if (!shared && !visible.some((s) => !s.worker))
+    list.child(rule()).child(defaults());
   if (!visible.length)
     list.child(
       note(
         shared ? "Shared skills apply across stages." : "No skills assigned.",
       ),
     );
-  list.child(
-    row().child(
-      button(
-        "visual-add-skill",
-        shared ? "+ Add shared skill" : "+ Add worker skill",
-        (cx) => addSkill(v, cx, worker),
-        "",
-        v.state.pending,
-      ),
-    ),
-  );
+  if (!shared && visible.some((s) => !s.worker))
+    list.child(note("Overrides apply only to " + displayName(worker) + "."));
   return list;
 }
 
@@ -231,7 +319,7 @@ function modelSettings(v, prefix) {
   const { inputs } = v.factoryEdit.visual;
   return modelField(
     v,
-    "Model and thinking",
+    "Model & thinking",
     inputs[prefix + "model"],
     effectiveSettings(inputs, prefix),
     {
@@ -244,64 +332,148 @@ function modelSettings(v, prefix) {
 
 export function visualEditor(v, body) {
   const editor = v.factoryEdit.visual;
-  const { index, form } = editor;
-  const nav = v.narrow ? row().gap(4) : stack().w(185).gap(3);
-  for (const [i, title, detail] of workflowSections(form)) {
-    if (!v.narrow && (i === 0 || i === 3))
-      nav.child(
-        note(i === 0 ? "Workers" : "Decision")
-          .font_semibold()
-          .mt(8)
-          .px(9),
-      );
-    const caption = v.narrow
-      ? text(i < 3 ? title + " · " + detail : title, theme().foreground, 12)
-          .max_w(180)
-          .truncate()
-      : stack()
-          .gap(1)
-          .child(text(title, theme().foreground, 13).font_medium())
-          .child(note(detail).max_w(166).truncate());
-    nav.child(
-      button(
-        "visual-tab-" + i,
-        caption,
-        (cx) => {
-          editor.index = i;
-          v.state.stageIndex = i;
-          v.state.modelPicker = null;
-          cx.notify();
-        },
-        index === i ? "selected" : "link",
-        v.state.pending,
-      )
-        .h(v.narrow ? 29 : 49)
-        .px(9)
-        .justify_start()
-        .accessibility_label(title + " · " + detail),
-    );
-  }
+  const nav = diagram(v, control);
   const pane = stack().flex_1().gap(13);
-  workflowPane(v, pane);
-  body.child((v.narrow ? stack() : row().items_start()).child(nav).child(pane));
+  if (editor.preview?.kind === "override") {
+    const p = editor.preview;
+    const back = (cx) => showPane(v, cx, "skills");
+    pane
+      .child(
+        row()
+          .justify_between()
+          .child(title("Override skill"))
+          .child(button("back-skills", "← Back to skills", back, "link")),
+      )
+      .child(
+        row()
+          .justify_between()
+          .child(text(p.name).font_family("Menlo"))
+          .child(label(displayName(p.worker) + " only")),
+      )
+      .child(field("Skill instructions", p.body, true, 80))
+      .child(
+        note(
+          "Used by " +
+            workerUsage(editor.form, p.worker) +
+            ". Other workers keep their current instructions.",
+        ),
+      )
+      .child(stack().flex_1())
+      .min_h(405)
+      .child(rule())
+      .child(
+        row()
+          .justify_end()
+          .child(button("cancel-override", "Cancel", back, "link"))
+          .child(
+            button(
+              "save-override",
+              "Save override",
+              (cx) => {
+                addSkill(v, cx, p.worker, p.name, p.body.value());
+                editor.skills.at(-1).expanded = false;
+                editor.skills.at(-1).fixedName = true;
+                back(cx);
+              },
+              "primary",
+              !p.body.value().trim() || v.state.pending,
+            ),
+          ),
+      );
+  } else if (editor.preview) previewPane(v, pane, control);
+  else workflowPane(v, pane);
+  body.child(split(v, nav, pane));
 }
+const displayName = (name) => name[0].toUpperCase() + name.slice(1);
 
 function workflowPane(v, body) {
   const { index, form, inputs } = v.factoryEdit.visual;
   const input = (title, key) => field(title, inputs[key], multi(key));
-  const fileLink = (id, title, file) =>
-    button(
+  const fileLink = (id, caption, file) =>
+    link(
       "visual-source-" + id,
-      title,
+      caption,
       (cx) => v.editFactory(cx, file),
-      "link",
+      "file",
       v.state.pending,
     );
   const checks = () => {
     for (const check of form.checks ?? [])
       body.child(note("Independent check · " + check.argv.join(" ")));
   };
-  if (index === 4) {
+  const e = v.factoryEdit.visual;
+  const open = (name, label, pane) =>
+    button(
+      name,
+      label,
+      (cx) => showPane(v, cx, pane),
+      "link",
+      v.state.pending,
+    ).text_color(theme().accent);
+  if (e.pane === "rework") {
+    body
+      .child(
+        row()
+          .justify_between()
+          .child(title("Rework"))
+          .child(
+            text("DECISION  →  BUILD", theme().accent, 11).font_family("Menlo"),
+          ),
+      )
+      .child(
+        stack()
+          .gap(4)
+          .child(title("When you request changes", 16))
+          .child(
+            label(
+              "Your feedback goes to the builder. The next attempt runs the checks and returns to independent review.",
+            ),
+          ),
+      )
+      .child(field("Decision prompt", inputs.gate, true, 60))
+      .child(
+        row()
+          .justify_between()
+          .child(label("Maximum attempts"))
+          .child(field("", inputs.attempts, false, 36).w(66)),
+      )
+      .child(rule())
+      .child(
+        row()
+          .child(icon("lock"))
+          .child(
+            label(
+              "Only you can accept a patch. If attempts run out, the task waits for your decision.",
+            ).flex_1(),
+          ),
+      );
+    return;
+  }
+  if (e.pane === "shared" && index < form.stages.length) {
+    body
+      .child(
+        row()
+          .justify_between()
+          .child(title("Factory defaults"))
+          .child(open("back-skills", "← Back to skills", "skills")),
+      )
+      .child(skillList(v, ""));
+    return;
+  }
+  if (index === form.stages.length + 1) {
+    body.child(
+      row()
+        .justify_between()
+        .child(title("Factory defaults"))
+        .child(
+          link(
+            "scoring-settings",
+            "Owner & scoring",
+            (cx) => showPane(v, cx, null, form.stages.length),
+            "settings",
+          ),
+        ),
+    );
     body.child(
       section("FACTORY DEFAULTS")
         .child(input("Factory name", "name"))
@@ -311,7 +483,10 @@ function workflowPane(v, body) {
     );
     checks();
     modelSummary(v, body, {
-      stages: form.stages.map((stage, i) => effectiveSettings(inputs, i + ".")),
+      stages: form.stages.map((stage, i) => ({
+        name: stage.name,
+        ...effectiveSettings(inputs, workerPrefix(form, stage)),
+      })),
       scorer: form.scorer && { model: inputs.scorerModel.value() },
     });
     body.child(skillList(v, ""));
@@ -328,7 +503,7 @@ function workflowPane(v, body) {
     );
     return;
   }
-  if (index === 3) {
+  if (index === form.stages.length) {
     body.child(
       section("OWNER DECISION")
         .child(input("Decision prompt", "gate"))
@@ -377,54 +552,80 @@ function workflowPane(v, body) {
     return;
   }
   const stage = form.stages[index];
-  const prefix = index + ".";
-  const card = section("WORKER   /   " + stage.worker)
-    .child(modelSettings(v, prefix))
-    .child(input("Worker instructions", prefix + "instructions"));
-  if (!stage.promptFile || /\.(md|markdown)$/i.test(stage.promptFile))
-    card.child(
-      input(
-        "Stage prompt · " + (stage.promptFile || "Inline"),
-        prefix + "prompt",
-      ),
+  const prefix = workerPrefix(form, stage);
+  if (!e.pane) return stagePane(v, body, control, fileLink);
+  const tab = (id, title) =>
+    button(
+      "worker-" + id,
+      title,
+      (cx) => showPane(v, cx, id),
+      id === e.pane ? "selected" : "link",
+      v.state.pending,
     );
-  else
-    card.child(
-      text(
-        "Edit " + stage.promptFile + " in the source directory.",
-        theme().muted,
+  body
+    .child(
+      row()
+        .justify_between()
+        .child(
+          text(
+            displayName(stage.worker),
+            theme().foreground,
+            21,
+          ).font_semibold(),
+        )
+        .child(
+          open(
+            "back-stage",
+            "← Back to " + stageTitle(form.stages, index),
+            null,
+          ),
+        ),
+    )
+    .child(
+      label(
+        "Used by " +
+          workerUsage(form, stage.worker).replace(/, ([^,]+)$/, " and $1"),
       ),
+    )
+    .child(
+      row()
+        .child(tab("worker", "Settings"))
+        .child(
+          tab(
+            "skills",
+            "Skills  ·  " +
+              new Set(
+                e.skills
+                  .filter(
+                    (s) =>
+                      !s.remove && (!s.worker || s.worker === stage.worker),
+                  )
+                  .map((s) => s.name.value()),
+              ).size,
+          ),
+        ),
     );
-  body.child(card).child(skillList(v, stage.worker));
-  const details = section("STAGE DETAILS").child(
-    note([stage.name, stage.role, stage.mode].filter(Boolean).join(" · ")),
-  );
-  if (stage.inputs) details.child(note("Input · " + stage.inputs));
-  if (stage.outputs) details.child(note("Output · " + stage.outputs));
-  const links = row().child(
-    fileLink("worker", "Open worker instructions", stage.file),
-  );
-  if (!stage.promptFile || /\.(md|markdown)$/i.test(stage.promptFile))
-    links.child(
-      fileLink(
-        "prompt",
-        stage.promptFile ? "Open prompt file" : "Open factory.yaml",
-        stage.promptFile ?? "factory.yaml",
-      ),
-    );
-  body.child(details.child(links));
-  if (index > 0) {
-    checks();
-    body.child(
-      note(
-        "Checks run on the patch. New regression tests also run on the original code for comparison.",
-      ),
-    );
+  if (e.pane === "skills") {
+    body.child(rule()).child(skillList(v, stage.worker));
+    return;
   }
-  if (index === 2)
-    body.child(
+  body
+    .child(rule())
+    .child(modelSettings(v, prefix))
+    .child(
+      field("Worker instructions", inputs[prefix + "instructions"], true, 80),
+    )
+    .child(
       note(
-        "Blocking findings prevent acceptance. The owner makes the final decision.",
+        "To change only " +
+          stageTitle(form.stages, index) +
+          ", edit its stage prompt.",
       ),
+    )
+    .child(
+      row().child(fileLink("worker", "Open worker instructions", stage.file)),
     );
+}
+function workerPrefix(form, stage) {
+  return form.stages.findIndex((item) => item.worker === stage.worker) + ".";
 }

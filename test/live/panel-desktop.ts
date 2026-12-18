@@ -1,46 +1,20 @@
-import { fixtureCatalog } from "../support/catalog.ts";
 import { hostname } from "node:os";
 import { Store } from "../../src/storage/store.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { privateDesktop } from "../support/desktop.ts";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { install } from "../../src/panel/install.ts";
 import { benchmarkDemo } from "../../src/benchmark/demo.ts";
-import { seed } from "../../src/delivery/demo.ts";
 import { git } from "../../src/delivery/git.ts";
 
 // This opt-in smoke test drives a private Desktop window. Only the folder
 // provider and simulated actions differ from the installed mod.
 test("isolated Herdr Desktop reopens the native panel during real delivery", async (t) => {
-  const home = mkdtempSync("/private/tmp/hf-window-");
-  const project = join(home, "reminders"),
-    store = join(home, "store");
-  const env = {
-    ...process.env,
-    HERDR_APP_HOME: home,
-    HERDR_FACTORY_HOME: store,
-  };
-  const cli = join(process.cwd(), "src/cli.ts");
-  const call = (...args: string[]) =>
-    JSON.parse(
-      execFileSync(process.execPath, [cli, ...args], {
-        cwd: project,
-        env,
-        encoding: "utf8",
-      }),
-    );
-  const { base } = seed(project);
+  const { home, store, project, cli, env, call, base, prepare, open } =
+    privateDesktop(t);
   const records = benchmarkDemo(join(home, "records")).root;
   const benchmark = (...args: string[]) =>
     JSON.parse(
@@ -93,34 +67,8 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
   } finally {
     fixture.close();
   }
-  const { dest } = install(home);
-  const path = join(dest, "main.js");
-  const source = readFileSync(path, "utf8");
-  const folder = `let cwd=${JSON.stringify(project)};
-     export function switchFixture(){cwd=${JSON.stringify(records)}}
-     function location(){return {key:cwd,cwd}}`;
-  const testSource = source.replace(
-    /function location\(\)\s*\{[^}]+\}/,
-    folder,
-  );
-  assert.notEqual(source, testSource);
-  renameSync(path, join(dest, "controller.js"));
-  writeFileSync(join(dest, "controller.js"), testSource);
-  // Desktop may recreate the login environment. Keep the test store explicit.
-  const binary = fixtureCatalog(home);
-  const runner = join(home, "runner.mjs");
-  writeFileSync(
-    runner,
-    `process.env.HERDR_FACTORY_HOME=${JSON.stringify(store)};process.env.HERDR_FACTORY_CODEX=${JSON.stringify(binary)};await import(${JSON.stringify(cli)});`,
-  );
-  writeFileSync(
-    join(dest, "config.js"),
-    "export const node=" +
-      JSON.stringify(process.execPath) +
-      ",cli=" +
-      JSON.stringify(runner) +
-      ";",
-  );
+
+  const path = prepare(records);
   writeFileSync(
     path,
     `
@@ -150,7 +98,21 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
          if(s.data.revisions.length){
            if(s.page!=="Blueprint"||!s.data.graph?.ready||!s.data.graph?.source)return mark("failure","Missing starter preview");
            if(!s.editing||!this.factoryEdit?.visual)return mark("failure","Setup did not open editable Visual");
-           return this.bindBlueprint(cx,s.data.graph.revision);
+           if(!this.workflowVisible){
+             this.workflowVisible=Date.now();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/setup-workflow","ready",null));
+             return;
+           }
+           if(Date.now()-this.workflowVisible<2400)return;
+           if(!s.factoryReview)return this.factoryAction(cx,"review");
+           if(!this.reviewVisible){
+             this.reviewVisible=Date.now();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/setup-review","ready",null));
+             return;
+           }
+           if(Date.now()-this.reviewVisible<2400)return;
+           if(s.factoryReview.changes.length||s.factoryReview.candidate!==s.data.graph.revision)return mark("failure","Unexpected edits during setup");
+           return this.bindBlueprint(cx,s.factoryReview.candidate);
          }
          if(s.page!=="Setup"||s.data.improve?.examples?.length!==2)return mark("failure","Missing setup choices");
          if(!this.setupVisible){
@@ -313,7 +275,11 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
        const r=s.data.runs[0];
        if(!r){
          if(s.data.generation===1){
-           this.firstRevision=s.data.activeRevision;
+           if(!this.firstRevision){
+             if(s.page!=="Work"||!s.justBound||s.editing)return mark("failure","Missing first-run screen");
+             this.firstRevision=s.data.activeRevision;
+             return this.navigate(cx,"Blueprint");
+           }
            if(!s.editing||!this.factoryEdit)return mark("failure","Missing automatic editor");
            if(!this.invalid && this.factoryEdit.visual)return this.showYaml(cx);
            const draft=this.factoryEdit;
@@ -362,6 +328,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
              if(!visual||visual.index!==1||visual.inputs.reasoning.value()!=="high")return mark("failure","Lost raw YAML settings");
              if(s.catalog?.source!=="bundled"||s.catalog.models.length!==3)return mark("failure","Missing local models");
              if(!this.modelList){
+               visual.pane="worker";
                s.modelPicker=visual.inputs["1.model"];
                this.modelList=Date.now();
                cx.notify();
@@ -383,6 +350,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
              this.savedToken=draft.token;
              visual.inputs["1.reasoning"].set_value("medium");
              visual.inputs["1.prompt"].set_value("Reproduce duplicate reminders with a failing test, then fix the cause.");
+             visual.pane="skills";
              addSkill(this,cx,"builder","retry","Check repeated requests with the same ID.");
              return;
            }
@@ -519,39 +487,8 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
    }
  }`,
   );
-  const layout = join(home, "layouts");
-  mkdirSync(layout, { recursive: true });
-  const backdrop = join(home, "mods", "hf-test-backdrop");
-  mkdirSync(backdrop);
-  writeFileSync(join(backdrop, "mod.json"), JSON.stringify({ place: "none" }));
-  writeFileSync(
-    join(backdrop, "main.js"),
-    'import {View,div} from "gpui-kit"; export default class Backdrop extends View{ render(){return div().size_full().bg("#202329")} }',
-  );
-  writeFileSync(
-    join(layout, "review-test.json"),
-    JSON.stringify({
-      id: "root",
-      type: "block",
-      content: { mod: "hf-test-backdrop" },
-    }),
-  );
-  const app = spawn("herdr-app", [], { cwd: project, env, stdio: "ignore" });
-  const socket = join(home, "herdr-app.sock");
-  const remote = (...args: string[]) => {
-    assert.ok(
-      existsSync(socket) && app.exitCode === null && app.signalCode === null,
-    );
-    return execFileSync("herdr-app", args, {
-      cwd: project,
-      env,
-      encoding: "utf8",
-      timeout: 10000,
-      stdio: "pipe",
-    });
-  };
-  t.after(async () => {
-    if (app.exitCode === null && app.signalCode === null) app.kill("SIGTERM");
+
+  const { remote, select, waitFor } = await open(() => {
     const runs = call("delivery", "list");
     for (const r of runs) {
       if (["running", "inspection"].includes(r.state))
@@ -571,46 +508,15 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
           execFileSync("hc", ["rm", "--json", address]);
       }
     }
-    rmSync(home, { recursive: true, force: true });
   });
-  async function waitFor(file: string, timeout = 60000) {
-    const deadline = Date.now() + timeout;
-    while (!existsSync(join(home, file))) {
-      if (existsSync(join(home, "failure")))
-        throw Error(readFileSync(join(home, "failure"), "utf8"));
-      if (existsSync(join(home, "herdr-factory.error")))
-        throw Error(
-          readFileSync(join(home, "herdr-factory.error"), "utf8").slice(0, 600),
-        );
-      if (
-        app.exitCode !== null ||
-        app.signalCode !== null ||
-        Date.now() > deadline
-      )
-        throw Error(
-          "Desktop did not reach " +
-            file +
-            " (exit " +
-            app.exitCode +
-            ", runs " +
-            JSON.stringify(call("delivery", "list")) +
-            ")",
-        );
-      await delay(150);
-    }
-  }
-  await waitFor("herdr-app.sock", 30000);
-  await delay(1000);
-  remote("do", "layout.switch", JSON.stringify({ name: "review-test" }));
-  const select = () =>
-    remote("do", "mod.open", JSON.stringify({ name: "herdr-factory" }));
-  select();
   await waitFor("setup");
   await delay(400);
   const setupImage = join(home, "setup.png");
   remote("shot", setupImage);
   assert.ok(readFileSync(setupImage).length > 1000);
   for (const step of [
+    "setup-workflow",
+    "setup-review",
     "editor",
     "models",
     "warning",

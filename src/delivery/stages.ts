@@ -1,3 +1,4 @@
+import { buildIndex } from "../factory/profile.ts";
 import { inventory, validateScope } from "./scope.ts";
 import { randomUUID } from "node:crypto";
 import {
@@ -54,7 +55,15 @@ export function prepare(store: Store, r: Run) {
     mkdirSync(copy, { mode: 0o700 });
     materialize(r.work, copy, r.candidate!, stage === "regression");
   } else {
-    const index = { scope: 0, build: 1, review: 2 }[stage];
+    const stages = manifest.blueprint.stages;
+    const index = {
+      scope: 0,
+      build: buildIndex(stages),
+      review: stages.length - 1,
+      analysis: r.analysisIndex!,
+    }[stage];
+    if (r.reports?.length) context.stageReports = r.reports;
+    if (stage === "analysis") context.stageName = stages[index]!.name;
     const item = manifest.blueprint.stages[index]!;
     const worker = manifest.workers[item.worker]!;
     const skills = Object.values(worker.skills).map((path) => {
@@ -64,8 +73,8 @@ export function prepare(store: Store, r: Run) {
     instructions = [worker.body, item.prompt, ...skills].join("\n");
     model = worker.harness.model;
     reasoning = worker.harness.reasoningLevel;
-    if (stage === "scope") context.edges = manifest.blueprint.stages[2]!.to;
-    if (stage === "review") {
+    if (stage === "scope") context.edges = stages.at(-1)!.to;
+    if (stage === "review" || (stage === "analysis" && r.candidate)) {
       Object.assign(context, {
         diff: r.candidate!.diff,
         regression: r.regression,
@@ -159,7 +168,23 @@ export function consume(store: Store, r: Run, job: Job) {
   const output = <S extends typeof r.stage>(stage: S) =>
     result(stage, job.executionId, job.inputDigest, value);
   const stage = r.stage;
-  retain(store, r, stage, bytes);
+  const stages = showFactory(store, r.revision).manifest.blueprint.stages;
+  const build = buildIndex(stages);
+  function advance(index: number) {
+    delete r.analysisIndex;
+    if (index === build) r.stage = "build";
+    else if (index === stages.length - 1) r.stage = "review";
+    else {
+      r.stage = "analysis";
+      r.analysisIndex = index;
+    }
+  }
+  retain(
+    store,
+    r,
+    stage === "analysis" ? "analysis-" + r.analysisIndex : stage,
+    bytes,
+  );
   if (stage === "scope") {
     r.scope = output(stage);
     const legacy = r.task.files;
@@ -169,8 +194,7 @@ export function consume(store: Store, r: Run, job: Job) {
         "Foreman exceeded original scope.",
       );
     else validateScope(r, r.scope.files);
-    const edges = showFactory(store, r.revision).manifest.blueprint.stages[2]!
-      .to;
+    const edges = stages.at(-1)!.to;
     const routes = r.scope.routes;
     if (
       !Array.isArray(edges) ||
@@ -181,7 +205,16 @@ export function consume(store: Store, r: Run, job: Job) {
       r.state = "inspection";
       r.reason =
         "Foreman routes conflict with the pinned blueprint. Cancel and correct the task or factory.";
-    } else r.stage = "build";
+    } else advance(1);
+  } else if (stage === "analysis") {
+    const index = r.analysisIndex!;
+    (r.reports ??= []).push({
+      index,
+      name: stages[index]!.name,
+      summary: output(stage).summary,
+      beforeBuild: index < build,
+    });
+    advance(index + 1);
   } else if (stage === "build") {
     const build = output(stage);
     r.summary = build.summary;
@@ -206,7 +239,7 @@ export function consume(store: Store, r: Run, job: Job) {
     r.stage = "check";
   } else if (stage === "check") {
     r.check = output(stage);
-    r.stage = "review";
+    advance(build + 1);
   } else {
     r.review = output(stage);
     openGate(r);

@@ -107,6 +107,13 @@ function detail(store: Store, id: string) {
     taskType: run.taskType,
     revision: run.revision,
     stage: run.stage,
+    reports: run.reports,
+    analysisName:
+      run.analysisIndex !== undefined && ready(store, run.revision)
+        ? showFactory(store, run.revision).manifest.blueprint.stages[
+            run.analysisIndex
+          ]?.name
+        : undefined,
     terminal: run.job?.address
       ? { terminal: run.job.address, executionId: run.job.executionId }
       : null,

@@ -1,5 +1,10 @@
 import { suites } from "../benchmark/suite.ts";
-import { checkRegistry, adapters, canonical } from "./profile.ts";
+import {
+  checkRegistry,
+  workflowAdapters,
+  buildIndex,
+  canonical,
+} from "./profile.ts";
 import { hash } from "../digest.ts";
 import {
   Source,
@@ -300,21 +305,32 @@ function graph(source: Source, f: Factory, staff: ReturnType<typeof workers>) {
   if (!seen.has("end"))
     invalid(rootFile, at + "/start", "Provide a path to end.");
   const message =
-    "Use a foreman scope, builder and independent review with one unconditional disposition gate.";
-  if (keys.length !== 3 || typeof b.start.to !== "string")
+    "Use a linear workflow from foreman scope through Build to independent review with one unconditional disposition gate. Rework must return to Build.";
+  if (keys.length < 3 || typeof b.start.to !== "string")
     unsupported(rootFile, at, message);
-  const scope = stages[b.start.to]!;
+  const order = new Set<string>();
+  let cursor = b.start.to;
+  while (true) {
+    if (cursor === "end" || order.has(cursor))
+      unsupported(rootFile, at, message);
+    order.add(cursor);
+    const current: Stage = stages[cursor]!;
+    if (Array.isArray(current.to)) break;
+    if (current.gates) unsupported(rootFile, at, message);
+    cursor = current.to;
+  }
+  const review = stages[cursor]!;
   if (
-    scope.worker !== b.worker ||
-    scope.gates ||
-    typeof scope.to !== "string" ||
-    scope.to === "end"
+    order.size !== keys.length ||
+    stages[b.start.to]!.worker !== b.worker ||
+    !Array.isArray(review.to) ||
+    review.to.length !== 2
   )
     unsupported(rootFile, at, message);
-  const build = stages[scope.to]!;
-  if (build.gates || typeof build.to !== "string" || build.to === "end")
+  const buildName = review.to[0]!.stage;
+  if (!order.has(buildName) || buildName === cursor || buildName === b.start.to)
     unsupported(rootFile, at, message);
-  const review = stages[build.to]!;
+  const build = stages[buildName]!;
   const role = (name: string, workerRole: string, custom: string) =>
     staff[name]!.role === workerRole ||
     (staff[name]!.role === "custom" && name === custom);
@@ -324,9 +340,6 @@ function graph(source: Source, f: Factory, staff: ReturnType<typeof workers>) {
     !review.gates?.disposition ||
     Object.keys(review.gates).length !== 1 ||
     review.gates.disposition.when !== undefined ||
-    !Array.isArray(review.to) ||
-    review.to.length !== 2 ||
-    review.to[0]?.stage !== scope.to ||
     review.to[1]?.stage !== "end" ||
     review.to.some((e) => !e.when.trim())
   )
@@ -334,7 +347,7 @@ function graph(source: Source, f: Factory, staff: ReturnType<typeof workers>) {
   return {
     worker: b.worker,
     start: b.start.to,
-    stages: [b.start.to, scope.to, build.to].map((name) => {
+    stages: [...order].map((name) => {
       const stage = stages[name]!;
       return {
         name,
@@ -456,14 +469,18 @@ export function resolveFactory(directory: string) {
   const staff = workers(source, f, repository);
   const blueprint = graph(source, f, staff);
   const scorer = taskScorer(source, f.scorerDefaults);
-  const benchmarks = suites(source, repository, blueprint.stages[1]!);
+  const benchmarks = suites(
+    source,
+    repository,
+    blueprint.stages[buildIndex(blueprint.stages)]!,
+  );
   const files = [...source.files.keys()]
     .sort()
     .map((path) => ({ path, digest: hash(source.files.get(path)!) }));
   const sourceDigest = hash(canonical(files));
   const manifest = {
     upstream,
-    adapters,
+    adapters: workflowAdapters(blueprint.stages.length),
     sourceDigest,
     files,
     name: f.name,

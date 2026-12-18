@@ -146,7 +146,7 @@ export function applySnapshot(state, value) {
     before?.graph?.revision !== value.graph?.revision
   ) {
     state.source = null;
-    state.stageIndex = 0;
+    state.stageIndex = buildStage(value.graph);
   }
   state.data = value;
   state.online = true;
@@ -237,16 +237,41 @@ export function starterIssue(f) {
   return "";
 }
 
+export function buildStage(graph) {
+  const stages = graph?.stages ?? [];
+  const target = stages.at(-1)?.to?.[0]?.stage;
+  return Math.max(
+    0,
+    stages.findIndex(
+      (stage) => stage.kind === "build" || (!!target && stage.name === target),
+    ),
+  );
+}
+
+export function stageTitle(stages, i) {
+  if (i === 0) return "Scope";
+  if (i === stages.length - 1) return "Review";
+  const build = stages.at(-1)?.to?.[0]?.stage;
+  if (
+    stages[i].kind === "build" ||
+    (build ? stages[i].name === build : i === 1 && !stages[i].kind)
+  )
+    return "Build";
+  const name = stages[i].name;
+  return name[0].toUpperCase() + name.slice(1);
+}
+
 export function workflowSections(form) {
+  const count = form.stages.length;
   return [
-    [4, "Defaults", "Model, attempts & skills"],
-    ...["Scope", "Build", "Review"].map((name, i) => [
+    [count + 1, "Defaults", "Model, attempts & skills"],
+    ...form.stages.map((stage, i) => [
       i,
-      name,
-      form.stages[i].worker,
+      stageTitle(form.stages, i),
+      stage.worker,
     ]),
     [
-      3,
+      count,
       "Owner & scoring",
       form.scorer ? "Approval, threshold & rubric" : "Approval & threshold",
     ],

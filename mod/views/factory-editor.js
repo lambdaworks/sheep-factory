@@ -1,4 +1,15 @@
-import { fileGroups } from "../model.js";
+import { stageTitle } from "../model.js";
+import { basics } from "./setup.js";
+import {
+  editorHeading,
+  setupSummary,
+  sourceTree,
+  sourceLayout,
+  yamlChanges,
+} from "./workflow-chrome.js";
+import { action as primary, link, inset, rule } from "./workflow-ui.js";
+import { showPane, workflowPreview } from "./workflow.js";
+
 import {
   value,
   draftInput,
@@ -8,6 +19,7 @@ import {
 } from "./draft-save.js";
 import { diffText } from "./diff.js";
 import { checkFile } from "../check.js";
+import { planIssues } from "./model-checks.js";
 import { modelSummary } from "./model-picker.js";
 import {
   visualState,
@@ -36,6 +48,7 @@ function checkNow(file) {
   const text = value(file);
   if (text === null || file.checkedText === text) return;
   file.checkedText = text;
+  file.problemIndex = undefined;
   file.issues = checkFile(file.path, text);
 }
 
@@ -121,18 +134,27 @@ function mergeEdits(draft, edits) {
   }
 }
 
-function rawView(v, cx) {
+function rawView(v, cx, form) {
   const d = v.factoryEdit;
+  const stage = d.visual?.index;
+  d.form = form ?? d.visual?.form ?? d.form;
   d.visual = null;
   v.state.modelPicker = null;
   const file =
     d.files.find(
       (f) => f.path === v.state.requestedFile && f.current !== null,
     ) ?? d.files.find((f) => f.path === "factory.yaml");
-  select(v, cx, file);
+  select(
+    v,
+    cx,
+    file,
+    file.path === "factory.yaml" && stage !== undefined
+      ? d.form?.stages[stage]?.yamlLine
+      : undefined,
+  );
 }
 
-function applyVisual(v, cx, action) {
+function applyVisual(v, cx, action, workflow) {
   const s = v.state,
     d = v.factoryEdit;
   if (action === "yaml" && !visualDirty(d.visual)) {
@@ -162,7 +184,12 @@ function applyVisual(v, cx, action) {
     return;
   }
   s.visualNext = action;
-  v.submit(cx, { command: "visualFactory", ...draftInput(d), ...patch });
+  v.submit(cx, {
+    command: "visualFactory",
+    ...draftInput(d),
+    ...patch,
+    ...(workflow ? { workflow } : {}),
+  });
 }
 
 function visualReply(v, cx, request, result) {
@@ -172,6 +199,9 @@ function visualReply(v, cx, request, result) {
   s.visualNext = null;
   const { changes, skills } = visualChanges(d.visual);
   if (
+    (d.visual?.preview &&
+      JSON.stringify(workflowPreview(d.visual)) !==
+        JSON.stringify(request.workflow)) ||
     JSON.stringify(request.edits) !== JSON.stringify(draftInput(d).edits) ||
     JSON.stringify(changes) !== JSON.stringify(request.changes) ||
     JSON.stringify(skills) !== JSON.stringify(request.skills)
@@ -180,20 +210,53 @@ function visualReply(v, cx, request, result) {
     return;
   }
   if (result.diagnostic) {
+    s.openBasics = false;
     if (d.visual) {
       const issue = result.diagnostic;
       s.notice = issue.file + " · " + issue.field + " · " + issue.message;
     } else d.diagnostic = result.diagnostic;
     return;
   }
-  const index = d.visual?.index ?? s.visualIndex ?? 0;
+  let index = d.visual?.index ?? s.visualIndex ?? 0;
+  const op = request.workflow;
+  const undo =
+    op?.kind === "insert"
+      ? { form: d.visual.form, index, edits: request.edits, changes, skills }
+      : null;
+  if (op) {
+    if (op.kind === "insert" || op.kind === "create" || op.kind === "assign")
+      index = result.form.stages.findIndex(
+        (stage) => stage.name === (op.kind === "insert" ? op.name : op.stage),
+      );
+    if (op.kind === "remove")
+      index = Math.max(
+        0,
+        d.visual.form.stages.findIndex((stage) => stage.name === op.stage) - 1,
+      );
+    s.modelPicker = null;
+  }
   if (result.edits) mergeEdits(d, result.edits);
   d.diagnostic = null;
   d.status = "";
-  if (next === "yaml") rawView(v, cx);
-  else d.visual = visualState(v, result.form, index);
+  if (next === "yaml") rawView(v, cx, result.form);
+  else {
+    d.visual = visualState(v, result.form, index);
+    if (s.openBasics && next === "visual") d.visual.pane = "basics";
+    s.stageIndex = d.visual.index;
+    s.openBasics = false;
+  }
+  if (op) {
+    s.stageIndex = index;
+    if (undo) {
+      d.visual.added = op.name;
+      d.visual.undo = undo;
+    }
+    s.notice = "";
+    s.nextEditorAction = "save";
+    return;
+  }
   d.savedKey = saveKey(d);
-  if (next === "review") s.nextEditorAction = next;
+  if (next === "review" || next === "changes") s.nextEditorAction = next;
 }
 
 export function editableGraph(s) {
@@ -234,7 +297,8 @@ export function enterFactory(v, cx) {
 export function openEditor(v, cx, file, index) {
   const s = v.state;
   if (s.pending || s.picker || !s.data?.graph || v.sync(cx)) return;
-  if (!editableGraph(s)) return;
+  if (!editableGraph(s) || (s.editing && v.factoryEdit?.visual?.preview))
+    return;
   if (v.factoryEdit?.saving) {
     s.editing = true;
     v.factoryEdit.after = (c) => openEditor(v, c, file, index);
@@ -248,10 +312,11 @@ export function openEditor(v, cx, file, index) {
     s.editing = true;
     s.factoryReview = null;
     if (v.factoryEdit.diagnostic) {
+      s.openBasics = false;
       if (!!v.factoryEdit.visual === (index !== undefined)) return cx.notify();
       s.notice = v.factoryEdit.visual
-        ? "Fix the highlighted issue before opening Source files."
-        : "Fix the file error before opening Workflow.";
+        ? "Fix the highlighted issue before opening YAML."
+        : "Fix the file error before opening Visual.";
       cx.notify();
       return;
     }
@@ -275,6 +340,42 @@ export function editorAction(v, cx, action, revision) {
   const s = v.state,
     draft = v.factoryEdit;
   if (!controls(v) || s.picker || v.sync(cx)) return;
+  if (
+    s.editing &&
+    draft?.visual?.preview &&
+    !["save", "workflow"].includes(action)
+  )
+    return;
+  if (action === "workflow") {
+    if (!s.editing || s.factoryReview || !draft?.visual) return;
+    const editor = draft.visual;
+    const preview = editor.preview;
+    if (
+      flushDraft(v, cx, (c) => {
+        if (draft.visual === editor && editor.preview === preview)
+          editorAction(v, c, action, revision);
+      })
+    )
+      return;
+    if (draft.failure || draft.diagnostic) return;
+    if (revision.kind === "undo") {
+      const undo = editor.undo;
+      if (undo && !visualDirty(editor)) {
+        mergeEdits(draft, undo.edits);
+        draft.visual = visualState(v, undo.form, undo.index, undo);
+        s.stageIndex = undo.index;
+        s.modelPicker = null;
+        draft.status = "";
+        flushDraft(v, cx);
+        return cx.notify();
+      }
+      return applyVisual(v, cx, action, {
+        kind: "remove",
+        stage: revision.stage,
+      });
+    }
+    return applyVisual(v, cx, action, revision);
+  }
   if (action === "revision") {
     v.submit(cx, {
       command: "reviewFactory",
@@ -318,7 +419,7 @@ export function editorAction(v, cx, action, revision) {
     return;
   }
   if (
-    action === "review" &&
+    (action === "review" || action === "changes") &&
     flushDraft(v, cx, (c) => editorAction(v, c, action))
   )
     return;
@@ -342,8 +443,14 @@ export function editorAction(v, cx, action, revision) {
   }
   draft.confirm = false;
   if (draft.diagnostic) return;
-  if (action === "visual" || action === "yaml" || visualDirty(draft.visual))
+  if (
+    action === "visual" ||
+    action === "yaml" ||
+    visualDirty(draft.visual) ||
+    (action === "review" && !s.data.activeRevision && !draft.visual)
+  )
     return applyVisual(v, cx, action);
+  s.reviewIntent = action;
   const input = draftInput(draft);
 
   v.submit(cx, {
@@ -367,7 +474,12 @@ export function editorReply(v, cx, request, result) {
     if (result.projectId !== s.data.projectId)
       throw Error("The factory checkout changed.");
     const files = result.files;
-    v.factoryEdit = { source: result.source, token: result.token, files };
+    v.factoryEdit = {
+      source: result.source,
+      token: result.token,
+      files,
+      form: result.form,
+    };
     mergeEdits(v.factoryEdit, result.edits);
     s.data.factoryDraft = result.token
       ? { source: result.source, token: result.token }
@@ -419,7 +531,13 @@ export function editorReply(v, cx, request, result) {
     s.notice = result.diagnostic.file + " · " + result.diagnostic.message;
     return true;
   }
-  if (!result.changes.length) {
+  if (mode === "edit" && s.reviewIntent === "changes" && v.factoryEdit.visual) {
+    const e = v.factoryEdit.visual;
+    e.diff = result.changes;
+    showPane(v, cx, "changes");
+    return true;
+  }
+  if (!result.changes.length && base) {
     if (mode === "edit") v.factoryEdit.status = "Valid · No changes";
     else s.notice = "This factory is already active.";
     return true;
@@ -431,74 +549,144 @@ export function editorReply(v, cx, request, result) {
   return true;
 }
 
-// One line under the editor: the problem on the caret's line, or a count with
-// controls to step through problems. Desktop's editor cannot mark lines itself.
-function problemLine(v, d, file, problems) {
-  const s = v.state,
-    t = theme();
-  const line = row().justify_between().h(28).flex_none();
-  if (!problems.length) return line;
-  const here = problems.filter(
-    (p) => p.file === file.path && p.line === file.cursorLine,
-  );
-  const elsewhere = problems[0].file !== file.path;
-  const label = here.length
-    ? "Line " +
-      here[0].line +
+// Local checks update while typing. Saved diagnostics also cover references
+// between files, which the per-file schema check cannot resolve.
+function sourceProblems(d, file) {
+  if (!file.pendingCheck) checkNow(file);
+  if (file.current !== null && file.issues?.length)
+    return file.issues.map((p) => ({ ...p, file: file.path }));
+  const issue = d.diagnostic;
+  return issue ? [{ ...issue, line: issue.line ?? 1 }] : [];
+}
+
+// The native editor owns wrapping and scrolling. Map the entire document to
+// its right edge so markers stay useful even when a line is out of view.
+function problemRuler(lines, problems, current, jump, locked) {
+  const t = theme();
+  const ruler = stack().relative().w(16).my(8).rounded(4).bg(t.surface);
+  const marked = new Set();
+  for (const [index, issue] of problems.entries()) {
+    if (marked.has(issue.line)) continue;
+    marked.add(issue.line);
+    const active = problems[current].line === issue.line;
+    const hint =
+      "Line " +
+      issue.line +
       " · " +
-      here[0].message +
-      (here.length > 1 ? "  (+" + (here.length - 1) + " on this line)" : "")
-    : elsewhere
-      ? problems[0].file +
-        " · line " +
-        problems[0].line +
-        " · " +
-        problems[0].message
-      : problems.length +
-        (problems.length === 1 ? " problem" : " problems") +
-        " in this file";
-  const jump = (target) => (cx) =>
-    select(
-      v,
-      cx,
-      d.files.find((f) => f.path === target.file),
-      target.line,
-    );
-  const step = (direction) => {
-    const lines = problems.map((p) => p.line);
-    const at = file.cursorLine ?? 0;
-    const next =
-      direction > 0
-        ? (problems.find((p) => p.line > at) ?? problems[0])
-        : (problems.findLast((p) => p.line < at) ?? problems[lines.length - 1]);
-    return jump(next);
-  };
-  const controlsRow = row().gap(2);
-  if (elsewhere)
-    controlsRow.child(
+      problems
+        .filter((p) => p.line === issue.line)
+        .map((p) => p.message)
+        .join(" ");
+    const offset =
+      Math.min(issue.line - 1, lines.length - 1) /
+      Math.max(1, lines.length - 1);
+    ruler.child(
       button(
-        "problem-open",
-        "Open",
-        jump(problems[0]),
+        "problem-mark-" + issue.line,
+        stack()
+          .w(14)
+          .h(active ? 5 : 3)
+          .rounded(2)
+          .bg(t.blocked),
+        jump(index),
         "link",
-        s.pending || !d.files.some((f) => f.path === problems[0].file),
-      ),
+        locked,
+      )
+        .absolute()
+        .top(100 * offset + "%")
+        .mt(-7)
+        .w(16)
+        .h(14)
+        .px(0)
+        .bg("#00000000")
+        .tooltip(hint)
+        .accessibility_label(hint),
     );
-  else
-    controlsRow
+  }
+  return ruler;
+}
+
+function problemControls(v, file, problems) {
+  const t = theme();
+  const atCaret = (p) => p.file === file.path && p.line === file.cursorLine;
+  const selected = file.problemIndex;
+  const current =
+    problems[selected] && atCaret(problems[selected])
+      ? selected
+      : Math.max(0, problems.findIndex(atCaret));
+  const issue = problems[current];
+  const other = issue.file !== file.path;
+  const jump = (i) => (cx) => {
+    const index = (i + problems.length) % problems.length;
+    const target = problems[index];
+    const destination = v.factoryEdit.files.find((f) => f.path === target.file);
+    if (!destination) return;
+    destination.problemIndex = index;
+    select(v, cx, destination, target.line);
+  };
+  const field = issue.field?.split("/").at(-1);
+  const message = [
+    other && issue.file,
+    "Line " + issue.line,
+    field,
+    issue.message,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const locked = v.state.pending;
+  const lines =
+    other || file.current === null ? null : file.checkedText.split("\n");
+  const source = lines?.[issue.line - 1]?.trim();
+  const detail = row().flex_nowrap().flex_1().gap(9);
+  if (source)
+    detail.child(
+      text(issue.line + "  " + source, t.blocked, 12)
+        .font_family("Menlo")
+        .max_w("46%")
+        .truncate(),
+    );
+  detail.child(
+    text(source ? issue.message : message, t.foreground, 12)
+      .flex_1()
+      .truncate(),
+  );
+  const line = row()
+    .flex_nowrap()
+    .gap(4)
+    .flex_none()
+    .bg(t.blocked.slice(0, 7) + "14")
+    .border_l_2()
+    .border_color(t.blocked)
+    .pl(9)
+    .rounded(4)
+    .child(
+      button("problem-open", detail, jump(current), "link", locked)
+        .px(0)
+        .bg("#00000000")
+        .flex_1()
+        .min_w(0)
+        .justify_start()
+        .tooltip(message)
+        .accessibility_label(message),
+    );
+  if (problems.length > 1)
+    line
+      .child(note(current + 1 + " of " + problems.length))
       .child(
-        button("problem-previous", "‹", step(-1), "link", s.pending).tooltip(
-          "Previous problem",
-        ),
+        button("problem-previous", "‹", jump(current - 1), "link", locked)
+          .bg("#00000000")
+          .tooltip("Previous problem"),
       )
       .child(
-        button("problem-next", "›", step(1), "link", s.pending).tooltip(
-          "Next problem",
-        ),
+        button("problem-next", "›", jump(current + 1), "link", locked)
+          .bg("#00000000")
+          .tooltip("Next problem"),
       );
-  return line
-    .child(text(label, t.blocked, 12).flex_1().truncate())
-    .child(controlsRow);
+  return {
+    line,
+    jump: jump(current),
+    ruler: lines && problemRuler(lines, problems, current, jump, locked),
+  };
 }
 
 export function factoryEditor(v, body) {
@@ -506,6 +694,24 @@ export function factoryEditor(v, body) {
     d = v.factoryEdit,
     r = s.factoryReview,
     t = theme();
+  if (r && !r.base && d?.visual) {
+    setupSummary(v, body);
+    if (
+      r.modelPlan &&
+      (s.catalog?.source !== "bundled" ||
+        planIssues(s.catalog, r.modelPlan, false).length)
+    )
+      modelSummary(v, body, r.modelPlan);
+    if (r.changes.length) body.child(heading("Changes to the starter"));
+    for (const change of r.changes) {
+      body.child(path(change.kind + " · " + change.path, v.narrow));
+      if (change.patch)
+        body.child(
+          diffText("setup-" + r.candidate + "-" + change.path, change.patch),
+        );
+    }
+    return;
+  }
   if (r) {
     const restore = r.kind === "restore";
     body.child(
@@ -543,25 +749,10 @@ export function factoryEditor(v, body) {
     return;
   }
   const file = d.file;
-  const head = row()
-    .justify_between()
-    .child(
-      heading(
-        d.visual?.inputs.name?.value() || s.data.graph?.name || "Factory",
-      ),
-    )
-    .child(
-      note(
-        (d.source === s.data.activeRevision
-          ? d.token || unsaved(d)
-            ? "Draft from "
-            : "Active · "
-          : s.data.activeRevision
-            ? "Draft from "
-            : "Unbound · ") + short(d.source),
-      ),
-    );
-  body.child(head);
+  const editingBasics = !s.data.activeRevision && d.visual?.pane === "basics";
+  const problems = d.visual ? [] : sourceProblems(d, file);
+  const problem = problems.length ? problemControls(v, file, problems) : null;
+  if (!editingBasics) body.child(editorHeading(v, problems, problem?.jump));
   if (s.data.activeRevision && s.data.activeRevision !== d.source)
     body.child(
       text(
@@ -609,94 +800,81 @@ export function factoryEditor(v, body) {
         t.blocked,
       ),
     );
+  if (editingBasics) return basics(v, body, !controls(v));
+  if (d.visual?.pane === "changes") return yamlChanges(v, body);
   if (d.visual) return visualEditor(v, body);
-  const nav = stack().gap(4);
-  if (!v.narrow) nav.w(185);
-  const paths = d.files.map((f) =>
-    f.current === null && f.content === null ? null : f.path,
-  );
-  for (const [group, entries] of fileGroups(paths)) {
-    nav.child(
-      text((group || "Workflow & defaults").toUpperCase(), t.muted, 11)
-        .font_semibold()
-        .mt(7)
-        .px(5),
+  const nav = sourceTree(v, file.path, (cx, f) => select(v, cx, f));
+  const stages = d.form?.stages ?? [];
+  const index = stages.findIndex((stage) => stage.promptFile === file.path);
+  const actions = row();
+  if (index >= 0)
+    actions.child(
+      link(
+        "return-to-stage",
+        stageTitle(stages, index),
+        (cx) => v.editFactory(cx, null, index),
+        "visual",
+        s.pending || !!d.diagnostic,
+      ),
     );
-    const list = v.narrow ? row().gap(4) : stack().gap(2);
-    for (const { index, title, nested } of entries) {
-      const f = d.files[index];
-      const name =
-        (value(f) === null
-          ? "− "
-          : f.issues?.length
-            ? "! "
-            : value(f) !== f.content
-              ? "• "
-              : "") + title;
-      list.child(
-        button(
-          "draft-file-" + index,
-          text(name, t.foreground, 12)
-            .max_w(nested ? 122 : 151)
-            .truncate(),
-          (cx) => select(v, cx, f),
-          f === file ? "selected" : "link",
-          s.pending,
-        )
-          .justify_start()
-          .px(nested ? 29 : 15)
-          .accessibility_label(f.path),
-      );
-    }
-    nav.child(list);
-  }
+  actions.child(
+    button(
+      "revert-file",
+      "Revert file",
+      (cx) => {
+        file.current = file.content;
+        file.editor.set_value(file.content ?? "");
+        if (file.content === null)
+          select(
+            v,
+            cx,
+            d.files.find((f) => f.path === "factory.yaml"),
+          );
+        d.status = "";
+        d.diagnostic = null;
+        cx.notify();
+      },
+      "link",
+      s.pending || value(file) === file.content,
+    ),
+  );
   const pane = stack()
-    .flex_1()
+    .gap(6)
     .child(
       row()
+        .flex_none()
         .justify_between()
-        .child(path(file.path, v.narrow))
         .child(
-          button(
-            "revert-file",
-            "Revert file",
-            (cx) => {
-              file.current = file.content;
-              file.editor.set_value(file.content ?? "");
-              if (file.content === null)
-                select(
-                  v,
-                  cx,
-                  d.files.find((f) => f.path === "factory.yaml"),
-                );
-              d.status = "";
-              d.diagnostic = null;
-              cx.notify();
-            },
-            "link",
-            s.pending || value(file) === file.content,
-          ),
-        ),
-    );
-  // Text set without a change event, such as a revert or a merged form,
-  // is checked here. Typing waits for its scheduled check instead.
-  if (!file.pendingCheck) checkNow(file);
-  const live = file.current === null ? [] : (file.issues ?? []);
-  const issue = d.diagnostic;
-  // The local check covers schema problems first; the saved check adds
-  // references and topology once this file passes.
-  const problems = live.length
-    ? live.map((p) => ({ ...p, file: file.path }))
-    : issue
-      ? [{ ...issue, line: issue.line ?? 1 }]
-      : [];
-  pane.child(
-    file.current === null
-      ? note("Removed from this draft. Revert the file to restore it.")
-      : Editor.new(file.editor).min_w(0).h(365).rounded(8).bg(t.background),
-  );
-  if (file.current !== null) pane.child(problemLine(v, d, file, problems));
-  body.child((v.narrow ? stack() : row().items_start()).child(nav).child(pane));
+          text(file.path, t.foreground, 13)
+            .font_family("Menlo")
+            .flex_1()
+            .truncate(),
+        )
+        .child(actions),
+    )
+    .child(rule());
+  if (file.current === null)
+    pane.child(note("Removed from this draft. Revert the file to restore it."));
+  else {
+    const editor = row()
+      .items_stretch()
+      .flex_nowrap()
+      .min_h(0)
+      .flex_1()
+      .gap(2)
+      .child(
+        Editor.new(file.editor)
+          .min_w(0)
+          .min_h(0)
+          .flex_1()
+          .rounded(8)
+          .bg(t.background),
+      );
+    if (problem?.ruler) editor.child(problem.ruler);
+    pane.child(editor);
+  }
+  if (problem) pane.child(problem.line);
+  body.child(sourceLayout(v, nav, pane));
 }
 
 export function editorFooter(v) {
@@ -712,12 +890,44 @@ export function editorFooter(v) {
       style,
       locked || disabled,
     );
+  const setup = !s.data.activeRevision;
   const footer = row()
     .justify_between()
     .flex_none()
-    .px(14)
+    .px(setup ? 0 : 15)
     .py(10)
-    .bg(theme().chrome);
+    .bg(setup ? theme().surface : theme().chrome);
+  const wrap = () =>
+    setup
+      ? stack().px(inset(v)).pb(12).gap(0).child(rule()).child(footer)
+      : footer;
+  if (r && !r.base) {
+    footer
+      .child(
+        link(
+          "exit-draft",
+          "←  Back to workflow",
+          (cx) => v.back(cx),
+          null,
+          s.pending,
+          theme().foreground,
+        ),
+      )
+      .child(
+        primary(
+          "use-factory",
+          "Use this factory",
+          (cx) => {
+            if (r.changes.length) return v.factoryAction(cx, "activate");
+            v.bindBlueprint(cx, r.candidate);
+          },
+          locked ||
+            s.loading ||
+            (!r.changes.length && (!!d.token || d.source !== r.candidate)),
+        ),
+      );
+    return wrap();
+  }
   if (r) {
     const cancel = button(
       "exit-draft",
@@ -769,26 +979,70 @@ export function editorFooter(v) {
             : s.data.activeRevision
               ? "No changes"
               : "Ready to bind";
-  const actions = row();
-  if (hasEdits) actions.child(action("Discard", "discard", "link", !!d.saving));
-  if (!s.data.activeRevision && !hasEdits)
-    actions.child(
-      button(
-        "bind",
-        "Bind revision",
-        (cx) => v.bindBlueprint(cx, d.source),
-        "primary",
-        locked || !s.data.graph?.ready,
+  const preview = !!d.visual?.preview;
+  const actions = row().gap(13);
+  if (setup) {
+    if (d.visual?.pane === "basics")
+      return hasEdits
+        ? footer
+            .px(inset(v))
+            .child(note(status))
+            .child(action("Discard draft", "discard", "link", !!d.saving))
+        : stack();
+    footer.child(
+      link(
+        "back-basics",
+        "←  Back to basics",
+        (cx) => {
+          if (!d.visual) {
+            s.openBasics = true;
+            v.editFactory(cx, null, s.stageIndex ?? 0);
+            return;
+          }
+          showPane(v, cx, "basics");
+        },
+        null,
+        locked || preview,
+        theme().foreground,
       ),
     );
-  else
+  } else {
+    const changes = visualChanges(d.visual);
+    const keys = Object.keys(changes.changes);
+    const edits = draftInput(d).edits;
+    const promptOnly =
+      !changes.skills.length &&
+      ((keys.length === 1 && keys[0].endsWith(".prompt") && !edits.length) ||
+        (!keys.length &&
+          edits.length === 1 &&
+          d.form?.stages?.some((stage) => stage.promptFile === edits[0].path)));
+    const summary = hasEdits
+      ? (promptOnly ? "1 prompt changed" : "Draft changes") +
+        "  ·  Future runs only"
+      : "No changes";
+    footer.child(note(summary));
+  }
+  if (!preview && (hasEdits || setup)) {
     actions.child(
-      action(
-        "Review changes",
-        "review",
-        "primary",
-        !hasEdits || !!d.failure || (!dirty && !!d.diagnostic),
-      ),
+      (status === "Draft saved" || (setup && !hasEdits)) && !d.diagnostic
+        ? text("✓  Draft saved", theme().ansi2, 13)
+        : note(status),
     );
-  return footer.child(note(status)).child(actions);
+    if (hasEdits && (!setup || !d.visual || d.diagnostic || d.failure))
+      actions.child(action("Discard", "discard", "link", !!d.saving));
+  }
+  actions.child(
+    primary(
+      "draft-review",
+      setup ? "Review setup  →" : "Review changes",
+      (cx) => v.factoryAction(cx, "review"),
+      locked ||
+        preview ||
+        (!setup && !hasEdits) ||
+        !!d.failure ||
+        (!dirty && !!d.diagnostic),
+    ).h(setup ? 38 : 34),
+  );
+  footer.child(actions);
+  return wrap();
 }

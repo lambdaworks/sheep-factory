@@ -1,3 +1,4 @@
+import { label, link } from "./workflow-ui.js";
 import { Button, Popover } from "gpui-base";
 import { theme } from "herdr";
 import { button, field, note, row, stack, text } from "./shared.js";
@@ -151,8 +152,13 @@ export function modelField(v, title, input, settings, options = {}) {
   const models = (s.catalog?.models ?? []).map((m) => m.id);
   if (scorer) models.unshift("herdr-checks-v1");
   const open = s.modelPicker === input;
+  const width =
+    options.width ??
+    (reasoning && !v.narrow && !v.compactWorkflow
+      ? Math.min(450, (v.panelWidth ?? 820) - 439)
+      : null);
   const trigger = Button.new("model-trigger")
-    .h(36)
+    .h(40)
     .px(12)
     .rounded(8)
     .bg(t.raised)
@@ -165,15 +171,18 @@ export function modelField(v, title, input, settings, options = {}) {
     .child(
       text(model)
         .font_medium()
-        .max_w(v.narrow ? 135 : 280)
+        .max_w(width ? Math.max(62, width - 110) : v.narrow ? 120 : 255)
         .truncate(),
     );
   if (reasoning)
     trigger.child(
-      text("    │    " + levelName(settings.reasoning), t.foreground, 12),
+      text("  │  " + levelName(settings.reasoning), t.foreground, 12)
+        .truncate()
+        .min_w(0),
     );
   if (overrides.length) trigger.child(text("  ●", t.accent, 10));
-  trigger.child(note("    ▾"));
+  trigger.child(note("  ▾"));
+  if (width) trigger.w(width).justify_between();
   const picker = Popover.new("model-picker")
     .open(open)
     .on_open_change((next, cx) => {
@@ -242,7 +251,8 @@ export function modelField(v, title, input, settings, options = {}) {
     models
       .slice(page * pageSize, (page + 1) * pageSize)
       .forEach((name, i) => choice(i, name, name, id === name));
-    if (reasoning) choice("codex", "Codex default", "", !id && !inherited);
+    if (reasoning && !options.starter)
+      choice("codex", "Codex default", "", !id && !inherited);
     if (s.customModel || (id && !models.includes(id))) {
       menu.child(field("Custom model ID", input));
     } else
@@ -267,7 +277,24 @@ export function modelField(v, title, input, settings, options = {}) {
     picker.content(menu);
   }
   const pane = stack().gap(5);
-  if (!reasoning) pane.child(note(title));
+  if (title) {
+    const header = row().justify_between().child(label(title));
+    if (!options.inline && defaults && overrides.length)
+      header.child(
+        link(
+          "reset-defaults",
+          "Use factory default",
+          (cx) => {
+            reasoning.set_value("inherit");
+            chooseModel(v, input, null, cx, options);
+          },
+          null,
+          s.pending,
+        ).h(20),
+      );
+    else if (!options.inline && defaults) header.child(note("Factory default"));
+    pane.child(header);
+  }
   pane.child(row().id("model-hint").tooltip(description).child(picker));
   if (local) pane.child(note("Local checks · No model call"));
   else if (!open && info) pane.child(note(info));

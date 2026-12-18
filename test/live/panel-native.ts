@@ -317,6 +317,8 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
     "OwnerRules",
     "SourceReader",
     "Editor",
+    "VisualStage",
+    "VisualSkills",
     "VisualWorker",
     "VisualOwner",
     "VisualDefaults",
@@ -363,14 +365,22 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
    if(this.state.page==="BuildStage")Object.assign(this.state,{page:"Blueprint",stageIndex:1});
    if(this.state.page==="ReviewStage")Object.assign(this.state,{page:"Blueprint",stageIndex:2});
    if(this.state.page==="OwnerRules")Object.assign(this.state,{page:"Blueprint",stageIndex:3});
-   if(["VisualWorker","VisualOwner","VisualDefaults"].includes(this.state.page)){
-     const index={VisualWorker:1,VisualOwner:3,VisualDefaults:4}[this.state.page];
+   if(["VisualStage","VisualSkills","VisualWorker","VisualOwner","VisualDefaults"].includes(this.state.page)){
+     const index={VisualStage:1,VisualSkills:1,VisualWorker:1,VisualOwner:3,VisualDefaults:4}[this.state.page];
      Object.assign(this.state,{page:"Blueprint",editing:true});
      const values={name:"test",model:"gpt-5",reasoning:"high",attempts:"3",threshold:"8.8",sampling:"100","1.model":"","1.fallback":"codex","1.reasoning":"inherit","1.instructions":"Fix requests","1.prompt":"Reproduce first",gate:"Review",rubric:"Verify",scorerModel:"herdr-checks-v1",passing:"0.8"};
      for(const i of [0,2])for(const field of ["model","reasoning","fallback","instructions","prompt"])values[i+"."+field]=values["1."+field];
      const form={values,stages:[{worker:"foreman"},{worker:"builder",promptFile:"stages/implement.md"},{worker:"reviewer"}],skills:[{worker:"",name:"retry",body:"Retry safely"}],scorer:"scorers/delivery/scorer.md"};
      this.factoryEdit={files:[],token:null,source:this.state.data.activeRevision};
      this.factoryEdit.visual=visualState(this,form,index);
+     if("${page}"==="VisualStage"){
+       form.workers=[{name:"builder",role:"implement"}];
+       form.stages[1].kind="build";
+       this.narrow=false;
+       this.factoryEdit.visual.menu=true;
+     }
+     if("${page}"==="VisualWorker")this.factoryEdit.visual.pane="worker";
+     if("${page}"==="VisualSkills")this.factoryEdit.visual.pane="skills";
      this.factoryEdit.visual.skills[0].expanded=true;
      this.state.catalog={source:"bundled",models:[{id:"gpt-5",levels:["low","medium"]},{id:"gpt-5.5",levels:["high"]}]};
      this.state.modelPicker=this.factoryEdit.visual.inputs[index===1?"1.model":index===3?"scorerModel":"model"];
@@ -423,9 +433,9 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
      Object.assign(this.state.data,{activeRevision:null,revisions:mode==="Saved"?[{digest:"saved"}]:[],runs:[]});
      this.state.data.improve.benchmarks=[];
      this.state.data.improve.issue="Unbound";
-     if(mode==="Starter"){
+     if(mode!=="Demo"){
        this.state.setup="create";
-       this.starter=Object.fromEntries(["name","model","attempts","threshold"].map(key=>[key,InputState.new({value:key})]));
+       this.starter=Object.fromEntries(["name","model","attempts","threshold","reasoning"].map(key=>[key,InputState.new({value:key==="reasoning"?"medium":key})]));
      }
      if(mode==="Demo")Object.assign(this.state,{setup:"demo",scenario:1});
    }

@@ -1,3 +1,6 @@
+import { diagram } from "./workflow.js";
+import { split } from "./workflow-ui.js";
+import { stageTitle } from "../model.js";
 import { modelSummary } from "./model-picker.js";
 import { editableGraph } from "./factory-editor.js";
 import { Editor } from "gpui-base";
@@ -14,8 +17,6 @@ import {
   path,
   controls,
 } from "./shared.js";
-
-const phases = ["Scope", "Build", "Review", "Owner"];
 
 function sourceLink(v, b, file, title, id) {
   const index = b.sources.indexOf(file);
@@ -53,47 +54,6 @@ export function reader(v, body, b, file) {
   else
     body.child(
       Editor.new(v.source).min_w(0).h(425).rounded(8).bg(theme().background),
-    );
-}
-
-function workflow(v, body, b, current) {
-  const t = theme();
-  const steps = v.narrow ? stack() : row().justify_between();
-  phases.forEach((phase, index) => {
-    const stage = b.stages[index];
-    const selected = current === index;
-    const tile = (v.narrow ? row() : stack().flex_1())
-      .p(8)
-      .rounded(8)
-      .gap(6)
-      .border_1()
-      .border_color(selected ? t.solid : t.border)
-      .bg(selected ? t.selected : t.background)
-      .child(
-        button(
-          "stage-" + index,
-          phase,
-          (cx) => {
-            v.state.stageIndex = index;
-            cx.notify();
-          },
-          selected ? "primary" : "",
-          v.state.pending,
-        ),
-      )
-      .child(text(stage ? stage.worker : "You").font_semibold())
-      .child(note(stage ? stage.name : "Decide"));
-    if (index && !v.narrow) steps.child(note("→"));
-    steps.child(tile);
-  });
-  body
-    .child(steps)
-    .child(
-      note(
-        "↳ Rework returns to " +
-          b.stages[2].to[0].stage +
-          "  ·  Accept or discard ends the run",
-      ),
     );
 }
 
@@ -153,7 +113,10 @@ function stageView(v, body, b, index) {
     );
   }
   body.child(list);
-  if (index === 1 || index === 2) {
+  if (
+    stageTitle(b.stages, index) === "Build" ||
+    index === b.stages.length - 1
+  ) {
     const checks = section("INDEPENDENT CHECKS   /   AFTER BUILD");
     for (const check of b.settings.checks)
       checks.child(
@@ -168,7 +131,7 @@ function stageView(v, body, b, index) {
     );
     body.child(checks);
   }
-  if (index === 2)
+  if (index === b.stages.length - 1)
     body.child(
       note(
         "Blocking findings prevent acceptance. The owner makes the final decision.",
@@ -177,7 +140,7 @@ function stageView(v, body, b, index) {
 }
 
 function rules(v, body, b) {
-  const stage = b.stages[2],
+  const stage = b.stages.at(-1),
     gate = stage.gates.disposition;
   const card = section("OWNER DECISION")
     .child(text(gate.prompt).font_semibold())
@@ -337,8 +300,10 @@ export function blueprint(v, body) {
     );
   if (!d.activeRevision || inspecting) info.child(actions);
   body.child(info);
-  const current = Math.min(3, s.stageIndex ?? 0);
-  workflow(v, body, b, current);
-  if (current === 3) rules(v, body, b);
-  else stageView(v, body, b, current);
+  const current = Math.min(b.stages.length, s.stageIndex ?? 0);
+  const graph = diagram(v, null, { form: b, index: current });
+  const pane = stack().flex_1();
+  if (current === b.stages.length) rules(v, pane, b);
+  else stageView(v, pane, b, current);
+  body.child(split(v, graph, pane));
 }

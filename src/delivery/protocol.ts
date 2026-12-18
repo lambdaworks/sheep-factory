@@ -1,7 +1,8 @@
 import { Ajv } from "ajv";
 import type { Edit } from "./git.ts";
 
-export type Stage = "scope" | "build" | "regression" | "check" | "review";
+export type Stage =
+  "scope" | "analysis" | "build" | "regression" | "check" | "review";
 export type Task = {
   bugId?: string;
   task: string;
@@ -19,6 +20,7 @@ export type Results = {
       { to: string; reason: string }
     >;
   };
+  analysis: { summary: string };
   build: { edits: Edit[]; summary: string };
   regression: Check;
   check: Check;
@@ -71,6 +73,7 @@ export const schemas = {
     files: array(string),
     routes: object({ rework: route, accept: route, discard: route }),
   }),
+  analysis: object({ summary: { ...string, maxLength: 4096 } }),
   build: object({
     edits: array(
       object({

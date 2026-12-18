@@ -45,15 +45,15 @@ export function autosave(store: Store, input: Input) {
             typeof s.worker === "string" &&
             (s.body === null || typeof s.body === "string"),
         ) &&
-        Number.isInteger(index) &&
         Number(index) >= 0 &&
-        Number(index) <= 4,
+        Number.isSafeInteger(index),
       "Invalid form draft.",
     );
     const before = visualFactory(store, { ...input, changes: {}, skills: [] });
     const form = before.form;
     requireState(
       form &&
+        Number(index) <= form.stages.length + 1 &&
         Object.keys(changes).every((key) => Object.hasOwn(form.values, key)) &&
         skills.every(
           (s) =>

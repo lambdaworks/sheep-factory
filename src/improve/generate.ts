@@ -1,3 +1,4 @@
+import { buildIndex } from "../factory/profile.ts";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
@@ -52,7 +53,8 @@ export function generate(
       "Select an available discovery pattern or a suite with discovery cases.",
     );
     const { revision, manifest } = showFactory(store);
-    const stage = manifest.blueprint.stages[1]!,
+    const stage =
+        manifest.blueprint.stages[buildIndex(manifest.blueprint.stages)]!,
       builder = manifest.workers[stage.worker]!;
     const file =
       target === "worker" ? builder.file : builder.skills[id(target)];
