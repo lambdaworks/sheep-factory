@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
+  accessSync,
+  constants,
   realpathSync,
   mkdtempSync,
   rmSync,
@@ -9,8 +11,20 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const sandbox = "/usr/bin/sandbox-exec";
+const macSandbox = "/usr/bin/sandbox-exec";
+const linuxSandbox = "/usr/bin/bwrap";
 const node = realpathSync(process.execPath);
+
+export function requireIsolation(model = false) {
+  if (process.platform === "darwin")
+    return accessSync(macSandbox, constants.X_OK);
+  if (process.platform !== "linux" || model || process.getuid?.() === 0)
+    throw Error("The requested worker isolation profile is unavailable.");
+  const info = lstatSync(linuxSandbox);
+  if (!info.isFile() || info.uid !== 0 || (info.mode & 0o6022) !== 0)
+    throw Error("Use the system's non-setuid Bubblewrap installation.");
+  accessSync(linuxSandbox, constants.X_OK);
+}
 
 export function profileDirectory(storeRoot: string) {
   const dir = join(storeRoot, "codex-login");
@@ -71,10 +85,54 @@ function workerEnv(cwd: string): NodeJS.ProcessEnv {
   };
 }
 
+function linuxNode(cwd: string, argv: string[]) {
+  return {
+    program: linuxSandbox,
+    args: [
+      "--unshare-user",
+      "--disable-userns",
+      "--unshare-ipc",
+      "--unshare-pid",
+      "--unshare-net",
+      "--unshare-uts",
+      "--new-session",
+      "--die-with-parent",
+      "--cap-drop",
+      "ALL",
+      "--dev",
+      "/dev",
+      ...["/lib", "/lib64", "/usr/lib", "/usr/lib64"].flatMap((path) => [
+        "--ro-bind-try",
+        path,
+        path,
+      ]),
+      "--ro-bind",
+      node,
+      node,
+      "--ro-bind",
+      cwd,
+      cwd,
+      "--remount-ro",
+      "/",
+      "--chdir",
+      cwd,
+      "--",
+      node,
+      "--permission",
+      "--allow-fs-read=" + cwd,
+      ...argv,
+    ],
+    cwd,
+    env: workerEnv(cwd),
+  };
+}
+
 export function offlineNode(cwd: string, argv: string[]) {
   cwd = realpathSync(cwd);
+  requireIsolation();
+  if (process.platform === "linux") return linuxNode(cwd, argv);
   return {
-    program: sandbox,
+    program: macSandbox,
     args: [
       "-p",
       policy(node, cwd, false),
@@ -98,6 +156,19 @@ export function isolated(
     .CODEX_API_KEY,
 ) {
   cwd = realpathSync(cwd);
+  requireIsolation(!!apiBinary);
+  const options = {
+    cwd,
+    timeout,
+    input,
+    encoding: "utf8" as const,
+    maxBuffer: 1024 * 1024,
+    killSignal: "SIGKILL" as const,
+  };
+  if (process.platform === "linux") {
+    const { program, args, env } = linuxNode(cwd, argv);
+    return spawnSync(program, args, { ...options, env });
+  }
   const program = apiBinary ?? node;
   const env = workerEnv(cwd);
   let profile: string | undefined;
@@ -113,16 +184,11 @@ export function isolated(
     env.CODEX_HOME = profile ?? cwd;
   }
   return spawnSync(
-    sandbox,
+    macSandbox,
     ["-p", policy(program, cwd, !!apiBinary, profile), program, ...argv],
     {
-      cwd,
+      ...options,
       env,
-      timeout,
-      input,
-      encoding: "utf8",
-      maxBuffer: 1024 * 1024,
-      killSignal: "SIGKILL",
     },
   );
 }
@@ -132,28 +198,38 @@ export function scratch() {
 }
 
 export function probe(binary?: string) {
+  try {
+    requireIsolation(!!binary);
+  } catch {
+    return false;
+  }
   const parent = scratch(),
     dir = mkdtempSync(join(parent, "allowed-"));
   try {
     writeFileSync(join(parent, "owner"), "private");
     const result = isolated(dir, [
+      ...(process.platform === "linux"
+        ? ["--allow-fs-read=*", "--allow-fs-write=*"]
+        : []),
       "-e",
       `
       const fs=require("node:fs");process.cwd();
-      function denied(fn){try{fn();return false}catch(e){return ["EACCES","EPERM"].includes(e.code)}}
+      const linux=process.platform==="linux";
+      function denied(fn){try{fn();return false}catch(e){return (linux ? ["EACCES","EPERM","EROFS","ENOENT","ERR_ACCESS_DENIED"] : ["EACCES","EPERM"]).includes(e.code)}}
       const blocked=[
         denied(()=>fs.readFileSync("../owner")),
         denied(()=>fs.writeFileSync("../owner","forged")),
         denied(()=>fs.writeFileSync("result","forged")),
         denied(()=>require("node:child_process").execFileSync(process.execPath,["-e",""])),
-        !process.env.SHEEP_FACTORY_HOME && !process.env.CODEX_API_KEY
+        !process.env.SHEEP_FACTORY_HOME && !process.env.CODEX_API_KEY,
+        !linux || (!fs.existsSync("/proc/self") && !fs.existsSync("/etc/passwd"))
       ];
       console.log(JSON.stringify(blocked));
     `,
     ]);
     if (
       result.status !== 0 ||
-      result.stdout.trim() !== "[true,true,true,true,true]"
+      result.stdout.trim() !== "[true,true,true,true,true,true]"
     )
       return false;
     if (!binary) return true;
@@ -188,8 +264,9 @@ export function probe(binary?: string) {
 export function bundledModels(binary: string) {
   const cwd = scratch();
   try {
+    if (process.platform !== "darwin") return;
     const result = spawnSync(
-      sandbox,
+      macSandbox,
       [
         "-p",
         policy(binary, cwd, false),

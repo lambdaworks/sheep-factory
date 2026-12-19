@@ -37,9 +37,10 @@ export function checkDescription(store: Store, task: Task) {
   );
   const root = store.projectRoot;
   requireState(
-    [root, store.root].every((path) =>
-      /^\/(Users|private|Volumes)\//.test(path),
-    ),
+    process.platform === "linux" ||
+      [root, store.root].every((path) =>
+        /^\/(Users|private|Volumes)\//.test(path),
+      ),
     "Use private macOS project and storage directories covered by the sandbox.",
   );
   requireState(

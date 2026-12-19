@@ -4,6 +4,8 @@
 
 Project separation is active. Schedules, count sharing and destination grants require explicit owner action.
 
+[ADR 0039](../adr/0039-remote-control.md) and [Iteration 36](../plans/36-remote-control.md) cover per-project checkout mappings to Herdr machines and remote work in Desktop.
+
 ```mermaid
 flowchart LR
     Mod[Desktop project selector] --> Local[Local bridge]
@@ -39,6 +41,12 @@ On disconnection keep the last snapshot read-only. Reconcile by original machine
 ### Cached destination view
 
 [Projects](01-product.md#ui-6-projects-and-keyboard-navigation) distinguishes local results from the last known remote state. Show the destination name, machine, age, snapshot timestamp, revision, base and recorded runs. A future timestamp prompts a clock check. Terminal addresses are plain text. The read-only view has no delivery or decision actions. Automatic updates reread the local cache. Only an explicit CLI request contacts the destination. A removed or replaced enrollment cannot silently change the target of an open snapshot.
+
+### Project runners
+
+Link a saved Herdr machine to an explicit remote checkout. A dedicated SSH alias addresses its authorized bridge. Automatic placement selects a linked runner with the pinned base and factory revision, the required adapter and free capacity. An explicit choice constrains placement to one enrollment. A queued request records its original project and controller store. The assignment is durable before launch, and an ambiguous launch is reconciled on that same host. A restored queue is read-only.
+
+Work refreshes enabled runners and shows their known status. Remote review and run control require a manage grant. Bounded evidence is read from the destination and approvals use its current gate, version and evidence digests. The destination owns the accepted branch and delivery ledger.
 
 ## Deferred scope
 

@@ -72,7 +72,7 @@ export function decide(
         "Request ID reused with changed payload",
       );
       const saved: Run = JSON.parse(String(previous.response));
-      return saved.state === "accepting"
+      return saved.state === "accepting" && !store.db.isTransaction
         ? finishAcceptance(store, saved)
         : saved;
     }
@@ -185,6 +185,6 @@ export function decide(
         .prepare("INSERT INTO receipts VALUES (?,?,?,?)")
         .run(store.projectId, requestId, payload, JSON.stringify(r));
   });
-  if (r.branch) return finishAcceptance(store, r);
+  if (r.branch && !store.db.isTransaction) return finishAcceptance(store, r);
   return r;
 }

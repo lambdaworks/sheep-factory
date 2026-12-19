@@ -51,9 +51,21 @@ async function main() {
     const { factoryCommand } = await import("./factory/cli.ts");
     return factoryCommand(root, process.argv.slice(3));
   }
+  if (action === "remote" && name === "serve-machine" && !option) {
+    const { serveMachine } = await import("./machine/remote.ts");
+    return serveMachine(root, core);
+  }
   const store = new Store(root);
   try {
     if (action === "remote") {
+      if (name === "queue" || name === "tick" || name === "queued") {
+        const { queueRunner, refreshRunners, runnerQueue } =
+          await import("./machine/runner-queue.ts");
+        if (name === "queued" && !option) return runnerQueue(store);
+        if (name === "tick" && !option) return refreshRunners(store, core);
+        if (name === "queue" && !option)
+          return queueRunner(store, core, JSON.parse(readFileSync(0, "utf8")));
+      }
       const { remote } = await import("./machine/remote.ts");
       return remote(store, core, process.argv.slice(3));
     }

@@ -45,6 +45,7 @@ export function overview({ runs, changes }) {
 export function canGoBack(s) {
   return !!(
     s.picker ||
+    s.remoteDetail ||
     s.editing ||
     s.factoryReview ||
     s.previous ||

@@ -1,32 +1,65 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readSync } from "node:fs";
 import { hostname } from "node:os";
 import type { Core } from "../runtime/core.ts";
 import { CommandError, id } from "../contract.ts";
-import { type Store } from "../storage/store.ts";
+import { Store } from "../storage/store.ts";
 import { requireState, git } from "../delivery/git.ts";
 import { localAddress } from "../runtime/core.ts";
 import { active } from "../factory/revisions.ts";
 import { submit } from "../delivery/submit.ts";
-import { wake } from "../delivery/coordinator.ts";
-import { transaction } from "../storage/database.ts";
+import { register, wake } from "../delivery/coordinator.ts";
+import { openDatabase, transaction } from "../storage/database.ts";
+import { capacity } from "../projects/registry.ts";
+import { control } from "../delivery/engine.ts";
+import { load, verifyEvidence } from "../delivery/records.ts";
+import { envelope } from "../commands.ts";
+import { withReceipt } from "../storage/receipts.ts";
+import { finishAcceptance, passesReview } from "../delivery/decision.ts";
+import { assertCheckout } from "../projects/identity.ts";
+import { probe } from "../delivery/isolation.ts";
 
 type Message = {
   version: 1;
   projectId: string;
   identity: string;
-  action: "status" | "start";
+  action: "status" | "start" | "detail" | "decide" | "cancel" | "resume";
+  runId?: string;
+  checkout?: string;
   request?: Record<string, unknown>;
 };
-const hostAlias = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/;
-type Transport = (target: string, message: Message) => any;
+const sshTarget =
+  /^(?:ssh:\/\/)?(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}@)?(?:[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}|\[[a-fA-F0-9:]+\])(?::[0-9]{1,5})?$/;
+
+function validTarget(target: string) {
+  return (
+    sshTarget.test(target) &&
+    (target.startsWith("ssh://") || !/:\d+$/.test(target))
+  );
+}
+export type Transport = (target: string, message: Message) => any;
+const manageActions = ["detail", "decide", "cancel", "resume"];
+const maxRequest = 96 * 1024;
+
+function input() {
+  const buffer = Buffer.alloc(maxRequest + 1);
+  let size = 0;
+  while (size < buffer.length) {
+    const count = readSync(0, buffer, size, buffer.length - size, null);
+    if (!count) break;
+    size += count;
+  }
+  requireState(size <= maxRequest, "Remote request exceeds 96 KiB.");
+  return JSON.parse(buffer.subarray(0, size).toString("utf8"));
+}
 export function ssh(
   target: string,
   message: Message,
   bridge = "sheep-factory-bridge",
+  config?: string,
 ) {
-  requireState(hostAlias.test(target), "Invalid SSH alias.");
+  requireState(validTarget(target), "Invalid SSH target.");
   // A temporary installation may live outside the destination's login PATH.
   // The only remote command is the bridge executable. Requests use stdin.
   requireState(
@@ -40,10 +73,12 @@ export function ssh(
     "/usr/bin/ssh",
     [
       "-T",
+      ...(config ? ["-F", config] : []),
       "-oBatchMode=yes",
       "-oStrictHostKeyChecking=yes",
       "-oForwardAgent=no",
       "-oClearAllForwardings=yes",
+      "-oControlPath=none",
       "-oConnectTimeout=8",
       "--",
       target,
@@ -53,7 +88,7 @@ export function ssh(
       input: JSON.stringify(message),
       encoding: "utf8",
       timeout: 45000,
-      maxBuffer: 512 * 1024,
+      maxBuffer: 1536 * 1024,
     },
   );
   if (result.error || result.status === 255 || result.signal) return null;
@@ -70,8 +105,8 @@ export function ssh(
 }
 export function grant(store: Store, access: string) {
   requireState(
-    ["read", "start", "off"].includes(access),
-    "Choose read, start or off.",
+    ["read", "start", "manage", "off"].includes(access),
+    "Choose read, start, manage or off.",
   );
   const projectId = store.projectId;
   if (access === "off") {
@@ -86,9 +121,58 @@ export function grant(store: Store, access: string) {
   );
   const identity = randomUUID();
   store.db
-    .prepare("INSERT OR REPLACE INTO remote_permissions VALUES(?,?,?)")
-    .run(projectId, identity, access);
+    .prepare(
+      "INSERT OR REPLACE INTO remote_permissions(project_id,identity,access,manage) VALUES(?,?,?,?)",
+    )
+    .run(
+      projectId,
+      identity,
+      access === "manage" ? "start" : access,
+      Number(access === "manage"),
+    );
   return { machine: hostname(), projectId, identity, access };
+}
+
+function summary(run: ReturnType<typeof load>) {
+  return { runId: run.runId, version: run.version, state: run.state };
+}
+
+function reviewDetail(store: Store, runId: string) {
+  const run = load(store, runId);
+  const { candidate, gate, review, check, regression } = run;
+  let canAccept = run.state === "await_owner" && passesReview(run);
+  if (canAccept) {
+    try {
+      verifyEvidence(store, run);
+    } catch {
+      canAccept = false;
+    }
+  }
+  const detail = {
+    ...summary(run),
+    task: run.task.task,
+    acceptance: run.task.acceptance,
+    attempt: run.attempt,
+    stage: run.stage,
+    base: run.base,
+    revision: run.revision,
+    branch: run.branch,
+    diff: candidate?.diff,
+    gate: gate && {
+      gateId: gate.gateId,
+      candidateDigest: gate.candidateDigest,
+      evidenceDigest: gate.evidenceDigest,
+    },
+    canAccept,
+    review,
+    check,
+    regression,
+  };
+  requireState(
+    Buffer.byteLength(JSON.stringify(detail)) <= 1024 * 1024,
+    "Review exceeds the remote view limit. Inspect it on the runner.",
+  );
+  return detail;
 }
 
 export function serve(
@@ -98,10 +182,11 @@ export function serve(
   dispatch = wake,
 ) {
   const result = transaction(store.db, () => {
+    assertCheckout(store);
     const p = store.projectId;
     const permission = store.db
       .prepare(
-        "SELECT identity,access FROM remote_permissions WHERE project_id=?",
+        "SELECT identity,access,manage FROM remote_permissions WHERE project_id=?",
       )
       .get(p);
     requireState(
@@ -109,10 +194,56 @@ export function serve(
         message?.version === 1 &&
         message.projectId === p &&
         message.identity === permission.identity &&
+        (message.checkout === undefined ||
+          message.checkout === store.projectRoot) &&
         active(store).activeRevision,
       "Invalid bridge identity, protocol or project.",
     );
     const start = permission.access === "start";
+    const manage = permission.manage === 1;
+    if (manageActions.includes(message.action)) {
+      requireState(manage, "Remote management permission required.");
+      const action = message.action;
+      const binding = {
+        version: 1,
+        projectId: p,
+        identity: message.identity,
+        machine: hostname(),
+      };
+      if (action === "detail") {
+        requireState(!message.request, "Unexpected detail request data.");
+        return { ...binding, detail: reviewDetail(store, id(message.runId)) };
+      }
+      const data = message.request;
+      requireState(
+        data &&
+          data.command === action &&
+          data.projectId === p &&
+          data.version === 1,
+        "Invalid remote management request.",
+      );
+      const runId = id(data.runId);
+      let receipt;
+      if (action === "decide") {
+        const result = envelope(store, core, data);
+        if (!result.ok)
+          throw new CommandError(result.error.code, result.error.message);
+        receipt = summary(result.result as ReturnType<typeof load>);
+        register(store, runId);
+      } else {
+        receipt = withReceipt(store, data, ["runId", "expectedVersion"], () => {
+          const run = control(
+            store,
+            runId,
+            action as "cancel" | "resume",
+            data.expectedVersion,
+          );
+          register(store, runId);
+          return summary(run);
+        });
+      }
+      return { ...binding, receipt };
+    }
     let receipt;
     if (message.action === "start") {
       const data = message.request;
@@ -140,7 +271,29 @@ export function serve(
       projectId: p,
       identity: message.identity,
       machine: hostname(),
-      capabilities: start ? ["status", "start"] : ["status"],
+      capabilities: manage
+        ? ["status", "start", ...manageActions]
+        : start
+          ? ["status", "start"]
+          : ["status"],
+      ...(start && {
+        runner: {
+          path: store.projectRoot,
+          platform: process.platform,
+          adapters: probe()
+            ? process.platform === "darwin"
+              ? ["demo", "codex"]
+              : ["demo"]
+            : [],
+          ...capacity(store),
+          busy: runs.some(
+            (run) =>
+              !["accepted", "discarded", "failed", "canceled"].includes(
+                String(run.state),
+              ),
+          ),
+        },
+      }),
       revision: active(store).activeRevision,
       base: git(store.projectRoot, "rev-parse", "HEAD"),
       runs,
@@ -148,8 +301,64 @@ export function serve(
       at: new Date(store.now()).toISOString(),
     };
   });
-  if (result.receipt) dispatch(store, result.receipt.runId);
+  if ("receipt" in result && result.receipt) {
+    if (message.action === "decide" && result.receipt.state === "accepting")
+      result.receipt = summary(
+        finishAcceptance(store, load(store, result.receipt.runId)),
+      );
+    dispatch(store, result.receipt.runId);
+  }
   return result;
+}
+
+function serveRequest(store: Store, core: Core, message: Message) {
+  try {
+    return serve(store, core, message);
+  } catch (error) {
+    if (
+      error instanceof CommandError &&
+      error.code === "busy" &&
+      message.action === "start"
+    )
+      return {
+        version: 1,
+        projectId: store.projectId,
+        identity: message.identity,
+        machine: hostname(),
+        busy: true,
+      };
+    throw error;
+  }
+}
+
+export function serveMachine(home: string, core: Core) {
+  const message = input() as Message;
+  const projectId = id(message?.projectId);
+  const identity = id(message?.identity);
+  requireState(message.version === 1, "Unsupported remote protocol.");
+  const db = openDatabase(home);
+  let root;
+  try {
+    root = db
+      .prepare(
+        `SELECT p.root FROM projects p JOIN remote_permissions r USING(project_id)
+       WHERE p.project_id=? AND p.machine=? AND r.identity=?`,
+      )
+      .get(projectId, hostname(), identity)?.root;
+  } finally {
+    db.close();
+  }
+  requireState(
+    typeof root === "string",
+    "Invalid bridge identity, protocol or project.",
+  );
+  const store = new Store(home, Date.now, root);
+  try {
+    requireState(store.projectId === projectId, "Enrolled checkout changed.");
+    return serveRequest(store, core, message);
+  } finally {
+    store.close();
+  }
 }
 // A local association never grants access or makes an SSH request.
 export function linkDestination(
@@ -176,17 +385,20 @@ export function linkDestination(
 export function destinations(store: Store) {
   return store.db
     .prepare(
-      `SELECT d.name,d.target,d.project,d.cached,l.name AS linked
+      `SELECT d.name,d.target,d.project,d.cached,l.name AS linked,l.herdr_id,l.herdr_target,l.checkout
        FROM destinations d LEFT JOIN project_destinations l
        ON l.machine=d.machine AND l.name=d.name AND l.project_id=?
        WHERE d.machine=? ORDER BY d.name`,
     )
     .all(store.projectId, hostname())
     .map((r) => ({
-      name: r.name,
-      target: r.target,
-      projectId: r.project,
+      name: String(r.name),
+      target: String(r.target),
+      projectId: String(r.project),
       linked: !!r.linked,
+      herdrId: typeof r.herdr_id === "string" ? r.herdr_id : null,
+      herdrTarget: typeof r.herdr_target === "string" ? r.herdr_target : null,
+      checkout: typeof r.checkout === "string" ? r.checkout : null,
       snapshot: JSON.parse(String(r.cached)),
     }));
 }
@@ -196,11 +408,12 @@ export function remote(
   core: Core,
   args: string[],
   transport: Transport = ssh,
-  read = () => JSON.parse(readFileSync(0, "utf8")),
+  read = input,
+  pinned?: { projectId: string; identity: string; checkout?: string | null },
 ) {
   const [action, key, host, project, token] = args;
   if (action === "serve" && args.length === 1)
-    return serve(store, core, read());
+    return serveRequest(store, core, read());
   if (!action || action === "list") return destinations(store);
   const name = id(key),
     machine = hostname();
@@ -214,9 +427,14 @@ export function remote(
   const enroll = action === "enroll";
   requireState(
     enroll
-      ? args.length === 5 && typeof host === "string" && hostAlias.test(host)
-      : args.length === 2 && (action === "status" || action === "start"),
-    "Use remote enroll NAME SSH_ALIAS PROJECT_ID IDENTITY, status NAME, start NAME or remove NAME.",
+      ? args.length === 5 && typeof host === "string" && validTarget(host)
+      : action === "detail"
+        ? args.length === 3
+        : args.length === 2 &&
+          (action === "status" ||
+            action === "start" ||
+            manageActions.includes(action ?? "")),
+    "Use remote enroll NAME SSH_ALIAS PROJECT_ID IDENTITY, status NAME, start NAME, detail NAME RUN, decide NAME, cancel NAME, resume NAME or remove NAME.",
   );
   const row = store.db
     .prepare("SELECT * FROM destinations WHERE machine=? AND name=?")
@@ -228,14 +446,39 @@ export function remote(
   const target = enroll ? host! : String(row!.target),
     projectId = enroll ? id(project) : String(row!.project),
     identity = enroll ? id(token) : String(row!.identity);
+  requireState(
+    !pinned || (pinned.projectId === projectId && pinned.identity === identity),
+    "Runner enrollment changed.",
+  );
   const previous = row ? JSON.parse(String(row.cached)) : null;
   const starting = action === "start";
+  const managing = manageActions.includes(action ?? "");
   const message: Message = {
     version: 1,
     projectId,
     identity,
-    action: starting ? "start" : "status",
+    ...(pinned?.checkout ? { checkout: pinned.checkout } : {}),
+    action: starting || managing ? (action as Message["action"]) : "status",
   };
+  if (managing) {
+    requireState(
+      previous.capabilities.includes(action),
+      "Remote management permission required.",
+    );
+    if (action === "detail") message.runId = id(host);
+    else {
+      const request = read();
+      requireState(
+        request?.command === action &&
+          request.projectId === projectId &&
+          request.version === 1,
+        "Send a request for the enrolled project.",
+      );
+      id(request.requestId);
+      id(request.runId);
+      message.request = request;
+    }
+  }
   if (starting) {
     requireState(
       previous.capabilities.includes("start"),
@@ -254,11 +497,11 @@ export function remote(
   }
   const reply = transport(target, message);
   if (!reply) {
-    if (enroll || starting)
+    if (enroll || starting || managing)
       throw new CommandError(
         "unavailable",
-        starting
-          ? "Unknown delivery. Reconnect using the identical request and ID."
+        starting || (managing && action !== "detail")
+          ? "Unknown delivery or decision. Reconnect using the identical request and ID."
           : "Destination unavailable.",
       );
     return { ...previous, stale: true, capabilities: [] };
@@ -268,8 +511,25 @@ export function remote(
       reply.identity === identity &&
       reply.projectId === projectId &&
       typeof reply.machine === "string" &&
-      (!previous || previous.machine === reply.machine) &&
-      Array.isArray(reply.capabilities) &&
+      (!previous || previous.machine === reply.machine),
+    "Bridge identity, capability or protocol changed.",
+  );
+  if (managing) {
+    const payload = action === "detail" ? reply.detail : reply.receipt;
+    requireState(
+      payload?.runId === (message.runId ?? message.request?.runId) &&
+        Number.isSafeInteger(payload?.version),
+      "Invalid remote run response.",
+    );
+    return payload;
+  }
+  if (starting && reply.busy === true)
+    throw new CommandError(
+      "busy",
+      "This machine has reached its delivery limit.",
+    );
+  requireState(
+    Array.isArray(reply.capabilities) &&
       reply.capabilities.includes("status") &&
       Array.isArray(reply.runs) &&
       (!starting || reply.receipt?.runId === message.request!.runId),
@@ -281,11 +541,30 @@ export function remote(
     projectId,
     machine: reply.machine,
     capabilities: reply.capabilities.filter(
-      (s: unknown) => s === "start" || s === "status",
+      (s: unknown) =>
+        s === "start" ||
+        s === "status" ||
+        (typeof s === "string" && manageActions.includes(s)),
     ),
     revision: id(reply.revision),
     base: id(reply.base),
     at: new Date(reply.at).toISOString(),
+    runner: reply.runner && {
+      path:
+        typeof reply.runner.path === "string" &&
+        reply.runner.path.startsWith("/")
+          ? reply.runner.path
+          : null,
+      platform: String(reply.runner.platform),
+      adapters: Array.isArray(reply.runner.adapters)
+        ? reply.runner.adapters.filter(
+            (item: unknown) => item === "demo" || item === "codex",
+          )
+        : [],
+      limit: Number(reply.runner.limit),
+      used: Number(reply.runner.used),
+      busy: reply.runner.busy === true,
+    },
     runs: reply.runs.slice(0, 100).map((entry: Record<string, unknown>) => ({
       runId: id(entry.runId),
       version: Number(entry.version),

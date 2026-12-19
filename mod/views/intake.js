@@ -18,6 +18,7 @@ import {
 } from "./shared.js";
 
 import { workFooter, workList, utcDate, tab, fact } from "./work-ui.js";
+import { selector } from "./selector.js";
 
 function fields(v, items) {
   const compact = v.workspaceWidth < 560;
@@ -209,8 +210,38 @@ export function intake(v, body) {
       ),
   );
   body.child(options);
+  const runners = (d.remoteRunners ?? []).filter((runner) =>
+    runner.snapshot.capabilities.includes("start"),
+  );
+  if (!f.daily && runners.length) {
+    const targets = [
+      { key: undefined, label: "This Mac" },
+      { key: null, label: "Automatic remote placement" },
+      ...runners.map((runner) => ({
+        key: runner.name,
+        label: runner.name,
+        meta: runner.snapshot.runner?.path,
+      })),
+    ];
+    body.child(
+      selector(
+        v,
+        "execution-target",
+        targets.find(({ key }) => key === f.runner)?.label ?? "Choose a runner",
+        "monitor",
+        targets.map(({ key, label, meta }) => ({
+          id: "target-" + String(key),
+          label,
+          meta,
+          selected: f.runner === key,
+          pick: (cx) => toggle(v, cx, "runner", key),
+        })),
+        { field: true, disabled: s.pending },
+      ),
+    );
+  }
   const busy = d.runs.find(active);
-  if (busy && !f.daily)
+  if (busy && !f.daily && f.runner === undefined)
     body.child(
       row()
         .child(
@@ -337,8 +368,9 @@ export function intakeActions(v) {
   const s = v.state,
     d = s.data,
     f = v.draft;
-  const busy = !f.daily && d.runs.some(active);
-  const unavailable = !f.daily && f.adapter === "codex" && !d.codex;
+  const busy = !f.daily && f.runner === undefined && d.runs.some(active);
+  const unavailable =
+    !f.daily && f.runner === undefined && f.adapter === "codex" && !d.codex;
   const issue = unavailable
     ? "Codex unavailable"
     : busy

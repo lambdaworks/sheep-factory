@@ -12,6 +12,7 @@ import {
   notice,
   path,
   short,
+  field,
 } from "./shared.js";
 import { rule, link, title } from "./workflow-ui.js";
 import { record, runTime, status } from "./work-ui.js";
@@ -89,7 +90,9 @@ function snapshot(v, dialog, project, entry) {
         .child(icon("info", t.muted, 14))
         .child(
           text(
-            "Review and control these runs on " + info.machine + ".",
+            info.capabilities.includes("detail")
+              ? "Open Work to review and control these runs."
+              : "Review and control these runs on " + info.machine + ".",
             t.muted,
           ).flex_1(),
         ),
@@ -213,7 +216,9 @@ function directory(v, dialog, project, dir) {
       .child(
         machineRow(
           caption(d),
-          project + "  ·  Updated " + cacheAge(d.snapshot.at, p.data.refreshed),
+          (d.checkout ?? d.snapshot.runner?.path ?? project) +
+            "  ·  Updated " +
+            cacheAge(d.snapshot.at, p.data.refreshed),
           link(
             "snapshot-" + d.name,
             v.narrow ? "View" : "View snapshot   ›",
@@ -224,6 +229,62 @@ function directory(v, dialog, project, dir) {
         ),
       )
       .child(rule());
+  }
+  const registered = (dir.herdrMachines ?? []).filter(
+    (machine) => machine.enabled,
+  );
+  if (registered.length && p.runnerForm) {
+    const machine = registered.find((entry) => entry.id === p.runnerMachine);
+    const form = stack().gap(9).child(title("Configure a Herdr runner", 16));
+    form.child(
+      selector(
+        v,
+        "herdr-runner-selector",
+        machine?.label ?? "Choose a Herdr machine",
+        "monitor",
+        registered.map((entry) => ({
+          id: entry.id,
+          label: entry.label,
+          meta: entry.target,
+          selected: entry.id === p.runnerMachine,
+          pick(cx) {
+            p.runnerMachine = entry.id;
+            cx.notify();
+          },
+        })),
+        { field: true, disabled },
+      ),
+    );
+    for (const [key, title] of [
+      ["name", "Runner name"],
+      ["bridge", "Factory SSH alias"],
+      ["checkout", "Remote checkout path"],
+      ["destinationProject", "Remote project ID"],
+      ["identity", "Enrollment identity"],
+    ])
+      form.child(field(title, p.runnerForm[key]));
+    form.child(
+      button(
+        "configure-runner",
+        "Add project runner",
+        (cx) => {
+          const data = Object.fromEntries(
+            Object.entries(p.runnerForm).map(([key, input]) => [
+              key,
+              input.value().trim(),
+            ]),
+          );
+          v.submit(cx, {
+            command: "configureRunner",
+            machine: machine.id,
+            ...data,
+          });
+        },
+        "primary",
+        disabled || !machine,
+      ),
+    );
+    card.child(form).child(rule());
   }
   const form = stack()
     .gap(11)

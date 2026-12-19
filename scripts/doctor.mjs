@@ -43,8 +43,14 @@ check("Node >= " + minimum, () => {
   );
 });
 check("Git", () => version("/usr/bin/git"));
-check("Command Line Tools", () => version("/usr/bin/clang"));
-check("macOS worker sandbox", () => probe() && "isolated Node started");
+if (process.platform === "darwin")
+  check("Command Line Tools", () => version("/usr/bin/clang"));
+check(
+  process.platform === "linux"
+    ? "Linux offline worker sandbox"
+    : "macOS worker sandbox",
+  () => probe() && "isolated Node started",
+);
 check(
   "Herdr Core for live tests",
   () => {

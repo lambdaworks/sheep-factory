@@ -1,4 +1,4 @@
-// Opt-in only. Use an owner-controlled Mac with a verified host key.
+// Opt-in only. Use an owner-controlled runner with a verified host key.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -6,19 +6,36 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { existsSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { Store } from "../../src/storage/store.ts";
 import { herdrCore, localAddress } from "../../src/runtime/core.ts";
 import { remote, ssh } from "../../src/machine/remote.ts";
 import { demoTask } from "../../src/delivery/demo.ts";
+import { git } from "../../src/delivery/git.ts";
+import { importFactory } from "../../src/factory/revisions.ts";
+import { resolveFactory } from "../../src/factory/resolve.ts";
+import {
+  configureRunner,
+  queueRunner,
+  refreshRunners,
+} from "../../src/machine/runner-queue.ts";
 
 const alias =
   process.env.SHEEP_FACTORY_LIVE_SSH ??
   (existsSync(".remote-live-host")
     ? readFileSync(".remote-live-host", "utf8").trim()
     : "");
+const config = process.env.SHEEP_FACTORY_LIVE_SSH_CONFIG;
 const flags = [
+  ...(config ? ["-F", config] : []),
   "-oBatchMode=yes",
   "-oStrictHostKeyChecking=yes",
   "-oForwardAgent=no",
@@ -69,7 +86,12 @@ test(
   "two-machine SSH bridge reconnects to a single live delivery",
   { skip: !alias },
   async (t) => {
-    assert.ok(alias && /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(alias));
+    assert.ok(
+      alias &&
+        /^(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(
+          alias,
+        ),
+    );
     function command(cmd: string, input?: Buffer | string) {
       return execFileSync("/usr/bin/ssh", ["-T", ...flags, "--", alias, cmd], {
         encoding: "utf8",
@@ -80,20 +102,24 @@ test(
     }
     const machine = command("hostname");
     assert.notEqual(machine, hostname());
-    assert.equal(command("uname -s"), "Darwin");
+    const platform = command("uname -s");
+    assert.ok(["Darwin", "Linux"].includes(platform));
+    const scratch = platform === "Darwin" ? "/private/tmp" : "/tmp";
     const environment =
       'export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"';
     const versions = command(
-      environment +
-        "; set -e; node -v; hc --version; /usr/bin/git --version; test -x /usr/bin/sandbox-exec",
+      environment + "; set -e; node -v; hc --version; /usr/bin/git --version",
     );
     t.diagnostic(
-      "Distinct macOS destination · " + versions.replaceAll("\n", " · "),
+      platform + " destination · " + versions.replaceAll("\n", " · "),
     );
-    const dir = command("umask 077; mktemp -d /private/tmp/hf-remote-XXXXXXXX");
-    assert.match(dir, /^\/private\/tmp\/hf-remote-[A-Za-z0-9]{8}$/);
+    const dir = command(
+      "umask 077; mktemp -d " + scratch + "/hf-remote-XXXXXXXX",
+    );
+    assert.match(dir, /^(?:\/private)?\/tmp\/hf-remote-[A-Za-z0-9]{8}$/);
     const client = mkdtempSync(join(tmpdir(), "hf-ssh-client-"));
-    const store = new Store(client);
+    let local: Store | undefined;
+    const originalState = process.env.XDG_STATE_HOME;
     const runId = randomUUID();
     const base =
       environment +
@@ -105,7 +131,9 @@ test(
     const work = base + "; cd reminders; ";
     const bridge = dir + "/sheep-factory-bridge";
     t.after(() => {
-      store.close();
+      local?.close();
+      if (originalState === undefined) delete process.env.XDG_STATE_HOME;
+      else process.env.XDG_STATE_HOME = originalState;
       rmSync(client, { recursive: true, force: true });
       // Only remove terminals belonging to this test, and never erase live evidence.
       command(
@@ -125,7 +153,7 @@ for(const row of list){
 }
 CLEANUP
  fi
- cd /private/tmp
+ cd ${scratch}
  rm -rf -- ${dir}`,
       );
     });
@@ -134,8 +162,10 @@ CLEANUP
       [
         "-czf",
         "-",
+        "--no-xattrs",
         "src",
         "examples/reminders",
+        "schemas",
         "package.json",
         "vendor/open-factory",
         ...[
@@ -163,6 +193,41 @@ JS
  /usr/bin/git -c core.hooksPath=/dev/null add observe.test.mjs
  /usr/bin/git -c core.hooksPath=/dev/null -c user.name=Factory -c user.email=test@localhost -c commit.gpgSign=false commit -qm "Hold the observation window"`,
     );
+    const bundle = join(client, "checkout.bundle");
+    writeFileSync(
+      bundle,
+      Buffer.from(
+        command(work + "/usr/bin/git bundle create - main | base64"),
+        "base64",
+      ),
+    );
+    const checkout = join(client, "checkout");
+    git(client, "clone", "--quiet", bundle, checkout);
+    const store = (local = new Store(
+      join(client, "store"),
+      Date.now,
+      checkout,
+    ));
+    importFactory(store, resolveFactory("examples/reminders"), true);
+    process.env.XDG_STATE_HOME = client;
+    const catalog = join(client, "herdr", "client");
+    const machineId = randomUUID().replaceAll("-", "");
+    mkdirSync(catalog, { recursive: true });
+    writeFileSync(
+      join(catalog, "endpoints.json"),
+      JSON.stringify({
+        version: 1,
+        ssh: [
+          {
+            id: machineId,
+            label: "Runner fixture",
+            target: "administration-fixture",
+            session: "default",
+            enabled: true,
+          },
+        ],
+      }),
+    );
     // Disconnect only this test connection. The destination still commits the
     // request and dispatches through its normal coordinator.
     command(
@@ -175,19 +240,22 @@ if test -f ../lose-reply; then
  ${cli} remote serve >/dev/null
  exit 255
 fi
-exec ${cli} remote serve
+exec ${cli} remote serve-machine
 `,
     );
     const core = herdrCore();
+    let loseStart = false;
+    const transport: Parameters<typeof remote>[3] = (target, message) => {
+      const result = ssh(target, message, bridge, config);
+      if (loseStart && message.action === "start") {
+        loseStart = false;
+        return null;
+      }
+      return result;
+    };
     const invoke = (args: string[], request?: object) =>
-      remote(
-        store,
-        core,
-        args,
-        (target, message) => ssh(target, message, bridge),
-        () => request,
-      );
-    function enroll(access: "read" | "start") {
+      remote(store, core, args, transport, () => request);
+    function enroll(access: "read" | "manage") {
       const grant = JSON.parse(command(work + cli + " remote grant " + access));
       assert.equal(grant.machine, machine);
       const result = invoke([
@@ -205,14 +273,33 @@ exec ${cli} remote serve
     assert.deepEqual(read.capabilities, ["status"]);
     assert.throws(() => invoke(["start", "lab"], {}), /read-only/);
     invoke(["remove", "lab"]);
-    const info = enroll("start");
+    const enrolled = JSON.parse(command(work + cli + " remote grant manage"));
+    configureRunner(
+      store,
+      core,
+      {
+        version: 1,
+        requestId: randomUUID(),
+        projectId: store.projectId,
+        command: "configureRunner",
+        machine: machineId,
+        name: "lab",
+        bridge: alias,
+        checkout: dir + "/reminders",
+        destinationProject: enrolled.projectId,
+        identity: enrolled.identity,
+      },
+      transport,
+    );
+    const info = status();
     t.diagnostic("Disposable reminders revision " + info.revision);
     const request = {
-      command: "start",
+      command: "remoteStart",
+      choice: null,
       requestId: randomUUID(),
       runId,
       version: 1,
-      projectId: info.projectId,
+      projectId: store.projectId,
       base: info.base,
       revision: info.revision,
       expectedVersion: 0,
@@ -220,11 +307,13 @@ exec ${cli} remote serve
       taskType: "Bug fix",
       task: demoTask,
     };
-    command(base + "; touch lose-reply");
-    const start = () => invoke(["start", "lab"], request);
-    assert.throws(start, /Unknown delivery/);
-    const replay = start();
-    assert.equal(replay.receipt.runId, runId);
+    loseStart = true;
+    const sent = queueRunner(store, core, request, transport);
+    assert.equal(sent.assignment?.name, "lab");
+    assert.equal(sent.receipt, null);
+    const reconciled = refreshRunners(store, core, transport);
+    assert.ok(reconciled.queue[0]?.receipt);
+    const replay = status();
     assert.equal(replay.runs.length, 1);
     assert.equal(replay.runs[0].runId, runId);
     const getTerminal = (address: string) => {
@@ -275,12 +364,23 @@ exec ${cli} remote serve
     assert.deepEqual(offline.runs, [gate]);
     command(base + "; rm disconnect");
     assert.deepEqual(status().runs, [gate]);
-    for (const table of [
-      "deliveries",
-      "receipts",
-      "factory_files",
-      "delivery_evidence",
-    ])
+    const evidence = invoke(["detail", "lab", runId]);
+    assert.equal(evidence.regression.exit, 1);
+    assert.equal(evidence.check.exit, 0);
+    assert.match(evidence.diff, /a repeated save creates one reminder/);
+    const approval = {
+      command: "decide",
+      version: 1,
+      projectId: info.projectId,
+      runId,
+      requestId: randomUUID(),
+      expectedVersion: evidence.version,
+      ...evidence.gate,
+      disposition: "accept",
+    };
+    assert.equal(invoke(["decide", "lab"], approval).state, "accepted");
+    assert.equal(invoke(["decide", "lab"], approval).state, "accepted");
+    for (const table of ["deliveries", "receipts", "delivery_evidence"])
       assert.equal(
         store.db.prepare("SELECT count(*) n FROM " + table).get()?.n,
         0,
@@ -303,8 +403,8 @@ VERIFY`,
       ),
     );
     assert.equal(summary.deliveries, 1);
-    assert.equal(summary.state, "await_owner");
-    assert.equal(summary.version, gate.version);
+    assert.equal(summary.state, "accepted");
+    assert.ok(summary.version > gate.version);
     assert.equal(summary.regression, 1);
     assert.equal(summary.checks, 0);
     assert.deepEqual(summary.stages, [
