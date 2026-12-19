@@ -1,4 +1,4 @@
-# Operating Herdr Factory
+# Operating Sheep Factory
 
 From the Factory repository set `cli="$PWD/src/cli.ts"`. Keep that shell open and switch to the target checkout before running commands. Use one absolute `HERDR_FACTORY_HOME` for Desktop, Core and the CLI on this machine.
 
@@ -18,7 +18,7 @@ Before moving a checkout, finish active work, clean the delivery worktrees and u
 
 ## A daily task
 
-In **New run**, choose **Daily schedule**. Fill in the task and add a schedule ID, local time and IANA zone. Select [**Review schedule →**](images/27-schedule.png) to check the next three UTC occurrences. Each occurrence scopes its own work after launch. If an older Codex schedule includes file restrictions, recreate it under a new ID. The scheduler stops those schedules before dispatch to preserve the original limits. Select **Save paused schedule**, then open **Work → Schedules** to enable it. Previewing a paused schedule does not verify future worker availability or credentials. Enabling a Codex schedule can incur recurring charges. Each delivery uses the latest committed HEAD and the reviewed factory generation. Changes to the generation stop dispatch.
+Choose **Schedules → New schedule** or select **Daily schedule** in **New run**. Fill in the task and add a schedule ID, local time and IANA zone. Select [**Review schedule →**](images/27-schedule.png) to check the next three UTC occurrences. Each occurrence scopes its own work after launch. If an older Codex schedule includes file restrictions, recreate it under a new ID. The scheduler stops those schedules before dispatch to preserve the original limits. Select **Save paused schedule**, then open **Work → Schedules** to enable it. Previewing a paused schedule does not verify future worker availability or credentials. Enabling a Codex schedule can incur recurring charges. Each delivery uses the latest committed HEAD and the reviewed factory generation. Changes to the generation stop dispatch.
 
 To test with the [reminders example](../README.md#install-the-desktop-panel), run these commands in its unmodified checkout.
 

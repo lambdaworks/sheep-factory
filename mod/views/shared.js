@@ -1,4 +1,4 @@
-import { div } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { Button, Input, Textarea, TextView, v_flex, h_flex } from "gpui-base";
 import { theme } from "herdr";
 import { label, chunkLines } from "../model.js";
@@ -41,7 +41,7 @@ export function button(id, title, click, style = "", disabled = false) {
     primary = style === "primary",
     selected = style === "selected";
   return Button.new(id)
-    .h(style === "link" || style === "selected" ? 28 : 31)
+    .h(style === "link" || style === "selected" ? 28 : 32)
     .px(11)
     .rounded(6)
     .text_size(12)
@@ -76,40 +76,155 @@ export function button(id, title, click, style = "", disabled = false) {
     })
     .child(title);
 }
-export function field(title, state, multi = false, height) {
-  const t = theme();
-  const group = stack().gap(height ? 5 : 8);
-  if (title) group.child(height ? text(title, theme().muted, 13) : note(title));
-  return group.child(
-    (multi ? Textarea : Input)
-      .new(state)
-      .h(height ?? (multi ? 62 : 34))
-      .min_w(0)
-      .px(9)
-      .rounded(6)
-      .text_size(13)
-      .text_color(t.foreground)
-      .bg(t.background)
-      .border_1()
-      .border_color(t.input),
-  );
+// Attach once when the native control is created. A new form gets fresh
+// controls, so closing a preview also resets its validation history.
+const interactions = new WeakMap();
+export function setFieldFocus(state, focused) {
+  const interaction = interactions.get(state);
+  interaction.focused = focused;
+  if (!focused) interaction.touched = true;
 }
+
+export function trackField(state, touched = false) {
+  interactions.set(state, { focused: false, touched });
+  for (const event of ["focus", "blur"])
+    state.on(event, (_, cx) => {
+      setFieldFocus(state, event === "focus");
+      cx.notify();
+    });
+  return state;
+}
+
+export function visibleFieldError(state, message) {
+  return interactions.get(state)?.touched && message;
+}
+
+export function fieldError(message) {
+  const color = theme().blocked;
+  return row()
+    .gap(6)
+    .items_start()
+    .flex_nowrap()
+    .child(icon("error", color, 14).mt(2))
+    .child(text(message, color, 13).font_medium().flex_1());
+}
+
+export function field(title, state, multi = false, height, feedback) {
+  const t = theme();
+  const interaction = interactions.get(state);
+  const error = visibleFieldError(state, feedback?.error);
+  const group = stack().gap(feedback ? 7 : height ? 5 : 8);
+  if (title) group.child(height ? text(title, theme().muted, 13) : note(title));
+  const input = (multi ? Textarea : Input)
+    .new(state)
+    .h(height ?? (multi ? 62 : 34))
+    .min_w(0)
+    .px(9)
+    .rounded(6)
+    .text_size(13)
+    .text_color(t.foreground)
+    .bg(t.background)
+    .border_1()
+    .border_color(
+      error ? t.blocked : interaction?.focused ? t.accent : t.input,
+    );
+  if (feedback && multi) input.py(9);
+  group.child(input);
+  if (error) group.child(fieldError(error));
+  if (feedback?.helper) group.child(text(feedback.helper, t.muted, 13));
+  return group;
+}
+export const icon = (name, color = theme().muted, size = 15) =>
+  svg("mods/herdr-factory/icons/" + name + ".svg")
+    .w(size)
+    .h(size)
+    .flex_none()
+    .text_color(color);
+
+export function projectMark(large = false) {
+  const t = theme();
+  const size = large ? 45 : 30;
+  return row()
+    .w(size)
+    .h(size)
+    .flex_none()
+    .rounded(large ? 13 : 8)
+    .justify_center()
+    .bg(t.accent.slice(0, 7) + "1c")
+    .accessibility_label("Sheep Factory")
+    .child(icon("crown-wave", t.accent, large ? 32 : 20));
+}
+
 export function badge(state) {
   const t = theme();
+  const [symbol, color] =
+    state === "await_owner"
+      ? ["clock", t.ansi3]
+      : ["accepted", "passed"].includes(state)
+        ? ["check", t.done]
+        : ["failed", "inspection", "blocked", "exhausted"].includes(state)
+          ? ["error", t.blocked]
+          : ["running", "accepting"].includes(state)
+            ? ["progress", t.accent]
+            : ["pause", t.muted];
+  return row()
+    .gap(6)
+    .flex_nowrap()
+    .child(icon(symbol, color))
+    .child(text(label(state), color, 12).font_medium());
+}
+export function notice(message, tone = "info", tint) {
+  const t = theme();
   const color =
-    state === "accepted"
-      ? t.done
-      : ["inspection", "exhausted", "failed"].includes(state)
-        ? t.blocked
-        : state === "await_owner"
-          ? t.accent
-          : t.foreground;
-  return text(label(state), color, 11)
-    .font_semibold()
-    .bg(t.raised)
-    .px(8)
-    .py(4)
-    .rounded(5);
+    tint ??
+    {
+      info: t.accent,
+      warning: t.ansi3,
+      error: t.blocked,
+      success: t.done,
+    }[tone];
+  return row()
+    .flex_none()
+    .gap(10)
+    .flex_nowrap()
+    .px(14)
+    .py(12)
+    .rounded(7)
+    .bg(color.slice(0, 7) + "18")
+    .child(icon(tone === "success" ? "check" : tone, color, 16))
+    .child(text(message, color).flex_1());
+}
+export function shortcuts() {
+  const t = theme(),
+    bar = row().px(15).py(9).bg(t.chrome).flex_none();
+  for (const [key, caption] of [
+    ["⌘K", "Projects"],
+    ["⇧⌘N", "New run"],
+    ["⌥⌘1", "Work"],
+    ["⌥⌘2", "Factory"],
+    ["⌥⌘3", "Improve"],
+    ["⌥⌘B", "Back"],
+    ["⌘R", "Check now"],
+    ["Ctrl+Space", "YAML suggestions"],
+  ]) {
+    bar.child(
+      row()
+        .gap(5)
+        .flex_nowrap()
+        .child(
+          text(key, t.foreground, 12)
+            .font_family("Menlo")
+            .bg(t.raised)
+            .border_1()
+            .border_color(t.border)
+            .px(8)
+            .py(4)
+            .rounded(5),
+        )
+        .child(note(caption)),
+    );
+  }
+  return bar;
 }
 export function path(value, narrow) {
   return note(chunkLines(value, narrow ? 32 : 72).join("\n")).font_family(

@@ -11,8 +11,8 @@ flowchart LR
     Project -->|Saved but unbound| Factory
     Project --> Picker[Project switcher]
     Picker -->|Choose another checkout| Project
-    Work --> Needs[Needs you]
-    Work --> Runs[All runs]
+    Work --> Needs[Inbox]
+    Work --> Runs
     Work --> Schedules
     New[New run] --> Runs
     New -->|Save paused| Schedules
@@ -23,8 +23,8 @@ flowchart LR
     Improve --> Quality
     Suggestions -->|Eligible| Needs
     Experiments -->|Eligible| Needs
-    Factory --> Visual[Visual]
-    Factory --> YAML[YAML and Markdown]
+    Factory --> Workflow & Workers & Skills & Settings
+    Workflow & Workers & Skills & Settings --> Editor[Visual or Source]
     Factory --> History
     Change -->|Approve or reject| History
     Patch -->|Record outcome| Quality
@@ -34,7 +34,7 @@ flowchart LR
 
 Resolve the focused local terminal in the active tab, then the focused pane, then the space folder. Use the enclosing Git root and project ID returned by the CLI. A remote space or an empty location cannot select a local project. Opening a checkout requires no confirmation. Switching spaces never redirects an existing request.
 
-An unconfigured checkout opens [initial setup](../adr/0011-setup.md) directly. Hide the navigation for configured projects during setup. Keep saved offline benchmarks accessible. A saved but unbound revision opens in Factory for review. The Basics, Workflow and Review steps share one draft. **Use this factory** enables the first run. See [ADR 0032](../adr/0032-setup-workflow.md). Preserve form inputs on validation errors and clear drafts across checkout changes. See [ADR 0020](../adr/0020-context.md).
+An unconfigured checkout opens [initial setup](../adr/0011-setup.md) directly. Hide the navigation for configured projects during setup. Keep saved offline benchmarks accessible. A saved but unbound revision opens in Factory for review. The Basics, Workflow and Review steps share one draft. During setup, place the assigned worker, model and thinking level above the stage prompt and worker instructions. Share the same inputs with the worker inspector. **Use this factory** enables the first run. See [ADR 0032](../adr/0032-setup-workflow.md). Preserve form inputs on validation errors and clear drafts across checkout changes. See [ADR 0020](../adr/0020-context.md).
 
 ```mermaid
 flowchart TD
@@ -44,7 +44,9 @@ flowchart TD
     Setup -->|Edit workflow| Starter[Create Node starter]
     Setup -->|Import| Folder[Select factory folder]
     Starter --> Validate[Validate and save revision]
-    Folder --> Validate
+    Folder --> Preview[Preview validated files and checks]
+    Preview -->|Edit workflow| Validate
+    Preview -->|Back to setup| Setup
     Validate --> Review
     Setup -->|Try demo| Demo[Compare synthetic reviews]
     Demo -->|Return to setup| Setup
@@ -55,7 +57,7 @@ flowchart TD
     Confirm -->|Use this factory| Bound[Enable New run and production discovery]
 ```
 
-Basics shows the factory name, default model and thinking level. Validate those values, the positive attempt count and the 0–10 threshold before saving. The owner must still inspect and bind the saved revision.
+Basics shows the factory name, default model and thinking level. Validate those values, the positive attempt count and the 0–10 threshold before saving. Show the selected folder, worker count, number of distinct stage prompt files and independent checks before importing. Changing folders repeats validation. Back and demo preserve the Basics inputs. Compare both outcomes of the nine-case example without changing the checkout or calling a model. The owner must still inspect and bind the saved revision.
 
 [**New run**](../images/27-start-run.png) asks what should change and how to verify it. **Start run** submits those answers immediately with the active factory revision and Git base. Keep task type, optional bug ID, stage budget and launch settings under **Advanced settings**. The demo uses fixed task text.
 
@@ -75,21 +77,56 @@ flowchart TD
 
 ## UI-2 Views
 
-The header shows the local checkout name, dirty status and active revision. The project switcher exposes the full path, host, capacity, optional delivery counts, move recovery and cached remote status. New run is a separate header action for a bound project. A saved unbound factory offers Back to basics.
+A configured project uses the sidebar in [02H](../design.pen). The project button opens the checkout and machine picker. Its tooltip includes the path, working tree state and revision. Keep New run above the destinations and Machines below them. Collapse the sidebar to icons when requested or when fewer than 768 pixels are available. Below 520 pixels use a drawer. Keep actions and selected resources in the workspace toolbar. Keep review decisions in the footer.
+
+The reference panel is 820 × 700. Apply breakpoints to the available width inside the Desktop window border. The expanded sidebar is 188 px wide, with the project switcher aligned to the 64 px workspace toolbar. At 520–767 px, use a 54 px rail. Below 520 px, show the checkout and machine under the destination title and put New run in the Inbox toolbar. On compact panels the navigation button opens a 226 px drawer over the current workspace. Keep the page mounted. Escape, the close button and a click on the dimmed area dismiss the drawer. Selecting a destination also closes it.
+
+```mermaid
+flowchart LR
+    Width{Panel width} -->|768 px or more| Sidebar[Project sidebar]
+    Sidebar <-->|Toggle| Rail[Icon rail]
+    Width -->|520 to 767 px| Compact[Compact rail]
+    Width -->|Below 520 px| Header[Project toolbar]
+    Compact -->|Open navigation| Drawer
+    Header -->|Open navigation| Drawer
+    Drawer -->|Dismiss| Return[Same workspace]
+    Drawer -->|Select| Destination[Selected workspace]
+```
 
 | Destination | Sections | What the owner can do |
 | --- | --- | --- |
-| Work | Overview, All runs, Schedules | Review decisions, inspect activity and retained branches, enable or pause recurring work |
-| Factory | Visual, YAML, History | Inspect and edit factory files, validate drafts, review diffs and restore earlier revisions |
+| Work | Inbox, Runs, Schedules | Review decisions, inspect activity and retained branches, enable or pause recurring work |
+| Factory | Workflow, Workers, Skills, Settings, History | Inspect and edit factory files, validate drafts, review diffs and restore earlier revisions |
 | Improve | Suggestions, Experiments, Quality | Inspect production cases, compare thresholds, review builder changes and explore metrics |
 
 [ADR 0014](../adr/0014-work.md) defines one project-scoped count for Work and **Needs you**. Show inspections, patch reviews and exhausted deliveries, oldest first within each priority. Then show each eligible, undecided threshold or benchmark comparison. Drafts, rejected changes, stale generations, cached remote results and synthetic examples do not contribute. If improvement evidence cannot be verified, show an unknown count and keep delivery rows accessible.
 
-Keep other active deliveries in **In progress**. Show the three most recently updated terminal deliveries in **Recent runs**. **All runs** preserves the complete timeline list. A schedule summary links to **Schedules** when schedules exist. Opening a scheduled delivery or a proposal's supporting case preserves the originating view. Back and ⌘[ return there. A change opened from Work must still match the listed comparison before exposing its decision controls.
+An active factory without runs, schedules or decisions offers a first task with the checkout, workflow and revision. Patch rows show the changed file count when recorded. Runs use UTC for activity times.
+
+Show the known empty state or cached rows immediately on entering Schedules. Check upcoming times in the background and keep cached rows visible on failure. Disable schedule changes until the read succeeds. See [ADR 0035](../adr/0035-schedule-reads.md).
+
+```mermaid
+flowchart LR
+    Snapshot -->|No schedules| Empty[Known empty list]
+    Snapshot -->|Schedules exist| Prefetch[Prefetch rows]
+    Prefetch --> Cache[Checkout cache]
+    Cache --> Page[Open Schedules]
+    Empty --> Page
+    Page --> Read[Refresh schedules]
+    Read -->|Same checkout and binding| Updated[Show current rows and controls]
+    Read -->|Unavailable| Offline[Keep rows read only]
+    Read -->|Checkout changed| Reset[Reset project state]
+```
+
+Open **Schedules → New schedule** directly in daily mode. Show the task, local time, pinned generation, next dispatch and additional times. A stale schedule can be paused. Tell the owner to create a new schedule before dispatching against the changed factory. When Codex is unavailable, preserve the draft and disable **Start run** for one-off Codex deliveries.
+
+Keep other active deliveries in **In progress**. Show the three most recently updated terminal deliveries in **Recent runs**. **Runs** preserves the complete timeline list. A schedule summary links to **Schedules** when schedules exist. Opening a scheduled delivery or a proposal's supporting case preserves the originating view. Back and ⌘[ return there. A change opened from Work must still match the listed comparison before exposing its decision controls.
 
 Hide actions until their iteration exists. A view with no data explains what creates its first record. Display unavailable costs as "Unknown". Show status in text. Keep destructive actions distinct and keyboard accessible. Restore focus to the originating row after a detail view closes.
 
 ## UI-3 Decisions and reconnect
+
+When Inbox loses its connection, retain the last successful snapshot and UTC time. Disable review, show the last recorded stage of running deliveries and retry automatically. Show the connection error on hover. A successful read restores the live view.
 
 The run view shows the pinned revision, task, acceptance case, attempt and status. During delivery show scope, build, regression, suite and review progress. A terminal link requires a matching address and execution label both when rendered and when opened. Preserve recorded events if that terminal disappears.
 
@@ -102,7 +139,7 @@ Keep the owner actions outside the scrollable evidence area. Show any base compa
 | Decisions | Earlier dispositions, reasons, available evidence and scores released after a decision. Hide current review controls here. |
 | Timeline & details | Run ID, base commit, pinned revision, candidate and evidence digests and recorded events. |
 
-Use one page scrollbar in **Patch** and **Checks & review**. Base and candidate logs expand to fit their recorded output and allow text selection. Put the **Full diff** and **Show by file** switch above the patch. Both views always show additions in green, removals in red and hunk ranges in blue. Keep the original signs visible. File headers and unchanged lines stay neutral. Show unrecognized patches as selectable text.
+Use one page scrollbar in **Patch** and **Checks & review**. Base and candidate logs expand to fit their recorded output and allow text selection. Place **Full diff** after the file list and **Show by file** above the raw diff. Both views always show additions in green, removals in red and hunk ranges in blue. Keep the original signs visible. File headers and unchanged lines stay neutral. Show unrecognized patches as selectable text.
 
 Use the same colors and signs for earlier attempts in **Decisions**, factory edits and restores, threshold proposals, and builder instruction or skill changes. In comparisons that show both complete versions, mark removed lines in **Before** and added lines in **After**. Keep logs, review comments and editable sources separate from the diff.
 
@@ -120,6 +157,21 @@ flowchart TD
     Form -->|Gate changed| Reload[Clear feedback and inspect new evidence]
 ```
 
+Open running deliveries on numbered progress, inspections on the last recorded state and accepted runs on the retained branch and decisions. Show timeline events newest first.
+
+```mermaid
+flowchart LR
+    Patch --> Form[Write feedback]
+    Form -->|Open a tab| Read[Inspect current evidence]
+    Read -->|Return to feedback| Form
+    Form -->|Cancel| Patch
+    Form -->|Submit| Gate[Verify current evidence]
+    Read -->|Review changed| Reset[Clear feedback]
+    Form -->|Review changed| Reset
+```
+
+While inspecting evidence from a form, offer **Return to feedback** in place of the decision actions. See [ADR 0034](../adr/0034-work-review.md).
+
 Require a reason for rework or discard. Keep the shadow score hidden until the owner decides. Support an optional acceptance note from Checks & review. Preserve feedback on a refresh of the same gate. Clear it when the gate, version, candidate or evidence changes. Show the local branch after acceptance. No action here pushes or merges. See [ADR 0016](../adr/0016-run-review.md).
 
 On reconnect, load a fresh snapshot before enabling decisions. A stale action shows what changed and requires a fresh choice. A missing terminal leaves the timeline accessible. Show the last refresh time on disconnect and disable writes. The panel can close without canceling work.
@@ -128,7 +180,11 @@ On reconnect, load a fresh snapshot before enabling decisions. A stale action sh
 
 Show ready reviews first in **Suggestions**. Include open investigations, active experiments, production monitoring, discovery and prior decisions. A single false positive can start a manual investigation. A builder suggestion can link to an experiment on the same suite and current base that appended the same instruction. This link indicates a matching edit and does not establish which suggestion produced it.
 
-**Experiments** groups running, completed and canceled comparisons. A threshold proposal has one entry with selectable replay history. A builder experiment shows paired hidden test outcomes and any check regressions. Show the complete before and after text for edits that cannot be summarized as one appended instruction. Keep full text available for every edit.
+**Investigate** previews the threshold change, supporting defects, counterexamples and evidence policy. Reserve discovery cases only when the owner chooses a draft. Hide draft actions if the suggestion changes or becomes unavailable. A held-out comparison shows the pair shortfall, false positives, extra holds, check regressions and changed decisions.
+
+**Quality** opens on the production cohort. Show first pass and agreement as rates and false positives as a count. **False positives** and **Agreement** open the contributing runs with revision, evaluator, cohort and score coverage. Keep numerator and denominator links, trends, costs and gaps in **All metrics and deliveries**. Back from a patch returns to the same metric and filters.
+
+**Experiments** lists builder comparisons with their status and progress, followed by threshold comparisons. A threshold proposal has one entry with selectable replay history. A builder experiment shows paired hidden test outcomes and any check regressions. Show the complete before and after text for edits that cannot be summarized as one appended instruction. Keep full text available for every edit.
 
 ```mermaid
 flowchart TD
@@ -150,7 +206,7 @@ flowchart TD
     F --> H
 ```
 
-Keep the current comparison selected when returning from Quality. Show approval only on the latest eligible comparison listed in Work. Hide owner actions while reading earlier replays. Clear the rejection draft if the comparison changes. Show decided items with the owner, reason when rejected and production follow-up when approved. See [ADR 0017](../adr/0017-change-review.md).
+Keep the current comparison selected when returning from Quality. Show approval only on the latest eligible comparison listed in Work. Hide owner actions while reading earlier replays. Clear the rejection draft if the comparison changes. Show the patch and required reason together when rejecting. Approval opens the activation record with production observations, the prior revision and the new generation. Offer Undo only for the current activation with a matching rollback request. Keep the owner and recorded decision available after switching revisions. See [ADR 0017](../adr/0017-change-review.md).
 
 ## UI-5 Factory
 
@@ -159,11 +215,16 @@ Open the [Workflow editor](../images/factory-workflow.png) directly on the activ
 ```mermaid
 flowchart TD
     Factory --> Visual[Visual]
-    Visual <-->|Same draft| YAML[YAML and Markdown]
+    Visual <-->|Same draft| Source[YAML and Markdown]
     Visual --> Save[Autosave and validate]
-    YAML --> Save
+    Source --> Save
     Save -->|Incomplete| Issue[Preserve input and show diagnostic]
     Issue --> Save
+    Save -->|Saved copy changed| Conflict[Inspect local differences]
+    Conflict -->|Back| Local[Keep local inputs]
+    Local -->|Inspect local edits| Conflict
+    Conflict -->|Explicit replacement| Reload[Open the saved copy]
+    Reload --> Editor[Visual or Source]
     Save -->|Valid| Draft[Private draft]
     Draft -->|Review changes| Diff[Review the full diff]
     Draft -->|Confirm discard| Visual
@@ -176,29 +237,38 @@ flowchart TD
     Diff -->|Bind, activate or restore| History
 ```
 
-In the editor, keep **Visual** and **YAML** together on the right and **History** accessible. Show the ordered workflow, assigned workers, independent checks, owner decision and rework route. Use wrapping controls on narrow panels. The small + between worker stages previews an insertion. Cancel or Escape leaves the draft unchanged. Show confirmation and Undo after insertion. **View YAML changes** shows the validated workflow diff beside the source tree. **Edit file** opens the source editor. Keep this preview separate from activation review.
+Use a contextual selector, **Visual / Source** switch and actions menu in the toolbar. When space is tight, place the selector on a second row and keep both view labels visible. In a stacked workflow, show the open form above the diagram. In Source, link a worker override to the shared skill when one exists. Both views use one checkout draft. See [ADR 0033](../adr/0033-project-sidebar.md).
 
-Selecting a stage opens its prompt and assignment. Configured workflows also show model, thinking and worker instructions inline. **Rework** shows the return route and attempt limit. **Edit worker** lists affected stages and opens Settings. **Edit skills** opens the same worker’s Skills tab. The picker shows compatible workers, current uses and **Create worker** where allowed. **Factory defaults** manages settings, imports and shared skills. **Decision** manages gate and scoring settings.
+- **Workflow** shows stages, checks, owner decision and rework. Select a stage to inspect its prompt, expected output, assignment and model. The model summary opens the assigned worker. Each skill opens its effective definition, including a local override. The small + previews a read-only step between stages. **Next stage** can open the following step, preview an insertion or move an existing reporting step here. Keep Review last. Cancel leaves the draft intact. Show Undo and **View source changes** after insertion.
+- **Workers** lists assigned and unassigned definitions. Search names, roles and stage usage. Keep the current selection marked and creation available with no matches. Escape dismisses the menu and restores focus. Assign workers from Workflow. Show reassignment and confirmation in dialogs over the worker editor. Require a compatible replacement before confirming removal of an assigned worker. List local overrides that will disappear. Cancel leaves the assignment and unsaved instructions intact.
+- **Skills** distinguishes shared definitions from local overrides. Show which worker receives the override and let the owner return to the shared definition. List the workers that inherit a shared edit. **Manage overrides** opens the worker actions.
+- **Settings** offers defaults and owner/scoring controls. **History** opens read-only revisions and their source files. Keep the revision selector separate from the file selector. A comparison or restore preview leaves the active revision unchanged until approval.
 
-[**YAML**](../images/factory-files.png) and stage file links open the same draft. Switching from a stage to YAML selects its definition. A separate prompt file links back to its stage. Put `factory.yaml` first. Group the remaining files by stage prompts, worker instructions, shared skills, scoring rubrics and other files. List each worker’s skills directly beneath it. Hide empty groups. Show the full path above the editor and use the same group order in revision history. **Visual** returns to the selected stage. **Revert file** restores one file. Keep drafts scoped to the checkout. Show the starting revision and warn when it differs from the active revision.
+Use the field states from **02A Controls** in [design.pen](../design.pen) for stage and worker creation, initial setup and Maximum attempts. Check validity immediately to enable or disable the action. Only show a field error once the user leaves that field. Show a red border and an icon with the correction directly below the input, followed by any helper text. After the first blur, recheck each edit and clear the error immediately when valid. Keep fields independent. Naming a stage leaves its untouched prompt neutral. Cancelling a preview resets its validation state. Reopening an unfinished draft preserves feedback for saved invalid input.
 
-Save and validate automatically after typing pauses. Save on navigation and allow **⌘S** to flush immediately. Keep the native input and selection on background replies. Serialize writes per draft. Ignore outdated diagnostics and retry an ambiguous save with the same receipt ID. On conflict preserve local input and offer to load the other saved copy. Recover incomplete input on reopen. Keep navigation, the mode switch, the file toolbar and the footer visible as the source or generated diff scrolls. Let a long file list scroll independently.
+Scope Source to the selected resource. Workflow exposes the blueprint and each stage prompt file once. Workers lists worker definitions, Skills lists shared and worker-specific skills, and Settings exposes defaults and the scorer. Keep these menus scoped when reopening an invalid draft without a Visual view. Use the remaining draft paths and matching revision’s stage references to identify the resources. When `blueprint` is the final top-level mapping key, preserve the hidden portion of `factory.yaml` on edit and revert. Otherwise expose the complete file. Validate the reconstructed file, translate line numbers to the visible section and open full source for a problem in another section. **Edit full factory source** also opens this view directly with a searchable picker. Show the file path and distinguish **Revert section** from **Revert file**. Review the complete draft across all sections.
 
-Mark each affected line once in a full-file overview along the editor’s right edge. Clicking a mark selects the source line. Show the active line number and source in red beside the correction, even when the line has scrolled out of view. Keep the full message and field available on hover. Previous and next cycle through every problem, including multiple missing fields on the same line. Clear marks after successful validation. Require correction before switching views or reviewing.
+Save and validate automatically after typing pauses. Save on navigation and allow **⌘S** to flush immediately. Keep the native input and selection on background replies. Serialize writes per draft. Ignore outdated diagnostics and retry an ambiguous save with the same receipt ID. On a conflicting token, preserve local input and pause ordinary writes. Show file edits against pinned source and pending visual edits against their form values. Back preserves the local copy. Only explicit replacement loads the saved copy. Block review and activation of the stale draft. Recover incomplete input on reopen. Keep navigation, the mode switch, the file toolbar and the footer visible as the source or generated diff scrolls. Let a long file list scroll independently.
 
-Show save status, **Discard** when there are edits and **Review changes** in the footer. Ask before discarding. During setup, show the saved status beside **Review setup**. Offer discard from Basics. Show each file name above its [full diff](../images/factory-diff.png) and scroll all changes with the page. A changed generation invalidates the review. Include schedule warnings and a way back to editing. Only an explicit owner action can change the binding. See [ADR 0026](../adr/0026-inline-factory-editing.md).
+Use the **02N Source editor errors** pattern in [design.pen](../design.pen). Reserve a 12 px scrollbar and 4 px gap in every state. Map the file or visible section to vertical segments. Use a lighter shade for visible lines and red for any segment containing an error. Drag the visible group to scroll. Select a segment to visit its lines or jump to its first error. Keep the editor width, indentation and wrapping stable as errors appear and clear.
+
+Tint the full error row, including the line number. Place an alert beside the value or in the gutter when space is tight. Hover or focus the alert to see the line and correction. Suggest a worker only when a single name matches the prefix or supplies one missing character. In setup, show the current error and line in the header. A worker completion temporarily replaces the error hint. Keep the error count in the header. It jumps to the first issue and shows a direction arrow when that issue is offscreen. Previous and next cycle through every problem, including multiple missing fields on one line. Clear the error state after successful validation. Keep draft saving available and block Visual and review while the source is invalid.
+
+Hide the footer on a clean configured factory. For edits show the change summary, save status, **Discard** and **Review changes**. Keep the green save confirmation separate from validation errors. Ask before discarding. During setup, show the saved status beside **Review setup**. Offer discard from Basics. Show each file name above its [full diff](../images/factory-diff.png) and scroll all changes with the page. A changed generation invalidates the review. Include schedule warnings and a way back to editing. Only an explicit owner action can change the binding. See [ADR 0026](../adr/0026-inline-factory-editing.md).
 
 In **History**, each revision offers **Files & details**. Show its full digest, import directory when recorded and complete pinned file list. A generated revision may have no import directory. Opening factory.yaml or Workflow from this list keeps the selected revision.
 
-**History** separates the active generation, other stored revisions and owner decisions. Show generation numbers for previously active revisions when recorded. An inspection leaves the active revision, future deliveries and existing runs unchanged. See [ADR 0018](../adr/0018-blueprint.md).
+**History** separates the active generation, other stored revisions and owner decisions. List every recorded generation, newest first, including separate rows when a restore reuses the same files. Expand **Decision history** for decisions, reasons and follow-up evidence. See [ADR 0036](../adr/0036-factory-review.md). An inspection leaves the active revision, future deliveries and existing runs unchanged. See [ADR 0018](../adr/0018-blueprint.md).
 
-Show the effective model and thinking level on [one button](../images/model-thinking.png) for workers and factory defaults. Mark worker overrides with a dot and explain them on hover. The model and thinking controls inherit independently. **Use factory default** follows the factory model. Under **Thinking**, **Factory** follows the factory level. **Codex default** delegates the corresponding setting to Codex. Setup and the scorer choose only a model.
+Show the effective model and thinking level on [one button](../images/model-thinking.png) for workers and factory defaults. Mark worker overrides with a dot and explain them on hover. The model and thinking controls inherit independently. **Use factory default** follows the factory model. Under **Thinking**, **Factory** follows the factory level. **Codex default** delegates the corresponding setting to Codex. Setup allows both settings. The scorer chooses only a model.
 
 Keep the picker open when choosing a model for a worker or the factory. Offer the supported explicit levels and preserve the selected value even if it is incompatible. Display a [compatibility warning](../images/model-thinking-warning.png) in the picker and after it closes. Keep manual entry available during discovery and on failure. Persist changes through the existing draft autosave and review flow.
 
 Show compatibility for the selected snapshot and for the exact candidate at review, including YAML edits, imports and restorations. Group identical warnings by stage. Distinguish missing Codex, unavailable metadata and custom IDs from confirmed catalog matches. See [CFG-6](04-factory.md#cfg-6-model-discovery-and-compatibility).
 
 ## UI-6 Projects and keyboard navigation
+
+Open **Machines** over the current workspace. Show this Mac and local slot usage, linked machines, cache ages and an enrollment selector. **Link machine** associates a specific enrollment with this checkout. View the recorded run IDs, timestamps and statuses without fetching task descriptions or approval evidence. Escape returns to Machines, then to the previous workspace. See [ADR 0038](../adr/0038-project-machines.md).
 
 Open Projects above the current view. Focus the search input. Match case-insensitive substrings in local paths, destination names, machines and SSH aliases. List the current checkout first, then previously visited projects, other available projects and unavailable checkouts. Keep full paths visible for duplicate names. A nonempty search with exactly one match supports Enter. Preserve the query when returning from a remote snapshot.
 
@@ -220,6 +290,7 @@ Keep drafts, evidence and action forms scoped to the checkout. Closing the picke
 
 | Shortcut | Action |
 | --- | --- |
+| ⌘/ | Toggle keyboard shortcuts |
 | ⌘K | Open Projects or step back within it |
 | ⌥⌘1, ⌥⌘2, ⌥⌘3 | Work, Factory, Improve |
 | ⇧⌘N | New run or initial setup |
@@ -228,7 +299,7 @@ Keep drafts, evidence and action forms scoped to the checkout. Closing the picke
 
 Check the Herdr context every 500 ms. When idle between requests, check data after 2.2 seconds with an active delivery or 12 seconds otherwise. Retry on failure. Keep the last successful timestamp and status visible only on disconnect. Leave ⌘R available for an immediate check.
 
-Show the shortcut guide through **Keys**. Keep keyboard navigation local to the focused panel. Preserve the original run or comparison row focus on return to Work. Closing Projects restores the project button. No shortcut submits a delivery, enables a schedule or approves a change.
+Toggle the shortcut guide with **⌘/**. Keep keyboard navigation local to the focused panel. Preserve the original run or comparison row focus on return to Work. Closing Projects restores the project button. No shortcut submits a delivery, enables a schedule or approves a change.
 
 ## Native panel
 

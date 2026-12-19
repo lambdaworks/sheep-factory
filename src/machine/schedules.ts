@@ -10,19 +10,16 @@ import { showFactory, active } from "../factory/revisions.ts";
 import { demoTask, isDemo } from "../delivery/demo.ts";
 import { checkDescription } from "../delivery/intake.ts";
 import { git, requireState } from "../delivery/git.ts";
-import type { Task } from "../delivery/protocol.ts";
+import { history, schedules, type Spec } from "./schedule-list.ts";
+export { history, schedules } from "./schedule-list.ts";
 import { submit } from "../delivery/submit.ts";
 import { wake } from "../delivery/coordinator.ts";
 import type { Core } from "../runtime/core.ts";
 import { capacity } from "../projects/registry.ts";
-import { calendar, minute, preview, type Daily } from "./calendar.ts";
+import { calendar, minute, preview } from "./calendar.ts";
 import { runBenchmark } from "../benchmark/project.ts";
 import { prepare } from "../benchmark/plan.ts";
 
-type Spec = Daily & { revision: string; generation: number } & (
-    | { adapter: "demo" | "codex"; taskType: string; task: Task }
-    | { adapter: "benchmark"; candidate: string; suite: string }
-  );
 function legacyScope(spec: Spec) {
   return spec.adapter === "codex" && "files" in spec.task;
 }
@@ -100,20 +97,6 @@ export function previewDelivery(store: Store, key: string, input: unknown) {
   return preview(spec, store.now()).slice(0, 3);
 }
 
-export function schedules(store: Store) {
-  return store.db
-    .prepare("SELECT * FROM schedules WHERE project_id=? ORDER BY id")
-    .all(store.projectId)
-    .map((r) => {
-      const spec: Spec = JSON.parse(String(r.spec));
-      return {
-        id: String(r.id),
-        enabled: !!r.enabled,
-        spec,
-        next: preview(spec, store.now()),
-      };
-    });
-}
 export function configure(
   store: Store,
   key: string,
@@ -161,14 +144,6 @@ export function configure(
     return schedules(store).find((r) => r.id === key);
   });
 }
-export function history(store: Store, key: string) {
-  return store.db
-    .prepare(
-      "SELECT datetime(instant/1000,'unixepoch') AS utc,status,detail,run_id AS runId FROM occurrences WHERE project_id=? AND id=? ORDER BY instant DESC",
-    )
-    .all(store.projectId, id(key));
-}
-
 export async function tick(store: Store, core: Core, dispatch = wake) {
   const p = store.projectId,
     db = store.db;

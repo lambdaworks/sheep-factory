@@ -1,3 +1,8 @@
+import { hasConflict, showingConflict } from "./views/factory-model.js";
+import { factoryDestination, sectionOf } from "./views/factory-navigation.js";
+import { bindCompletions } from "./views/autocomplete.js";
+import { dismissMenu } from "./views/selector.js";
+import { trackField } from "./views/shared.js";
 import { showPane } from "./views/workflow.js";
 import { flushDraft, unsaved } from "./views/draft-save.js";
 import { View } from "gpui-kit";
@@ -34,6 +39,7 @@ import {
   editorAction,
   editorReply,
 } from "./views/factory-editor.js";
+import { schedulePage, warmSchedules } from "./schedule-cache.js";
 import { renderPanel } from "./ui.js";
 
 function location() {
@@ -42,7 +48,9 @@ function location() {
 
 export default class Factory extends View {
   init(_props, cx) {
+    bindCompletions(cx);
     this.rootFocus = cx.focus_handle();
+    this.selectorFocus = cx.focus_handle();
     this.pickerFocus = cx.focus_handle();
     this.visited = new Map();
     this.factoryDrafts = new Map();
@@ -105,9 +113,12 @@ export default class Factory extends View {
       ]),
     );
     this.filter = { cohort: "production" };
-    this.rejection = InputState.new({
-      placeholder: "Why should this proposal stop?",
-    });
+    this.rejection = trackField(
+      TextareaState.new({
+        rows: 3,
+        placeholder: "Why should this proposal stop?",
+      }),
+    );
     this.rejection.on("change", (_event, cx) => cx.notify());
     this.run = runView(null);
     this.lastRead = 0;
@@ -136,6 +147,7 @@ export default class Factory extends View {
     if (!s.location.cwd || s.pending) return;
     const epoch = ++s.epoch;
     s.pending = !!mutation;
+    if (mutation) s.scheduleRead = null;
     s.loading = true;
     const cwd = s.location.cwd;
     cx.notify();
@@ -147,6 +159,12 @@ export default class Factory extends View {
             const result = await send(cwd, mutation);
             if (!current() || this.sync(cx)) return;
             if (editorReply(this, cx, mutation, result)) return;
+            if (mutation.command === "previewImport") {
+              s.importPreview = { ...result, directory: mutation.directory };
+              return;
+            }
+            if (mutation.command === "linkMachine" && s.picker)
+              s.picker.choice = null;
             if (mutation.command === "preflight") {
               const input = launchInput(this.draft, s.data);
               if (result.projectId !== s.data.projectId)
@@ -172,11 +190,14 @@ export default class Factory extends View {
             ) {
               s.rejecting = null;
               s.review = null;
-              s.proposal = null;
-              s.comparison = null;
-              s.benchmark = null;
+              if (result.kind === "approve") {
+                if (s.page === "Work") s.page = "Improve";
+              } else {
+                s.proposal = s.comparison = s.benchmark = null;
+              }
               this.rejection.set_value("");
             } else if (result.proposal) {
+              s.investigation = null;
               s.proposal = result.proposal;
               s.comparison = result.comparison;
               this.rejection.set_value("");
@@ -209,6 +230,7 @@ export default class Factory extends View {
               s.revision = result.revision;
               s.stageIndex = 0;
               s.setup = null;
+              s.importPreview = null;
               this.starter = null;
             } else if (!s.picker) {
               s.revision = null;
@@ -236,13 +258,15 @@ export default class Factory extends View {
         }
         const data = s.picker
           ? await read(cwd, null, null, null, "Projects")
-          : await read(
-              cwd,
-              s.selected,
-              s.revision,
-              s.page === "Quality" && !s.selected ? this.filter : null,
-              s.selected ? null : s.review ? "Improve" : s.page,
-            );
+          : s.page === "Schedules" && !s.selected && s.data
+            ? await schedulePage(s)
+            : await read(
+                cwd,
+                s.selected,
+                s.revision,
+                s.page === "Quality" && !s.selected ? this.filter : null,
+                s.selected ? null : s.review ? "Improve" : s.page,
+              );
         if (!current() || this.sync(cx)) return;
         if (
           s.location.expected &&
@@ -258,6 +282,12 @@ export default class Factory extends View {
           return;
         }
         if (s.picker) {
+          if (s.picker.machines && !s.picker.data) {
+            const candidate = data.directory?.destinations?.find(
+              (d) => !d.linked,
+            );
+            if (candidate) s.picker.choice = destinationKey(candidate);
+          }
           s.picker.data = data;
           s.online = true;
           s.error = "";
@@ -269,6 +299,8 @@ export default class Factory extends View {
         }
         const firstRead = !s.data;
         applySnapshot(s, data);
+        if (data.schedules) s.schedules = data.schedules;
+        else warmSchedules(s, cx);
         if (
           !s.catalog &&
           ["Setup", "Blueprint", "Revisions", "New run"].includes(s.page)
@@ -283,11 +315,14 @@ export default class Factory extends View {
         }
         if (
           s.factoryReview &&
-          (data.generation !== s.factoryReview.generation ||
+          (hasConflict(this) ||
+            data.generation !== s.factoryReview.generation ||
             data.activeRevision !== s.factoryReview.base)
         ) {
           s.factoryReview = null;
-          s.notice = "The active factory changed. Review the new diff.";
+          s.notice = hasConflict(this)
+            ? ""
+            : "The active factory changed. Review the new diff.";
         }
         if (s.rejecting && s.rejecting !== changeActions(s)?.key) {
           s.rejecting = null;
@@ -360,6 +395,33 @@ export default class Factory extends View {
   }
   keyboard(cx, key) {
     const s = this.state;
+    if (
+      key === "escape" &&
+      (s.menu ||
+        (!s.picker && (s.drawer || (!s.factoryReview && s.fullSource))))
+    ) {
+      cx.stop_propagation();
+      if (s.menu) return dismissMenu(this, cx);
+      if (s.drawer) s.drawer = false;
+      else {
+        return factoryDestination(this, cx, sectionOf(this));
+      }
+      return cx.notify();
+    }
+    if (
+      s.editing &&
+      !s.factoryReview &&
+      this.factoryEdit?.visual?.pane === "delete"
+    ) {
+      cx.stop_propagation();
+      if (key === "escape" && !s.pending) showPane(this, cx, "worker");
+      return;
+    }
+    if (key === "cmd-/") {
+      s.keys = !s.keys;
+      cx.stop_propagation();
+      return cx.notify();
+    }
     const pages = {
       "cmd-alt-1": "Work",
       "cmd-alt-2": "Blueprint",
@@ -381,6 +443,12 @@ export default class Factory extends View {
         visual.menu = false;
         return cx.notify();
       }
+      if (visual.preview?.kind === "newWorker" || visual.pane === "delete")
+        return showPane(
+          this,
+          cx,
+          visual.preview?.replacing ? "delete" : "worker",
+        );
       return showPane(
         this,
         cx,
@@ -460,20 +528,29 @@ export default class Factory extends View {
   back(cx) {
     const s = this.state;
     if (s.pending || this.sync(cx)) return;
+    if (s.drawer) {
+      s.drawer = false;
+      cx.notify();
+      return;
+    }
     if (!s.data && s.previous) {
       this.reset(s.previous);
       this.refresh(cx);
     } else if (s.picker?.remote) {
       s.picker.remote = null;
-      this.search.focus();
+      if (!s.picker.machines) this.search.focus();
       cx.notify();
     } else if (s.picker) {
+      s.menu = null;
       s.notice = s.picker.previousNotice;
       s.picker = null;
       this.pickerFocus.focus();
       this.refresh(cx);
     } else if (s.factoryReview) {
       s.factoryReview = null;
+      cx.notify();
+    } else if (showingConflict(this)) {
+      this.factoryEdit.keepLocal = true;
       cx.notify();
     } else if (s.editing) {
       if (s.modelPicker) s.modelPicker = null;
@@ -494,10 +571,20 @@ export default class Factory extends View {
       cx.notify();
     } else if (["Blueprint", "Revisions"].includes(s.page) && s.revision) {
       this.navigate(cx, "Revisions");
+    } else if (s.selected && this.run.action && this.run.reading) {
+      this.run.reading = false;
+      cx.notify();
+      this.reason.focus();
     } else if (s.selected && this.run.action) {
       this.dismissDecision(cx);
     } else if (s.rejecting) {
       this.cancelRejection(cx);
+    } else if (s.metric && !s.selected) {
+      s.metric = null;
+      cx.notify();
+    } else if (s.investigation && !s.selected) {
+      s.investigation = s.discovery = null;
+      cx.notify();
     } else if (s.page === "Quality" && s.qualityOrigin && !s.selected) {
       Object.assign(s, s.qualityOrigin);
       s.qualityOrigin = null;
@@ -510,6 +597,9 @@ export default class Factory extends View {
     } else if (s.page === "Setup" && s.setup && !s.selected) {
       this.setup(cx, null);
     } else if (s.selected) {
+      s.drawer = false;
+      s.menu = null;
+      s.workerIntent = null;
       const prior = s.selected;
       s.selected = null;
       s.notice = "";
@@ -567,7 +657,15 @@ export default class Factory extends View {
   openQuality(cx, { revision, taskType, evaluator }) {
     const s = this.state;
     if (s.pending || this.sync(cx)) return;
-    const { page, review, proposal, comparison, benchmark, discovery } = s;
+    const {
+      page,
+      review,
+      proposal,
+      comparison,
+      benchmark,
+      discovery,
+      investigation,
+    } = s;
     s.qualityOrigin = {
       page,
       review,
@@ -575,7 +673,9 @@ export default class Factory extends View {
       comparison,
       benchmark,
       discovery,
+      investigation,
     };
+    s.investigation = null;
     s.review = s.proposal = s.comparison = s.benchmark = null;
     s.page = "Quality";
     s.showFilters = false;
@@ -591,11 +691,16 @@ export default class Factory extends View {
     flushDraft(this, cx);
     if (this.factoryEdit) this.factoryEdit.after = null;
     s.modelPicker = null;
+    s.drawer = false;
+    s.menu = null;
+    s.workerIntent = null;
     const prior = s.selected || s.review?.comparison;
-    if (page === "Projects") {
+    if (page === "Projects" || page === "Machines") {
       if (!s.data || s.picker) return;
       this.search.set_value("");
-      s.picker = { focus: true, previousNotice: s.notice };
+      const machines = page === "Machines";
+      s.picker = { machines, focus: !machines, previousNotice: s.notice };
+      if (machines) this.rootFocus.focus();
       s.notice = "";
       this.refresh(cx);
       return;
@@ -613,6 +718,8 @@ export default class Factory extends View {
       page = "Setup";
       selected = revision = null;
     }
+    s.fullSource = false;
+    s.factorySection = null;
     s.editing = false;
     s.justBound = false;
     s.factoryReview = null;
@@ -645,6 +752,7 @@ export default class Factory extends View {
       if (!selected || page !== "Quality") s.qualityOrigin = null;
     }
     if (!selected || page !== s.page) {
+      s.investigation = s.metric = null;
       s.review = s.proposal = s.benchmark = s.comparison = null;
       if (!overlay) this.rejection.set_value("");
     }
@@ -729,9 +837,10 @@ export default class Factory extends View {
         this.starter.attempts,
         this.starter.threshold,
       ])
-        field.on("change", (_e, cx) => cx.notify());
+        trackField(field).on("change", (_e, cx) => cx.notify());
     }
     s.setup = screen;
+    s.importPreview = null;
     s.scenario = 0;
     s.notice = "";
     if (s.page !== "Setup") this.navigate(cx, "Setup");
@@ -758,13 +867,28 @@ export default class Factory extends View {
   chooseFactory(cx) {
     const s = this.state;
     if (!s.online || s.pending || this.sync(cx)) return;
+    const page = s.page;
     cx.spawn(async (cx) => {
       try {
         const directory = await pickFolder({
           prompt: "Choose the directory containing factory.yaml",
         });
-        if (directory && s === this.state)
-          this.submit(cx, { command: "import", directory });
+        if (
+          directory &&
+          s === this.state &&
+          s.page === page &&
+          !s.picker &&
+          !s.pending
+        ) {
+          if (page === "Setup") {
+            this.setup(cx, "import");
+            if (s !== this.state || s.setup !== "import") return;
+          }
+          this.submit(cx, {
+            command: page === "Setup" ? "previewImport" : "import",
+            directory,
+          });
+        }
       } catch {
         if (s === this.state) {
           s.notice = "Could not open the folder picker.";
@@ -861,6 +985,13 @@ export default class Factory extends View {
       cx.notify();
     });
   }
+  openSchedule(cx) {
+    this.navigate(cx, "New run");
+    if (this.state.page === "New run" && this.draft) {
+      this.draft.daily = true;
+      cx.notify();
+    }
+  }
   newDraft(adapter = this.state.data?.demo ? "demo" : "codex") {
     this.draft = {
       adapter,
@@ -895,7 +1026,10 @@ export default class Factory extends View {
     const s = this.state;
     if (
       s.picker &&
-      (s.picker.remote || !["counts", "rebind"].includes(action.command))
+      (s.picker.remote ||
+        (s.picker.machines
+          ? action.command !== "linkMachine"
+          : !["counts", "rebind"].includes(action.command)))
     )
       return;
     if (this.sync(cx) || !s.online || s.pending || !s.data) return;
@@ -920,7 +1054,10 @@ export default class Factory extends View {
     )
       return;
     const input = launchInput(this.draft, s.data);
-    const issue = draftIssue(input);
+    const issue =
+      !input.daily && input.adapter === "codex" && s.data.codex === false
+        ? "Codex unavailable"
+        : draftIssue(input);
     if (issue) {
       s.notice = issue;
       cx.notify();
@@ -986,10 +1123,24 @@ export default class Factory extends View {
       this.reason.set_value("");
       this.reasonKind = "other";
       this.state.expanded = null;
+      // Quality measures the first reviewed candidate, even after rework.
+      const first = r?.quality?.gates[0];
+      if (this.state.page === "Quality" && first?.action) {
+        if (
+          first.attempt === r.attempt &&
+          first.digest === r.candidate?.digest
+        ) {
+          this.run.tab = "patch";
+        } else if (r.quality.evidence[0]?.candidate?.digest === first.digest) {
+          this.run.tab = "history";
+          this.state.expanded = first.gateId;
+        }
+      }
     }
   }
   dismissDecision(cx) {
     this.run.action = null;
+    this.run.reading = false;
     this.reason.set_value("");
     this.reasonKind = "other";
     this.state.notice = "";
@@ -998,6 +1149,7 @@ export default class Factory extends View {
   beginDecision(cx, r, action) {
     if (!this.validDecision(cx, r, action) || this.run.action) return;
     this.run.action = action;
+    this.run.reading = false;
     this.state.notice = "";
     cx.notify();
     this.reason.focus();
@@ -1017,7 +1169,7 @@ export default class Factory extends View {
     );
   }
   decide(cx, r, action) {
-    if (!this.validDecision(cx, r, action)) return;
+    if (this.run.reading || !this.validDecision(cx, r, action)) return;
     if (this.run.action ? this.run.action !== action : action !== "accept")
       return;
     const reason = this.run.action ? this.reason.value().trim() : "";

@@ -3,6 +3,7 @@
 import Factory from "./controller.js";
 import { appHome, checking, readTextFile, writeTextFile } from "herdr";
 import { InputState, TextareaState } from "gpui-base";
+import { queueCompletion, dismissCompletion } from "./views/autocomplete.js";
 import { addSkill } from "./views/visual-editor.js";
 import { showPane, startPreview, workflowPreview } from "./views/workflow.js";
 
@@ -28,6 +29,15 @@ function journey(v) {
     },
     C01: (cx) => {
       state.moreSetup = false;
+      v.setup(cx, "demo");
+    },
+    C03: (cx) => {
+      v.setup(cx, "import");
+      v.submit(cx, { command: "previewImport", directory: "FACTORY_FIXTURE" });
+    },
+    C02: (cx) => {
+      if (!state.importPreview) throw Error("Missing import preview");
+      v.setup(cx, null);
       v.createFactory(cx);
     },
     A02: (cx) => showPane(v, cx, "rework", editor().form.stages.length),
@@ -35,7 +45,20 @@ function journey(v) {
       showPane(v, cx, null, 1);
       v.showYaml(cx);
     },
-    A02b: (cx) => v.editFactory(cx, "stages/implement.md"),
+    A02b: (cx) => {
+      const file = v.factoryEdit.file;
+      const at =
+        file.editor.value().indexOf("worker: builder") + "worker: bu".length;
+      file.editor.focus();
+      file.editor.set_selected_range({ start: at, end: at });
+      queueCompletion(v, file, cx);
+    },
+    A02e: (cx) => {
+      const file = v.factoryEdit.file;
+      if (!file.completion) throw Error("Missing suggestions");
+      dismissCompletion(file, cx);
+      v.editFactory(cx, "stages/implement.md");
+    },
     A02c: (cx) => v.factoryAction(cx, "review"),
     A03: (cx) => {
       if (!state.factoryReview || state.factoryReview.changes.length)
@@ -44,7 +67,11 @@ function journey(v) {
       v.editFactory(cx, "factory.yaml");
       const file = v.factoryEdit.file.editor;
       yaml = file.value();
-      file.set_value(yaml.replace("maxAttempts: 3", "maxAttempts: 0"));
+      const invalid = yaml.replace("worker: builder", "worker: buildr");
+      file.set_value(invalid);
+      const at = invalid.indexOf("buildr") + "buildr".length;
+      file.set_selected_range({ start: at, end: at });
+      v.factoryEdit.file.centerStage = true;
       v.factoryAction(cx, "save");
     },
     A02d: (cx) => {
@@ -137,6 +164,7 @@ function journey(v) {
         !v.factoryEdit.file.editor.value().includes("Verify retries")
       )
         throw Error("Missing edited Build prompt");
+      state.fullSource = true;
       v.editFactory(cx, "factory.yaml");
       const source = v.factoryEdit.file.editor;
       yaml = source.value();
@@ -200,7 +228,10 @@ export default class Capture extends Factory {
           const [name, advance] = frames[index] ?? ["done"];
           const failure =
             this.renderError || s.error || s.notice || draft?.failure;
-          if (name === "A02d" || name === "F20-errors") {
+          if (name === "A02d") {
+            if (draft?.diagnostic?.message !== "Reference an existing worker.")
+              throw Error("Missing worker diagnostic");
+          } else if (name === "F20-errors") {
             if (draft?.diagnostic?.field !== "/x-herdr/maxAttempts")
               throw Error("Missing validation error");
           } else if (name === "F20-stage-errors") {
@@ -223,6 +254,12 @@ export default class Capture extends Factory {
               showPane(this, cx, null, 1);
               draft.visual.hover = 1;
             }
+            if (name === "done")
+              await writeTextFile(
+                appHome() + "/panel-size",
+                this.panelWidth + "x" + this.panelHeight,
+                null,
+              );
             await writeTextFile(marker, name, null);
             ready = true;
             stopped = name === "done";

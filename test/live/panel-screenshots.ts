@@ -1,5 +1,6 @@
+import { captureDirectory, verifyPanelSize } from "../support/visual.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -10,20 +11,28 @@ test("capture setup and workflow in a private native window", async (t) => {
   const path = prepare();
   writeFileSync(
     path,
-    readFileSync(new URL("../support/capture-panel.js", import.meta.url)),
+    readFileSync(
+      new URL("../support/capture-panel.js", import.meta.url),
+      "utf8",
+    ).replace(
+      '"FACTORY_FIXTURE"',
+      JSON.stringify(join(process.cwd(), "examples/reminders")),
+    ),
   );
+
+  const output = captureDirectory(path, "workflow");
   const { remote, waitFor } = await open();
-  const root = join(process.cwd(), "artifacts/screenshots");
-  mkdirSync(root, { recursive: true });
-  const output = mkdtempSync(join(root, "workflow-"));
   console.log("Native screenshots in " + output);
   let previous: Buffer | undefined;
   const screens = [
     "A01",
     "C01",
+    "C03",
+    "C02",
     "A02",
     "A02a",
     "A02b",
+    "A02e",
     "A02c",
     "A03",
     "A02d",
@@ -67,5 +76,6 @@ test("capture setup and workflow in a private native window", async (t) => {
     previous = png;
     writeFileSync(join(home, marker + ".saved"), name);
   }
+  verifyPanelSize(home);
   assert.equal(call("delivery", "list").length, 0);
 });

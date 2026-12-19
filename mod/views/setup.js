@@ -1,23 +1,32 @@
 import { modelField } from "./model-picker.js";
-import { starterIssue } from "../model.js";
+import { starterIssues, invalidAttempts } from "../model.js";
 import { theme } from "herdr";
 import {
   stack,
   row,
   text,
   note,
-  heading,
-  section,
+  projectMark,
   button,
   field,
+  fieldError,
+  visibleFieldError,
 } from "./shared.js";
-import { title, label, icon, action, rule, link } from "./workflow-ui.js";
-import { replayView } from "./replay.js";
+import {
+  title,
+  label,
+  icon,
+  action,
+  rule,
+  link,
+  attemptsField,
+} from "./workflow-ui.js";
+import { status, tab } from "./work-ui.js";
 
-export function centered(body, card) {
+export function centered(body, card, width = 556) {
   body
     .child(stack().flex_1())
-    .child(row().justify_center().flex_none().child(card.max_w(556).flex_1()))
+    .child(row().justify_center().flex_none().child(card.max_w(width).flex_1()))
     .child(stack().flex_1());
 }
 
@@ -26,7 +35,8 @@ export function basics(v, body, locked) {
     editor = s.editing ? v.factoryEdit.visual : null;
   const f = editor?.inputs ?? v.starter;
   if (!f) return body.child(note("Loading project…"));
-  const issue = editor ? null : starterIssue(f);
+  const issues = editor ? {} : starterIssues(f);
+  const invalid = invalidAttempts(f.attempts) || Object.keys(issues).length > 0;
   const card = stack().gap(16);
   const pair = () => (v.narrow ? stack().gap(12) : row().items_start().gap(16));
   const model = modelField(
@@ -34,7 +44,12 @@ export function basics(v, body, locked) {
     "Default model & thinking",
     f.model,
     { model: f.model.value().trim(), reasoning: f.reasoning.value() },
-    { reasoning: f.reasoning, starter: !editor, width: 222 },
+    {
+      reasoning: f.reasoning,
+      starter: !editor,
+      width: 222,
+      error: issues.model,
+    },
   );
   card
     .child(
@@ -52,7 +67,11 @@ export function basics(v, body, locked) {
     .child(
       pair()
         .mt(7)
-        .child(field("Factory name", f.name, false, 40).flex_1())
+        .child(
+          field("Factory name", f.name, false, 40, {
+            error: issues.name,
+          }).flex_1(),
+        )
         .child(v.narrow ? model : model.w(222)),
     )
     .child(
@@ -87,18 +106,28 @@ export function basics(v, body, locked) {
     card
       .child(
         pair()
-          .child(field("Maximum attempts", f.attempts, false, 40).flex_1())
+          .child(attemptsField(f.attempts).flex_1())
           .child(
-            field("Shadow threshold  ·  0–10", f.threshold, false, 40).flex_1(),
+            field("Shadow threshold  ·  0–10", f.threshold, false, 40, {
+              error: issues.threshold,
+            }).flex_1(),
           ),
       )
       .child(
         label(
-          "The threshold affects recommendations. You still decide which changes to apply.",
+          "The threshold affects recommendations. You still decide which patches to keep.",
         ),
       );
-  if (issue) card.child(text(issue, theme().blocked));
-  const alternatives = row().gap(18);
+  else {
+    const hidden =
+      visibleFieldError(
+        f.attempts,
+        invalidAttempts(f.attempts) &&
+          "Check maximum attempts in Advanced settings.",
+      ) || visibleFieldError(f.threshold, issues.threshold);
+    if (hidden) card.child(fieldError(hidden));
+  }
+  const alternatives = row().gap(v.narrow ? 9 : 18);
   if (!editor) {
     alternatives
       .child(
@@ -111,12 +140,13 @@ export function basics(v, body, locked) {
           theme().muted,
         ),
       )
+      .child(stack().w(1).h(14).bg(theme().border))
       .child(
         link(
           "setup-demo",
-          "▷  Try demo",
+          "Try demo",
           (cx) => v.setup(cx, "demo"),
-          null,
+          "play",
           s.pending,
           theme().muted,
         ),
@@ -166,7 +196,7 @@ export function basics(v, body, locked) {
               s.modelPicker = null;
               cx.notify();
             },
-            locked || !!issue,
+            locked || invalid,
           ).w(166),
         ),
     );
@@ -189,16 +219,7 @@ export function ready(v, body) {
     body,
     stack()
       .gap(16)
-      .child(
-        text("✓", theme().ansi2, 21)
-          .w(48)
-          .h(48)
-          .flex()
-          .items_center()
-          .justify_center()
-          .bg(theme().ansi2.slice(0, 7) + "22")
-          .rounded(12),
-      )
+      .child(projectMark(true))
       .child(title("Ready for your first run", 28))
       .child(
         text(
@@ -209,7 +230,13 @@ export function ready(v, body) {
           15,
         ),
       )
-      .child(label("Work stays on a local branch. Nothing is pushed."))
+      .child(
+        row()
+          .child(icon("branch"))
+          .child(
+            label("Work stays on a local branch. Nothing is pushed.").flex_1(),
+          ),
+      )
       .child(rule())
       .child(
         row()
@@ -221,6 +248,7 @@ export function ready(v, body) {
               (cx) => v.navigate(cx, "Blueprint"),
               "visual",
               s.pending,
+              theme().muted,
             ),
           )
           .child(
@@ -229,69 +257,234 @@ export function ready(v, body) {
               "+ New run",
               (cx) => v.navigate(cx, "New run"),
               s.pending || !s.online,
-            ).w(166),
+            ).w(156),
           ),
       ),
+    514,
   );
 }
-export function factorySetup(v, body, data, locked) {
-  const s = v.state;
-  const back = () =>
-    button(
-      "exit-setup",
-      "← Back to basics",
-      (cx) => v.setup(cx, null),
-      "",
-      s.pending,
+function setupCard(heading, description) {
+  return stack()
+    .gap(16)
+    .child(
+      stack()
+        .gap(6)
+        .child(title(heading, 28))
+        .child(text(description, theme().muted, 15)),
     );
-  if (s.setup === "demo") {
-    const scenario = s.scenario || 0,
-      report = data.examples[scenario];
-    const card = section("DEMO   /   SYNTHETIC EVIDENCE")
-      .child(heading("Should we raise the threshold from 8.8 to 9.1?"))
-      .child(
-        text(
-          "Nine patches were recommended. The owner found two defects. See how the same rule performs when the scores belong to different patches.",
-        ),
-      )
-      .child(
-        note(
-          "This demo uses sample data only. It cannot start a run or change your factory.",
-        ),
-      );
-    const choices = row();
-    for (const [index, title] of [
-      "Defects score lower",
-      "Good patches score lower",
-    ].entries()) {
-      choices.child(
-        button(
-          "scenario-" + index,
-          title,
-          (cx) => {
-            s.scenario = index;
-            cx.notify();
-          },
-          index === scenario ? "selected" : "",
-        ),
+}
+function demo(v, reports) {
+  const s = v.state,
+    t = theme(),
+    scenario = s.scenario || 0,
+    report = reports[scenario];
+  const card = setupCard(
+    "Should we raise the threshold?",
+    "Try two outcomes for the same nine recommendations. Two patches have defects.",
+  );
+  const choices = row().gap(4);
+  for (const [i, name] of [
+    "Defects score lower",
+    "Good patches score lower",
+  ].entries())
+    choices.child(
+      tab(
+        "scenario-" + i,
+        name,
+        (cx) => {
+          s.scenario = i;
+          cx.notify();
+        },
+        i === scenario,
+      ),
+    );
+  card
+    .child(choices)
+    .child(
+      row()
+        .justify_between()
+        .child(text("Threshold").font_medium())
+        .child(label("Defects recommended")),
+    )
+    .child(rule());
+  for (const [key, metrics] of [
+    ["before", report.baseline],
+    ["after", report.candidate],
+  ]) {
+    const bars = row()
+      .flex_1()
+      .flex_nowrap()
+      .gap(v.narrow ? 3 : 6);
+    for (const d of report.decisions) {
+      const held = !d[key],
+        good = d.outcome === "good";
+      bars.child(
+        stack()
+          .h(16)
+          .flex_1()
+          .rounded(3)
+          .bg(held ? t.border : good ? t.ansi2 : t.ansi1)
+          .tooltip(
+            d.id +
+              " · " +
+              d.value +
+              " · " +
+              (good ? "Good patch" : "Defect") +
+              (held ? " · Held" : " · Recommended"),
+          ),
       );
     }
-    card
-      .child(choices)
+    card.child(
+      row()
+        .flex_nowrap()
+        .child(text(metrics.threshold).font_family("Menlo").w(44))
+        .child(bars)
+        .child(
+          row()
+            .w(72)
+            .justify_end()
+            .child(
+              text(
+                metrics.falsePositives + " of " + metrics.recommendations,
+                metrics.falsePositives ? t.ansi1 : t.ansi2,
+              ),
+            ),
+        ),
+    );
+  }
+  card
+    .child(
+      row()
+        .gap(20)
+        .child(status("Good patch", "done"))
+        .child(status("Defect", "failed"))
+        .child(status("Held", "neutral")),
+    )
+    .child(
+      label(
+        scenario === 0
+          ? "At 9.1 both defects are held. Nine cases fall short of the example minimum of 20."
+          : "At 9.1 both defects still pass. Holding two good patches breaks the regression limit.",
+      ),
+    )
+    .child(rule().mt(v.narrow ? 6 : 58))
+    .child(
+      row()
+        .justify_between()
+        .child(label("No changes or model calls"))
+        .child(
+          action(
+            "demo-done",
+            "Return to setup",
+            (cx) => v.setup(cx, null),
+            s.pending,
+          ).w(156),
+        ),
+    );
+  return card;
+}
+function importCard(v, locked) {
+  const s = v.state,
+    p = s.importPreview,
+    t = theme();
+  const card = setupCard(
+    "Import an existing factory",
+    "Choose a folder containing factory.yaml. Sheep Factory checks the files before you review the workflow.",
+  );
+  const directory = p?.directory;
+  card.child(
+    row()
+      .mt(7)
+      .px(14)
+      .h(56)
+      .flex_nowrap()
+      .border_1()
+      .border_color(t.border)
+      .rounded(7)
+      .child(icon("folder"))
       .child(
         text(
-          scenario === 0
-            ? "The higher threshold catches both defects. Nine cases fall short of the required 20."
-            : "Both defects still pass. Holding two good patches breaks the regression limit.",
-          scenario === 0 ? theme().foreground : theme().blocked,
+          directory
+            ? directory.replace(/^\/Users\/[^/]+/, "~")
+            : s.pending
+              ? "Checking files…"
+              : "Choose a factory folder",
+        )
+          .font_family("Menlo")
+          .flex_1()
+          .truncate()
+          .tooltip(directory || "factory.yaml"),
+      )
+      .child(
+        button(
+          "change-folder",
+          p ? "Change…" : "Choose…",
+          (cx) => v.chooseFactory(cx),
+          "",
+          locked,
+        ),
+      ),
+  );
+  if (p) {
+    const count = (n, what) => n + " " + what + (n === 1 ? "" : "s");
+    const result = (message) =>
+      row()
+        .flex_nowrap()
+        .child(icon("check", t.ansi2, 14))
+        .child(text(message, t.ansi2).flex_1());
+    card
+      .child(result("Valid factory.yaml"))
+      .child(
+        result(
+          count(p.workers, "worker") +
+            " and " +
+            count(p.prompts, "stage prompt") +
+            " found",
         ),
       );
-    body.child(row().child(back()).child(heading("Try demo"))).child(card);
-    replayView(v, body, report, true);
-    body.child(
-      button("demo-done", "Return to setup", (cx) => v.setup(cx, null)),
-    );
-    return;
+    for (const check of p.checks)
+      card.child(result("Independent check configured  ·  " + check));
+    if (!p.checks.length)
+      card.child(label("No independent checks configured."));
   }
+  return card
+    .child(
+      row()
+        .mt(v.narrow ? 8 : 58)
+        .child(icon("lock"))
+        .child(label("The source folder stays unchanged.")),
+    )
+    .child(rule())
+    .child(
+      row()
+        .justify_between()
+        .child(
+          link(
+            "exit-setup",
+            "Back to setup",
+            (cx) => v.setup(cx, null),
+            "back",
+            s.pending,
+            t.foreground,
+          ),
+        )
+        .child(
+          action(
+            "import-and-review",
+            "Edit workflow   →",
+            (cx) =>
+              v.submit(cx, {
+                command: "import",
+                directory,
+                revision: p.revision,
+              }),
+            locked || !p,
+          ).w(166),
+        ),
+    );
+}
+export function factorySetup(v, body, data, locked) {
+  if (v.state.setup === "demo") return centered(body, demo(v, data.examples));
+  if (v.state.setup === "import") return centered(body, importCard(v, locked));
   basics(v, body, locked);
 }

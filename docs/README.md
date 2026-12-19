@@ -1,4 +1,4 @@
-# Herdr Factory implementation guide
+# Sheep Factory implementation guide
 
 Start with [project setup](../README.md#set-up-an-unbound-checkout) or the [local revision walkthrough](../README.md#approve-and-undo-a-local-change). See the [operating guide](operations.md) for local projects, daily schedules, generated experiments and remote access over SSH.
 
@@ -47,6 +47,12 @@ Use isolated fixtures for automated checks. A fake adapter can verify recovery l
 | [27 Start from the task](plans/27-task-intake.md) | 26 | Start a run directly and review the resulting patch. |
 | [28 Edit stages, workers and skills](plans/28-workflow.md) | 27 | Assign workers and insert read-only stages in one workflow draft. |
 | [29 Align setup and workflow editing](plans/29-setup-workflow.md) | 28 | Set up, inspect and edit one draft before activation. |
+| [30 Project sidebar and component alignment](plans/30-project-sidebar.md) | 29 | Navigate by resource and edit the same draft in Visual and Source. |
+| [31 Work screens](plans/31-work.md) | 30 | Start and schedule work, follow progress and review one attempt at a time. |
+| [32 Factory screens](plans/32-factory.md) | 31 | Edit stages and shared definitions, resolve conflicts and review revisions by generation. |
+| [33 Improve screens](plans/33-improve.md) | 32 | Investigate a suggestion, inspect quality and compare outcomes before and after activation. |
+| [34 Setup and projects](plans/34-setup-projects.md) | 33 | Preview an import, try both demo scenarios, edit a workflow and inspect cached machine status. |
+| [35 Visual verification](plans/35-visual-verification.md) | 34 | Check the native screens across the drawer, compact rail and expanded sidebar, including short windows and editor overlays. |
 
 Iteration 05 delivers a usable local factory. Iteration 07 shows the first evidence-backed suggestion. Iteration 09 completes the local improvement loop. Iterations 11 and 12 can proceed independently after project separation.
 
@@ -56,10 +62,10 @@ Each requirement prefix identifies a stable section. Follow the plan links for i
 
 | Specification | Sections | Iterations |
 | --- | --- | --- |
-| [Product and panel](specs/01-product.md) | UI | [05](plans/05-panel.md), [06](plans/06-quality.md), [07](plans/07-threshold.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [12](plans/12-remote.md), [13](plans/13-work.md), [14](plans/14-intake.md), [15](plans/15-review.md), [16](plans/16-improve.md), [17](plans/17-factory.md), [18](plans/18-navigation.md), [19](plans/19-context.md), [20](plans/20-file-permissions.md), [21](plans/21-factory-editor.md), [22](plans/22-manual-activation.md), [23](plans/23-visual-editor.md), [24](plans/24-model-discovery.md), [25](plans/25-inline-factory-editing.md), [26](plans/26-run-actions.md), [27](plans/27-task-intake.md), [28](plans/28-workflow.md), [29](plans/29-setup-workflow.md) |
+| [Product and panel](specs/01-product.md) | UI | [05](plans/05-panel.md), [06](plans/06-quality.md), [07](plans/07-threshold.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [12](plans/12-remote.md), [13](plans/13-work.md), [14](plans/14-intake.md), [15](plans/15-review.md), [16](plans/16-improve.md), [17](plans/17-factory.md), [18](plans/18-navigation.md), [19](plans/19-context.md), [20](plans/20-file-permissions.md), [21](plans/21-factory-editor.md), [22](plans/22-manual-activation.md), [23](plans/23-visual-editor.md), [24](plans/24-model-discovery.md), [25](plans/25-inline-factory-editing.md), [26](plans/26-run-actions.md), [27](plans/27-task-intake.md), [28](plans/28-workflow.md), [29](plans/29-setup-workflow.md), [30](plans/30-project-sidebar.md), [31](plans/31-work.md), [32](plans/32-factory.md), [33](plans/33-improve.md), [34](plans/34-setup-projects.md), [35](plans/35-visual-verification.md) |
 | [Core execution and recovery](specs/02-runtime.md) | RUN | [01](plans/01-core.md), [02](plans/02-store.md), [04](plans/04-delivery.md), [05](plans/05-panel.md), [08](plans/08-benchmarks.md), [12](plans/12-remote.md) |
-| [Data and command contracts](specs/03-storage.md) | DATA | [02](plans/02-store.md), [03](plans/03-import.md), [04](plans/04-delivery.md), [05](plans/05-panel.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [11](plans/11-schedule.md), [12](plans/12-remote.md), [14](plans/14-intake.md), [15](plans/15-review.md), [16](plans/16-improve.md), [17](plans/17-factory.md), [20](plans/20-file-permissions.md), [21](plans/21-factory-editor.md), [22](plans/22-manual-activation.md), [23](plans/23-visual-editor.md), [24](plans/24-model-discovery.md), [25](plans/25-inline-factory-editing.md), [27](plans/27-task-intake.md), [28](plans/28-workflow.md), [29](plans/29-setup-workflow.md) |
-| [Factory configuration and compatibility](specs/04-factory.md) | CFG | [03](plans/03-import.md), [04](plans/04-delivery.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md), [17](plans/17-factory.md), [21](plans/21-factory-editor.md), [23](plans/23-visual-editor.md), [24](plans/24-model-discovery.md), [25](plans/25-inline-factory-editing.md), [27](plans/27-task-intake.md), [28](plans/28-workflow.md), [29](plans/29-setup-workflow.md) |
+| [Data and command contracts](specs/03-storage.md) | DATA | [02](plans/02-store.md), [03](plans/03-import.md), [04](plans/04-delivery.md), [05](plans/05-panel.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [10](plans/10-projects.md), [11](plans/11-schedule.md), [12](plans/12-remote.md), [14](plans/14-intake.md), [15](plans/15-review.md), [16](plans/16-improve.md), [17](plans/17-factory.md), [20](plans/20-file-permissions.md), [21](plans/21-factory-editor.md), [22](plans/22-manual-activation.md), [23](plans/23-visual-editor.md), [24](plans/24-model-discovery.md), [25](plans/25-inline-factory-editing.md), [27](plans/27-task-intake.md), [28](plans/28-workflow.md), [29](plans/29-setup-workflow.md), [30](plans/30-project-sidebar.md), [31](plans/31-work.md), [34](plans/34-setup-projects.md) |
+| [Factory configuration and compatibility](specs/04-factory.md) | CFG | [03](plans/03-import.md), [04](plans/04-delivery.md), [06](plans/06-quality.md), [08](plans/08-benchmarks.md), [17](plans/17-factory.md), [21](plans/21-factory-editor.md), [23](plans/23-visual-editor.md), [24](plans/24-model-discovery.md), [25](plans/25-inline-factory-editing.md), [27](plans/27-task-intake.md), [28](plans/28-workflow.md), [29](plans/29-setup-workflow.md), [30](plans/30-project-sidebar.md) |
 | [Delivery and owner review](specs/05-delivery.md) | FLOW | [04](plans/04-delivery.md), [05](plans/05-panel.md), [14](plans/14-intake.md), [15](plans/15-review.md), [20](plans/20-file-permissions.md), [27](plans/27-task-intake.md), [28](plans/28-workflow.md) |
 | [Shadow scoring and quality metrics](specs/06-quality.md) | QA | [06](plans/06-quality.md), [07](plans/07-threshold.md), [16](plans/16-improve.md), [27](plans/27-task-intake.md) |
 | [Proposals and replay](specs/07-improvement.md) | IMP | [07](plans/07-threshold.md), [08](plans/08-benchmarks.md), [09](plans/09-activate.md), [16](plans/16-improve.md) |
@@ -102,6 +108,12 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0030 Check schemas in the panel before saving](adr/0030-local-schema-check.md)
 - [0031 Separate stage prompts from reusable workers](adr/0031-workflow-stages.md)
 - [0032 Use one workflow draft during setup and later edits](adr/0032-setup-workflow.md)
+- [0033 Use a project sidebar and one factory draft](adr/0033-project-sidebar.md)
+- [0034 Keep feedback and evidence on the same attempt](adr/0034-work-review.md)
+- [0035 Cache schedule rows for the open checkout](adr/0035-schedule-reads.md)
+- [0036 Show the scope of a factory change](adr/0036-factory-review.md)
+- [0037 Keep Source diagnostics aligned with the editor](adr/0037-source-diagnostics.md)
+- [0038 Link enrolled machines per checkout](adr/0038-project-machines.md)
 
 ## Integration checks
 

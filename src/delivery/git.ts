@@ -139,12 +139,22 @@ export function tree(work: string) {
   return git(work, "write-tree");
 }
 
+type Candidate = {
+  base: string;
+  tree: string;
+  commit: string;
+  tests: string[];
+  diff: string;
+  digest: string;
+  fileCount?: number;
+};
+
 export function freeze(
   work: string,
   base: string,
   attempt: number,
   allow: string[],
-) {
+): Candidate {
   const frozen = tree(work);
   const paths = git(
     work,
@@ -190,6 +200,7 @@ export function freeze(
   return {
     base,
     tree: frozen,
+    fileCount: paths.length,
     commit,
     tests,
     diff,

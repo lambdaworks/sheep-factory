@@ -158,3 +158,15 @@ export function changeActions(s) {
   ]);
   return { key, reject, approve };
 }
+
+export function changeTitle(s) {
+  if (s.investigation) return "Shadow threshold";
+  const c = selectedChange(s);
+  if (!c) return "Review change";
+  if (s.rejecting)
+    return c.item.draft ? "Reject threshold change" : "Reject builder change";
+  if (c.decision?.followup) return "Activation follow-up";
+  if (c.item.draft)
+    return s.comparison ? "Held-out comparison" : "Shadow threshold";
+  return c.title;
+}

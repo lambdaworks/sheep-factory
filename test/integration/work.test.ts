@@ -1,0 +1,74 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { panelElements } from "../support/panel-elements.ts";
+import { panelData } from "../support/panel-data.ts";
+
+test("Work distinguishes owner review from live work and keeps feedback while reading evidence", async (t) => {
+  const { labels, actions, element } = panelElements(t);
+  const { listing } = await import(
+    new URL("../../mod/views/inbox.js", import.meta.url).href
+  );
+  const { detail, runActions } = await import(
+    new URL("../../mod/views/delivery.js", import.meta.url).href
+  );
+  const { runView } = await import(
+    new URL("../../mod/views/run-model.js", import.meta.url).href
+  );
+  const { overview } = await import(
+    new URL("../../mod/model.js", import.meta.url).href
+  );
+  const data = panelData();
+  const r = data.detail;
+  const view = {
+    state: { data, page: "Work", online: true },
+    rowFocus: new Map(),
+    run: runView(r),
+    reason: { value: () => "Keep this feedback", focus() {} },
+    reasonKind: "defect",
+  };
+  const list = () => {
+    labels.length = 0;
+    listing(view, element("body"), overview(data));
+    return labels.join(" ");
+  };
+  assert.match(list(), /Patch ready.*Attempt 1/);
+  Object.assign(data.runs[0]!, { fileCount: 2 });
+  assert.match(list(), /Patch ready.*2 files changed/);
+  Object.assign(data.runs[0]!, { state: "running", stage: "build" });
+  assert.match(list(), /In progress.*View live/);
+  const render = () => {
+    labels.length = 0;
+    actions.clear();
+    detail(view, element("body"), r);
+    runActions(view, r);
+  };
+  Object.assign(r, {
+    check: { exit: 1, log: "retry failed" },
+    canAccept: false,
+  });
+  render();
+  assert.ok(
+    labels.includes("Tests failed. Request rework or discard the patch."),
+  );
+  actions.get("show-failed-check")!();
+  render();
+  assert.ok(labels.includes("Candidate tests") && labels.includes("Failed"));
+  view.run.action = "rework";
+  render();
+  assert.ok(actions.has("confirm-rework"));
+  actions.get("run-tab-patch")!();
+  render();
+  assert.ok(!actions.has("accept") && !actions.has("confirm-rework"));
+  actions.get("return-to-form")!();
+  render();
+  assert.ok(
+    actions.has("confirm-rework") && labels.includes("What needs to change?"),
+  );
+  for (const [state, tab] of [
+    ["running", "progress"],
+    ["inspection", "inspection"],
+    ["accepted", "retained"],
+  ]) {
+    assert.equal(runView({ ...r, state }).tab, tab);
+  }
+});

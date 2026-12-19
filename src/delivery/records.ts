@@ -192,6 +192,7 @@ export function inboxRuns(store: Store) {
       `SELECT d.run_id AS runId,d.version,d.updated,d.state,d.revision,
    start.occurred AS started,json_extract(e.snapshot,'$.task.task') AS title,
    json_extract(e.snapshot,'$.attempt') AS attempt,json_extract(e.snapshot,'$.stage') AS stage,
+   json_extract(e.snapshot,'$.candidate.fileCount') AS fileCount,
    json_extract(e.snapshot,'$.branch') AS branch,c.run_id AS managed
    FROM deliveries d JOIN delivery_events e USING(project_id,run_id,version)
    JOIN delivery_events start ON start.project_id=d.project_id AND start.run_id=d.run_id AND start.version=1

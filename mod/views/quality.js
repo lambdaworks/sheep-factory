@@ -1,3 +1,6 @@
+import { theme } from "herdr";
+import { groupTitle, metrics, panel, quantity } from "./improve-ui.js";
+import { workList, record, fact, tab } from "./work-ui.js";
 import { label } from "../model.js";
 import {
   short,
@@ -8,77 +11,57 @@ import {
   section,
   button,
   field,
-  badge,
+  stack,
 } from "./shared.js";
 
-export function qualityView(v, body) {
+const names = {
+  firstPass: "First-pass acceptance",
+  coverage: "Shadow coverage",
+  precision: "Precision",
+  falsePositives: "False positives",
+  goodHeld: "Good changes held",
+  agreement: "Agreement",
+};
+
+export function qualitySelection(q, key) {
+  if (!key || !q) return null;
+  const name = key.replace(/-all$/, ""),
+    all = key.endsWith("-all");
+  const ids =
+    q.metrics[name]?.[all ? "denominator" : "numerator"] ??
+    {
+      cost: q.cost.contributors,
+      accepted: q.cost.accepted,
+      reviews: q.reviews.map((r) => r.runId),
+    }[key] ??
+    q.gaps[key.slice(4)];
+  const selected = new Set(ids);
+  const cases = q.cases.filter((c) => selected.has(c.runId));
+  const title =
+    (names[name] || label(name.replace(/^gap-/, ""))) +
+    (all ? " · Denominator" : "");
+  return { title, cases };
+}
+
+export function qualityControls(v, header) {
   const s = v.state,
     q = s.data.quality;
-  if (!q) return body.child(note("Loading quality…"));
-  const tasks = q.taskCount ?? q.cases.length;
-  const names = {
-    firstPass: "First-pass acceptance",
-    coverage: "Shadow coverage",
-    precision: "Precision",
-    falsePositives: "False positives",
-    goodHeld: "Good changes held",
-    agreement: "Agreement",
-  };
-  const card = section("OUTCOMES   /   SELECT A COUNT TO INSPECT TASKS");
-  let selected = null;
-  const count = (id, title, ids) => {
-    if (s.metric === id) selected = new Set(ids);
-    return button(
-      "cases-" + id,
-      title,
-      (cx) => {
-        s.metric = s.metric === id ? null : id;
-        cx.notify();
-      },
-      s.metric === id ? "selected" : "",
-    );
-  };
-  if (s.qualityOrigin)
-    body.child(
-      row().child(
-        button(
-          "back-quality",
-          s.qualityOrigin.proposal || s.qualityOrigin.benchmark
-            ? "← Change"
-            : "← Suggestions",
-          (cx) => v.back(cx),
-          "",
-          s.pending,
-        ),
-      ),
-    );
-  const filters = section(
-    "QUALITY   /   " + (q.taskCount ?? q.cases.length) + " TASKS",
-  );
-  const cohorts = row();
+  if (!q) return;
+  const cohorts = header.gap(8);
   for (const [id, title] of [
     ["production", "Production"],
     ["demo", "Demo"],
   ])
     cohorts.child(
-      button(
+      tab(
         "cohort-" + id,
         title,
         (cx) => v.filterQuality(cx, id),
-        q.filters.cohort === id ? "selected" : "",
+        q.filters.cohort === id,
         s.loading,
       ),
     );
-  cohorts.child(
-    button(
-      "toggle-filters",
-      s.showFilters ? "Hide filters" : "Filters",
-      (cx) => {
-        s.showFilters = !s.showFilters;
-        cx.notify();
-      },
-    ),
-  );
+  cohorts.child(row().flex_1());
   cohorts.child(
     button(
       "month",
@@ -97,24 +80,38 @@ export function qualityView(v, body) {
       s.loading,
     ),
   );
-  body.child(cohorts);
-  const { revision, taskType, evaluator, from, to, cohort } = q.filters;
-  body.child(
-    note(
-      [
-        label(cohort),
-        taskType,
-        revision && "Revision " + short(revision),
-        evaluator,
-        from || to
-          ? (from || "Start") + " – " + (to || "Today") + " UTC"
-          : "All dates",
-        tasks + (tasks === 1 ? " task" : " tasks"),
-      ]
-        .filter(Boolean)
-        .join("  ·  "),
+  cohorts.child(
+    button(
+      "toggle-filters",
+      s.showFilters ? "Hide filters" : "Filters",
+      (cx) => {
+        s.showFilters = !s.showFilters;
+        cx.notify();
+      },
     ),
   );
+}
+
+export function qualityView(v, body) {
+  const s = v.state,
+    q = s.data.quality,
+    t = theme();
+  if (!q) return body.child(note("Loading quality…"));
+  const { revision, taskType, evaluator, from, to, cohort } = q.filters;
+  const selected = qualitySelection(q, s.metric);
+  if (selected) return evidence(v, body, q, selected);
+  if (v.workspaceWidth < 555) {
+    const line = row();
+    qualityControls(v, line);
+    body.child(line);
+  }
+  const card = section("OUTCOMES   /   SELECT A COUNT TO INSPECT TASKS");
+  const count = (key, caption, prefix = "cases-") =>
+    button(prefix + key, caption, (cx) => {
+      s.metric = key;
+      cx.notify();
+    });
+  const filters = panel("FILTERS");
   if (s.showFilters) {
     for (const line of [
       [
@@ -159,42 +156,98 @@ export function qualityView(v, body) {
     );
     body.child(filters);
   }
-  const highlights = row();
-  for (const [key, title, unit] of [
-    ["firstPass", "First pass", "labeled"],
-    ["agreement", "Agreement", "scored"],
-    ["falsePositives", "False positives", "recommended"],
-  ]) {
-    const m = q.metrics[key];
-    highlights.child(
-      section(title.toUpperCase())
-        .flex_1()
-        .min_w(134)
-        .child(
-          heading(m.value === null ? "—" : Math.round(m.value * 100) + "%"),
-        )
-        .child(
-          row()
-            .gap(4)
-            .child(count(key, String(m.numerator.length), m.numerator))
-            .child(
-              count(key + "-all", "of " + m.denominator.length, m.denominator),
-            ),
-        )
-        .child(
-          note(
-            unit + (m.denominator.length === 1 ? " delivery" : " deliveries"),
-          ),
-        ),
-    );
-  }
-  body
-    .child(highlights)
-    .child(
+  const { firstPass: first, agreement, falsePositives: fp } = q.metrics;
+  const reviewed = first.denominator.length;
+  const rate = (m) =>
+    m.value === null ? "—" : Math.round(m.value * 100) + "%";
+  const fraction = (m) => m.numerator.length + " of " + m.denominator.length;
+  body.child(
+    groupTitle(
+      "Delivery quality",
+      [quantity(reviewed, "reviewed task"), taskType]
+        .filter(Boolean)
+        .join("  ·  "),
+    ),
+  );
+  if (revision || evaluator || from || to)
+    body.child(
       note(
-        "Select a count to see the deliveries behind it. A false positive is a recommended patch with an owner-confirmed defect.",
+        [
+          revision && "Revision " + short(revision),
+          evaluator,
+          (from || to) && (from || "Start") + " – " + (to || "Today") + " UTC",
+        ]
+          .filter(Boolean)
+          .join("  ·  "),
       ),
     );
+  body.child(
+    metrics(v, [
+      ["First pass", rate(first), fraction(first) + " tasks"],
+      ["Agreement", rate(agreement), fraction(agreement) + " decisions"],
+      [
+        "False positives",
+        fp.numerator.length,
+        quantity(fp.denominator.length, "recommendation"),
+        fp.numerator.length ? t.ansi1 : t.foreground,
+      ],
+    ]),
+  );
+  if (reviewed) {
+    const labeled = new Set(first.denominator);
+    const defects = q.cases.filter(
+      (c) =>
+        c.gates[0]?.reasonKind === "defect" &&
+        c.gates[0]?.action !== "accept" &&
+        labeled.has(c.runId),
+    ).length;
+    const outcomes = panel("REVIEWED OUTCOMES");
+    for (const [caption, n, color] of [
+      ["Accepted on first try", first.numerator.length, t.ansi2],
+      ["Confirmed defects", defects, t.ansi1],
+    ]) {
+      const track = row()
+        .gap(0)
+        .flex_nowrap()
+        .h(10)
+        .rounded(3)
+        .bg(t.raised)
+        .flex_1();
+      if (n) track.child(stack().h(10).rounded(3).bg(color).w(0).flex_grow(n));
+      if (n < reviewed)
+        track.child(
+          stack()
+            .w(0)
+            .flex_grow(reviewed - n),
+        );
+      const line = row().flex_nowrap().gap(12);
+      if (v.workspaceWidth < 500) outcomes.child(text(caption));
+      else line.child(text(caption).w(160));
+      outcomes.child(
+        line
+          .child(track)
+          .child(text(n + " of " + reviewed, color, 12).font_family("Menlo")),
+      );
+    }
+    outcomes
+      .child(
+        note(
+          "A false positive is a recommended patch with an owner-confirmed defect. Inspect the original patches and checks.",
+        ),
+      )
+      .child(
+        row()
+          .child(count("falsePositives", "False positives"))
+          .child(count("agreement", "Agreement")),
+      );
+    body
+      .child(outcomes)
+      .child(
+        note(
+          "First reviewed candidates only. Later attempts keep their own evidence.",
+        ),
+      );
+  }
   if (!q.cases.length) {
     body
       .child(heading("No matching deliveries"))
@@ -209,6 +262,21 @@ export function qualityView(v, body) {
       );
     return;
   }
+  body.child(
+    row().child(
+      button(
+        "quality-details",
+        s.qualityDetails
+          ? "Hide detailed metrics"
+          : "All metrics and deliveries",
+        (cx) => {
+          s.qualityDetails = !s.qualityDetails;
+          cx.notify();
+        },
+      ),
+    ),
+  );
+  if (!s.qualityDetails) return;
   if (q.trend?.length) {
     const trend = section("MONTHLY OUTCOMES   /   UTC");
     const rate = (m) =>
@@ -233,7 +301,6 @@ export function qualityView(v, body) {
     body.child(trend);
   }
   for (const [key, name] of Object.entries(names)) {
-    if (["firstPass", "agreement", "falsePositives"].includes(key)) continue;
     const m = q.metrics[key];
     card.child(
       row()
@@ -243,10 +310,8 @@ export function qualityView(v, body) {
             60,
           ),
         )
-        .child(count(key, String(m.numerator.length), m.numerator))
-        .child(
-          count(key + "-all", "of " + m.denominator.length, m.denominator),
-        ),
+        .child(count(key, String(m.numerator.length), "outcome-"))
+        .child(count(key + "-all", "of " + m.denominator.length)),
     );
   }
   const c = q.cost;
@@ -261,10 +326,8 @@ export function qualityView(v, body) {
             (c.complete ? "" : " · incomplete"),
         ),
       )
-      .child(
-        count("cost", c.known + "/" + c.attempts + " costs", c.contributors),
-      )
-      .child(count("accepted", c.accepted.length + " accepted", c.accepted)),
+      .child(count("cost", c.known + "/" + c.attempts + " costs"))
+      .child(count("accepted", c.accepted.length + " accepted")),
   );
   card.child(
     row()
@@ -276,13 +339,7 @@ export function qualityView(v, body) {
               : (q.medianReviewMs / 1000).toFixed(1) + " s"),
         ),
       )
-      .child(
-        count(
-          "reviews",
-          q.reviews.length + " reviews",
-          q.reviews.map((r) => r.runId),
-        ),
-      ),
+      .child(count("reviews", q.reviews.length + " reviews")),
   );
   body.child(card);
   const gaps = row();
@@ -294,7 +351,6 @@ export function qualityView(v, body) {
           (key === "taskScoreGaps" ? "Task score gaps" : label(key)) +
             " · " +
             ids.length,
-          ids,
         ),
       );
   body.child(
@@ -306,53 +362,111 @@ export function qualityView(v, body) {
         ),
       ),
   );
-  const cases = q.cases.filter((item) => !selected || selected.has(item.runId));
   body.child(
-    row()
-      .child(heading("Evidence · " + cases.length))
-      .child(
-        button("all-cases", "All tasks", (cx) => {
-          s.metric = null;
-          cx.notify();
-        }),
-      ),
+    groupTitle(
+      "Evidence",
+      q.cases.length + (q.cases.length === 1 ? " delivery" : " deliveries"),
+    ),
   );
-  if (s.metric) {
-    const name = s.metric.replace(/-all$/, "");
+  caseList(v, body, q.cases);
+}
+
+function caseList(v, body, cases) {
+  const titles = new Map(v.state.data.runs.map((r) => [r.runId, r.title]));
+  if (!cases.length)
+    return body.child(note("No deliveries match this metric."));
+  body.child(
+    workList(
+      cases.map((item) => {
+        const g = item.gates[0],
+          score = g?.shadow;
+        const meta = [
+          score?.status === "scored"
+            ? "Score " + (score.value?.toFixed(1) ?? "—")
+            : score?.status,
+          g?.reason || g?.action || label(item.state),
+          item.taskScore?.label || item.taskScore?.status,
+        ]
+          .filter(Boolean)
+          .join("  ·  ");
+        return record(
+          v,
+          titles.get(item.runId) || item.runId,
+          meta,
+          button(
+            "evidence-" + item.runId,
+            g ? "Inspect patch" : "Inspect run",
+            (cx) => v.navigate(cx, "Quality", item.runId),
+          ).tooltip(
+            item.runId +
+              " · " +
+              short(item.revision) +
+              " · " +
+              item.started.slice(0, 10),
+          ),
+        );
+      }),
+    ),
+  );
+}
+
+function evidence(v, body, q, selected) {
+  const { cohort, revision, from, to, evaluator } = q.filters;
+  const common = (values) => {
+    const set = new Set(values);
+    return set.size === 1 ? values[0] : null;
+  };
+  const threshold = common(
+    selected.cases.map((c) => c.gates[0]?.shadow?.threshold),
+  );
+  if (v.state.metric === "falsePositives")
     body.child(
       note(
-        (names[name] || label(name)) +
-          (s.metric.endsWith("-all") ? " · Denominator" : ""),
+        (threshold != null
+          ? "Recommended at " + threshold + " or higher."
+          : "Recommended by the shadow evaluator.") +
+          " The owner reported a confirmed defect.",
       ),
     );
-  }
-  for (const item of cases) {
-    const g = item.gates[0],
-      score = g?.shadow;
-    body.child(
-      section(item.taskType + "   /   " + item.started.slice(0, 10))
-        .child(
-          row()
-            .child(
-              button("evidence-" + item.runId, item.runId, (cx) =>
-                v.navigate(cx, "Quality", item.runId),
-              ),
-            )
-            .child(badge(item.state))
-            .child(note(short(item.revision) + " · " + item.evaluator)),
-        )
-        .child(
-          text(
-            [
-              g?.action || (!g ? "No candidate" : "Awaiting decision"),
-              g?.reasonKind,
-              score?.status === "scored" ? score.label : score?.status,
-              item.taskScore?.label || item.taskScore?.status,
-            ]
-              .filter(Boolean)
-              .join(" · "),
+  caseList(v, body, selected.cases);
+  const dates =
+    from || to
+      ? (from || "Start") + " – " + (to || "Today") + " UTC"
+      : "All dates";
+  const covered = q.metrics.coverage;
+  body.child(
+    panel("SCOPE")
+      .child(
+        fact(
+          v,
+          "Revision",
+          short(
+            common(q.cases.map((c) => c.revision)) ||
+              revision ||
+              "All revisions",
           ),
         ),
-    );
-  }
+      )
+      .child(
+        fact(
+          v,
+          "Evaluator",
+          (evaluator ||
+            common(q.cases.map((c) => c.evaluator)) ||
+            "All evaluators") +
+            (threshold != null ? "  ·  threshold " + threshold : ""),
+        ),
+      )
+      .child(fact(v, "Cohort", label(cohort) + "  ·  " + dates))
+      .child(
+        fact(
+          v,
+          "Missing scores",
+          q.gaps.missing.length +
+            " of " +
+            covered.denominator.length +
+            " presented tasks",
+        ),
+      ),
+  );
 }

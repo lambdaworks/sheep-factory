@@ -168,7 +168,9 @@ flowchart LR
     Candidate --> Review[Compare with active factory]
 ```
 
-Before each save, the panel checks the selected file locally. It finds every schema problem in `factory.yaml` and in worker and scorer frontmatter, or the first YAML syntax problem. One status line under the editor shows the problem on the caret's line, or the count with previous and next controls. The local check runs when a file opens and 250 ms after the last edit. It never blocks saving. The saved resolve remains authoritative. See [ADR 0030](../adr/0030-local-schema-check.md).
+In editable `factory.yaml` views, type a key or value prefix or press Ctrl+Space to request suggestions. Missing required fields come first. Resolve worker names and prompt files from the draft, stage names from the current YAML, and model and reasoning choices from the local Codex catalog. Use ↑ and ↓ to select, Enter or Tab to insert, and Esc to dismiss. With no match, Enter and Tab keep their normal editing behavior. Insertion replaces only the current token in one undo step. Preserve indentation, comments and sections outside the current view. Suggestions never authorize or apply a change to a running workflow.
+
+Before each save, the panel checks the selected file locally. It finds every schema problem in `factory.yaml` and in worker and scorer frontmatter, or the first YAML syntax problem. The Source header counts the issues. The editor marks the affected rows and the scrollbar maps their locations. See [ADR 0037](../adr/0037-source-diagnostics.md). The local check runs when a file opens and 250 ms after the last edit. It never blocks saving. The saved resolve remains authoritative. See [ADR 0030](../adr/0030-local-schema-check.md).
 
 Resolve all references within the private copy. Discard the copy on success or failure. Resolve inherited errors against the default setting when possible. If a broken reference names an unavailable prompt file, point to the declaration in the workflow. Reject edits to a file that the new configuration no longer references. Show removed references in the diff. Only the owner can activate a reviewed snapshot. See [ADR 0022](../adr/0022-factory-editor.md).
 
@@ -195,7 +197,20 @@ flowchart LR
 
 See [ADR 0031](../adr/0031-workflow-stages.md) for execution and compatibility.
 
-Create standalone skills at `skills/<name>/SKILL.md` or `workers/<worker>/skills/<name>/SKILL.md` for an existing worker. New names contain 1–64 lowercase letters, digits, dashes or underscores and start with a letter or digit. A local skill of the same name overrides a shared one. Removing the override restores the shared skill. Allow deletion only for an existing standalone skill. Require directory import for other resource types.
+Create standalone skills at `skills/<name>/SKILL.md` or `workers/<worker>/skills/<name>/SKILL.md` for an existing worker. New names contain 1–64 lowercase letters, digits, dashes or underscores and start with a letter or digit. A local skill of the same name overrides a shared one. Removing the override restores the shared skill. A removal may target an existing standalone skill or worker definition. Require directory import for other resource types.
+
+A worker may be unassigned. To delete a worker, keep the foreman, resolve every affected assignment against a compatible replacement and remove the worker's local skills in the same draft. Preserve shared skills and previous revisions. Reject a draft that leaves a dangling assignment or local resource. See [ADR 0033](../adr/0033-project-sidebar.md).
+
+```mermaid
+flowchart LR
+    Pick[Select worker] --> Check{Assigned?}
+    Check -->|Foreman| Keep[Keep required worker]
+    Check -->|Yes| Replace[Choose a compatible replacement]
+    Check -->|No| Confirm[Confirm file removals]
+    Replace --> Confirm
+    Confirm --> Validate[Resolve complete draft]
+    Validate -->|Valid| Review[Review changes]
+```
 
 [ADR 0024](../adr/0024-visual-editor.md) · [Iteration 23](../plans/23-visual-editor.md)
 

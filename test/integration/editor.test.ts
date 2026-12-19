@@ -249,10 +249,12 @@ test("imported revisions require review and do not consume another saved draft",
   );
 });
 
-test("schema 11 preserves existing decision history and append-only rules", (t) => {
+test("upgrading from schema 10 preserves existing decision history and append-only rules", (t) => {
   const { store, revision, checkout } = fixture(t);
   const db = store.db;
-  db.exec("DROP TABLE factory_drafts; DROP TABLE revision_events;");
+  db.exec(
+    "DROP TABLE project_destinations; DROP TABLE factory_drafts; DROP TABLE revision_events;",
+  );
   db.exec(
     readFileSync(
       join(import.meta.dirname, "../../src/activation/schema.sql"),
@@ -273,7 +275,7 @@ test("schema 11 preserves existing decision history and append-only rules", (t) 
   t.after(() => updated.close());
   assert.equal(
     updated.db.prepare("PRAGMA user_version").get()?.user_version,
-    11,
+    12,
   );
   assert.equal(revisionHistory(updated).history[0]?.digest, prior.digest);
   assert.throws(
@@ -691,6 +693,9 @@ test("workflow edits preserve shared workers, assign a specialist and round trip
   for (const workflow of [
     insert,
     { ...insert, name: "../bad" },
+    { kind: "moveAfter", name: "implement", stage: "verify" },
+    { kind: "moveAfter", name: "verify", stage: "review" },
+    { kind: "moveAfter", name: "verify", stage: "verify" },
     { ...definition, name: "../bad" },
     { ...definition, name: "builder" },
     { ...definition, stage: "scope" },
@@ -772,4 +777,77 @@ test("workflow edits preserve shared workers, assign a specialist and round trip
   assert.equal(removed.form.stages.length, 4);
   assert.equal(removed.form.stages[3].name, "review");
   assert.match(removed.edits[0].content, /to: review/);
+});
+
+test("unassigned workers keep independent settings and deletion must reassign every stage", (t) => {
+  const { send, revision } = fixture(t);
+  const apply = (
+    edits: unknown[],
+    workflow?: object,
+    changes = {},
+    skills: unknown[] = [],
+  ) =>
+    send("visualFactory", {
+      source: revision,
+      token: null,
+      edits,
+      changes,
+      skills,
+      workflow,
+    });
+  const create = apply([], {
+    kind: "newWorker",
+    name: "patcher",
+    role: "implement",
+    model: "",
+    reasoning: "inherit",
+    fallback: "inherit",
+    instructions: "Patch the task.",
+  });
+  assert.equal(create.ok, true, JSON.stringify(create.error));
+  const { form, edits } = create.result;
+  assert.equal(form.stages[1].worker, "builder");
+  assert.deepEqual(
+    edits.map((e: { path: string }) => e.path),
+    ["workers/patcher/worker.md"],
+  );
+  const updated = apply(
+    edits,
+    undefined,
+    {
+      "worker.patcher.instructions": "Updated",
+      "1.outputs": "A checked patch",
+    },
+    [{ worker: "patcher", name: "notes", fresh: true, body: "Inspect." }],
+  ).result;
+  assert.equal(updated.form.values["worker.patcher.instructions"], "Updated");
+  assert.equal(updated.form.values["1.outputs"], "A checked patch");
+  const remove = { kind: "deleteWorker", name: "builder" };
+  assert.equal(apply(updated.edits, remove).ok, false);
+  assert.equal(
+    apply(updated.edits, { ...remove, name: "foreman", worker: "patcher" }).ok,
+    false,
+  );
+  assert.ok(
+    apply(updated.edits, { ...remove, worker: "reviewer" }).result.diagnostic,
+  );
+  const switched = apply(updated.edits, {
+    ...remove,
+    worker: "patcher",
+  }).result;
+  assert.equal(switched.form.stages[1].worker, "patcher");
+  assert.equal(switched.form.values["1.instructions"], "Updated");
+  assert.ok(
+    switched.edits.some(
+      (e: { path: string; content: string | null }) =>
+        e.path === "workers/builder/worker.md" && e.content === null,
+    ),
+  );
+  const deleted = apply(updated.edits, {
+    kind: "deleteWorker",
+    name: "patcher",
+  }).result;
+  assert.ok(
+    deleted.edits.every((e: { path: string }) => !e.path.includes("patcher")),
+  );
 });

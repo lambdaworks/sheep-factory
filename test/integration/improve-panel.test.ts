@@ -1,0 +1,116 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { panelElements } from "../support/panel-elements.ts";
+import { improveQuality, panelData } from "../support/panel-data.ts";
+
+test("Improve scopes evidence, previews a draft, gates replay actions and binds undo to the displayed activation", async (t) => {
+  const { actions, element, labels } = panelElements(t);
+  const load = (name: string) =>
+    import(new URL("../../mod/views/" + name + ".js", import.meta.url).href);
+  const { improveView, investigationFooter } = await load("improve");
+  const { qualityView, qualitySelection } = await load("quality");
+  const { changeFooter } = await load("change-detail");
+  const { changeActions } = await load("change-model");
+  const data = panelData(),
+    quality = improveQuality();
+  Object.assign(data, { quality });
+  Object.assign(data.improve.monitor, { target: 9.1 });
+  const requests: unknown[] = [];
+  const state = {
+    page: "Improve",
+    data,
+    online: true,
+    metric: null,
+    investigation: null,
+    proposal: null,
+    comparison: null,
+    benchmark: null,
+    rejecting: null,
+  };
+  const view = {
+    state,
+    workspaceWidth: 632,
+    submit: (_: unknown, r: unknown) => requests.push(r),
+    navigate: (_: unknown, page: string, id: string) =>
+      requests.push([page, id]),
+    rejection: { value: () => " " },
+  };
+  function render() {
+    actions.clear();
+    labels.length = 0;
+    const body = element("body");
+    if (state.page === "Quality") qualityView(view, body);
+    else {
+      improveView(view, body);
+      if (state.investigation) investigationFooter(view);
+      else changeFooter(view);
+    }
+    return labels.join(" ");
+  }
+  render();
+  actions.get("investigate-test")!();
+  assert.match(render(), /shadowThreshold: 8.8.*shadowThreshold: 9.1/s);
+  assert.deepEqual(requests, []);
+  actions.get("protocol-test")!();
+  assert.deepEqual(requests.pop(), {
+    command: "draft",
+    pattern: "test",
+    protocol: data.improve.illustration,
+  });
+  state.online = false;
+  render();
+  actions.get("explore-test")!();
+  assert.deepEqual(requests, []);
+  state.online = true;
+  Object.assign(data.improve.patterns[0]!, { suppressed: true });
+  render();
+  assert.ok(!actions.has("protocol-test"));
+  Object.assign(state, { page: "Quality", investigation: null });
+  render();
+  actions.get("quality-details")!();
+  render();
+  assert.ok(actions.has("cases-firstPass-all"));
+  actions.get("cases-falsePositives")!();
+  render();
+  assert.deepEqual([...actions.keys()], ["evidence-case-1", "evidence-case-2"]);
+  actions.get("evidence-case-2")!();
+  assert.deepEqual(requests.pop(), ["Quality", "case-2"]);
+  assert.equal(qualitySelection(quality, "falsePositives-all").cases.length, 9);
+  assert.equal(qualitySelection(quality, "agreement").cases.length, 7);
+  Object.assign(state, {
+    page: "Improve",
+    metric: null,
+    proposal: "draft",
+    comparison: "report",
+  });
+  Object.assign(data.improve.proposals[0]!, { approval: null });
+  render();
+  assert.ok(actions.has("compare") && !actions.has("approve-change"));
+  state.rejecting = changeActions(state).key;
+  render();
+  assert.ok(!actions.has("compare") && actions.has("cancel-rejection"));
+  Object.assign(state, {
+    proposal: null,
+    rejecting: null,
+    benchmark: "finished",
+    comparison: "result",
+  });
+  render();
+  assert.ok(actions.has("approve-change"));
+  const decision = {
+    ...data.improve.history[0],
+    generation: 2,
+    revision: data.activeRevision,
+    digest: "approved",
+  };
+  Object.assign(data, { generation: 2 });
+  Object.assign(data.improve.benchmarks[0]!, { decision });
+  Object.assign(data.improve.undo, { activation: "approved", command: "undo" });
+  render();
+  assert.ok(!actions.has("approve-change"));
+  actions.get("undo-activation")!();
+  assert.deepEqual(requests.pop(), data.improve.undo);
+  Object.assign(data.improve.undo, { activation: "other" });
+  render();
+  assert.ok(!actions.has("undo-activation"));
+});

@@ -1,4 +1,5 @@
 import { theme } from "herdr";
+import { fact, record, utcDate, status } from "./work-ui.js";
 import { cli } from "../config.js";
 import { label } from "../model.js";
 import {
@@ -275,38 +276,103 @@ export function projectList(v, body) {
 export function scheduleList(v, body) {
   const s = v.state,
     d = s.data,
-    dir = d.directory;
-  if (!dir) return body.child(note("Loading schedules…"));
+    schedules = s.schedules;
+  if (!schedules) {
+    if (!s.error) body.child(note("Checking upcoming times…"));
+    return;
+  }
   const locked = !controls(v) || s.loading;
-  const enabled = dir.schedules.filter((r) => r.enabled).length;
-  body
-    .child(heading("Daily schedules"))
-    .child(
+  if (!schedules.length)
+    body.child(
       note(
-        dir.schedules.length
-          ? enabled +
-              " enabled · " +
-              (dir.schedules.length - enabled) +
-              " paused"
-          : "Use New run to save a paused daily schedule. You can review upcoming times here before enabling it.",
+        "Create a daily schedule and review upcoming times before enabling it.",
       ),
     );
-  for (const schedule of dir.schedules || []) {
-    const spec = schedule.spec;
-    const card = section(
-      "DAILY   /   " + (schedule.enabled ? "ENABLED" : "PAUSED"),
-    )
-      .child(heading(schedule.id + " · " + spec.time + " " + spec.zone))
-      .child(text(spec.task?.task || "Benchmark · " + spec.suite))
+  for (const schedule of schedules) {
+    const { spec, enabled } = schedule;
+    const stale =
+      spec.revision !== d.activeRevision || spec.generation !== d.generation;
+    const action = button(
+      "toggle-" + schedule.id,
+      enabled ? "Pause and clear pending" : "Enable",
+      (cx) =>
+        v.submit(cx, {
+          command: "schedule",
+          key: schedule.id,
+          operation: enabled ? "pause" : "enable",
+          spec: null,
+          revision: d.activeRevision,
+          generation: d.generation,
+        }),
+      "",
+      locked || (!enabled && stale),
+    );
+    const card = section(schedule.id)
       .child(
-        note(
-          spec.adapter + " · " + short(spec.revision) + " · Next times in UTC",
+        record(
+          v,
+          spec.task?.task || "Benchmark · " + spec.suite,
+          "Daily at " + spec.time + "  ·  " + spec.zone,
+          status(
+            enabled ? "Enabled" : "Paused",
+            enabled ? "active" : "neutral",
+          ),
+          action,
         ),
       )
-      .child(note(schedule.next.slice(0, 3).join("   ·   ")));
-    if (spec.task) card.child(note(spec.task.seconds + "s per stage"));
-    if (spec.adapter === "codex")
-      card.child(note("Enabled runs can incur model charges."));
+      .child(
+        fact(
+          v,
+          "Factory",
+          short(spec.revision) + "  ·  generation " + spec.generation,
+        ),
+      );
+    if (stale)
+      card.child(
+        text(
+          "Factory changed. Create a new schedule to dispatch with the active revision.",
+          theme().blocked,
+        ),
+      );
+    else if (schedule.next.length) {
+      const times = schedule.next
+        .slice(0, 3)
+        .map((iso) => utcDate(iso) + "  ·  " + iso.slice(11, 16) + " UTC");
+      card.child(
+        fact(v, enabled ? "Next dispatch" : "Next if enabled", times[0]),
+      );
+      if (times.length > 1) {
+        const open = s.scheduleTimes === schedule.id;
+        card.child(
+          row().child(
+            button(
+              "times-" + schedule.id,
+              open ? "Hide upcoming times" : "More upcoming times",
+              (cx) => {
+                s.scheduleTimes = open ? null : schedule.id;
+                cx.notify();
+              },
+              "link",
+            )
+              .px(0)
+              .text_color(theme().accent),
+          ),
+        );
+        if (open)
+          for (const time of times.slice(1)) card.child(fact(v, "Then", time));
+      }
+    }
+    card.child(
+      note(
+        [
+          spec.adapter,
+          spec.task && spec.task.seconds + "s per stage",
+          spec.adapter === "codex" && "Enabled runs can incur model charges.",
+        ]
+          .filter(Boolean)
+          .join("  ·  "),
+      ),
+    );
     for (const event of schedule.recent) {
       card.child(
         note(event.utc + " UTC · " + event.status + " " + event.detail),
@@ -318,23 +384,12 @@ export function scheduleList(v, body) {
           ),
         );
     }
-    card.child(
-      button(
-        "toggle-" + schedule.id,
-        schedule.enabled ? "Pause and clear pending" : "Enable daily schedule",
-        (cx) =>
-          v.submit(cx, {
-            command: "schedule",
-            key: schedule.id,
-            operation: schedule.enabled ? "pause" : "enable",
-            spec: null,
-            revision: d.activeRevision,
-            generation: d.generation,
-          }),
-        "",
-        locked,
-      ),
-    );
     body.child(card);
   }
+  if (schedules.length)
+    body.child(
+      note(
+        "Changing the active factory generation stops dispatch for schedules pinned to the earlier generation.",
+      ),
+    );
 }

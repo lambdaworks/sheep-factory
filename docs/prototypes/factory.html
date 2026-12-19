@@ -2,7 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Herdr Factory · Navigation study</title>
+  <title>Sheep Factory · Navigation study</title>
   <style>
     * {
       box-sizing: border-box;
@@ -121,12 +121,9 @@
       border-color: var(--blue);
     }
     .logo {
-      font-weight: 750;
-      background: #e9eaec;
-      color: #151619;
-      padding: 6px;
-      border-radius: 7px;
-      letter-spacing: -0.6px;
+      display: block;
+      height: 32px;
+      width: 163px;
     }
     .grow {
       flex: 1;
@@ -361,7 +358,10 @@
       nav {
         padding-inline: 15px;
       }
-      header .brand,
+      .logo {
+        width: 32px;
+        filter: brightness(0) invert(1);
+      }
       .icon {
         display: none;
       }
@@ -393,7 +393,7 @@
     }
   </style>
   <aside>
-    <span>Herdr Factory · Interactive concept · Sample data only</span
+    <span>Sheep Factory · Interactive concept · Sample data only</span
     ><button class="link" data-action="reset">↺ Reset</button>
   </aside>
   <main id="panel"></main>
@@ -500,7 +500,7 @@
           ? "factory"
           : "work";
       const head =
-        '<header><span class="logo">HF</span><b class="brand">Herdr Factory</b><select aria-label="Project and machine" id="project">' +
+        '<header><picture><source media="(max-width: 600px)" srcset="../../mod/icons/crown-wave.svg"><img class="logo" src="../../mod/icons/sheep-factory.svg" alt="Sheep Factory"></picture><select aria-label="Project and machine" id="project">' +
         Object.entries(projects)
           .map(
             ([key, label]) =>

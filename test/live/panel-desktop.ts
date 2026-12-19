@@ -72,6 +72,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
   writeFileSync(
     path,
     `
+ import {InputState,v_flex} from "gpui-base";
  import {addSkill} from "./views/visual-editor.js";
  import {chooseModel} from "./views/model-picker.js";
  import {modelIssue,effectiveSettings} from "./views/model-checks.js";
@@ -80,7 +81,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
  import {writeTextFile,checking} from "herdr";
  export default class Smoke extends Factory{
    render(cx){
-     try{return super.render(cx)}
+     try{const panel=super.render(cx);return this.smallPanel?v_flex().w(388).h_full().child(panel):panel}
      catch(error){this.renderError=String(error);throw error}
    }
    init(props,cx){
@@ -242,6 +243,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
          const c=changes(s.data)[0];
          if(!c||c.id!=="record-policy")return mark("failure","Missing builder comparison");
          if(this.approved){
+           if(s.benchmark!==c.id||s.data.improve.undo?.activation!==c.decision?.digest)return mark("failure","Approval lost the matching activation");
            if(c.status!=="Approved"||s.data.changes.length||c.decision.followup.status!=="pending")return mark("failure","Missing production follow-up");
            this.checkFactory=true;
            return this.navigate(cx,"Blueprint");
@@ -281,26 +283,33 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
              return this.navigate(cx,"Blueprint");
            }
            if(!s.editing||!this.factoryEdit)return mark("failure","Missing automatic editor");
-           if(!this.invalid && this.factoryEdit.visual)return this.showYaml(cx);
+           if(!this.invalid && this.factoryEdit.visual){
+             const e=this.factoryEdit.visual;
+             e.index=e.form.stages.length+1;
+             return this.showYaml(cx);
+           }
            const draft=this.factoryEdit;
            if(!this.invalid){
              this.initialText=draft.file.editor.value();
-             this.invalid=true;
+             this.invalid=Date.now();
+             if(draft.file.scope?.section!=="Settings"||this.initialText.includes("blueprint:"))return mark("failure","Expected scoped Settings editor");
              draft.file.editor.set_value(this.initialText.replace("maxAttempts: 3","maxAttempts: 0"));
              return;
            }
            if(!this.corrected){
+             if(Date.now()-this.invalid>15000)return mark("failure","Waiting for invalid draft. "+JSON.stringify({saved:!!draft.token,saving:draft.saving,field:draft.diagnostic?.field,local:draft.file.issues,cursor:draft.file.cursorLine,selection:draft.file.editor.selected_range()}));
              if(!draft.token||draft.saving)return;
              if(draft.diagnostic?.field!=="/x-herdr/maxAttempts")return mark("failure","Missing draft diagnostic");
              // The local schema check reports the same field after a pause in typing.
              if(draft.file.issues?.[0]?.field!=="/x-herdr/maxAttempts")return;
-             // The status line follows the caret, which Desktop reports only by polling.
+             // The current row follows the caret, which Desktop reports only by polling.
              const target=draft.file.issues[0].line;
              if(draft.file.cursorLine!==target){
                if(!this.cursorMoved){
                  this.cursorMoved=true;
                  const text=draft.file.editor.value();
                  const at=text.split("\\n").slice(0,target-1).join("\\n").length+1;
+                 draft.file.editor.focus();
                  draft.file.editor.set_selected_range({start:at,end:at});
                }
                return;
@@ -319,15 +328,56 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
              return;
            }
            if(Date.now()-this.editorShown<2400)return;
+           if(!this.fullSourceAt){
+             s.fullSource=true;
+             this.editFactory(cx,"factory.yaml");
+             if(!draft.file.editor.value().includes("blueprint:")||!draft.file.editor.value().includes("reasoningLevel: high"))return mark("failure","Full source lost a section");
+             this.fullSourceAt=Date.now();
+             s.menu="file-selector";
+             this.selectorSearch=InputState.new({value:"",placeholder:"Find file…"});
+             cx.notify();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/full-source","ready",null));
+             return;
+           }
+           if(Date.now()-this.fullSourceAt<2200)return;
            if(!this.visualOpened){
-             this.visualOpened=true;
+             s.menu=null;
+             s.fullSource=false;
+             this.visualOpened=true;s.factorySection="Workflow";
              return this.editFactory(cx,null,1);
            }
            if(!this.workerUpdated){
              const visual=draft.visual;
              if(!visual||visual.index!==1||visual.inputs.reasoning.value()!=="high")return mark("failure","Lost raw YAML settings");
              if(s.catalog?.source!=="bundled"||s.catalog.models.length!==3)return mark("failure","Missing local models");
+             if(!this.selectorFrames)this.selectorFrames=["workflow","next-stage","workers","worker-filtered","worker-empty","worker-actions","reassign","delete-confirm"];
+             if(this.selectorFrames.length){
+               if(this.selectorAt && Date.now()-this.selectorAt<1700)return;
+               const frame=this.selectorFrames.shift();
+               if(frame==="next-stage")s.menu="next-stage";
+               else if(frame==="reassign"||frame==="delete-confirm"){
+                 s.menu=null;
+                 visual.pane="delete";
+                 if(frame==="reassign"){
+                   visual.form.workers.push({name:"patcher",role:"implement",file:"workers/patcher/worker.md",prefix:"worker.patcher."});
+                   visual.replacement="patcher";
+                 }
+                 visual.confirmDelete=frame==="delete-confirm";
+               }
+               else if(frame!=="workflow"){
+                 visual.pane="worker";
+                 s.menu=frame==="worker-actions"?"factory-actions":"worker-selector";
+                 this.selectorSearch=InputState.new({value:frame==="worker-filtered"?"rev":frame==="worker-empty"?"writer":"",placeholder:"Find a worker…"});
+               }
+               this.selectorAt=Date.now();
+               cx.notify();
+               cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/"+frame,"ready",null));
+               return;
+             }
+             if(Date.now()-this.selectorAt<1700)return;
+             s.menu=null;
              if(!this.modelList){
+               visual.form.workers.pop();
                visual.pane="worker";
                s.modelPicker=visual.inputs["1.model"];
                this.modelList=Date.now();
@@ -393,6 +443,23 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
            return this.factoryAction(cx,"activate");
          }
          if(s.data.generation!==3||s.data.activeRevision!==this.firstRevision)return mark("failure","Wrong restored revision");
+         if(this.scheduleChecked&&!this.scheduleReopened){
+           if(s.page==="Schedules"){
+             if(s.schedules?.length!==1||s.schedules[0].id!=="check"||s.schedules[0].enabled||s.data.scheduleCounts?.total!==1)return mark("failure","Paused schedule missing");
+             if(!this.savedSchedule){
+               this.savedSchedule=Date.now();
+               cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/paused","ready",null));
+               return;
+             }
+             if(Date.now()-this.savedSchedule<2000)return;
+             return this.navigate(cx,"Work");
+           }
+           if(s.page!=="Work")return mark("failure","Expected the Inbox");
+           this.navigate(cx,"Schedules");
+           if(!s.loading||s.schedules?.[0]?.id!=="check")return mark("failure","Schedule missing during background refresh");
+           this.scheduleReopened=true;
+           return;
+         }
          if(s.page!=="New run")return this.navigate(cx,"New run");
          if(!this.formShown){
            this.formShown=Date.now();this.draft.adapter="codex";
@@ -417,7 +484,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
            }
            if(Date.now()-this.previewShown<2200)return;
            this.scheduleChecked=true;
-           return this.back(cx);
+           return this.launch(cx);
          }
          this.draft.daily=false;
          this.draft.adapter="demo";
@@ -427,6 +494,12 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
        if(this.started)return mark("launched",r.runId);
        if(s.page==="Quality"){
          if(this.filter.cohort!=="demo")return this.filterQuality(cx,"demo");
+         if(s.selected){
+           const first=s.data.detail.quality.gates[0];
+           if(this.run.tab!=="history"||s.expanded!==first.gateId||first.attempt!==1)return mark("failure","False positive did not open the original patch");
+           this.sawFirstPatch=true;
+           return this.back(cx);
+         }
          const q=s.data.quality;
          if(q?.metrics.falsePositives.value!==1||q.cases[0]?.taskScore.label!=="needs-work")return mark("failure","Incorrect quality cohort");
          if(!this.qualityShown){
@@ -435,6 +508,11 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
            return;
          }
          if(Date.now()-this.qualityShown<2400)return;
+         if(!this.sawFirstPatch){
+           s.metric="falsePositives";
+           return this.navigate(cx,"Quality",q.metrics.falsePositives.numerator[0]);
+         }
+         if(s.metric!=="falsePositives")return mark("failure","Lost the selected quality metric");
          return this.navigate(cx,"Improve");
        }
        if(s.page==="Improve"){
@@ -448,12 +526,29 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
        if(!s.selected){
          if(s.page!=="Work"||s.data.changes?.length!==0)return mark("failure","Missing Work overview");
          if(r.state==="await_owner"){
+           if(r.fileCount!==2)return mark("failure","Inbox lost the candidate file count");
            if(!this.workVisible){
              this.workVisible=Date.now();
              cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/work","ready",null));
              return;
            }
-           if(Date.now()-this.workVisible<2400)return;
+           if(Date.now()-this.workVisible<2200)return;
+           if(!this.layouts)this.layouts=["rail","narrow-inbox","drawer"];
+           if(this.layouts.length){
+             const frame=this.layouts.shift();
+             s.collapsed=frame==="rail";
+             this.smallPanel=frame!=="rail";
+             if(frame==="drawer"){
+               if(!this.narrow)return mark("failure","Compact workspace did not resize");
+               s.drawer=true;
+             }
+             this.workVisible=Date.now();
+             cx.notify();
+             cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/"+frame,"ready",null));
+             return;
+           }
+           this.smallPanel=false;
+           s.drawer=false;
          }else if(!["failed","inspection","accepted"].includes(r.state))return;
          return this.navigate(cx,"Work",r.runId);
        }
@@ -481,7 +576,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
          if(Date.now()-this.reviewed<5000)return;
          return this.decide(cx,detail,"accept");
        }
-       if(r.state==="accepted"){this.retained=detail.branch;return this.navigate(cx,"Quality");}
+       if(r.state==="accepted"){if(this.run.tab!=="retained")return mark("failure","Accepted run did not show the retained branch");this.retained=detail.branch;return this.navigate(cx,"Quality");}
        if(["failed","inspection"].includes(r.state))mark("failure",detail.reason||r.state);
      });
    }
@@ -518,12 +613,22 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
     "setup-workflow",
     "setup-review",
     "editor",
+    "full-source",
+    "workflow",
+    "next-stage",
+    "workers",
+    "worker-filtered",
+    "worker-empty",
+    "worker-actions",
+    "reassign",
+    "delete-confirm",
     "models",
     "warning",
     "visual",
     "diff",
     "intake",
     "preview",
+    "paused",
   ]) {
     await waitFor(step);
     await delay(400);
@@ -543,6 +648,13 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
   const overview = join(home, "work.png");
   remote("shot", overview);
   assert.ok(readFileSync(overview).length > 1000);
+  for (const mode of ["rail", "narrow-inbox", "drawer"]) {
+    await waitFor(mode);
+    await delay(550);
+    const file = join(home, mode + ".png");
+    remote("shot", file);
+    assert.ok(readFileSync(file).length > 1000);
+  }
   await waitFor("feedback", 120000);
   await delay(450);
   const feedback = join(home, "feedback.png");

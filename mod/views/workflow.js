@@ -1,14 +1,39 @@
+import { chooseSkill } from "./factory-navigation.js";
+import { selector } from "./selector.js";
 import { Popover, Button } from "gpui-base";
-import { title, icon, label, rule, link } from "./workflow-ui.js";
+import { title, icon, label, rule, link, stackFields } from "./workflow-ui.js";
 import { theme } from "herdr";
 import { stageTitle, workflowSections } from "../model.js";
-import { button, field, note, row, stack, text } from "./shared.js";
+import { button, field, note, row, stack, text, trackField } from "./shared.js";
 import { modelField } from "./model-picker.js";
 import { effectiveSettings } from "./model-checks.js";
 
 export function showPane(v, cx, pane, index = v.factoryEdit.visual.index) {
   const e = v.factoryEdit.visual;
-  e.index = v.state.stageIndex = index;
+  e.index = index;
+  if (!pane && index === e.form.stages.length && v.state.data.activeRevision) {
+    v.state.scoring = true;
+    pane = "scoring";
+  }
+  if (index < e.form.stages.length) v.state.stageIndex = index;
+  if (
+    (pane === "worker" || pane === "skills") &&
+    !e.preview &&
+    e.pane !== "delete"
+  ) {
+    v.state.worker = e.form.stages[index]?.worker ?? v.state.worker;
+    if (pane === "skills") {
+      e.selectedSkill =
+        e.skills.find((a) => !a.remove && a.worker === v.state.worker) ??
+        e.skills.find((a) => !a.remove && !a.worker);
+    }
+  }
+  if (pane === "delete") {
+    e.replacement = null;
+    e.confirmDelete = false;
+  }
+  v.state.menu = null;
+  v.state.factorySection = null;
   e.pane = pane;
   e.preview = null;
   e.menu = false;
@@ -38,6 +63,7 @@ export function workflowPreview(e) {
     kind,
     stage,
     name,
+    ...(kind === "newWorker" ? { role: p.role } : {}),
     instructions: p.body.value().trim(),
     model: p.model.value(),
     reasoning: p.reasoning.value(),
@@ -45,8 +71,10 @@ export function workflowPreview(e) {
   };
 }
 
-function issue(form, op) {
+function nameIssue(form, op) {
   const stage = op.kind === "insert";
+  if (!op.name)
+    return stage ? "Stage name is required." : "Worker name is required.";
   if (!/^[a-z][a-z0-9_-]{0,63}$/.test(op.name))
     return "Start the name with a letter. Use up to 64 letters, digits, dashes or underscores.";
   if (
@@ -65,10 +93,6 @@ function issue(form, op) {
       ].includes(op.name))
   )
     return "Choose a different name. This one is in use or reserved.";
-  if (!(stage ? op.prompt : op.instructions))
-    return stage
-      ? "Write a prompt for this stage."
-      : "Write instructions for this worker.";
 }
 
 export function startPreview(v, cx, control, kind, index) {
@@ -77,15 +101,20 @@ export function startPreview(v, cx, control, kind, index) {
   e.preview = {
     kind,
     stage: e.form.stages[index].name,
-    name: control(v, "", false, kind === "insert" ? "Verify" : "Verifier"),
-    body: control(
-      v,
-      "",
-      true,
-      kind === "insert"
-        ? "What should this stage report?"
-        : "What should this worker do?",
+    name: trackField(
+      control(v, "", false, kind === "insert" ? "Verify" : "Verifier"),
     ),
+    body: trackField(
+      control(
+        v,
+        "",
+        true,
+        kind === "insert"
+          ? "Describe what this stage should do."
+          : "What should this worker do?",
+      ),
+    ),
+    role: "implement",
     worker: e.form.stages[0].worker,
     model: control(v, ""),
     reasoning: control(v, "inherit"),
@@ -98,27 +127,10 @@ function workerPicker(v, control, inline = false) {
   const { form, index, preview } = e;
   const stage = form.stages[index];
   const current = preview?.worker ?? stage.worker;
-  const settings = effectiveSettings(
-    e.inputs,
-    form.stages.findIndex((item) => item.worker === stage.worker) + ".",
-  );
   const caption = row()
     .flex_1()
     .justify_between()
     .child(text(display(current)).max_w(165).truncate().font_medium());
-  if (!inline && !preview && !v.narrow)
-    caption.child(
-      note(
-        [
-          settings.model || "Codex default",
-          settings.reasoning === "off"
-            ? "Default"
-            : display(settings.reasoning),
-        ].join(" · "),
-      )
-        .max_w(190)
-        .truncate(),
-    );
   const locked = v.state.pending;
   const picker = stack().gap(4);
   if (!preview && index === 0)
@@ -135,14 +147,22 @@ function workerPicker(v, control, inline = false) {
   const trigger = Button.new("worker-picker")
     .h(40)
     .px(12)
-    .rounded(6)
+    .rounded(7)
     .bg(theme().raised)
     .w_full()
     .disabled(locked)
     .cursor_pointer()
     .accessibility_label("Choose worker · " + current)
-    .child(caption.child(note(e.menu ? "▴" : "▾")));
+    .child(caption.child(icon(e.menu ? "up" : "down", theme().muted, 14)));
+  if (e.menu) trigger.border_1().border_color(theme().accent);
   const menu = Popover.new("worker-menu")
+    .anchor(
+      preview && !stackFields(v)
+        ? "top_right"
+        : v.compactWorkflow
+          ? "bottom_left"
+          : "top_left",
+    )
     .open(!!e.menu)
     .on_open_change((open, cx) => {
       if (!locked) {
@@ -153,12 +173,12 @@ function workerPicker(v, control, inline = false) {
     .trigger(trigger);
   if (!e.menu) return picker.child(menu);
   const options = stack()
-    .w(v.narrow ? 288 : 370)
+    .w(v.narrow ? 288 : inline ? 294 : 370)
     .max_h(290)
     .id("worker-options")
     .overflow_y_scrollbar()
-    .bg(theme().chrome)
-    .rounded(8)
+    .bg(theme().raised)
+    .rounded(9)
     .p(5)
     .gap(3)
     .border_1()
@@ -248,12 +268,14 @@ export function diagram(v, control, read = null) {
   const count = form.stages.length;
   const locked = v.state.pending || !!p || !!read?.summary;
   const full = !!v.state.data.activeRevision || !!read || e.pane === "rework";
-  const width = full ? 200 : 212;
+  const configured = !!v.state.data.activeRevision;
+  const width = configured ? 172 : full ? 200 : 212;
   const extra = count > 3 || p?.kind === "insert";
-  const step = compact ? 34 : full && !extra ? 54 : extra ? 43 : 46;
-  const nav = (compact ? row() : stack().w(width).relative()).gap(
+  const step = compact ? 34 : extra ? 43 : configured ? 64 : full ? 54 : 46;
+  const nav = (compact ? stack() : stack().w(width).relative()).gap(
     compact ? 4 : 0,
   );
+  let stageRow;
   const choose = (cx, i, pane = null) => {
     if (read) {
       v.state.stageIndex = i;
@@ -303,7 +325,9 @@ export function diagram(v, control, read = null) {
       .opacity(1)
       .accessibility_label(name + " · " + detail);
     if (preview) control.border_dashed();
-    nav.child(compact ? control.w(200) : control.w_full());
+    if (compact) {
+      stageRow = row().gap(5).flex_nowrap().child(control.w(200));
+    } else nav.child(control.w_full());
   };
   let y = 0,
     top = 0;
@@ -321,10 +345,10 @@ export function diagram(v, control, read = null) {
       );
     if (add) {
       const hover = e.hover === i;
-      const plus = text("+", t.accent, 12)
-        .w(16)
-        .h(16)
-        .rounded(8)
+      const plus = text("+", t.accent, configured ? 14 : 12)
+        .w(configured ? 22 : 16)
+        .h(configured ? 22 : 16)
+        .rounded(configured ? 11 : 8)
         .bg(t.raised)
         .flex()
         .items_center()
@@ -367,7 +391,7 @@ export function diagram(v, control, read = null) {
           .w(104);
       el.child(check);
     }
-    nav.child(el);
+    nav.child(compact ? stageRow.child(el) : el);
     y += height;
   };
   for (const [i, name, worker] of workflowSections(form).slice(1)) {
@@ -399,13 +423,15 @@ export function diagram(v, control, read = null) {
         ? 32
         : extra
           ? 32
-          : full
-            ? 34
-            : roomy
-              ? 59
-              : i === count - 1
-                ? 32
-                : 42,
+          : configured
+            ? 46
+            : full
+              ? 34
+              : roomy
+                ? 59
+                : i === count - 1
+                  ? 32
+                  : 42,
       kind === "build",
       add,
       i,
@@ -427,7 +453,7 @@ export function diagram(v, control, read = null) {
     const height = y + step / 2 - top;
     const selected = e.pane === "rework";
     const color = selected ? t.accent : t.muted;
-    const turn = 277;
+    const turn = configured ? 208 : 277;
     nav
       .child(
         stack()
@@ -479,40 +505,64 @@ export function diagram(v, control, read = null) {
     );
   } else
     nav.child(
-      read
-        ? label("↳ Rework to Build")
-        : link(
-            "workflow-rework",
-            "↳ Rework to Build",
-            (cx) => choose(cx, count, "rework"),
-            null,
-            locked,
-          ),
+      stageRow.child(
+        read
+          ? label("↳ Rework to Build")
+          : link(
+              "workflow-rework",
+              "↳ Rework to Build",
+              (cx) => choose(cx, count, "rework"),
+              null,
+              locked,
+            ),
+      ),
     );
   nav.child(
     stack()
       .items_center()
-      .gap(0)
+      .gap(configured && !compact ? 12 : 0)
       .child(text("↓", t.muted, 17))
       .child(row().child(icon("stop")).child(label("Accept or discard"))),
   );
   if (compact) return nav;
   return stack()
-    .w(342)
-    .min_h(full ? 376 : 405)
+    .w(configured ? 244 : 342)
+    .min_h(configured ? 526 : full ? 376 : 405)
     .border_r_1()
     .border_color(t.border)
-    .child(nav);
+    .child(
+      configured ? stack().gap(19).child(title("Stages", 17)).child(nav) : nav,
+    );
 }
 export function previewPane(v, body, control) {
   const e = v.factoryEdit.visual,
     p = e.preview;
   const op = workflowPreview(e);
+  const standalone = p.kind === "newWorker";
   const insert = p.kind === "insert",
-    action = insert ? "Add stage" : "Create and assign";
+    action = insert
+      ? "Add stage"
+      : standalone
+        ? "Create worker"
+        : "Create and assign";
   const name = stageTitle(e.form.stages, e.index);
-  const cancel = (cx) => showPane(v, cx, null);
-  body.min_h(405).child(
+  const nameError = nameIssue(e.form, op);
+  const bodyError = (insert ? op.prompt : op.instructions)
+    ? null
+    : insert
+      ? "Stage prompt is required."
+      : "Worker instructions are required.";
+  const nameField = field(
+    insert ? "Stage name" : "Worker name",
+    p.name,
+    false,
+    40,
+    { error: nameError },
+  );
+  const cancel = (cx) =>
+    showPane(v, cx, p.replacing ? "delete" : standalone ? "worker" : null);
+  if (standalone) body.min_h(405);
+  body.child(
     row()
       .justify_between()
       .child(title(insert ? "Add stage" : "Create worker"))
@@ -534,18 +584,37 @@ export function previewPane(v, body, control) {
         ),
       )
       .child(
-        (v.compactWorkflow ? stack() : row().gap(14).items_start())
-          .child(field("Stage name", p.name, false, 40).flex_1())
+        (stackFields(v) ? stack() : row().gap(14).items_start())
+          .child(nameField.flex_1())
           .child(
             stack()
-              .gap(5)
+              .gap(7)
               .child(label("Worker"))
               .child(workerPicker(v, control))
               .flex_1(),
           ),
       );
   } else {
-    body.child(field("Worker name", p.name, false, 40));
+    body.child(nameField);
+    if (standalone && !p.replacing) {
+      body.child(label("Worker role")).child(
+        selector(
+          v,
+          "new-role",
+          p.role,
+          "worker",
+          ["implement", "review", "custom"].map((role) => ({
+            id: "role-" + role,
+            label: role,
+            selected: role === p.role,
+            pick(cx) {
+              p.role = role;
+              cx.notify();
+            },
+          })),
+        ),
+      );
+    }
     const defaults = effectiveSettings(e.inputs, "");
     body.child(
       modelField(
@@ -566,20 +635,14 @@ export function previewPane(v, body, control) {
       ),
     );
   }
-  body
-    .child(
-      field(insert ? "Stage prompt" : "Worker instructions", p.body, true, 64),
-    )
-    .child(
-      note(
-        insert
-          ? "Read only · Passes a report to the next stage."
-          : "Starts with the factory’s shared skills.",
-      ),
-    );
-  const problem = issue(e.form, op);
-  if (problem && (p.name.value() || p.body.value()))
-    body.child(text(problem, theme().blocked, 12));
+  body.child(
+    field(insert ? "Stage prompt" : "Worker instructions", p.body, true, 84, {
+      error: bodyError,
+      helper: insert
+        ? "This stage is read-only. Its report is passed to the next stage."
+        : "Starts with the factory’s shared skills.",
+    }),
+  );
   body
     .child(stack().flex_1())
     .child(rule())
@@ -587,13 +650,7 @@ export function previewPane(v, body, control) {
       row()
         .justify_end()
         .child(
-          button(
-            "cancel-preview",
-            "Cancel",
-            (cx) => showPane(v, cx, null),
-            "link",
-            v.state.pending,
-          ),
+          button("cancel-preview", "Cancel", cancel, "link", v.state.pending),
         )
         .child(
           button(
@@ -601,7 +658,7 @@ export function previewPane(v, body, control) {
             action,
             (cx) => v.factoryAction(cx, "workflow", op),
             "primary",
-            v.state.pending || !!problem,
+            v.state.pending || !!nameError || !!bodyError,
           )
             .h(38)
             .px(18),
@@ -609,7 +666,68 @@ export function previewPane(v, body, control) {
     );
 }
 
-export function stagePane(v, body, control, fileLink) {
+function nextStage(v, control) {
+  const {
+    form: { stages },
+    index,
+  } = v.factoryEdit.visual;
+  const current = stages[index],
+    next = stages[index + 1];
+  if (!next)
+    return button(
+      "next-stage",
+      row()
+        .flex_1()
+        .child(icon("worker"))
+        .child(text("Decision").flex_1())
+        .child(icon("lock")),
+      (cx) => showPane(v, cx, null, index + 1),
+      "",
+      v.state.pending,
+    )
+      .w_full()
+      .accessibility_label("Inspect decision");
+  const label = stageTitle(stages, index + 1);
+  const items = [
+    {
+      id: "open-next",
+      label,
+      icon: next.kind,
+      selected: true,
+      detail: "Open",
+      pick: (cx) => showPane(v, cx, null, index + 1),
+    },
+  ];
+  for (const [i, stage] of stages.entries()) {
+    if (stage.kind !== "analysis" || stage === current || stage === next)
+      continue;
+    items.push({
+      id: "move-next-" + stage.name,
+      label: "Move " + stageTitle(stages, i) + " here",
+      icon: "analysis",
+      meta: "After " + stageTitle(stages, index) + ", before " + label,
+      pick: (cx) =>
+        v.factoryAction(cx, "workflow", {
+          kind: "moveAfter",
+          stage: current.name,
+          name: stage.name,
+        }),
+    });
+  }
+  items.push({
+    id: "insert-next",
+    label: "Add stage…",
+    pinned: true,
+    icon: "plus",
+    pick: (cx) => startPreview(v, cx, control, "insert", index),
+  });
+  return selector(v, "next-stage", label, next.kind, items, {
+    field: true,
+    right: true,
+  });
+}
+
+export function stagePane(v, body, control, fileLink, modelSettings) {
   const e = v.factoryEdit.visual,
     { form, index, inputs } = e;
   const stage = form.stages[index],
@@ -626,7 +744,7 @@ export function stagePane(v, body, control, fileLink) {
     head.child(
       link(
         "show-yaml-diff",
-        "View YAML changes",
+        "View source changes",
         (cx) => v.factoryAction(cx, "changes"),
         "visual",
         locked,
@@ -636,88 +754,161 @@ export function stagePane(v, body, control, fileLink) {
     head.child(
       fileLink(
         "prompt",
-        file ? "Open prompt" : "Open YAML",
+        configured ? "Prompt source" : file ? "Open prompt" : "Open source",
         file ?? "factory.yaml",
       ),
     );
-  const skills = new Set(
-    e.skills
-      .filter((s) => !s.remove && (!s.worker || s.worker === stage.worker))
-      .map((s) => s.name.value()),
-  );
+  const skills = new Map();
+  for (const skill of e.skills) {
+    if (skill.remove || (skill.worker && skill.worker !== stage.worker))
+      continue;
+    const key = skill.name.value();
+    if (skill.worker || !skills.has(key)) skills.set(key, skill);
+  }
   const skillRow = row()
     .justify_between()
     .child(
       row()
         .child(icon("skills"))
-        .child(label(skills.size + " skill" + (skills.size === 1 ? "" : "s"))),
+        .child(
+          label(
+            configured
+              ? display(stage.worker) + " skills"
+              : skills.size + " skill" + (skills.size === 1 ? "" : "s"),
+          ),
+        ),
     );
-  const skillLinks = row().gap(16);
-  if (configured)
-    skillLinks.child(edit("edit-worker", "Edit worker", "worker", "worker"));
-  skillLinks.child(edit("edit-skills", "Edit skills", "skills", "edit"));
-  skillRow.child(skillLinks);
   body.child(head);
-  const worker = stack().gap(5);
+  const worker = stack()
+    .gap(6)
+    .child(label("Worker"))
+    .child(workerPicker(v, control, true));
   if (configured) {
-    worker.child(label("Worker")).child(workerPicker(v, control, true));
-    const compact =
-      v.compactWorkflow || v.narrow || (v.panelWidth ?? 820) < 810;
-    const model = modelField(
-      v,
-      "Model & thinking",
-      inputs[prefix + "model"],
-      effectiveSettings(inputs, prefix),
-      {
-        defaults: effectiveSettings(inputs, ""),
-        fallback: inputs[prefix + "fallback"],
-        reasoning: inputs[prefix + "reasoning"],
-        inline: true,
-        width: compact ? 222 : 208,
-      },
-    );
+    skillRow.child(edit("edit-worker", "Edit worker", "worker", "edit"));
+    const settings = effectiveSettings(inputs, prefix);
+    const modelName = settings.model || "Codex default";
+    const level =
+      settings.reasoning === "off"
+        ? "Default"
+        : settings.reasoning === "xhigh"
+          ? "Extra high"
+          : display(settings.reasoning);
+    const model = stack()
+      .gap(6)
+      .child(label(display(stage.worker) + " model"))
+      .child(
+        button(
+          "stage-model",
+          row()
+            .gap(6)
+            .flex_nowrap()
+            .flex_1()
+            .child(text(modelName).truncate().flex_1())
+            .child(note("·  " + level))
+            .child(text("↗", t.muted, 14)),
+          (cx) => showPane(v, cx, "worker"),
+          "",
+          locked,
+        )
+          .h(40)
+          .w_full()
+          .bg(t.chrome)
+          .border_1()
+          .border_color(t.input)
+          .tooltip(modelName + " · " + level + " · Edit worker")
+          .accessibility_label(
+            "Edit " + display(stage.worker) + " model and thinking",
+          ),
+      );
+    const compact = v.narrow || (v.workspaceWidth ?? 632) < 610;
     body.child(
-      (compact ? stack() : row().items_start().gap(12))
-        .child(worker.flex_1())
-        .child(compact ? model : model.w(208)),
+      compact
+        ? stack().child(worker).child(model)
+        : row()
+            .gap(12)
+            .items_start()
+            .flex_nowrap()
+            .child(worker.flex_1())
+            .child(model.w((v.workspaceWidth ?? 632) >= 630 ? 203 : 178)),
     );
   } else {
-    worker
-      .child(
-        row()
-          .justify_between()
-          .child(label("Worker"))
-          .child(edit("edit-worker", "Edit worker", "worker", "edit")),
-      )
-      .child(workerPicker(v, control));
-    body.child(worker).child(skillRow).child(rule());
+    skillRow.child(edit("edit-skills", "Edit skills", "skills", "edit"));
+    const model = modelSettings(v, prefix, 208);
+    body.child(
+      v.compactWorkflow || v.narrow || (v.panelWidth ?? 820) < 780
+        ? stack().child(worker).child(model)
+        : row()
+            .items_start()
+            .gap(12)
+            .flex_nowrap()
+            .child(worker.flex_1())
+            .child(model.w(208)),
+    );
   }
   if (!file || /\.(md|markdown)$/i.test(file))
-    body.child(field("Stage prompt", inputs[index + ".prompt"], true, 60));
+    body.child(
+      field(
+        "Stage prompt",
+        inputs[index + ".prompt"],
+        true,
+        configured ? 99 : 60,
+      ),
+    );
   else body.child(label("Edit " + file + " in the source directory."));
   if (configured) {
-    body.child(
-      field("Worker instructions", inputs[prefix + "instructions"], true, 60),
-    );
-    const usage = workerUsage(form, stage.worker);
-    if (usage.includes(",")) body.child(label("Shared by " + usage));
-    body.child(skillRow);
+    body
+      .child(field("Expected output", inputs[index + ".outputs"], true, 64))
+      .child(
+        stack().gap(6).child(label("Next stage")).child(nextStage(v, control)),
+      );
+    const chips = row().gap(7);
+    for (const [key, skill] of skills) {
+      chips.child(
+        button(
+          "stage-skill-" + key,
+          row()
+            .gap(6)
+            .flex_nowrap()
+            .child(icon("skills", t.muted, 13))
+            .child(
+              text(key || "New skill", t.foreground, 12)
+                .max_w(180)
+                .truncate(),
+            ),
+          (cx) => chooseSkill(v, cx, skill),
+          "",
+          locked,
+        )
+          .h(27)
+          .px(9)
+          .accessibility_label(
+            key + " · " + (skill.worker ? display(skill.worker) : "Shared"),
+          ),
+      );
+    }
+    if (!skills.size)
+      chips.child(edit("edit-skills", "Manage skills", "skills", "skills"));
+    body.child(stack().gap(7).child(skillRow).child(chips));
   } else {
-    const next =
-      index + 1 < form.stages.length
-        ? stageTitle(form.stages, index + 1)
-        : "Decision";
-    const description =
-      stage.kind === "build"
-        ? next + " follows Build once the checks pass."
-        : stage.kind === "analysis"
-          ? next + " receives the read-only report with the patch."
-          : stage.kind === "review"
-            ? "You decide whether to accept the patch. Blocking findings prevent acceptance."
-            : next + " receives the scope and verification plan.";
-    body.child(
-      stack().gap(3).child(title("Next stage", 16)).child(label(description)),
-    );
+    body
+      .child(
+        stack()
+          .gap(5)
+          .child(
+            row()
+              .justify_between()
+              .child(label("Worker instructions"))
+              .child(
+                edit("edit-worker", "Edit worker", "worker", "edit").h(18),
+              ),
+          )
+          .child(field(null, inputs[prefix + "instructions"], true, 60)),
+      )
+      .child(skillRow);
+    if (form.stages.filter((item) => item.worker === stage.worker).length > 1)
+      body.child(
+        note("Worker edits apply to " + workerUsage(form, stage.worker) + "."),
+      );
   }
   if (stage.kind === "analysis")
     body.child(

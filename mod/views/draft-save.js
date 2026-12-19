@@ -1,9 +1,10 @@
+import { hasConflict } from "./factory-model.js";
 import { send } from "../bridge.js";
 import { newId } from "../model.js";
 import { visualChanges } from "./visual-editor.js";
 
-export const value = (f) =>
-  f.current === null ? null : (f.editor?.value() ?? f.current);
+import { completeSource } from "./source-scope.js";
+export const value = completeSource;
 
 export function draftInput(d) {
   return {
@@ -32,6 +33,7 @@ export function flushDraft(v, cx, after = null, immediate = true) {
   const d = v.factoryEdit,
     s = v.state;
   if (!d || !s.editing || s.factoryReview || !s.data) return false;
+  if (hasConflict(v)) return false;
   const data = s.data;
   const current = snapshot(d);
   const key = JSON.stringify(current);

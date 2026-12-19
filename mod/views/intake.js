@@ -10,10 +10,24 @@ import {
   note,
   path,
   row,
+  notice,
+  stack,
   section,
   short,
   text,
 } from "./shared.js";
+
+import { workFooter, workList, utcDate, tab, fact } from "./work-ui.js";
+
+function fields(v, items) {
+  const compact = v.workspaceWidth < 560;
+  const line = compact ? stack() : row().flex_nowrap().gap(12).items_start();
+  for (const [name, input] of items) {
+    const control = field(name, input);
+    line.child(compact ? control : control.flex_1());
+  }
+  return line;
+}
 
 function toggle(v, cx, key, value) {
   v.draft[key] = value;
@@ -24,31 +38,75 @@ function toggle(v, cx, key, value) {
 function review(v, body) {
   const { preview: p } = v.state;
   const { task, daily } = p.input;
-  const card = section("DAILY SCHEDULE   /   STARTS PAUSED")
-    .child(heading(task.task))
-    .child(text(task.acceptance))
+  body
     .child(
-      note(
-        task.seconds +
-          " seconds per stage  ·  " +
-          v.state.data.graph.settings.maxAttempts +
-          " attempts" +
-          (task.bugId ? "  ·  " + task.bugId : ""),
+      section("DAILY SCHEDULE")
+        .child(fact(v, "Schedule ID", daily.key))
+        .child(fact(v, "Local time", daily.time + "  ·  " + daily.zone))
+        .child(fact(v, "Task", task.task))
+        .child(fact(v, "Acceptance", task.acceptance))
+        .child(
+          fact(
+            v,
+            "Factory",
+            short(p.revision) + "  ·  generation " + p.input.generation,
+          ),
+        )
+        .child(
+          fact(
+            v,
+            "Limits",
+            task.seconds +
+              "s per stage  ·  " +
+              v.state.data.graph.settings.maxAttempts +
+              " attempts" +
+              (task.bugId ? "  ·  " + task.bugId : ""),
+          ),
+        ),
+    )
+    .child(
+      text(
+        "Next times if enabled  ·  UTC",
+        theme().foreground,
+        15,
+      ).font_semibold(),
+    )
+    .child(
+      workList(
+        p.next.map((time) =>
+          row()
+            .justify_between()
+            .child(text(utcDate(time)))
+            .child(note(time.slice(11, 16) + " UTC")),
+        ),
       ),
     )
-    .child(text(daily.key + "  ·  " + daily.time + " " + daily.zone))
-    .child(note("Next times if enabled (UTC)"))
-    .child(path(p.next.join("\n"), v.narrow))
     .child(
-      note(
-        "Each run uses the latest commit. Enable separately in Work → Schedules. Automatic dispatch requires the local launch agent.",
+      notice(
+        "Enable separately in Schedules. Automatic dispatch requires the local launch agent and uses the latest commit." +
+          (p.input.adapter === "codex"
+            ? " Model calls may incur charges."
+            : ""),
       ),
     );
-  body.child(card);
   launchSettings(v, body, p.base, p.revision);
 }
 
 function launchSettings(v, body, base, revision) {
+  const f = v.draft;
+  body.child(
+    row().child(
+      button(
+        "launch-details",
+        f.details ? "Hide launch details" : "Launch details",
+        (cx) => toggle(v, cx, "details", !f.details),
+        "link",
+      )
+        .px(0)
+        .text_color(theme().accent),
+    ),
+  );
+  if (!f.details) return;
   const d = v.state.data,
     plan = d.graph;
   const settings = section("LAUNCH SETTINGS")
@@ -102,6 +160,7 @@ export function intake(v, body) {
     return;
   }
   const demo = f.adapter === "demo";
+  body.gap(f.daily || f.advanced ? 12 : 21);
   const options = row().justify_between();
   const mode = row();
   if (d.demo || demo)
@@ -129,21 +188,22 @@ export function intake(v, body) {
     );
   options.child(mode).child(
     row()
+      .gap(5)
       .child(
-        button(
+        tab(
           "once",
           "Run once",
           (cx) => toggle(v, cx, "daily", false),
-          !f.daily ? "selected" : "link",
+          !f.daily,
           s.pending,
         ),
       )
       .child(
-        button(
+        tab(
           "daily",
           "Daily schedule",
           (cx) => toggle(v, cx, "daily", true),
-          f.daily ? "selected" : "link",
+          f.daily,
           s.pending,
         ),
       ),
@@ -186,23 +246,40 @@ export function intake(v, body) {
     if (s.catalog?.source === "bundled")
       for (const issue of planIssues(s.catalog, b))
         body.child(text(issue, theme().blocked, 12));
-    if (!d.codex && !f.daily)
-      body.child(
-        text(
-          "Codex was not found. Install the standalone CLI or set HERDR_FACTORY_CODEX to its absolute path in Desktop.",
-          theme().blocked,
-        ),
-      );
     body
       .child(field("What should change?", f.task, true))
       .child(field("How will we know it works?", f.acceptance, true));
+    if (!d.codex && !f.daily)
+      body.child(
+        notice(
+          "Codex was not found. Install the standalone CLI or set HERDR_FACTORY_CODEX to its absolute path in Desktop. Your task stays in this form.",
+          "error",
+        ),
+      );
+    else if (!f.advanced && !f.daily)
+      body.child(
+        note(
+          "The foreman selects files after launch. Codex receives the task, project file names, selected file contents and review evidence.",
+        ),
+      );
+  }
+  if (f.daily)
     body.child(
-      note(
-        f.daily
-          ? "When enabled, each run sends the task, project file names, selected file contents and review evidence to Codex. Charges may apply."
-          : "Codex receives your task, project file names, selected file contents and review evidence. Charges may apply.",
-      ),
+      section("SAVE PAUSED")
+        .child(
+          fields(v, [
+            ["Schedule ID", f.scheduleName],
+            ["Daily time · HH:MM", f.time],
+            ["IANA time zone", f.zone],
+          ]),
+        )
+        .child(
+          note(
+            "Each run uses the latest commit. Review the next three times before saving.",
+          ),
+        ),
     );
+  if (!demo) {
     body.child(
       row()
         .child(
@@ -215,62 +292,77 @@ export function intake(v, body) {
           ),
         )
         .child(
-          note(f.type.value() + "  ·  " + f.seconds.value() + "s per stage"),
+          note(
+            f.advanced
+              ? "Local branch only"
+              : f.type.value() + "  ·  " + f.seconds.value() + "s per stage",
+          ),
         ),
     );
     if (f.advanced) {
       body.child(
         section("ADVANCED SETTINGS")
-          .child(field("Task type", f.type))
           .child(
-            field("Bug ID · Optional, reuse for related variants", f.bugId),
+            fields(v, [
+              ["Task type", f.type],
+              ["Bug ID · optional", f.bugId],
+              ["Seconds per stage · 1–300", f.seconds],
+            ]),
           )
-          .child(field("Seconds per stage · 1–300", f.seconds)),
+          .child(
+            note(
+              "Base " +
+                short(d.base) +
+                "  ·  Factory " +
+                short(d.activeRevision) +
+                "  ·  " +
+                b.settings.maxAttempts +
+                " attempts",
+            ),
+          ),
       );
       launchSettings(v, body, d.base, d.activeRevision);
     }
-  }
-  if (f.daily)
-    body.child(
-      section("SAVE PAUSED")
-        .child(field("Schedule ID", f.scheduleName))
-        .child(field("Daily time · HH:MM", f.time))
-        .child(field("Time zone · e.g. Europe/Belgrade", f.zone))
-        .child(
-          note(
-            "Review the next three times before saving. Enable separately in Work → Schedules.",
-          ),
+    if (f.daily || f.advanced)
+      body.child(
+        note(
+          "Codex receives the task, project file names, selected file contents and review evidence." +
+            (f.daily ? " Model calls may incur charges." : ""),
         ),
-    );
+      );
+  }
 }
 
 export function intakeActions(v) {
   const s = v.state,
     d = s.data,
     f = v.draft;
-  const issue = draftIssue(launchInput(f, d));
   const busy = !f.daily && d.runs.some(active);
+  const unavailable = !f.daily && f.adapter === "codex" && !d.codex;
+  const issue = unavailable
+    ? "Codex unavailable"
+    : busy
+      ? "Project busy"
+      : draftIssue(launchInput(f, d));
   const blocked =
     !controls(v) ||
     s.loading ||
     !d.graph?.ready ||
     d.graph?.revision !== d.activeRevision ||
-    busy ||
     !!issue;
   const hint = f.daily
     ? s.preview
       ? "Starts paused"
       : "Preview upcoming times."
-    : "Review the patch before accepting it.";
-  const message = busy ? "Project busy" : issue || hint;
-  return row()
-    .justify_between()
-    .flex_none()
-    .px(15)
-    .py(10)
-    .bg(theme().chrome)
-    .child(note(message).flex_1())
-    .child(
+    : f.adapter === "codex"
+      ? "Model calls may incur charges."
+      : "Local branch only";
+  return workFooter(
+    v,
+    issue
+      ? text(issue, unavailable ? theme().blocked : theme().muted, 12)
+      : note(hint),
+    row().child(
       button(
         f.daily && !s.preview ? "review-schedule" : "launch",
         intakeAction(f, s),
@@ -278,5 +370,6 @@ export function intakeActions(v) {
         "primary",
         blocked,
       ),
-    );
+    ),
+  );
 }

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 // The generated bundle is what Desktop loads, so test it rather than the source.
-import { checkFile } from "../../mod/check.js";
+import { blueprintOffset, checkFile } from "../../mod/check.js";
 
 const example = "examples/reminders/";
 const factory = readFileSync(example + "factory.yaml", "utf8");
@@ -172,4 +172,12 @@ test("windows line endings report the same lines", () => {
   assert.deepEqual(issues, [
     { line: 13, field: "/x-herdr/version", message: "Set version to 1." },
   ]);
+});
+
+test("section editing splits only at a final top-level blueprint", () => {
+  const index = blueprintOffset(factory);
+  assert.equal(index, factory.indexOf("blueprint:"));
+  assert.equal(blueprintOffset("name: test\nblueprint: {}\nother: true"), null);
+  assert.equal(blueprintOffset("name: |\n  blueprint: x\n"), null);
+  assert.equal(blueprintOffset("name: [\nblueprint: {}"), null);
 });

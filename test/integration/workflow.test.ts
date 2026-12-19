@@ -8,6 +8,7 @@ import { reviewFactory } from "../../src/activation/manual.ts";
 import { active, importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { visualFactory } from "../../src/factory/visual.ts";
+import { prepareDraft } from "../../src/factory/editor.ts";
 import { autosave, openEditor } from "../../src/factory/autosave.ts";
 
 // Capture native button handlers without needing a running desktop.
@@ -19,15 +20,22 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   const store = open(project);
   const { revision } = importFactory(store, factory, false);
   const actions = new Map<string, (event: object, context: object) => void>();
+  type Gesture = (event: object | boolean, context: object) => void;
+  const gestures = new Map<string, Gesture>();
   const labels = new Set<string>();
+  const icons = new Set<string>();
+  const disabled = new Set<string>();
+  const borders = new Map<object, unknown>();
+  const ids = new Set<string>();
   const scrollers = new Set<string>();
   // GPUI consumes a child as soon as it is attached to its parent.
   const consumed = new WeakSet<object>();
   const element = (id: string) => {
+    if (typeof id === "string" && id.endsWith(".svg")) icons.add(id);
     const el: object = new Proxy(
       {},
       {
-        get: (_, key) => (arg: unknown) => {
+        get: (_, key) => (arg: unknown, handler?: Gesture) => {
           assert.ok(
             !consumed.has(el),
             "Modified an attached " + String(id ?? "element"),
@@ -40,8 +48,21 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
             assert.ok(!consumed.has(arg), "Attached the same child twice");
             consumed.add(arg);
           }
-          if (key === "id") id = String(arg);
+          if (key === "id") {
+            id = String(arg);
+            ids.add(id);
+          }
+          if (key === "disabled" && arg) disabled.add(id);
+          if (key === "border_color" && typeof id === "object")
+            borders.set(id, arg);
           if (key === "overflow_y_scrollbar") scrollers.add(id);
+          if (
+            key === "on_open_change" &&
+            (id === "model-picker" || id?.endsWith("-popover"))
+          )
+            actions.set(id, (_, cx) =>
+              (arg as (open: boolean, cx: object) => void)(true, cx),
+            );
           if (key === "on_open_change" && id === "worker-menu")
             actions.set("worker-picker", (_, cx) =>
               (arg as (open: boolean, cx: object) => void)(
@@ -50,6 +71,18 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
               ),
             );
           if (key === "child" && typeof arg === "string") labels.add(arg);
+          if (
+            typeof id === "string" &&
+            [
+              "on_size_change",
+              "on_scroll_wheel",
+              "on_mouse_down",
+              "on_window_mouse_move",
+              "on_window_mouse_up",
+              "on_hover",
+            ].includes(String(key))
+          )
+            gestures.set(id + "-" + String(key), handler ?? (arg as Gesture));
           if (key === "on_click")
             actions.set(id, arg as (event: object, context: object) => void);
           return el;
@@ -65,7 +98,12 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   const modules: Record<string, string> = {
     "gpui-kit":
       "export const svg=path=>globalThis.workflowElement?.(path);export const div=globalThis.workflowElement;",
-    "gpui-base": `const field={new:({value=""})=>({value:()=>value,set_value:v=>value=v,on:()=>{}})};
+    "gpui-base": `const field={new:({value="",placeholder})=>{
+      const handlers={};
+      return {placeholder,value:()=>value,set_value:v=>value=v,on:(event,fn)=>handlers[event]=fn,
+        selected_range:()=>({start:0,end:0}),set_selected_range:()=>{},
+        focus:()=>handlers.focus?.({}, {notify(){}}),blur:()=>handlers.blur?.({}, {notify(){}})};
+    }};
  export {field as InputState,field as TextareaState,field as EditorState};
  const widget={new:globalThis.workflowElement};
  export {widget as Editor,widget as Button,widget as Input,widget as Textarea,widget as Popover};
@@ -97,16 +135,28 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
     new URL("../../mod/ui.js", import.meta.url).href
   );
   const data = openEditor(store, { source: revision });
-  const { editorAction, editorReply } = await import(
+  const {
+    editorAction,
+    editorReply,
+    openEditor: openView,
+  } = await import(
     new URL("../../mod/views/factory-editor.js", import.meta.url).href
   );
   const { saveKey, draftInput } = await import(
     new URL("../../mod/views/draft-save.js", import.meta.url).href
   );
   const jobs: Promise<void>[] = [];
+  let pollCursor: (context: object) => void;
   const cx = {
-    timer: { every: () => ({}) },
+    timer: {
+      every: (_interval: number, poll: (context: object) => void) => {
+        pollCursor = poll;
+        return {};
+      },
+      after: () => ({ cancel() {} }),
+    },
     notify() {},
+    stop_propagation() {},
     spawn(fn: (arg: object) => Promise<void>) {
       jobs.push(fn(cx));
     },
@@ -132,6 +182,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
       page: "Blueprint",
       location: { cwd: project },
       factoryReview: null,
+      modelPicker: null as object | null,
       data: {
         projectId: store.projectId,
         root: project,
@@ -139,7 +190,14 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
         changes: [],
         activeRevision: null as string | null,
         generation: 0,
-        graph: { revision, ready: true, stages: data.form!.stages },
+        graph: {
+          revision,
+          ready: true,
+          stages: data.form!.stages.map((stage: object) => ({
+            ...stage,
+            promptSource: "factory.yaml",
+          })),
+        },
       },
       nextEditorAction: "",
     },
@@ -148,6 +206,9 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
     },
     factoryEdit: draft,
     sync: () => false,
+    editFactory(_: object, file: string | null, index?: number) {
+      openView(this, cx, file, index);
+    },
     factoryAction(_: object, action: string, workflow: object) {
       editorAction(this, cx, action, workflow);
     },
@@ -161,6 +222,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
       const result = visualFactory(store, request);
       assert.ok(result.form, result.diagnostic?.message);
       editorReply(this, cx, request, result);
+      if (!request.workflow) return;
       assert.equal(this.state.nextEditorAction, "save");
       this.state.nextEditorAction = "";
       editorAction(this, cx, "save");
@@ -168,8 +230,13 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   };
   function render() {
     actions.clear();
+    gestures.clear();
+    disabled.clear();
+    borders.clear();
     labels.clear();
+    icons.clear();
     scrollers.clear();
+    ids.clear();
     renderPanel(view, cx);
   }
   async function click(id: string) {
@@ -184,10 +251,20 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   }
   const editor = () => view.factoryEdit.visual;
   render();
+  assert.ok(icons.has("mods/herdr-factory/icons/sheep-factory.svg"));
   assert.ok(
     labels.has("Basics") && labels.has("Workflow") && labels.has("Review"),
   );
   assert.ok(!actions.has("tab-Factory"));
+  assert.ok(
+    labels.has("Worker instructions") && labels.has("Model & thinking"),
+  );
+  await click("model-picker");
+  assert.equal(
+    view.state.modelPicker,
+    editor().inputs[editor().index + ".model"],
+  );
+  view.state.modelPicker = null;
   await click("back-basics");
   render();
   assert.ok(labels.has("Set up your factory"));
@@ -202,11 +279,48 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   assert.equal(active(store).activeRevision, null);
   await click("exit-draft");
   await click("add-stage-1");
-  editor().preview.name.set_value("Verify");
-  editor().preview.body.set_value("Report missing tests.");
+  const { name, body } = editor().preview;
+  const required = "Stage prompt is required.";
+  const helper =
+    "This stage is read-only. Its report is passed to the next stage.";
+  assert.equal(body.placeholder, "Describe what this stage should do.");
+  name.focus();
+  name.set_value("Consolidate");
+  name.blur();
+  render();
+  assert.ok(labels.has(helper) && !labels.has(required));
+  assert.ok(disabled.has("apply-preview"));
+  body.focus();
+  render();
+  assert.equal(borders.get(body), "#88bbff");
+  assert.ok(!labels.has(required));
+  body.blur();
+  render();
+  assert.equal(borders.get(body), "#cc4455");
+  assert.ok(
+    labels.has(required) &&
+      [...labels].indexOf(required) < [...labels].indexOf(helper),
+  );
+  body.focus();
+  body.set_value("   ");
+  render();
+  assert.ok(labels.has(required) && disabled.has("apply-preview"));
+  body.set_value("Report missing tests.");
+  render();
+  assert.equal(borders.get(body), "#88bbff");
+  assert.ok(!labels.has(required) && !disabled.has("apply-preview"));
+  name.set_value("Build");
+  render();
+  assert.ok(disabled.has("apply-preview"));
+  assert.equal(borders.get(name), "#cc4455");
+  name.set_value("");
+  render();
+  assert.ok(labels.has("Stage name is required."));
   await click("cancel-preview");
   assert.deepEqual(visualChanges(editor()), { changes: {}, skills: [] });
   await click("add-stage-1");
+  render();
+  assert.ok(!labels.has(required) && !labels.has("Stage name is required."));
   editor().preview.name.set_value("Verify");
   editor().preview.body.set_value("Report missing tests.");
   await click("apply-preview");
@@ -215,7 +329,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   await click("show-yaml-diff");
   render();
   assert.ok(actions.has("edit-generated"));
-  assert.deepEqual([...scrollers], ["factory-source-files", "workflow-diff"]);
+  assert.deepEqual([...scrollers], ["workflow-diff"]);
   assert.equal(view.state.factoryReview, null);
   assert.equal(editor().pane, "changes");
   await click("undo-stage");
@@ -247,8 +361,17 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   await click("back-stage");
   view.narrow = true;
   await click("worker-picker");
+  assert.ok(icons.has("mods/herdr-factory/icons/crown-wave.svg"));
+  assert.ok(!icons.has("mods/herdr-factory/icons/sheep-factory.svg"));
   await click("new-worker");
   editor().preview.name.set_value("Verifier");
+  render();
+  assert.ok(!labels.has("Worker instructions are required."));
+  editor().preview.body.focus();
+  editor().preview.body.blur();
+  render();
+  assert.ok(labels.has("Worker instructions are required."));
+  assert.ok(disabled.has("apply-preview"));
   editor().preview.body.set_value("Read the results.");
   await click("apply-preview");
   assert.equal(editor().form.stages[2].worker, "verifier");
@@ -263,17 +386,169 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   view.narrow = false;
   await click("visual-tab-1");
   render();
+  assert.ok(icons.has("mods/herdr-factory/icons/crown-wave.svg"));
+  assert.ok(labels.has("Expected output") && labels.has("Builder model"));
+  assert.ok(!actions.has("model-picker"));
+  await click("stage-model");
+  render();
   assert.ok(
     labels.has("Worker instructions") && labels.has("Model & thinking"),
   );
+  await click("worker-stage");
+  await click("stage-skill-retry");
+  assert.equal(editor().selectedSkill.worker, "builder");
+  await click("view-shared");
+  render();
+  assert.ok(
+    [...labels].some(
+      (text) =>
+        text.includes("Shared edits apply to") && !text.includes("Builder"),
+    ),
+  );
+  assert.ok(!actions.has("skill-scope-builder"));
+  await click("manage-overrides");
+  await click("skill-scope-builder");
+  assert.equal(editor().selectedSkill.worker, "builder");
+  await click("section-YAML");
+  await click("source-view-shared");
+  assert.equal(Reflect.get(draft, "file").path, "skills/retry/SKILL.md");
+  await click("section-Blueprint");
+  await click("section-Workflow");
   assert.ok(
     actions.has("workflow-defaults") && actions.has("workflow-nav-Revisions"),
   );
   assert.ok(!actions.has("back-basics"));
+  await click("visual-tab-3");
+  render();
+  assert.ok(labels.has("Owner & scoring"));
+  await click("decision-details");
+  render();
+  assert.ok(labels.has("Choose accept, rework with feedback, or discard."));
+  await click("settings-selector-popover");
+  await click("settings-0");
+  const attempts = editor().inputs.attempts;
+  const initialAttempts = attempts.value();
+  const attemptsError = "Enter a whole number above 0.";
+  attempts.focus();
+  attempts.set_value("0");
+  Object.assign(draft, {
+    diagnostic: {
+      field: "/x-herdr/maxAttempts",
+      message: "Use a positive integer.",
+    },
+  });
+  render();
+  assert.ok(!labels.has(attemptsError));
+  assert.ok(!labels.has("Fix errors to review changes"));
+  assert.ok(
+    ![...labels].some((label) => label.includes("/x-herdr/maxAttempts")),
+  );
+  assert.ok(disabled.has("draft-review"));
+  attempts.blur();
+  render();
+  assert.ok(
+    labels.has(attemptsError) && labels.has("Includes the first attempt."),
+  );
+  assert.equal(borders.get(attempts), "#cc4455");
+  attempts.set_value(initialAttempts);
+  Object.assign(draft, { diagnostic: null });
+  render();
+  assert.ok(!labels.has(attemptsError));
+  await click("section-Workflow");
+  await click("next-stage-popover");
+  await click("insert-next");
+  editor().preview.name.set_value("Report");
+  editor().preview.body.set_value("Explain the evidence.");
+  await click("apply-preview");
+  await click("visual-tab-0");
+  await click("next-stage-popover");
+  await click("move-next-report");
+  assert.equal(editor().form.stages[1].name, "report");
+  await click("visual-tab-1");
+  await click("remove-stage");
+  await click("visual-tab-1");
+  await click("section-Workers");
+  await click("worker-selector-popover");
+  render();
+  assert.ok(actions.has("select-worker-verifier"));
+  const search = Reflect.get(view, "selectorSearch");
+  search.set_value("verif");
+  render();
+  assert.ok(
+    actions.has("select-worker-verifier") &&
+      !actions.has("select-worker-builder"),
+  );
+  search.set_value("unknown");
+  render();
+  assert.ok(labels.has("No matching workers"));
+  await click("create-worker");
+  editor().preview.name.set_value("Patcher");
+  editor().preview.body.set_value("Apply requested fixes.");
+  await click("apply-preview");
+  assert.equal(editor().form.stages[1].worker, "builder");
+  await click("worker-selector-popover");
+  await click("select-worker-builder");
+  editor().inputs["1.instructions"].set_value("Pending edits.");
+  await click("factory-actions-popover");
+  await click("delete-worker");
+  render();
+  assert.ok(labels.has("Reassign Build") && labels.has("Worker instructions"));
+  await click("close-delete");
+  assert.equal(editor().form.stages[1].worker, "builder");
+  assert.equal(editor().inputs["1.instructions"].value(), "Pending edits.");
+  await click("factory-actions-popover");
+  await click("delete-worker");
+  await click("replacement-popover");
+  await click("replace-patcher");
+  await click("confirm-delete");
+  render();
+  assert.ok(labels.has("Delete Builder?"));
+  await click("confirm-delete");
+  assert.equal(editor().form.stages[1].worker, "patcher");
+  await click("section-Workflow");
+  await click("visual-tab-1");
+  await click("section-YAML");
+  const source = () => Reflect.get(draft, "file");
+  assert.match(source().editor.value(), /^blueprint:/);
+  await click("workflow-defaults");
+  await click("open-workflow");
+  assert.equal(source().scope.section, "Workflow");
+  await click("workflow-defaults");
+  const defaults = source().editor.value();
+  assert.doesNotMatch(defaults, /^blueprint:/m);
+  // A programmatic native edit can precede its debounced callback.
+  source().editor.set_value(
+    defaults.replace("maxAttempts: 3", "maxAttempts: 0"),
+  );
+  source().pendingCheck = { cancel() {} };
+  source().checkDue = 0;
+  pollCursor!(cx);
+  assert.equal(source().issues[0].field, "/x-herdr/maxAttempts");
+  source().editor.set_value(defaults);
+  pollCursor!(cx);
+  assert.deepEqual(source().issues, []);
+  source().pendingCheck = null;
+  await click("section-Workers");
+  assert.equal(source().path, "workers/patcher/worker.md");
+  await click("worker-selector-popover");
+  await click("select-worker-verifier");
+  assert.equal(source().path, "workers/verifier/worker.md");
+  await click("factory-actions-popover");
+  await click("edit-all-source");
+  render();
+  assert.ok(actions.has("exit-full-source") && !actions.has("section-Workers"));
+  assert.ok(icons.has("mods/herdr-factory/icons/crown-wave-16.svg"));
+  await click("exit-full-source");
+  await click("section-Blueprint");
+  assert.equal(editor().pane, "worker");
+  assert.equal(editor().form.stages[1].worker, "patcher");
+  await click("section-Workflow");
+  Object.assign(view.state, { factorySection: null });
   // Scrolling past both problems must leave the problem link and heading usable.
   const yaml = draft.files.find(
     (file: { path: string }) => file.path === "factory.yaml",
   );
+  yaml.scope = null;
   let invalid = yaml.content
     .replace("maxAttempts: 3", "maxAttempts: 0")
     .replace("shadowThreshold: 8.8", "shadowThreshold: 12");
@@ -289,13 +564,35 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
     cursorLine: invalid.split("\n").length,
   });
   Object.assign(draft, { visual: null, file: yaml, form: editor().form });
+  Object.assign(view, { sourceSize: { width: 572, height: 360 } });
   render();
-  assert.deepEqual([...scrollers], ["factory-source-files"]);
+  assert.deepEqual([...scrollers], ["destinations"]);
   assert.ok(labels.has("2 errors") && labels.has("1 of 2"));
-  assert.ok(
-    [...labels].some((label) => label.includes("Use a positive integer.")),
+  assert.ok(ids.has("source-scrollbar") && ids.has("error-row-14"));
+  assert.ok(!labels.has("Use a positive integer."));
+  assert.ok(disabled.has("draft-review") && disabled.has("section-Blueprint"));
+  const layout = yaml.layout;
+  gestures.get("source-line-1-on_mouse_down")!({ position: { y: 0 } }, cx);
+  gestures.get("source-scrollbar-on_window_mouse_move")!(
+    { position: { y: 360 } },
+    cx,
   );
+  gestures.get("source-scrollbar-on_window_mouse_up")!({}, cx);
+  render();
+  assert.ok(!ids.has("error-row-14") && ids.has("problem-mark-14"));
+  assert.ok(icons.has("mods/herdr-factory/icons/up.svg"));
+  assert.equal(yaml.offset, layout.height - 360);
+  gestures.get("source-editor-on_scroll_wheel")!({ delta: { y: 10000 } }, cx);
+  render();
+  assert.equal(yaml.offset, 0);
+  const last = "source-line-" + layout.rows.length;
+  gestures.get(last + "-on_mouse_down")!({ position: { y: 360 } }, cx);
+  await click(last);
+  render();
+  assert.ok(!ids.has("error-row-14"));
   await click("jump-to-error");
+  render();
+  assert.ok(labels.has("Use a positive integer.") && labels.has("Line 14"));
   assert.equal(selection, "maxAttempts: 0");
   await click("problem-next");
   assert.equal(selection, "shadowThreshold: 12");
@@ -303,7 +600,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   assert.ok(labels.has("2 of 2"));
   await click("problem-previous");
   assert.equal(selection, "maxAttempts: 0");
-  await click("problem-open");
+  await click("problem-open-14");
   assert.equal(selection, "maxAttempts: 0");
   const marks = () =>
     [...actions.keys()].filter((id) => id.startsWith("problem-mark-"));
@@ -319,8 +616,9 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
     .split("\n").length;
   render();
   assert.deepEqual(marks(), ["problem-mark-" + line]);
-  assert.ok(labels.has(line + "  consider:") && labels.has('Add "prompt".'));
   await click(marks()[0]!);
+  render();
+  assert.ok(ids.has("error-row-" + line) && labels.has('Add "prompt".'));
   assert.equal(selection, "consider:");
   await click("problem-next");
   render();
@@ -330,9 +628,378 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   invalid = yaml.content;
   render();
   assert.deepEqual(marks(), []);
-  assert.ok(!actions.has("problem-open"));
-  Object.assign(view.state, { page: "Work", editing: false, justBound: true });
+  assert.ok(ids.has("source-scrollbar") && !ids.has("source-correction"));
+  assert.ok(!actions.has("jump-to-error"));
+  assert.equal(yaml.layout.width, layout.width);
+  invalid = yaml.content.replace(
+    "      worker: foreman",
+    "      worker: forema",
+  );
+  const { diagnostic } = prepareDraft(
+    store,
+    {
+      mode: "edit",
+      source: revision,
+      token: draft.token,
+      edits: [{ path: yaml.path, content: invalid }],
+    },
+    false,
+  );
+  assert.equal(diagnostic?.line, 22);
+  Object.assign(draft, { diagnostic });
+  yaml.offset = 0;
+  render();
+  assert.ok(icons.has("mods/herdr-factory/icons/down.svg"));
+  await click("jump-to-error");
+  render();
+  assert.ok(labels.has("Unknown worker"));
+  assert.ok(labels.has("Replace “forema” with “foreman” in factory.yaml."));
+  assert.equal(selection, "worker: forema");
+  gestures.get("source-viewport-on_mouse_down")!({}, cx);
+  render();
+  assert.ok(!ids.has("source-correction"));
+  const hover = gestures.get("problem-open-22-on_hover")!;
+  hover(true, cx);
+  render();
+  assert.ok(ids.has("source-correction"));
+  hover(false, cx);
+  const { pollAlerts } = await import(
+    new URL("../../mod/views/source-editor.js", import.meta.url).href
+  );
+  let focused = true;
+  const focusContext = { focus_handle: () => ({ is_focused: () => focused }) };
+  pollAlerts(view, yaml, focusContext);
+  render();
+  assert.ok(ids.has("source-correction"));
+  focused = false;
+  pollAlerts(view, yaml, focusContext);
+  render();
+  assert.ok(!ids.has("source-correction"));
+  Object.assign(draft, { diagnostic: null });
+  invalid = yaml.content.replace("maxAttempts: 3", "maxAttempts: 4");
+  Object.assign(view.state.data, { factoryDraft: { token: "elsewhere" } });
+  render();
+  assert.ok(
+    labels.has("Draft conflict") &&
+      actions.has("reload-draft") &&
+      !actions.has("draft-activate"),
+  );
+  assert.ok([...labels].some((text) => text.includes("+  maxAttempts: 4")));
+  const originalToken = draft.token;
+  await click("draft-review");
+  assert.equal(draft.token, originalToken);
+  assert.equal(view.state.factoryReview, null);
+  await click("back-conflict");
+  render();
+  assert.ok(actions.has("inspect-conflict"));
+  await click("inspect-conflict");
+  assert.equal(yaml.editor.value(), invalid);
+  Object.assign(view.state, {
+    page: "Work",
+    editing: false,
+    justBound: true,
+  });
   render();
   assert.ok(labels.has("Ready for your first run"));
   assert.ok(actions.has("first-run") && actions.has("section-Schedules"));
+  await click("toggle-sidebar");
+  render();
+  assert.ok(actions.has("section-Workers") && !labels.has("Workers"));
+  await click("toggle-sidebar");
+  render();
+  assert.ok(labels.has("Workers"));
+  function resize(width: number) {
+    gestures.get("factory-panel-on_size_change")!({ width, height: 698 }, cx);
+    render();
+  }
+  for (const width of [768, 767, 700, 699, 520, 519]) {
+    resize(width);
+    assert.equal(labels.has("Workers"), width >= 768);
+    assert.equal(actions.has("section-Workers"), width >= 520);
+    assert.equal(Reflect.get(view, "compactWorkflow"), width < 700);
+    assert.equal(
+      Reflect.get(view, "workspaceWidth"),
+      width - (width >= 768 ? 188 : width >= 520 ? 54 : 0),
+    );
+  }
+  assert.ok(!actions.has("section-Workers") && actions.has("toolbar-new-run"));
+  await click("toggle-sidebar");
+  render();
+  assert.ok(actions.has("section-Workers") && actions.has("close-drawer"));
+  assert.ok(
+    actions.has("first-run"),
+    "Opening the drawer leaves the workspace mounted",
+  );
+  await click("drawer-scrim");
+  render();
+  assert.ok(!actions.has("close-drawer"));
+  await click("toggle-sidebar");
+  await click("close-drawer");
+  render();
+  assert.ok(actions.has("first-run") && !actions.has("close-drawer"));
+
+  await click("toggle-sidebar");
+  resize(768);
+  assert.ok(!actions.has("close-drawer") && labels.has("Workers"));
+  resize(818);
+  const snapshot = "pinned-revision";
+  Object.assign(view.state, {
+    page: "Revisions",
+    revision: snapshot,
+    source: { revision: snapshot, path: "factory.yaml", loaded: true },
+    justBound: false,
+  });
+  Object.assign(view.state.data, {
+    revisions: [{ digest: snapshot }, { digest: revision }],
+    graph: {
+      revision: snapshot,
+      ready: true,
+      sources: ["factory.yaml", "stages/implement.md"],
+    },
+  });
+  const visits: unknown[][] = [];
+  Object.assign(view, {
+    inspectSource: (_: object, revision: string, index: number) =>
+      visits.push(["read", revision, index]),
+    navigate: (_: object, page: string, _selected: null, revision: string) =>
+      visits.push([page, revision]),
+  });
+  render();
+  assert.ok(labels.has("Read only") && !actions.has("draft-review"));
+  await click("revision-source-file-popover");
+  await click("revision-file-1");
+  await click("section-Blueprint");
+  await click("select-revision-popover");
+  await click("history-revision-1");
+  assert.deepEqual(visits, [
+    ["read", snapshot, 1],
+    ["Blueprint", snapshot],
+    ["YAML", revision],
+  ]);
+  Object.assign(view.state, { source: null });
+  await click("revision-file-0");
+  assert.deepEqual(visits.at(-1), ["read", snapshot, 0]);
+  Object.assign(view.state, { revision: null });
+  Object.assign(view.state.data, {
+    history: {
+      activeRevision: revision,
+      generation: 3,
+      history: [
+        {
+          kind: "restore",
+          generation: 3,
+          previous: snapshot,
+          revision,
+          actor: "Owner",
+          at: "today",
+        },
+        {
+          kind: "manual",
+          generation: 2,
+          previous: revision,
+          revision: snapshot,
+          actor: "Owner",
+          at: "yesterday",
+        },
+      ],
+    },
+  });
+  render();
+  assert.ok(labels.has("Generation 1 · " + revision.slice(0, 10)));
+  assert.ok(labels.has("Generation 3 · " + revision.slice(0, 10)));
+  assert.ok(
+    actions.has("restore-generation-2") && !actions.has("restore-generation-1"),
+  );
+  await click("toggle-decisions");
+  render();
+  assert.ok([...labels].some((text) => text.includes("RESTORED")));
+  await click("section-YAML");
+  assert.deepEqual(visits.at(-1), ["YAML", revision]);
+
+  // Reopening a broken draft has no visual form. The resource menus must
+  // still follow the sidebar, including when returning from all files.
+  const current = openEditor(store, { source: revision });
+  autosave(store, {
+    source: revision,
+    token: current.token,
+    visual: null,
+    edits: [
+      {
+        path: yaml.path,
+        content: yaml.content.replace(
+          "      worker: foreman",
+          "      worker: forema",
+        ),
+      },
+    ],
+  });
+  const broken = openEditor(store, { source: revision });
+  assert.ok(!broken.form && broken.diagnostic);
+  Object.assign(view.state, {
+    page: "Blueprint",
+    factorySection: "Workflow",
+    requestedFile: null,
+    visualIndex: 0,
+    fullSource: false,
+  });
+  Object.assign(view.state.data, {
+    activeRevision: revision,
+    graph: {
+      revision,
+      ready: true,
+      stages: data.form!.stages.map((stage: { promptFile: string | null }) => ({
+        ...stage,
+        promptSource: stage.promptFile ?? "factory.yaml",
+      })),
+    },
+  });
+  editorReply(view, cx, { command: "openFactoryDraft" }, broken);
+  const selected = () => Reflect.get(view.factoryEdit, "file");
+  const menu = async () => {
+    await click("file-selector-popover");
+    render();
+    return [...actions.keys()].filter((key) => key.startsWith("draft-file-"))
+      .length;
+  };
+  assert.match(selected().editor.value(), /^blueprint:/);
+  assert.equal(await menu(), 2);
+  assert.ok(labels.has("Blueprint") && labels.has("Build prompt"));
+  await click("draft-file-1");
+  assert.equal(selected().path, "stages/implement.md");
+  await click("section-Workers");
+  assert.equal(await menu(), 3);
+  assert.ok(labels.has("Foreman") && !labels.has("Build prompt"));
+  await click("section-Skills");
+  assert.equal(await menu(), 2);
+  assert.ok(labels.has("retry · Shared") && labels.has("retry · Builder"));
+  await click("workflow-defaults");
+  assert.doesNotMatch(selected().editor.value(), /^blueprint:/m);
+  assert.equal(await menu(), 2);
+  assert.ok(labels.has("Delivery scoring"));
+  await click("section-Workflow");
+  await click("factory-actions-popover");
+  await click("edit-all-source");
+  assert.equal(await menu(), broken.files.length);
+  assert.ok(labels.has("workers/builder/worker.md"));
+  await click(
+    "draft-file-" +
+      broken.files.findIndex(
+        (f: { path: string }) => f.path === "workers/builder/worker.md",
+      ),
+  );
+  await click("exit-full-source");
+  assert.match(selected().editor.value(), /^blueprint:/);
+  assert.equal(await menu(), 2);
+});
+
+test("reverting either YAML section keeps pending edits in the other", async () => {
+  const { scopeFor, completeSource } = await import(
+    new URL("../../mod/views/source-scope.js", import.meta.url).href
+  );
+  const settings = "name: factory\n",
+    blueprint = "blueprint:\n  stages: {}\n";
+  const file = { path: "factory.yaml", content: settings + blueprint };
+  const changed = "name: pending\n",
+    workflow = "blueprint: {}\n";
+  const current = changed + workflow;
+  for (const [section, expected] of [
+    ["Settings", settings + workflow],
+    ["Workflow", changed + blueprint],
+  ]) {
+    const scope = scopeFor(file, current, section);
+    assert.equal(
+      completeSource({
+        current,
+        scope,
+        editor: { value: () => scope.visible },
+      }),
+      current,
+    );
+    assert.equal(
+      completeSource({
+        current,
+        scope,
+        editor: { value: () => scope.original },
+      }),
+      expected,
+    );
+  }
+  assert.equal(scopeFor(file, "blueprint: [", "Workflow"), null);
+});
+
+test("Factory groups edits by affected definition and keeps restored generations distinct", async () => {
+  const { generations, editSummary } = await import(
+    new URL("../../mod/views/factory-model.js", import.meta.url).href
+  );
+  const form = {
+    workers: [{ file: "workers/build/worker.md", prefix: "1." }],
+    stages: [{}, { promptFile: "stages/build.md" }],
+  };
+  assert.equal(
+    editSummary(form, [{ path: "workers/build/worker.md" }], {
+      changes: { "1.model": "new", "1.reasoning": "high" },
+      skills: [],
+    }),
+    "1 worker changed",
+  );
+  assert.equal(
+    editSummary(form, [{ path: "stages/build.md" }], {
+      changes: { "1.prompt": "changed" },
+      skills: [],
+    }),
+    "1 prompt changed",
+  );
+  assert.equal(
+    editSummary(form, [], {
+      changes: {},
+      skills: [
+        { name: "retry", worker: "build" },
+        { name: "retry", worker: "" },
+      ],
+    }),
+    "2 skills changed",
+  );
+  assert.deepEqual(
+    generations({
+      generation: 3,
+      activeRevision: "base",
+      history: [
+        { kind: "reject", generation: 3, revision: "other" },
+        { kind: "manual", generation: 2, previous: "base", revision: "next" },
+        { kind: "restore", generation: 3, previous: "next", revision: "base" },
+      ],
+    }),
+    [
+      { generation: 3, digest: "base", kind: "restore" },
+      { generation: 2, digest: "next", kind: "manual" },
+      { generation: 1, digest: "base" },
+    ],
+  );
+});
+
+test("Source maps wrapped rows and grouped errors to stable positions", async () => {
+  const { sourceLayout, caretPoint, pitch, direction, segments } = await import(
+    new URL("../../mod/views/source-layout.js", import.meta.url).href
+  );
+  const source =
+    "    prompt: " +
+    "verify the new worker ".repeat(6) +
+    "\n    worker: bad\n" +
+    "one\n".repeat(200);
+  const layout = sourceLayout(source, 300);
+  const [wrapped, worker] = layout.rows;
+  assert.ok(wrapped.height > pitch);
+  assert.equal(worker.top, wrapped.height);
+  assert.equal(caretPoint(layout, source.indexOf("bad")).y, worker.top);
+  assert.equal(direction(worker, 0, worker.top), "down");
+  assert.equal(direction(worker, worker.top, pitch), null);
+  assert.equal(direction(worker, worker.top + 1, pitch), "up");
+  assert.equal(direction(worker, worker.top - 1, pitch), "down");
+  assert.equal(direction(worker, worker.top + pitch, pitch), "up");
+  const issues = [{ line: 1 }, { line: 2 }, { line: 2 }, { line: 203 }];
+  const marks = segments(layout.rows, 0, 100, issues);
+  assert.equal(marks.length, 20);
+  assert.deepEqual(marks[0].errors, issues.slice(0, 3));
+  assert.ok(marks[0].visible && !marks.at(-1).visible);
+  assert.deepEqual(marks.at(-1).errors, [issues[3]]);
 });

@@ -1,4 +1,4 @@
-# How Herdr Factory runs a change
+# How Sheep Factory runs a change
 
 [Task map](../AGENTS.md) · [Specifications and decisions](README.md) · [Operating guide](operations.md)
 

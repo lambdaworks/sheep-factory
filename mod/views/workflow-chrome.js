@@ -1,8 +1,23 @@
 import { theme } from "herdr";
-import { fileGroups, stageTitle } from "../model.js";
-import { row, stack, text, button, note, short } from "./shared.js";
-import { title, icon, label, link, rule, split, inset } from "./workflow-ui.js";
+import { stageTitle } from "../model.js";
+import { row, stack, text, note, short } from "./shared.js";
+import {
+  title,
+  icon,
+  label,
+  link,
+  rule,
+  split,
+  inset,
+  viewSwitch,
+} from "./workflow-ui.js";
 import { showPane, diagram, workerUsage } from "./workflow.js";
+import {
+  editorControls,
+  sourceSelector,
+  openSource,
+} from "./editor-controls.js";
+import { sectionOf, selectedSkill } from "./factory-navigation.js";
 import { coloredRows } from "./diff.js";
 import { unifiedRows } from "./diff-model.js";
 
@@ -19,6 +34,12 @@ function hint(e, d, selected) {
         "."
       );
     const stage = stages[selected];
+    if (d.file?.completion?.kind === "workers")
+      return (
+        "Choose a worker" +
+        (stage ? " for " + stageTitle(stages, selected) : "") +
+        ". Press Ctrl+Space to see suggestions."
+      );
     if (stage?.promptFile && d.file?.path === "factory.yaml")
       return (
         stageTitle(stages, selected) +
@@ -63,81 +84,49 @@ function hint(e, d, selected) {
   return "Select a stage to edit it. Use + between stages to add a step.";
 }
 
-export function editorHeading(v, problems = [], jump) {
+export function editorHeading(v, info, toolbar) {
+  const errors = info?.controls;
   const s = v.state,
     d = v.factoryEdit,
     e = d.visual,
     t = theme();
   const setup = !s.data.activeRevision;
   const yaml = !e || e.pane === "changes";
-  const toggle = row()
-    .gap(2)
-    .p(3)
-    .border_1()
-    .border_color(t.input)
-    .rounded(9)
-    .bg(t.chrome);
-  for (const [id, name, asset, current] of [
-    ["Blueprint", "Visual", "visual", !yaml],
-    ["YAML", "YAML", "yaml", yaml],
-  ]) {
-    const color = current ? t.foreground : t.muted;
-    toggle.child(
-      button(
-        "section-" + id,
-        row()
-          .gap(6)
-          .child(icon(asset, color, 14))
-          .child(text(name, color, 13)),
-        (cx) => {
-          if (current) return;
-          if (id === "YAML") return v.showYaml(cx);
-          if (e) return showPane(v, cx, null);
-          v.editFactory(cx, null, s.stageIndex ?? 0);
-        },
-        current ? "selected" : "tab",
-        s.pending || !!e?.preview,
-      )
-        .h(31)
-        .px(15)
-        .selected(!!current),
-    );
-  }
+  const locked = s.pending || !!e?.preview || e?.pane === "delete";
+  const toggle = viewSwitch(
+    v,
+    yaml,
+    (cx) =>
+      e ? showPane(v, cx, null) : v.editFactory(cx, null, s.stageIndex ?? 0),
+    (cx) => openSource(v, cx),
+    locked || !!(d.diagnostic || errors),
+    locked ||
+      !!(
+        e &&
+        sectionOf(v) === "Skills" &&
+        (!selectedSkill(v) || selectedSkill(v).remove)
+      ),
+  );
   const switches = row().gap(14);
-  if (problems.length)
-    switches.child(
-      button(
-        "jump-to-error",
-        problems.length + (problems.length === 1 ? " error" : " errors"),
-        jump,
-        "link",
-        s.pending,
-      )
-        .text_color(t.blocked)
-        .bg(t.blocked.slice(0, 7) + "18")
-        .tooltip("Go to the highlighted problem"),
-    );
+  const stacked = yaml && v.compactWorkflow;
+  if (errors && !toolbar && !stacked) switches.child(errors);
   switches.child(toggle);
-  const head = stack()
-    .gap(10)
-    .child(
-      row()
-        .justify_between()
-        .child(
-          title(
-            setup
-              ? "Edit workflow"
-              : e?.inputs.name.value() ||
-                  d.form?.values.name ||
-                  s.data.graph?.name ||
-                  "Factory",
-            setup ? 26 : 22,
-          )
-            .max_w(420)
-            .truncate(),
-        )
-        .child(switches),
-    );
+  const head = stack().gap(10);
+  if (toolbar) {
+    const picker = editorControls(v, toolbar, switches, yaml);
+    if (picker) head.child(row().child(picker));
+    if (!e?.added || e.preview || e.menu || (e.pane && e.pane !== "changes"))
+      return picker ? head : null;
+  } else {
+    const top = row().child(title("Edit workflow", v.narrow ? 21 : 26));
+    if (yaml && !stacked) top.child(sourceSelector(v));
+    head.child(top.child(row().flex_1().justify_end().child(switches)));
+    if (stacked) {
+      const files = row().justify_between().child(sourceSelector(v));
+      if (errors) files.child(errors);
+      head.child(files);
+    }
+  }
   const added = e?.added;
   if (added && !e.preview && (!e.pane || e.pane === "changes") && !e.menu) {
     const stages = e.form.stages;
@@ -181,97 +170,14 @@ export function editorHeading(v, problems = [], jump) {
           ).h(22),
         ),
     );
-  } else if (setup) head.child(text(hint(e, d, s.stageIndex), t.muted, 15));
-  return head;
-}
-
-export function sourceLayout(v, nav, pane) {
-  const split = v.narrow
-    ? stack()
-    : row().items_stretch().flex_nowrap().gap(18);
-  return split
-    .flex_1()
-    .min_h(0)
-    .overflow_hidden()
-    .child(nav)
-    .child(pane.flex_1().min_h(0).overflow_hidden());
-}
-
-export function sourceTree(v, selected, select) {
-  const d = v.factoryEdit,
-    t = theme();
-  const nav = stack()
-    .id("factory-source-files")
-    .gap(8)
-    .min_h(0)
-    .overflow_y_scrollbar();
-  if (v.narrow) nav.max_h(104);
-  else nav.w(198).border_r_1().border_color(t.border);
-  const paths = d.files.map((f) =>
-    f.current === null && f.content === null ? null : f.path,
-  );
-  for (const [group, entries] of fileGroups(paths)) {
-    const name =
-      { "Worker instructions": "Workers", "Scoring rubrics": "Scoring" }[
-        group
-      ] ||
-      group ||
-      "Workflow";
-    nav.child(
-      text(name.toUpperCase(), t.muted, 11)
-        .font_family("Menlo")
-        .font_medium()
-        .flex_none(),
-    );
-    const list = v.narrow ? row() : stack().gap(2);
-    for (const { index, title, nested } of entries) {
-      const f = d.files[index],
-        value = f.current === null ? null : (f.editor?.value() ?? f.current);
-      const symbol =
-        nested || group === "Shared skills"
-          ? "skills"
-          : !group
-            ? "yaml"
-            : group === "Worker instructions"
-              ? "worker"
-              : "file";
-      const active = f.path === selected;
-      const content = row()
-        .flex_1()
-        .gap(7)
-        .child(icon(symbol, active ? t.accent : t.muted, 14))
-        .child(
-          text(
-            title,
-            f.issues?.length ? t.blocked : active ? t.foreground : t.muted,
-          )
-            .flex_1()
-            .truncate(),
-        );
-      if (f.issues?.length || value !== f.content)
-        content.child(
-          text(
-            f.issues?.length ? f.issues.length : value === null ? "−" : "•",
-            f.issues?.length ? t.blocked : t.accent,
-          ),
-        );
-      list.child(
-        button(
-          "draft-file-" + index,
-          content,
-          (cx) => select(cx, f),
-          active ? "selected" : "link",
-          v.state.pending,
-        )
-          .h(30)
-          .w(179)
-          .px(10)
-          .accessibility_label(f.path),
+  } else if (setup) {
+    if (info?.message && !d.file?.completion)
+      head.child(
+        text("Line " + info.active.line + " · " + info.message, t.ansi1, 15),
       );
-    }
-    nav.child(list);
+    else head.child(text(hint(e, d, s.stageIndex), t.muted, 15));
   }
-  return nav;
+  return head;
 }
 
 export function yamlChanges(v, body) {
@@ -279,7 +185,7 @@ export function yamlChanges(v, body) {
     e = d.visual,
     t = theme();
   const path = "factory.yaml";
-  const nav = sourceTree(v, path, (cx, f) => v.editFactory(cx, f.path));
+
   const change = e.diff.find((x) => x.path === path);
   const rows = unifiedRows(change?.patch ?? "").filter(
     (x) => x.kind !== "header",
@@ -308,8 +214,7 @@ export function yamlChanges(v, body) {
     )
     .child(rule());
   if (rows.length) {
-    const available =
-      (v.panelWidth ?? 820) - inset(v) * 2 - (v.narrow ? 0 : 216) - 24;
+    const available = (v.panelWidth ?? 820) - inset(v) * 2 - 24;
     const columns = Math.max(16, Math.floor(available / 7.4) - 6);
     let line = 0;
     const numbered = [];
@@ -347,7 +252,7 @@ export function yamlChanges(v, body) {
         .child(coloredRows(numbered)),
     );
   } else pane.child(label("No workflow changes."));
-  body.child(sourceLayout(v, nav, pane));
+  body.child(pane.min_h(0).overflow_hidden());
 }
 
 export function setupSummary(v, body) {

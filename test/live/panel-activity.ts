@@ -1,0 +1,204 @@
+import { captureDirectory, verifyPanelSize } from "../support/visual.ts";
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { privateDesktop } from "../support/desktop.ts";
+import { panelData, improveQuality } from "../support/panel-data.ts";
+
+import { Store } from "../../src/storage/store.ts";
+import { resolveFactory } from "../../src/factory/resolve.ts";
+import { importFactory } from "../../src/factory/revisions.ts";
+import { openEditor } from "../../src/factory/autosave.ts";
+
+for (const [section, prefix, count] of [
+  ["Navigation", "N", 11],
+  ["Machines", "B", 3],
+  ["Work", "W", 18],
+  ["Improve", "I", 9],
+  ["Factory", "F", 33],
+] as const)
+  test(
+    section + " renders distinct native frames without submitting work",
+    async (t) => {
+      const { home, prepare, open, call, store, project } = privateDesktop(t);
+      const path = prepare();
+      let draft;
+      if (prefix === "F" || prefix === "N") {
+        const db = new Store(store, Date.now, project);
+        try {
+          const { revision } = importFactory(
+            db,
+            resolveFactory("examples/reminders"),
+            true,
+          );
+          draft = openEditor(db, { source: revision });
+          assert.ok(draft.form);
+        } finally {
+          db.close();
+        }
+      }
+      writeFileSync(
+        join(home, "mods/herdr-factory/data.js"),
+        "export default " +
+          JSON.stringify({
+            ...panelData(),
+            draft,
+            ...(prefix === "I" ? { quality: improveQuality() } : {}),
+          }),
+      );
+      const copy = (name: string) =>
+        readFileSync(
+          new URL("../support/capture-" + name + ".js", import.meta.url),
+        );
+      writeFileSync(
+        join(home, "mods/herdr-factory/frames.js"),
+        copy(section.toLowerCase()),
+      );
+      if (prefix === "N")
+        for (const name of ["factory", "work"])
+          writeFileSync(
+            join(home, "mods/herdr-factory/capture-" + name + ".js"),
+            copy(name),
+          );
+      writeFileSync(path, copy("frames"));
+
+      const output = captureDirectory(path, section.toLowerCase());
+      const { remote, waitFor } = await open();
+      console.log("Native " + section + " screenshots in " + output);
+      const seen = new Set<string>();
+      const repeated: string[] = [];
+      for (let i = 1; i <= count; i++) {
+        const name = prefix + String(i).padStart(2, "0");
+        await waitFor(name);
+        await delay(450);
+        const file = join(output, name + ".png");
+        remote("shot", file);
+        const png = readFileSync(file);
+        assert.ok(
+          png.length > 1000 && png.readUInt32BE(0) === 0x89504e47,
+          name,
+        );
+        const content = createHash("sha256").update(png).digest("hex");
+        if (seen.has(content)) repeated.push(name);
+        seen.add(content);
+        writeFileSync(join(home, name + ".saved"), name);
+      }
+      await waitFor("done");
+      verifyPanelSize(home);
+      assert.deepEqual(repeated, [], "Repeated frames " + repeated.join(", "));
+      assert.equal(call("delivery", "list").length, 0);
+    },
+  );
+
+test("native workflow autocomplete filters, dismisses and replaces only the selected token", async (t) => {
+  const { home, prepare, open, store, project } = privateDesktop(t);
+  const path = prepare();
+  const db = new Store(store, Date.now, project);
+  try {
+    const { revision } = importFactory(
+      db,
+      resolveFactory("examples/reminders"),
+      true,
+    );
+    const draft = openEditor(db, { source: revision });
+    const data = {
+      ...panelData(),
+      activeRevision: revision,
+      projectId: draft.projectId,
+    };
+    writeFileSync(
+      join(home, "mods/herdr-factory/data.js"),
+      "export default " + JSON.stringify({ data, draft }),
+    );
+  } finally {
+    db.close();
+  }
+  writeFileSync(
+    path,
+    `
+import Factory from "./controller.js";
+import {checking,writeTextFile,appHome} from "herdr";
+import fixture from "./data.js";
+import {editorReply} from "./views/factory-editor.js";
+import {completeSource} from "./views/source-scope.js";
+import {bindCompletions} from "./views/autocomplete.js";
+export default class CompletionTest extends Factory {
+  refresh(){}
+  init(props,cx){
+    super.init(props,cx);
+    if(checking())return;
+    // Desktop exposes action dispatch but no synthetic keypress API.
+    // Exercise the actual key-to-action mapping as well as the native edit.
+    const actions=new Map();
+    bindCompletions({bind_keys(bindings){
+      for(const {keystroke,action} of bindings)actions.set(keystroke,action);
+    }});
+    const dispatch=key=>window.dispatch_action(actions.get(key));
+    const {data,draft}=fixture;
+    Object.assign(this.state,{data,page:"Blueprint",online:false,factorySection:"Workflow",requestedFile:"factory.yaml"});
+    editorReply(this,cx,{command:"openFactoryDraft",projectId:data.projectId},draft);
+    const file=this.factoryEdit.file,editor=file.editor,original=completeSource(file);
+    const at=editor.value().indexOf("builder");
+    let step=0;
+    const report=(key,message)=>cx.spawn(async()=>await writeTextFile(appHome()+"/"+key,message,null));
+    cx.timer.every(400,c=>{
+      try{
+        switch(step++){
+        case 0:
+          editor.focus();
+          editor.set_selected_range({start:at,end:at+7});
+          break;
+        case 1:
+          editor.replace("bu");
+          break;
+        case 2:
+          if(file.completion?.items[0]?.label!=="builder")throw Error("No worker completion at "+JSON.stringify(editor.selected_range()));
+          dispatch("escape");
+          break;
+        case 3:
+          if(file.completion)throw Error("Dismiss failed");
+          dispatch("ctrl-space");
+          break;
+        case 4:
+          if(!file.completion)throw Error("Manual trigger failed");
+          dispatch("enter");
+          break;
+        case 5:
+          if(completeSource(file)!==original||file.completion)throw Error("Replacement failed at "+JSON.stringify(editor.selected_range()));
+          editor.set_selected_range({start:at,end:at+7});
+          editor.replace("");
+          break;
+        case 6:
+          if(file.completion?.items.length!==3)throw Error("Expected all three workers");
+          dispatch("down");
+          break;
+        case 7:
+          if(file.completion?.items[file.completion.index].label!=="foreman")throw Error("Down failed");
+          dispatch("tab");
+          break;
+        case 8:
+          if(completeSource(file)!==original.replace("worker: builder","worker: foreman"))throw Error("Tab failed");
+          editor.set_selected_range({start:at,end:at+7});
+          editor.replace("bu");
+          break;
+        case 9:
+          if(!file.completion)throw Error("Expected a filtered worker");
+          editor.set_selected_range({start:0,end:0});
+          dispatch("enter");
+          break;
+        case 10:
+          if(completeSource(file)!==original.replace("worker: builder","worker: bu"))throw Error("Applied a stale suggestion");
+          report("done","ok");
+        }
+      }catch(e){step=11;report("failure",String(e))}
+    });
+  }
+}
+`,
+  );
+  const { waitFor } = await open();
+  await waitFor("done", 10000);
+});

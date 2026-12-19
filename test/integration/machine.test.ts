@@ -19,13 +19,18 @@ import {
   tick,
   schedules,
 } from "../../src/machine/schedules.ts";
-import { grant, remote, serve } from "../../src/machine/remote.ts";
+import {
+  grant,
+  remote,
+  serve,
+  destinations,
+} from "../../src/machine/remote.ts";
 import {
   generate,
   experiment,
   suggestions,
 } from "../../src/improve/generate.ts";
-import { mutate } from "../../src/panel/bridge.ts";
+import { panelCommand, mutate } from "../../src/panel/bridge.ts";
 
 const { core } = localCore();
 const factory = resolve("examples/reminders");
@@ -115,6 +120,54 @@ test("daily wall clock skips spring gap, chooses earlier fall hour and handles h
     ["2026-03-01T01:30:00.000Z"],
   );
 });
+test("the schedule-only panel read scopes rows and bounds history without a project snapshot", (t) => {
+  const { project, open } = fixture(t);
+  const a = project("one");
+  const b = project("two");
+  const daily = { zone: "UTC", time: "12:01", adapter: "demo" };
+  configure(a.store, "daily", "add", daily);
+  configure(b.store, "private", "add", daily);
+  for (let i = 1; i <= 8; i++)
+    a.store.db
+      .prepare("INSERT INTO occurrences VALUES(?,?,?,?,?,NULL)")
+      .run(a.store.projectId, "daily", i * 60000, "missed", "event " + i);
+  open(a.repo);
+  const read = () => panelCommand(a.store.root, core, "schedules").result;
+  const first = read();
+  assert.equal(first.projectId, a.store.projectId);
+  assert.equal(first.root, a.store.projectRoot);
+  assert.equal(first.activeRevision, a.revision);
+  assert.equal(first.generation, 1);
+  assert.equal(first.schedules.length, 1);
+  const row = first.schedules[0];
+  assert.equal(row.id, "daily");
+  assert.equal(row.enabled, false);
+  assert.equal(row.next.length, 5);
+  assert.deepEqual(
+    row.recent.map((item: { detail: string }) => item.detail),
+    ["event 8", "event 7", "event 6", "event 5", "event 4"],
+  );
+  assert.equal(history(a.store, "daily").length, 8);
+  assert.deepEqual(
+    panelCommand(a.store.root, core, "projects").result.directory.schedules,
+    first.schedules,
+  );
+  for (const key of [
+    "graph",
+    "base",
+    "changes",
+    "runs",
+    "directory",
+    "codex",
+    "dirty",
+  ])
+    assert.ok(!(key in first));
+  configure(a.store, "daily", "enable");
+  assert.equal(read().schedules[0].enabled, true);
+  open(b.repo);
+  assert.equal(read().schedules[0].id, "private");
+});
+
 test("paused schedules, missed slots, coalescing, restart and disable preserve a single running delivery", async (t) => {
   const { project, advance, open } = fixture(t);
   const { store, repo } = project("schedule");
@@ -230,6 +283,24 @@ test("destination rejects changed identities, recovers a lost reply once and nev
   const enroll = (token: string) =>
     remote(local, core, ["enroll", "lab", "trusted", projectId, token], bridge);
   enroll(read.identity!);
+  const link = {
+    version: 1,
+    command: "linkMachine",
+    projectId: local.projectId,
+    requestId: "link",
+    name: "lab",
+    project: projectId,
+    identity: read.identity,
+  };
+  assert.equal(destinations(local)[0]?.linked, false);
+  assert.throws(
+    () => mutate(local, core, { ...link, identity: "stale" }),
+    /Enrollment changed/,
+  );
+  assert.deepEqual(mutate(local, core, link), { linked: "lab" });
+  assert.deepEqual(mutate(local, core, link), { linked: "lab" });
+  assert.equal(destinations(local)[0]?.linked, true);
+  assert.equal(destinations(store)[0]?.linked, false);
   assert.throws(
     () => remote(local, core, ["start", "lab"], bridge),
     /read-only/,
@@ -241,6 +312,11 @@ test("destination rejects changed identities, recovers a lost reply once and nev
   );
   remote(local, core, ["remove", "lab"]);
   enroll(grantStart.identity!);
+  assert.equal(destinations(local)[0]?.linked, false);
+  assert.throws(
+    () => mutate(local, core, { ...link, requestId: "stale-link" }),
+    /Enrollment changed/,
+  );
   const request = {
     version: 1,
     requestId: "unique",

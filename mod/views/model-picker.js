@@ -1,7 +1,16 @@
-import { label, link } from "./workflow-ui.js";
+import { label, link, rule, icon, stackFields } from "./workflow-ui.js";
 import { Button, Popover } from "gpui-base";
 import { theme } from "herdr";
-import { button, field, note, row, stack, text } from "./shared.js";
+import {
+  button,
+  field,
+  fieldError,
+  visibleFieldError,
+  note,
+  row,
+  stack,
+  text,
+} from "./shared.js";
 import { efforts, modelIssue, planIssues } from "./model-checks.js";
 
 function unavailable(catalog) {
@@ -56,7 +65,13 @@ export function chooseModel(v, input, id, cx, { fallback, reasoning } = {}) {
   changed(v, cx);
 }
 
-function thinkingChoices(v, menu, settings, { reasoning, defaults }, issue) {
+function thinkingChoices(
+  v,
+  menu,
+  settings,
+  { reasoning, defaults, workerProfile },
+  issue,
+) {
   const t = theme(),
     s = v.state;
   const available = s.catalog?.models.find(
@@ -68,8 +83,12 @@ function thinkingChoices(v, menu, settings, { reasoning, defaults }, issue) {
     changed(v, cx);
   };
   const levels = row().gap(3).bg(t.chrome).rounded(7).p(3);
-  for (const key of efforts) {
-    if (available && !available.includes(key)) continue;
+  const choices = efforts.filter(
+    (key) => !available || available.includes(key),
+  );
+  const compact = workerProfile && choices.length <= 3 && !stackFields(v);
+  if (compact) choices.push("off");
+  for (const key of choices) {
     const selected = settings.reasoning === key;
     levels.child(
       button(
@@ -84,6 +103,37 @@ function thinkingChoices(v, menu, settings, { reasoning, defaults }, issue) {
         .flex_auto()
         .selected(selected),
     );
+  }
+  if (workerProfile) {
+    menu.child(rule());
+    const heading = row()
+      .justify_between()
+      .child(text("Thinking").font_semibold());
+    heading.child(
+      button(
+        "reasoning-inherit",
+        "↶  Reset",
+        select("inherit"),
+        "link",
+        s.pending || current === "inherit",
+      )
+        .bg(t.popover)
+        .text_color(t.accent)
+        .tooltip("Use factory thinking · " + levelName(defaults.reasoning)),
+    );
+    menu.child(heading);
+    if (choices.length) menu.child(levels);
+    if (!compact)
+      menu.child(
+        button(
+          "reasoning-off",
+          "Codex default",
+          select("off"),
+          current === "off" ? "selected" : "link",
+          s.pending,
+        ),
+      );
+    return;
   }
   menu.child(
     row()
@@ -152,13 +202,14 @@ export function modelField(v, title, input, settings, options = {}) {
   const models = (s.catalog?.models ?? []).map((m) => m.id);
   if (scorer) models.unshift("herdr-checks-v1");
   const open = s.modelPicker === input;
+  const error = visibleFieldError(input, options.error);
   const width =
     options.width ??
     (reasoning && !v.narrow && !v.compactWorkflow
       ? Math.min(450, (v.panelWidth ?? 820) - 439)
       : null);
   const trigger = Button.new("model-trigger")
-    .h(40)
+    .h(options.workerProfile ? 40 : 36)
     .px(12)
     .rounded(8)
     .bg(t.raised)
@@ -174,6 +225,7 @@ export function modelField(v, title, input, settings, options = {}) {
         .max_w(width ? Math.max(62, width - 110) : v.narrow ? 120 : 255)
         .truncate(),
     );
+  if (!open && error) trigger.border_1().border_color(t.blocked);
   if (reasoning)
     trigger.child(
       text("  │  " + levelName(settings.reasoning), t.foreground, 12)
@@ -184,6 +236,13 @@ export function modelField(v, title, input, settings, options = {}) {
   trigger.child(note("  ▾"));
   if (width) trigger.w(width).justify_between();
   const picker = Popover.new("model-picker")
+    .anchor(
+      options.workerProfile &&
+        !stackFields(v) &&
+        !(options.inline && v.compactWorkflow)
+        ? "top_right"
+        : "top_left",
+    )
     .open(open)
     .on_open_change((next, cx) => {
       if (s.pending && next) return;
@@ -198,7 +257,7 @@ export function modelField(v, title, input, settings, options = {}) {
     .trigger(trigger);
   if (open) {
     const menu = stack()
-      .w(v.narrow ? 316 : 392)
+      .w(stackFields(v) ? 316 : options.workerProfile ? 370 : 392)
       .gap(5)
       .p(12)
       .rounded(10)
@@ -206,7 +265,17 @@ export function modelField(v, title, input, settings, options = {}) {
       .border_1()
       .border_color(t.border)
       .shadow_lg();
+    if (options.workerProfile && !options.inline) {
+      // Reserve space for the toolbar, worker header and trigger. Longer
+      // catalogs and validation messages can scroll inside the popover.
+      const above = stackFields(v) ? 340 : 266;
+      menu
+        .id("worker-model-options")
+        .max_h(Math.max(150, (v.panelHeight ?? 700) - above))
+        .overflow_y_scrollbar();
+    }
     const head = row().justify_between().child(text("Model").font_semibold());
+    if (options.workerProfile && !info) head.child(note("Local Codex catalog"));
     const page = s.modelPage ?? 0;
     if (models.length > pageSize) {
       const pages = Math.ceil(models.length / pageSize);
@@ -225,10 +294,17 @@ export function modelField(v, title, input, settings, options = {}) {
     }
     menu.child(head);
     const choice = (key, name, value, selected) => {
+      const caption = row()
+        .flex_nowrap()
+        .flex_1()
+        .child(text(name, t.foreground, 13).flex_1().truncate());
+      if (defaults?.model && value === defaults.model)
+        caption.child(note("Factory default"));
+      if (selected) caption.child(icon("check", t.accent, 14));
       menu.child(
         button(
           "model-" + key,
-          text((selected ? "✓  " : "") + name, t.foreground, 12).truncate(),
+          caption,
           (cx) => chooseModel(v, input, value, cx, options),
           selected ? "selected" : "link",
           s.pending,
@@ -254,7 +330,11 @@ export function modelField(v, title, input, settings, options = {}) {
     if (reasoning && !options.starter)
       choice("codex", "Codex default", "", !id && !inherited);
     if (s.customModel || (id && !models.includes(id))) {
-      menu.child(field("Custom model ID", input));
+      menu.child(
+        field("Custom model ID", input, false, undefined, {
+          error: options.error,
+        }),
+      );
     } else
       menu.child(
         button(
@@ -295,9 +375,14 @@ export function modelField(v, title, input, settings, options = {}) {
     else if (!options.inline && defaults) header.child(note("Factory default"));
     pane.child(header);
   }
-  pane.child(row().id("model-hint").tooltip(description).child(picker));
+  const line = row().id("model-hint").tooltip(description).child(picker);
+  if (local && options.compact) line.child(note("Local checks"));
+  pane.child(line);
+  if (!open && error) pane.child(fieldError(error));
+  if (local && options.compact) return pane;
   if (local) pane.child(note("Local checks · No model call"));
   else if (!open && info) pane.child(note(info));
-  else if (issue && !open) pane.child(text(issue, t.blocked, 12));
+  else if (issue && !open && !options.workerProfile)
+    pane.child(text(issue, t.blocked, 12));
   return pane;
 }

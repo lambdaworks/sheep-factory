@@ -239,6 +239,7 @@ function discovery(store: Store, records: Map<string, History>) {
     revision,
     evaluator,
     threshold,
+    target: nextThreshold(threshold),
     reviewed: tasks.size,
     labeled: [...tasks.values()].filter(eligible).length,
   };

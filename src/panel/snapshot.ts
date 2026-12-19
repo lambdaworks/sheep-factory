@@ -27,10 +27,10 @@ import type { Manifest } from "../factory/resolve.ts";
 // immutable import, without changing the revision hash or reading the checkout.
 function promptSources(store: Store, manifest: Manifest) {
   const config = manifest.files.find((f) => f.path === rootFile)!;
-  const { blueprint } = mapping(
-    rootFile,
-    readObject(store.root, config.digest).toString("utf8"),
-  ) as {
+  return promptPaths(readObject(store.root, config.digest).toString("utf8"));
+}
+export function promptPaths(yaml: string) {
+  const { blueprint } = mapping(rootFile, yaml) as {
     blueprint: {
       stages: Record<string, { prompt: string | { file: string } }>;
     };

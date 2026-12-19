@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
-import { parseDocument } from "yaml";
+import { isMap, parseDocument } from "yaml";
 import { CommandError } from "../contract.ts";
 import { requireState } from "../delivery/git.ts";
 import { readObject } from "../storage/artifacts.ts";
@@ -83,6 +83,7 @@ export function applyDraft(store: Store, input: Input) {
       )
       .map((e) => e.path),
   );
+  const removedWorkers = new Set<string>();
   const seen = new Set<string>();
   for (const e of edits) {
     requireState(
@@ -114,9 +115,12 @@ export function applyDraft(store: Store, input: Input) {
     if (e.content === null) {
       requireState(
         existing &&
-          /^(?:workers\/[^/]+\/)?skills\/[^/]+\/SKILL\.md$/.test(e.path),
-        "Select an existing skill to remove.",
+          (/^workers\/[^/]+\/worker\.md$/.test(e.path) ||
+            /^(?:workers\/[^/]+\/)?skills\/[^/]+\/SKILL\.md$/.test(e.path)),
+        "Select an existing worker or skill to remove.",
       );
+      if (e.path.endsWith("/worker.md"))
+        removedWorkers.add(e.path.split("/")[1]!);
       files.delete(e.path);
       continue;
     }
@@ -132,6 +136,32 @@ export function applyDraft(store: Store, input: Input) {
     [...files.values()].reduce((n, b) => n + b.length, 0) <= 8 * 1024 * 1024,
     "Keep the factory within 8 MiB.",
   );
+  if (removedWorkers.size) {
+    const root = parseDocument(files.get(rootFile)!.toString("utf8"), {
+      stringKeys: true,
+    });
+    const blueprint = root.get("blueprint", true);
+    requireState(
+      isMap(blueprint) && !removedWorkers.has(String(blueprint.get("worker"))),
+      "Keep the factory foreman.",
+    );
+    const stages = blueprint.get("stages", true);
+    requireState(
+      isMap(stages) &&
+        stages.items.every(
+          ({ value }) =>
+            isMap(value) && !removedWorkers.has(String(value.get("worker"))),
+        ),
+      "Reassign all stages before removing a worker.",
+    );
+    for (const name of removedWorkers)
+      requireState(
+        ![...files.keys()].some((file) =>
+          file.startsWith("workers/" + name + "/"),
+        ),
+        "Remove local worker skills with the worker.",
+      );
+  }
   return { files, edits };
 }
 

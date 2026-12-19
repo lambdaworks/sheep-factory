@@ -243,3 +243,15 @@ export function createChecker(validators: Validators, messages: Messages) {
     return issues.sort((a, b) => a.line - b.line).slice(0, limit);
   };
 }
+
+// Keep comments and formatting intact. Only split where both views can be
+// represented by contiguous ranges of the original document.
+export function blueprintOffset(text: string) {
+  const doc = parseDocument(text, { stringKeys: true });
+  const root = doc.contents;
+  if (doc.errors.length || !isMap(root) || root.flow) return null;
+  const key = root.items.at(-1)?.key;
+  if (!isScalar(key) || key.value !== "blueprint" || !key.range) return null;
+  const i = key.range[0];
+  return i > 0 && text[i - 1] === "\n" ? i : null;
+}

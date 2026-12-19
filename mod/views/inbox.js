@@ -6,11 +6,91 @@ import {
   row,
   text,
   note,
-  heading,
   button,
   badge,
-  path,
+  icon,
+  section,
 } from "./shared.js";
+
+import { workList, record, runTime, fact, status } from "./work-ui.js";
+import { rule, title } from "./workflow-ui.js";
+
+function firstTask(v, body) {
+  const d = v.state.data;
+  const stages = d.graph?.stages.map((st) => label(st.name)) ?? [];
+  const card = section("READY FOR THE FIRST RUN")
+    .gap(12)
+    .child(
+      text("Start a local delivery", theme().foreground, 16).font_semibold(),
+    )
+    .child(
+      note(
+        "Describe what should change. Review the patch before keeping it on a separate local branch.",
+      ),
+    )
+    .child(fact(v, "Project", d.root.split("/").pop() + "  ·  This Mac"));
+  if (stages.length)
+    card.child(fact(v, "Workflow", [...stages, "Owner"].join(" → ")));
+  card.child(fact(v, "Active revision", short(d.activeRevision))).child(
+    row()
+      .mt(6)
+      .child(
+        button(
+          "first-run",
+          "+ New run",
+          (cx) => v.navigate(cx, "New run"),
+          "primary",
+          v.state.pending || !v.state.online,
+        ).h(36),
+      ),
+  );
+  body.child(
+    stack()
+      .mx(v.narrow ? 0 : 18)
+      .mt(v.narrow ? 12 : 76)
+      .child(card),
+  );
+}
+
+function liveRow(v, r, action) {
+  const t = theme(),
+    line = row()
+      .gap(10)
+      .flex_nowrap()
+      .child(icon("progress", t.accent, 17))
+      .child(text(r.title, t.foreground, 14).font_medium().flex_1());
+  if (!v.narrow) line.child(note(elapsed(r, v.state.data.refreshed)));
+  line.child(action);
+  const box = stack().p(16).gap(15).child(line);
+  if (
+    r.state !== "running" ||
+    r.stage === "analysis" ||
+    v.workspaceWidth < 560 ||
+    v.narrow
+  )
+    return box.child(
+      note(
+        label(r.state) + "  ·  " + label(r.stage) + "  ·  Attempt " + r.attempt,
+      ),
+    );
+  const meter = row().flex_nowrap().gap(7);
+  const stages = ["Scope", "Build", "Checks", "Review", "Decision"];
+  const current = ["scope", "build", "check", "review"].indexOf(
+    r.stage === "regression" ? "check" : r.stage,
+  );
+  stages.forEach((stage, i) => {
+    const color = i < current ? t.ansi2 : i === current ? t.accent : t.muted;
+    if (i) meter.child(rule().flex_1());
+    meter
+      .child(
+        i < current
+          ? icon("check", color, 14)
+          : text(i === current ? "◉" : "○", color, 14),
+      )
+      .child(text(stage, color, 12));
+  });
+  return box.child(meter);
+}
 
 function item(title, meta, action) {
   const t = theme();
@@ -24,50 +104,147 @@ function item(title, meta, action) {
     .border_1()
     .border_color(t.border)
     .child(
-      stack().flex_1().gap(5).child(text(title).font_semibold()).child(meta),
+      stack()
+        .flex_1()
+        .gap(5)
+        .child(text(title, t.foreground, 15).font_semibold())
+        .child(meta),
     )
     .child(action);
 }
 
+function inboxItem(v, name, meta, action, symbol, color) {
+  const t = theme(),
+    line = row().min_h(82).px(15).py(14).gap(12).flex_none();
+  const mark = row()
+    .w(v.narrow ? 18 : 32)
+    .h(v.narrow ? 18 : 32)
+    .justify_center()
+    .rounded(7)
+    .bg(v.narrow ? t.surface : color.slice(0, 7) + "1c")
+    .child(icon(symbol, color, 16));
+  const label = text(name, t.foreground, 14).font_medium();
+  if (v.narrow)
+    return stack()
+      .p(14)
+      .child(row().flex_nowrap().child(mark).child(label.flex_1()))
+      .child(row().pl(26).child(note(meta).flex_1()).child(action));
+  return line
+    .flex_nowrap()
+    .child(mark)
+    .child(stack().flex_1().gap(6).child(label).child(note(meta)))
+    .child(action);
+}
+function group(items) {
+  const t = theme();
+  const box = stack().gap(0).rounded(9).border_1().border_color(t.border);
+  items.forEach((item, i) => {
+    if (i) box.child(stack().h(1).mx(14).bg(t.border));
+    box.child(item);
+  });
+  return box;
+}
+
 function runRow(v, r) {
   const s = v.state;
-  const meta = [
-    ...(r.state === "await_owner" ? [] : [label(r.stage)]),
-    "Attempt " + r.attempt,
-    elapsed(r, s.data.refreshed),
-  ].join("  ·  ");
-  const live = active(r) && !["inspection", "exhausted"].includes(r.state);
+  const time = runTime(r.updated, s.data.refreshed);
+  const live = ["running", "canceling", "accepting"].includes(r.state);
   const title =
-    r.state === "await_owner" ? "Review patch" : live ? "View live" : "Inspect";
+    r.state === "await_owner"
+      ? "Review patch"
+      : live
+        ? "View live"
+        : active(r)
+          ? "Inspect"
+          : "Open";
   const action = button(
     "open-" + r.runId,
     title,
     (cx) => v.navigate(cx, s.page, r.runId),
-    r.state === "await_owner" ? "primary" : "",
+    "",
     s.pending,
   );
-  const details = stack()
-    .gap(4)
-    .child(row().child(badge(r.state)).child(note(meta)));
-  if (s.page === "Runs") {
-    details.child(note(r.runId + "  ·  " + short(r.revision)));
-    if (r.branch) details.child(path(r.branch, v.narrow));
+  action.track_focus(v.rowFocus.get(r.runId));
+  if (s.page === "Work") {
+    const t = theme();
+    if (live) return liveRow(v, r, action);
+    if (!active(r)) {
+      const record = row()
+        .flex_1()
+        .flex_nowrap()
+        .child(text(r.title).flex_1().truncate())
+        .child(badge(r.state));
+      if (!v.narrow) record.child(note(time).w(78));
+      return button(
+        "open-" + r.runId,
+        record.child(text("›", t.muted, 16)),
+        (cx) => v.navigate(cx, s.page, r.runId),
+        "link",
+        s.pending,
+      )
+        .h(52)
+        .px(0)
+        .w_full()
+        .track_focus(v.rowFocus.get(r.runId))
+        .accessibility_label("Inspect " + r.title);
+    }
+    const ready = r.state === "await_owner";
+    const subtitle = [
+      ready ? "Patch ready" : label(r.state),
+      ready && r.fileCount
+        ? r.fileCount + (r.fileCount === 1 ? " file" : " files") + " changed"
+        : "Attempt " + r.attempt,
+      time,
+    ].join("  ·  ");
+    return inboxItem(
+      v,
+      r.title,
+      subtitle,
+      action,
+      ready ? "runs" : "warning",
+      ready ? t.ansi3 : t.blocked,
+    );
   }
-  return item(r.title, details, action.track_focus(v.rowFocus.get(r.runId)));
+  return record(
+    v,
+    r.title,
+    [r.runId, time, "Attempt " + r.attempt].join("  ·  "),
+    badge(r.state),
+    action,
+  );
 }
-
 export function listing(v, body, work) {
   const s = v.state,
     d = s.data;
   if (s.page === "Runs") {
-    body.child(heading("All runs  ·  " + d.runs.length));
     if (!d.runs.length)
       body.child(note("Your first delivery will appear here."));
-    for (const r of d.runs) body.child(runRow(v, r));
+    else
+      body
+        .child(workList(d.runs.map((r) => runRow(v, r))))
+        .child(
+          note("Each run keeps its original factory revision and decisions."),
+        );
     return;
   }
+  if (
+    !d.runs.length &&
+    d.activeRevision &&
+    work.count === 0 &&
+    !d.scheduleCounts?.total
+  )
+    return firstTask(v, body);
+  body
+    .gap(0)
+    .py(16)
+    .px(v.narrow ? 16 : 24);
   body.child(
-    heading("Needs you" + (work.count === null ? "" : "  ·  " + work.count)),
+    row()
+      .h(40)
+      .flex_none()
+      .gap(8)
+      .child(text("Needs you", theme().foreground, 15).font_semibold())
+      .child(note(work.count ?? "–")),
   );
   if (work.count === null)
     body.child(
@@ -86,7 +263,7 @@ export function listing(v, body, work) {
             : "Set up a factory to start your first delivery.",
       ),
     );
-  for (const r of work.decisions) body.child(runRow(v, r));
+  const pending = work.decisions.map((r) => runRow(v, r));
   for (const change of work.changes) {
     const action = button(
       "review-" + change.comparison,
@@ -95,29 +272,53 @@ export function listing(v, body, work) {
       "",
       s.pending,
     );
-    body.child(
-      item(
+    pending.push(
+      inboxItem(
+        v,
         change.title,
-        note(
-          (change.kind === "threshold"
-            ? "Shadow threshold"
-            : "Builder instructions") + "  ·  For future runs",
-        ),
+        (change.kind === "threshold" ? "Shadow threshold" : "Factory change") +
+          "  ·  For future runs",
         action.track_focus(v.rowFocus.get(change.comparison)),
+        "file",
+        theme().accent,
       ),
     );
   }
+  if (pending.length) body.child(group(pending));
   if (work.running.length) {
-    body.child(heading("In progress"));
-    for (const r of work.running) body.child(runRow(v, r));
+    body.child(
+      row()
+        .mt(19)
+        .h(40)
+        .flex_none()
+        .child(text("In progress", theme().foreground, 15).font_semibold())
+        .child(note(work.running.length)),
+    );
+    body.child(group(work.running.map((r) => runRow(v, r))));
   }
   if (work.recent.length) {
-    body.child(heading("Recent runs"));
-    for (const r of work.recent) body.child(runRow(v, r));
+    body.child(
+      row()
+        .justify_between()
+        .mt(19)
+        .h(40)
+        .flex_none()
+        .child(text("Recent runs", theme().foreground, 15).font_semibold())
+        .child(
+          button(
+            "all-runs",
+            "All runs  →",
+            (cx) => v.navigate(cx, "Runs"),
+            "link",
+            s.pending,
+          ).text_color(theme().accent),
+        ),
+    );
+    for (const r of work.recent) body.child(rule()).child(runRow(v, r));
   }
   const counts = d.scheduleCounts;
   if (counts?.total)
-    body.child(
+    body.child(stack().h(15)).child(
       item(
         "Daily schedules",
         note(
@@ -134,5 +335,94 @@ export function listing(v, body, work) {
           s.pending,
         ),
       ),
+    );
+}
+
+export function reconnecting(v, body, work) {
+  const s = v.state,
+    t = theme(),
+    now = s.data.refreshed;
+  body.child(
+    row()
+      .gap(8)
+      .py(8)
+      .child(icon("offline", t.ansi3, 16))
+      .child(
+        text(
+          "Last updated at " +
+            now.slice(11, 16) +
+            " UTC. You can review patches once the connection returns.",
+          t.ansi3,
+        ).flex_1(),
+      )
+      .tooltip(s.error),
+  );
+  function group(name, count) {
+    body.child(rule()).child(title(name + "  ·  " + (count ?? "–"), 18).mt(8));
+  }
+  group("Needs you", work.count);
+  if (work.count === null)
+    body.child(note("Some decisions may be missing from the last update."));
+  if (!work.count && work.count !== null)
+    body.child(note("No pending decisions at the last update."));
+  for (const r of work.decisions) {
+    const ready = r.state === "await_owner";
+    const files = r.fileCount
+      ? r.fileCount + (r.fileCount === 1 ? " file" : " files")
+      : label(r.state);
+    body.child(
+      record(
+        v,
+        r.title,
+        "Attempt " + r.attempt + "  ·  " + files,
+        button(
+          "offline-" + r.runId,
+          ready ? "Review patch" : "Inspect run",
+          () => {},
+          "",
+          true,
+        ),
+      ).mb(6),
+    );
+  }
+  for (const change of work.changes)
+    body.child(
+      record(
+        v,
+        change.title,
+        "For future runs",
+        button(
+          "offline-change-" + change.comparison,
+          "Review change",
+          () => {},
+          "",
+          true,
+        ),
+      ),
+    );
+  if (work.running.length) {
+    group("In progress", work.running.length);
+    for (const r of work.running)
+      body.child(
+        record(
+          v,
+          r.title,
+          "Last recorded stage  ·  " + label(r.stage),
+          status("Last known state", "neutral"),
+        ).mb(6),
+      );
+  }
+  if (work.recent.length) {
+    group("Recent", work.recent.length);
+    for (const r of work.recent)
+      body.child(record(v, r.title, runTime(r.updated, now), badge(r.state)));
+  }
+  body
+    .child(rule())
+    .child(
+      text(
+        "The coordinator keeps working while this panel reconnects.",
+        t.muted,
+      ).mt(8),
     );
 }

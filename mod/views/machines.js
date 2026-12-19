@@ -1,0 +1,350 @@
+import { theme } from "herdr";
+import { cli } from "../config.js";
+import { label } from "../model.js";
+import { cacheAge, destinationKey } from "./project-model.js";
+import {
+  row,
+  stack,
+  button,
+  text,
+  note,
+  icon,
+  notice,
+  path,
+  short,
+} from "./shared.js";
+import { rule, link, title } from "./workflow-ui.js";
+import { record, runTime, status } from "./work-ui.js";
+import { selector } from "./selector.js";
+
+function disclosure(v, card, key, caption, ...lines) {
+  const p = v.state.picker;
+  card.child(
+    row().child(
+      link(
+        key,
+        caption,
+        (cx) => {
+          p[key] = !p[key];
+          cx.notify();
+        },
+        p[key] ? "down" : "right",
+        false,
+        theme().muted,
+      ),
+    ),
+  );
+  if (p[key]) for (const line of lines) card.child(line);
+}
+function lock(caption) {
+  return row()
+    .gap(6)
+    .child(icon("lock", theme().muted, 14))
+    .child(text(caption, theme().muted));
+}
+function snapshot(v, dialog, project, entry) {
+  const p = v.state.picker,
+    t = theme();
+  dialog
+    .child(
+      row()
+        .px(22)
+        .h(54)
+        .justify_between()
+        .child(
+          link(
+            "back-machines",
+            "Machines",
+            (cx) => v.back(cx),
+            "back",
+            false,
+            t.foreground,
+          ),
+        )
+        .child(lock("Read only")),
+    )
+    .child(rule());
+  const card = stack().gap(13).p(22);
+  if (!entry)
+    return dialog.child(
+      card.child(
+        note(
+          "Enrollment changed. Return to Machines and select the destination again.",
+        ),
+      ),
+    );
+  const info = entry.snapshot,
+    now = p.data.refreshed;
+  card
+    .child(title(project + "  /  " + entry.name, 24))
+    .child(
+      text(
+        info.machine + "  ·  Updated " + cacheAge(info.at, now),
+        t.muted,
+        14,
+      ),
+    )
+    .child(
+      row()
+        .child(icon("info", t.muted, 14))
+        .child(
+          text(
+            "Review and control these runs on " + info.machine + ".",
+            t.muted,
+          ).flex_1(),
+        ),
+    )
+    .child(rule());
+  if (!info.runs.length)
+    card.child(note("No runs were recorded in this snapshot."));
+  for (const r of info.runs) {
+    const review = r.state === "await_owner";
+    const tone = review
+      ? "waiting"
+      : r.state === "accepted"
+        ? "done"
+        : r.state === "running"
+          ? "active"
+          : r.state === "failed"
+            ? "failed"
+            : "neutral";
+    card.child(
+      record(
+        v,
+        r.runId,
+        runTime(r.updated, now),
+        status(review ? "Needs review" : label(r.state), tone),
+      ),
+    );
+  }
+  card.child(rule());
+  disclosure(
+    v,
+    card,
+    "refreshHelp",
+    "How to refresh this snapshot",
+    note(
+      "Run this in a local terminal. The panel automatically rereads the cache.",
+    ),
+    path(
+      "node '" + cli.replaceAll("'", "'\\''") + "' remote status " + entry.name,
+      v.narrow,
+    ),
+    note(
+      info.at +
+        " · Revision " +
+        short(info.revision) +
+        " · Base " +
+        short(info.base),
+    ),
+  );
+  dialog.child(card);
+}
+function machineRow(name, subtitle, action) {
+  return row()
+    .gap(14)
+    .child(icon("monitor", theme().muted, 17))
+    .child(
+      stack()
+        .gap(5)
+        .flex_1()
+        .child(text(name, theme().foreground, 15).truncate())
+        .child(text(subtitle, theme().muted)),
+    )
+    .child(action);
+}
+const caption = (d) => d.snapshot.machine + "  ·  " + d.name;
+function directory(v, dialog, project, dir) {
+  const s = v.state,
+    p = s.picker,
+    t = theme();
+  dialog
+    .child(
+      row()
+        .px(22)
+        .h(64)
+        .child(
+          title("Machines for " + project, 20)
+            .truncate()
+            .flex_1(),
+        )
+        .child(
+          button(
+            "close-machines",
+            icon("close"),
+            (cx) => v.back(cx),
+            "link",
+            s.pending,
+          )
+            .accessibility_label("Close Machines")
+            .px(2),
+        ),
+    )
+    .child(rule());
+  const card = stack().gap(18).px(22).py(20);
+  if (!dir) return dialog.child(card.child(note("Loading machines…")));
+  const entries = dir.destinations ?? [],
+    candidates = entries.filter((d) => !d.linked);
+  const choice = candidates.find((d) => destinationKey(d) === p.choice);
+  const disabled = s.pending || !s.online;
+  card
+    .child(
+      machineRow(
+        "This Mac",
+        s.data.root.replace(/^\/Users\/[^/]+/, "~") +
+          "  ·  " +
+          dir.used +
+          " of " +
+          dir.limit +
+          " slots in use",
+        status(
+          s.location?.expected
+            ? "Selected"
+            : v.narrow
+              ? "Focused"
+              : "Focused in Herdr",
+          "done",
+        ),
+      ),
+    )
+    .child(rule());
+  for (const d of entries.filter((d) => d.linked)) {
+    card
+      .child(
+        machineRow(
+          caption(d),
+          project + "  ·  Updated " + cacheAge(d.snapshot.at, p.data.refreshed),
+          link(
+            "snapshot-" + d.name,
+            v.narrow ? "View" : "View snapshot   ›",
+            (cx) => v.showRemote(cx, d),
+            null,
+            s.pending,
+          ),
+        ),
+      )
+      .child(rule());
+  }
+  const form = stack()
+    .gap(11)
+    .child(title("Link another machine", 16))
+    .child(
+      text(
+        "Choose an enrolled copy of " +
+          project +
+          " to view its runs here. Reviews and approvals stay on that machine.",
+        t.muted,
+      ),
+    );
+  if (candidates.length)
+    form.child(
+      selector(
+        v,
+        "machine-selector",
+        choice ? caption(choice) : "Choose an enrolled machine",
+        "monitor",
+        candidates.map((d) => ({
+          id: "choose-" + d.name,
+          label: caption(d),
+          meta: d.target + " · " + d.projectId,
+          selected: d === choice,
+          pick(cx) {
+            p.choice = destinationKey(d);
+            cx.notify();
+          },
+        })),
+        {
+          field: true,
+          max: Math.min((v.panelWidth ?? 820) - 156, 413),
+          disabled,
+        },
+      ),
+    );
+  else form.child(note("No other enrolled machines available."));
+  disclosure(
+    v,
+    form,
+    "enrollHelp",
+    "How to enroll a machine",
+    note(
+      "In the other checkout, grant read access. Use the returned project and identity with your SSH alias on this Mac.",
+    ),
+    path('node "$cli" remote grant read', v.narrow),
+    path(
+      'node "$cli" remote enroll NAME SSH_ALIAS PROJECT_ID IDENTITY',
+      v.narrow,
+    ),
+  );
+  card.child(form);
+  dialog
+    .child(card)
+    .child(rule())
+    .child(
+      row()
+        .px(22)
+        .py(15)
+        .justify_between()
+        .child(lock("Read-only access"))
+        .child(
+          button(
+            "link-machine",
+            "Link machine",
+            (cx) =>
+              v.submit(cx, {
+                command: "linkMachine",
+                name: choice.name,
+                project: choice.projectId,
+                identity: choice.snapshot.identity,
+              }),
+            "primary",
+            disabled || !choice,
+          ),
+        ),
+    );
+}
+export function machineDialog(v) {
+  const s = v.state,
+    p = s.picker,
+    t = theme(),
+    dir = p.data?.directory;
+  const project = s.data.root.split("/").pop();
+  const entry = dir?.destinations?.find(
+    (d) => d.linked && destinationKey(d) === p.remote,
+  );
+  const dialog = stack()
+    .w(Math.min(570, (v.panelWidth ?? 820) - 32))
+    .gap(0)
+    .bg(t.surface)
+    .border_1()
+    .border_color(t.border)
+    .rounded(14)
+    .shadow_lg();
+  const height = (v.panelHeight ?? 700) - 32;
+  const rows = p.remote
+    ? (entry?.snapshot.runs.length ?? 0)
+    : (dir?.destinations?.filter((d) => d.linked).length ?? 0);
+  const estimate = p.remote ? 330 + rows * 75 : 460 + rows * 84;
+  if (
+    height < estimate + (v.narrow ? 64 : 0) ||
+    s.error ||
+    s.notice ||
+    p.enrollHelp ||
+    p.refreshHelp
+  )
+    dialog
+      .id(p.remote ? "machine-snapshot" : "machines")
+      .h(height)
+      .overflow_y_scrollbar();
+  if (s.error || s.notice)
+    dialog.child(notice(s.error || s.notice, s.error ? "error" : "warning"));
+  if (p.remote) snapshot(v, dialog, project, entry);
+  else directory(v, dialog, project, dir);
+  return stack()
+    .absolute()
+    .inset_0()
+    .items_center()
+    .justify_center()
+    .bg("#030509be")
+    .on_mouse_down("left", (_, cx) => cx.stop_propagation())
+    .child(dialog);
+}

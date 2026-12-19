@@ -20,11 +20,11 @@ export function patch(v, body, r) {
     );
   }
   actions.child(note("Candidate " + r.candidate.digest.slice(0, 12)));
-  body.child(actions);
   if (!view.files.length) {
     body.child(literalText("patch-" + view.key, r.candidate.diff));
   } else if (view.raw) {
-    body.child(coloredRows(view.rows));
+    body.child(actions).child(coloredRows(view.rows));
+    return;
   } else {
     view.files.forEach((file, i) => {
       const open = view.file === i;
@@ -35,33 +35,48 @@ export function patch(v, body, r) {
         : file.deleted
           ? "Deleted"
           : "";
-      const bar = row()
-        .px(10)
-        .py(6)
-        .child(
-          button("file-" + i, open ? "Hide" : "Show", (cx) => {
-            view.file = open ? -1 : i;
-            cx.notify();
-          }),
-        )
-        .child(
-          text(chunkLines(file.name, v.narrow ? 26 : 55).join("\n"))
-            .font_family("Menlo")
-            .flex_1(),
-        );
-      if (title) bar.child(note(title));
-      bar
+      const name = text(
+        chunkLines(file.name, v.narrow ? 22 : 48).join("\n"),
+      ).font_family("Menlo");
+      const counts = row()
+        .gap(7)
         .child(text("+" + file.added, t.ansi2, 12))
         .child(text("−" + file.removed, t.ansi1, 12));
-      const card = stack()
-        .gap(0)
-        .rounded(8)
-        .border_1()
-        .border_color(t.border)
-        .bg(t.background)
-        .child(bar);
-      if (open) card.child(coloredRows(file.rows, file.hunk));
-      body.child(card);
+      if (title) counts.child(note(title));
+      const toggle = button(
+        "file-" + i,
+        open ? "Hide" : "Show",
+        (cx) => {
+          view.file = open ? -1 : i;
+          cx.notify();
+        },
+        open ? "link" : "",
+      ).accessibility_label((open ? "Hide " : "Show ") + file.name);
+      const bar = row().flex_nowrap().py(6);
+      if (!open) {
+        body.child(
+          bar
+            .child(stack().gap(4).flex_1().child(name).child(counts))
+            .child(toggle),
+        );
+        return;
+      }
+      bar
+        .px(12)
+        .child(name.flex_1())
+        .child(counts)
+        .child(toggle.bg(t.background).px(4));
+      body.child(
+        stack()
+          .gap(0)
+          .rounded(8)
+          .border_1()
+          .border_color(t.border)
+          .bg(t.background)
+          .child(bar)
+          .child(coloredRows(file.rows, file.hunk)),
+      );
     });
   }
+  body.child(actions);
 }

@@ -58,7 +58,7 @@ export function autosave(store: Store, input: Input) {
         skills.every(
           (s) =>
             (!s.worker ||
-              form.stages.some((stage) => stage.worker === s.worker)) &&
+              form.workers.some((worker) => worker.name === s.worker)) &&
             (s.fresh === true
               ? s.body !== null
               : form.skills.some(

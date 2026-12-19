@@ -6,12 +6,10 @@ import { saveDraft, discardDraft, draftInfo } from "../factory/editor.ts";
 import { preflight } from "./preflight.ts";
 import { submit } from "../delivery/submit.ts";
 import { validateRequest, withReceipt } from "../storage/receipts.ts";
-import {
-  configure,
-  history as scheduleHistory,
-  schedules,
-} from "../machine/schedules.ts";
-import { destinations } from "../machine/remote.ts";
+import { configure } from "../machine/schedules.ts";
+import { scheduleRows } from "../machine/schedule-list.ts";
+import { openPanelStore, panelSchedules } from "./checkout.ts";
+import { destinations, linkDestination } from "../machine/remote.ts";
 import { suggestions } from "../improve/generate.ts";
 import { projects, manage } from "../projects/registry.ts";
 import { createStarter } from "../factory/starter.ts";
@@ -35,8 +33,7 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import { CommandError, id } from "../contract.ts";
-import { Store } from "../storage/store.ts";
-import { projectRoot } from "../projects/identity.ts";
+import type { Store } from "../storage/store.ts";
 import { type Core } from "../runtime/core.ts";
 import { envelope } from "../commands.ts";
 import { readObject } from "../storage/artifacts.ts";
@@ -50,9 +47,9 @@ import {
   importFactory,
 } from "../factory/revisions.ts";
 import { control } from "../delivery/engine.ts";
-import { git, requireState } from "../delivery/git.ts";
+import { requireState } from "../delivery/git.ts";
 import { register, wake } from "../delivery/coordinator.ts";
-import { snapshot } from "./snapshot.ts";
+import { snapshot, promptPaths } from "./snapshot.ts";
 
 const fields = {
   autosaveFactory: ["source", "token", "edits", "visual"],
@@ -74,6 +71,7 @@ const fields = {
   reject: ["proposal", "reason"],
   schedule: ["key", "operation", "spec", "revision", "generation"],
   counts: ["value"],
+  linkMachine: ["name", "project", "identity"],
   rebind: ["value"],
   createFactory: [
     "name",
@@ -98,6 +96,23 @@ export function mutate(
     return result;
   }
   validateRequest(store, data);
+  if (data.command === "previewImport") {
+    requireState(
+      typeof data.directory === "string" && data.directory.startsWith("/"),
+      "Select a local factory folder.",
+    );
+    const { source, manifest, revision } = resolveFactory(data.directory);
+    const prompts = new Set(
+      promptPaths(source.files.get("factory.yaml")!.toString("utf8")).values(),
+    );
+    prompts.delete("factory.yaml");
+    return {
+      revision,
+      workers: Object.keys(manifest.workers).length,
+      prompts: prompts.size,
+      checks: manifest.settings.checks.map((check) => check.argv.join(" ")),
+    };
+  }
   if (data.command === "visualFactory") return visualFactory(store, data);
   if (data.command === "openFactoryDraft") return openEditor(store, data);
   if (data.command === "reviewFactory") return reviewFactory(store, data);
@@ -128,8 +143,17 @@ export function mutate(
   const expected =
     command === "createFactory" && !Object.hasOwn(data, "reasoning")
       ? fields.createFactory.filter((key) => key !== "reasoning")
-      : fields[command];
+      : command === "import" && Object.hasOwn(data, "revision")
+        ? ["directory", "revision"]
+        : fields[command];
   const result = withReceipt(store, data, expected, () => {
+    if (command === "linkMachine")
+      return linkDestination(
+        store,
+        id(data.name),
+        id(data.project),
+        id(data.identity),
+      );
     if (command === "autosaveFactory") return autosave(store, data);
     if (command === "saveFactoryDraft") return saveDraft(store, data);
     if (command === "discardFactoryDraft")
@@ -159,7 +183,13 @@ export function mutate(
         typeof data.directory === "string" && data.directory.startsWith("/"),
         "Select a local factory folder.",
       );
-      const { revision } = importFactory(store, resolveFactory(data.directory));
+      const input = resolveFactory(data.directory);
+      if (Object.hasOwn(data, "revision"))
+        requireState(
+          data.revision === input.revision,
+          "The selected factory changed. Choose the folder again to review its current files.",
+        );
+      const { revision } = importFactory(store, input);
       result = { revision };
     } else if (command === "bind") {
       result = bindFactory(store, id(data.revision));
@@ -228,17 +258,8 @@ export function panelCommand(
     }
     const input = command === "send" ? request(home, option) : null;
     if (input) requestId = id(input.requestId);
-    const root = projectRoot();
-    try {
-      if (git(root, "rev-parse", "--show-toplevel") !== root) throw Error();
-      git(root, "rev-parse", "HEAD");
-    } catch {
-      throw new CommandError(
-        "invalid",
-        "Open a local Git checkout with a commit.",
-      );
-    }
-    const store = new Store(home, Date.now, root);
+    if (command === "schedules") return panelSchedules(home);
+    const store = openPanelStore(home);
     try {
       if (command === "models")
         return {
@@ -246,7 +267,7 @@ export function panelCommand(
           requestId,
           result: {
             projectId: store.projectId,
-            ...modelCatalog(store.root, root),
+            ...modelCatalog(store.root, store.projectRoot),
           },
         };
       if (command === "source") {
@@ -310,10 +331,7 @@ export function panelCommand(
         ...(command === "projects" && {
           directory: {
             ...projects(store),
-            schedules: schedules(store).map((r) => ({
-              ...r,
-              recent: scheduleHistory(store, r.id).slice(0, 5),
-            })),
+            schedules: scheduleRows(store),
             destinations: destinations(store),
           },
         }),

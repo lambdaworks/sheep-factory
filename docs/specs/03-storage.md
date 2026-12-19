@@ -65,6 +65,8 @@ Check the request receipt before the expected version. Return the saved response
 
 ### Panel bridge
 
+New delivery candidates store an optional `fileCount` from the frozen Git path list. The Desktop run summary reads that count from the snapshot. Older records and deliveries without a candidate return null. File counts are display metadata and have no effect on approval.
+
 The [Desktop bridge](../../src/panel/bridge.ts) uses the same version 1 identity and receipt rules. Run `node src/cli.ts panel snapshot [RUN_ID]` in a local checkout for the project summary and optional detail. `panel blueprint [DIGEST]` inspects a stored revision. Omitting the digest selects the active revision or the newest stored revision in an unbound checkout. The graph includes each worker source, harness, reasoning level, declared inputs and outputs, effective skills and the task scorer when configured. This inspection also returns the prompt source for each stage. `panel source DIGEST-INDEX` returns the project ID, revision, file path and stored UTF-8 content. The index is zero-based in the graph's source list.
 
 `node src/cli.ts panel models` reads the [bundled model catalog](04-factory.md#cfg-6-model-discovery-and-compatibility). Return `projectId`, `source` (bundled, missing or unavailable) and `models`. Expose up to 100 unique visible IDs in catalog order. Each entry has `id`, `levels` (strings or null for unknown) and `api` (boolean or null). A failed lookup returns an empty list. Desktop loads it once per checkout session, outside snapshot polling. Ignore responses from a previous checkout. No receipt or stored revision contains the catalog.
@@ -85,7 +87,9 @@ The mod allocates a private request file with `panel prepare`, writes the JSON w
 | `reviewFactory` | Source, base digest or null, generation, mode (`edit` or `revision`), token and edits. Revision mode requires a null token and empty edits. |
 | `activateFactory` | Reviewed input plus exact candidate and comparison digests |
 | `createFactory` | `name` (1–120 characters), `model` (Codex ID), optional `reasoning` (defaults to `medium`, `off` uses the Codex default), `maxAttempts` (positive integer), `shadowThreshold` (0–10) |
-| `import` | Absolute local factory directory selected by the owner |
+| `previewImport` | Read an absolute local `directory`. Return the resolved revision digest, worker count, distinct external stage prompt count and independent check commands without saving a revision or a receipt. |
+| `import` | Absolute local `directory`. Setup includes the previewed `revision` and rejects changed files. History accepts the original directory-only request. |
+| `linkMachine` | Enrollment `name`, destination `project` and `identity`. Check all three against the current machine and save the association with the local project in the receipt transaction. |
 | `bind` | Imported revision digest |
 | `preflight` | Same fields as start plus generation and daily, either null or a schedule key, local time and zone |
 | `start` | Run ID, version zero, Git base, revision, task type, adapter and task with acceptance, seconds and optional bug ID |
@@ -94,7 +98,9 @@ The mod allocates a private request file with `panel prepare`, writes the JSON w
 
 `visualFactory` is a read. Return the resolved form with `values`, ordered `stages`, available `workers`, `skills` and optional scorer path. After a valid change also return the complete updated edits relative to the starting snapshot. On a resolution error return a diagnostic. Conversion never saves a draft or switches revisions.
 
-The optional `workflow` object names a source `stage` and one `kind`. Use `insert` with a new name, worker and prompt to insert after that stage. Use `remove` to reconnect its neighbors or `assign` with an existing worker. Use `create` with name, instructions, model, reasoning and fallback to create and assign a worker atomically. Convert the validated response to ordinary file edits before autosaving. Keep unconfirmed previews in the panel.
+The optional `workflow` object names one `kind`. Stage operations also name a source `stage`. Use `insert` with a new name, worker and prompt to insert after that stage. Use `moveAfter` with an existing reporting stage in `name` to place it immediately after `stage` and reconnect its former neighbors. Reject moves after Review, self-links and moves of required stages. Use `remove` to reconnect its neighbors or `assign` with an existing worker. Use `create` with name, instructions, model, reasoning and fallback to create and assign a worker atomically. Convert the validated response to ordinary file edits before autosaving. Keep unconfirmed previews in the panel.
+
+Use `newWorker` with name, role, instructions, model, reasoning and fallback to create an unassigned definition. Use `deleteWorker` with the worker name and, when assigned, a replacement in `worker`. Resolve the entire draft after rewriting assignments and deleting the worker's files. Each worker in the returned form includes its file and field prefix. Workers used by several stages share one set of inputs. A stage's `outputs` field edits the expected output.
 
 Field keys are `name`, `model`, `reasoning`, `attempts`, `threshold`, `sampling`, `gate` and, when configured, `rubric`, `passing` and `scorerModel`. Prefix worker fields with the zero-based stage index, for example `1.model`, `1.fallback`, `1.reasoning`, `1.instructions` and `1.prompt`. Each skill edit carries a worker name (empty for shared), name and body. A null body removes a skill. File edits use null content only for deleted standalone skills. See [CFG-5](04-factory.md#cfg-5-visual-editing).
 
@@ -143,7 +149,11 @@ Schema 9 adds checkout identities and opt-in counts, machine capacity, schedules
 | `rebind` | `value` set to the previous project ID in a moved checkout |
 | `schedule` | `key`, `operation`, `spec`, `revision` and `generation`. Use a null spec to pause or enable an existing schedule. |
 
+Use `panel schedules` for a single checkout's schedule list. Return `projectId`, `root`, `activeRevision`, `generation`, `refreshed` and `schedules`. Each row contains `id`, `enabled`, `spec`, upcoming UTC times in `next` and the five newest occurrences in `recent`. Read the binding and schedule rows in the same SQLite transaction. Full occurrence history remains available through `schedule history`.
+
 Read `panel projects` for local project metadata, shared count summaries, the current project's schedules and cached destinations. [Operations](../operations.md) covers enrollment, installation and recovery.
 
+
+Schema 12 adds `project_destinations`, keyed by local project, machine and enrollment name. Existing enrollments start unlinked. Removing an enrollment removes its links. The directory reports `linked` for the requested checkout. The remote protocol and snapshot contents are unchanged. See [ADR 0038](../adr/0038-project-machines.md).
 
 Schema 11 stores one saved draft per project with its immutable source, token and edited text. It extends revision events with manual changes and restorations. The migration preserves event order, digests, append-only triggers and generation uniqueness. Draft contents stay in SQLite. The source and activation objects use the existing revision backup rules.

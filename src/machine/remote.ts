@@ -151,16 +151,42 @@ export function serve(
   if (result.receipt) dispatch(store, result.receipt.runId);
   return result;
 }
+// A local association never grants access or makes an SSH request.
+export function linkDestination(
+  store: Store,
+  name: string,
+  project: string,
+  identity: string,
+) {
+  const result = store.db
+    .prepare(
+      `INSERT INTO project_destinations(project_id,machine,name)
+     SELECT ?,machine,name FROM destinations
+     WHERE machine=? AND name=? AND project=? AND identity=?
+     ON CONFLICT DO NOTHING`,
+    )
+    .run(store.projectId, hostname(), name, project, identity);
+  requireState(
+    result.changes === 1,
+    "Enrollment changed or already linked. Refresh Machines.",
+  );
+  return { linked: name };
+}
+
 export function destinations(store: Store) {
   return store.db
     .prepare(
-      "SELECT name,target,project,cached FROM destinations WHERE machine=? ORDER BY name",
+      `SELECT d.name,d.target,d.project,d.cached,l.name AS linked
+       FROM destinations d LEFT JOIN project_destinations l
+       ON l.machine=d.machine AND l.name=d.name AND l.project_id=?
+       WHERE d.machine=? ORDER BY d.name`,
     )
-    .all(hostname())
+    .all(store.projectId, hostname())
     .map((r) => ({
       name: r.name,
       target: r.target,
       projectId: r.project,
+      linked: !!r.linked,
       snapshot: JSON.parse(String(r.cached)),
     }));
 }

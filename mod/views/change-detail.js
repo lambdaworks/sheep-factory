@@ -1,17 +1,24 @@
 import { theme } from "herdr";
 import { label } from "../model.js";
-import { changeActions } from "./change-model.js";
-import { instructionRows } from "./diff-model.js";
+import { changeActions, selectedChange } from "./change-model.js";
+import {
+  groupTitle,
+  panel,
+  patchCard,
+  metrics,
+  quantity,
+} from "./improve-ui.js";
+import { workList, record, status, fact, workFooter } from "./work-ui.js";
+import { instructionRows, unifiedRows } from "./diff-model.js";
 import { coloredRows, diffText } from "./diff.js";
 import { discoveryLinks, replayView } from "./replay.js";
 import { followup } from "./revisions.js";
 import {
   short,
   row,
-  stack,
+  notice,
   text,
   note,
-  heading,
   section,
   button,
   field,
@@ -33,30 +40,55 @@ export function changeDetail(v, body, c) {
   const s = v.state,
     { item, decision } = c;
   const locked = !controls(v) || s.loading;
-  body.child(heading(c.title)).child(note(c.type + " · " + c.status));
-  if (decision) {
-    const card = section("OWNER DECISION").child(
-      text(
-        (decision.kind === "approve" ? "Approved" : "Rejected") +
-          " by " +
+  if (s.rejecting && s.rejecting === changeActions(s)?.key) {
+    patch(v, body, c);
+    body
+      .child(field("Why reject this change?", v.rejection, true, 84, {}))
+      .child(
+        notice(
+          item.draft
+            ? "The active threshold stays unchanged. This suggestion stays hidden until new supporting evidence arrives."
+            : "The active builder stays unchanged. This decision is recorded for this comparison.",
+        ),
+      );
+    return;
+  }
+  if (decision?.followup) activation(v, body, c, locked);
+  else if (decision)
+    body.child(
+      notice(
+        "Rejected by " +
           decision.actor +
           (decision.reason ? " · " + decision.reason : ""),
       ),
     );
-    if (decision.followup) {
-      card.child(
-        note("Production follow-up · Generation " + decision.generation),
-      );
-      followup(card, decision);
-    }
-    body.child(card);
-  } else if (item.stale || !item.available)
+  else if (item.stale || !item.available)
     body.child(
-      text(
+      notice(
         "The base changed or evidence is unavailable. Run a fresh comparison on the active revision.",
-        theme().blocked,
+        "warning",
       ),
     );
+  if (!decision && !item.draft)
+    body.child(
+      row()
+        .justify_between()
+        .child(
+          status(
+            c.ready ? "Eligible for owner review" : c.status,
+            c.ready
+              ? "done"
+              : c.running
+                ? "active"
+                : item.report.verdict === "blocked"
+                  ? "failed"
+                  : "neutral",
+          ),
+        )
+        .child(note(item.suite + "  ·  Offline builder")),
+    );
+  if (item.draft) threshold(v, body, c);
+  else builder(v, body, c, locked);
   if (c.quality)
     body.child(
       row()
@@ -70,55 +102,210 @@ export function changeDetail(v, body, c) {
           ),
         ),
     );
-  if (item.draft) return threshold(v, body, c, locked);
-  const { report, plan } = item;
-  if (plan) {
-    const patch = section("WHAT CHANGES").child(text(plan.patch.path));
-    if (c.instruction)
-      patch
-        .child(coloredRows([{ kind: "added", line: "+ " + c.instruction }]))
-        .child(
-          row().child(
-            button(
-              "show-instructions",
-              s.fullInstructions === c.id ? "Hide full text" : "Show full text",
-              (cx) => {
-                s.fullInstructions = s.fullInstructions === c.id ? null : c.id;
-                cx.notify();
-              },
-            ),
-          ),
-        );
-    if (!c.instruction || s.fullInstructions === c.id) {
-      const rows = instructionRows(plan.patch);
-      patch
+}
+
+function patch(v, body, c) {
+  const { draft, plan } = c.item;
+  if (draft) {
+    const rows = unifiedRows(draft.patch).filter(
+      (r) => r.kind === "added" || r.kind === "removed",
+    );
+    body.child(
+      rows.length
+        ? patchCard("factory.yaml", [
+            { kind: "context", line: "  x-herdr:" },
+            ...rows,
+          ])
+        : diffText("threshold-" + draft.digest, draft.patch),
+    );
+    return;
+  }
+  if (!plan) return;
+  if (c.instruction && v.state.fullInstructions !== c.id) {
+    const last = plan.patch.before.trimEnd().split("\n").at(-1);
+    body.child(
+      patchCard(plan.patch.path, [
+        { kind: "context", line: "  " + last },
+        { kind: "added", line: "+ " + c.instruction },
+      ]),
+    );
+  } else {
+    const rows = instructionRows(plan.patch);
+    body.child(
+      panel("WHAT CHANGES")
+        .child(text(plan.patch.path))
         .child(note("Before"))
         .child(coloredRows(rows.before))
         .child(note("After"))
-        .child(coloredRows(rows.after));
-    }
-    body.child(patch);
+        .child(coloredRows(rows.after)),
+    );
   }
-  const card = section(
-    "OFFLINE COMPARISON   /   " + item.id + " · " + label(report.verdict),
-  )
-    .child(text(c.summary))
+}
+
+function activation(v, body, c, locked) {
+  const s = v.state,
+    d = c.decision,
+    f = d.followup;
+  const current =
+    d.generation === s.data.generation && d.revision === s.data.activeRevision;
+  const undo = s.data.improve.undo;
+  const count = (r) => (r.count ? r.accepted + " of " + r.count : "—");
+  const delta =
+    f.before.count && f.after.count
+      ? Math.round(
+          100 *
+            (f.after.accepted / f.after.count -
+              f.before.accepted / f.before.count),
+        )
+      : null;
+  body
     .child(
-      note(
-        report.incomplete +
-          " incomplete · " +
-          report.mixed +
-          " mixed · $" +
-          report.costUsd +
-          " model cost",
+      notice(
+        current
+          ? "Approved for future runs. This checkout now uses revision " +
+              short(d.revision) +
+              "."
+          : "Approved for generation " +
+              d.generation +
+              ". This revision is no longer current.",
+        current ? "success" : "info",
+        current ? theme().ansi2 : undefined,
+      ),
+    )
+    .child(
+      groupTitle(
+        "Production follow-up",
+        status(
+          label(f.status),
+          f.status === "pending"
+            ? "waiting"
+            : f.status === "regression"
+              ? "failed"
+              : "done",
+        ),
+      ),
+    )
+    .child(
+      metrics(v, [
+        ["Before", count(f.before), "First pass"],
+        [
+          "After",
+          count(f.after),
+          f.after.count ? "First pass" : "No reviewed runs",
+        ],
+        [
+          "Observed effect",
+          delta === null ? "—" : (delta > 0 ? "+" : "") + delta + " pp",
+          delta === null ? "Awaiting evidence" : "First-pass change",
+        ],
+      ]),
+    );
+  const actions = row().child(
+    button(
+      "activation-history",
+      "View history",
+      (cx) => v.navigate(cx, "Revisions"),
+      "",
+      s.pending,
+    ),
+  );
+  if (current && undo && undo.activation === d.digest)
+    actions.child(
+      button("undo-activation", "Undo", (cx) => v.submit(cx, undo), "", locked),
+    );
+  body.child(
+    panel("ACTIVATION RECORD")
+      .child(fact(v, "Change", c.title))
+      .child(fact(v, "Generation", d.generation + "  ·  " + short(d.revision)))
+      .child(fact(v, "Previous revision", short(d.previous)))
+      .child(
+        note(
+          "Existing runs keep the revision they started with. Undo creates a new generation.",
+        ),
+      )
+      .child(actions),
+  );
+  const evidence = panel("OBSERVATION WINDOW").child(
+    note("Approved by " + d.actor),
+  );
+  followup(evidence, d);
+  body.child(evidence);
+}
+
+function builder(v, body, c, locked) {
+  const s = v.state,
+    { item } = c,
+    { report, plan } = item;
+  patch(v, body, c);
+  const checks = report.checkRegressions?.length ?? 0;
+  body.child(
+    metrics(v, [
+      [
+        "Held-out wins",
+        report.wins + " of " + report.pairs,
+        plan
+          ? quantity(plan.limits.repetitions, "repeat") + " per arm"
+          : quantity(report.ties, "tie"),
+        report.wins ? theme().ansi2 : undefined,
+      ],
+      [
+        "Regressions",
+        report.losses,
+        checks ? quantity(checks, "check regression") : "No check regressions",
+        report.losses || checks ? theme().blocked : undefined,
+      ],
+      ["Model cost", "$" + report.costUsd.toFixed(2), "Offline comparison"],
+    ]),
+  );
+  if (report.state === "budget")
+    body.child(notice("Trial budget exhausted.", "warning"));
+  const outcome = (arm) =>
+    !arm ? "Unknown" : arm.acceptance ? "Passed" : "Failed";
+  if (report.tasks.length)
+    body.child(
+      workList(
+        report.tasks.map((trial) => {
+          const result = trial.checkRegression
+            ? "Check regression"
+            : label(trial.result);
+          const tone =
+            trial.checkRegression || trial.result === "loss"
+              ? "failed"
+              : trial.result === "win"
+                ? "done"
+                : "neutral";
+          const pair =
+            "Baseline " +
+            outcome(trial.baseline).toLowerCase() +
+            "  ·  Candidate " +
+            outcome(trial.candidate).toLowerCase();
+          return record(v, trial.id, pair, status(result, tone));
+        }),
       ),
     );
-  card.child(
-    note("These offline results do not measure live Codex performance."),
-  );
+  if (plan)
+    body.child(
+      note(
+        "Offline evidence only. Rollback target " +
+          short(plan.baseline) +
+          ". These results do not measure live Codex performance.",
+      ),
+    );
+  const card = panel("OFFLINE COMPARISON")
+    .child(text(item.id + " · " + label(report.verdict)))
+    .child(
+      note(
+        c.summary +
+          " · " +
+          report.incomplete +
+          " incomplete · " +
+          report.mixed +
+          " mixed",
+      ),
+    );
   if (report.pairs)
     card.child(
-      text(
+      note(
         "Hidden tests passed · " +
           Math.round(report.baselineRate * 100) +
           "% → " +
@@ -126,30 +313,19 @@ export function changeDetail(v, body, c) {
           "% of paired tasks",
       ),
     );
-  if (report.state === "budget") card.child(note("Trial budget exhausted."));
-  const outcome = (arm) =>
-    !arm ? "Unknown" : arm.acceptance ? "Passed" : "Failed";
-  for (const trial of report.tasks) {
-    const pair =
-      trial.baseline || trial.candidate
-        ? outcome(trial.baseline) + " → " + outcome(trial.candidate)
-        : label(trial.result);
+  if (c.instruction)
     card.child(
-      row()
-        .justify_between()
-        .child(text(trial.id))
-        .child(
-          text(
-            pair + (trial.checkRegression ? " · Check regression" : ""),
-            trial.checkRegression || trial.result === "loss"
-              ? theme().blocked
-              : trial.result === "win"
-                ? theme().done
-                : theme().foreground,
-          ),
+      row().child(
+        button(
+          "show-instructions",
+          s.fullInstructions === c.id ? "Hide full text" : "Show full text",
+          (cx) => {
+            s.fullInstructions = s.fullInstructions === c.id ? null : c.id;
+            cx.notify();
+          },
         ),
+      ),
     );
-  }
   if (c.running)
     card.child(
       button(
@@ -170,36 +346,26 @@ export function changeDetail(v, body, c) {
   if (plan) builderProtocol(v, body, item);
 }
 
-function threshold(v, body, c, locked) {
+function threshold(v, body, c) {
   const s = v.state,
     { draft: d, comparisons } = c.item,
     rules = d.protocol;
-  const card = section("WHAT CHANGES")
+  const report = comparisons.find((r) => r.digest === s.comparison);
+  if (report) comparison(v, body, report, rules);
+  patch(v, body, c);
+  const card = panel("DISCOVERY")
     .child(text(d.diagnosis))
-    .child(diffText("threshold-" + d.digest, d.patch))
     .child(note(d.expectedEffect))
     .child(note(d.costRisk));
   discoveryLinks(v, card, d, d.digest);
   body.child(card);
-  if (!s.review && !c.decision && !c.item.stale && c.item.available)
+  if (!comparisons.length)
     body.child(
-      row()
-        .child(
-          button(
-            "compare",
-            "Compare held-out cases",
-            (cx) => v.submit(cx, { command: "compare", proposal: d.digest }),
-            comparisons.length ? "" : "primary",
-            locked || !!s.rejecting,
-          ),
-        )
-        .child(
-          note("Only later tasks count. The first replay may have no pairs."),
-        ),
+      note("Only later tasks count. The first replay may have no pairs."),
     );
   if (comparisons.length) {
     const tabs = row();
-    const report = comparisons.find((r) => r.digest === s.comparison);
+
     comparisons.forEach((r, i) =>
       tabs.child(
         button(
@@ -250,23 +416,93 @@ function threshold(v, body, c, locked) {
   );
 }
 
+function comparison(v, body, r, rules) {
+  const shortfall = (rules?.minPairs ?? 0) - r.pairs;
+  if (r.status === "inconclusive" && shortfall > 0)
+    body.child(
+      notice(
+        r.pairs +
+          " of " +
+          rules.minPairs +
+          " pairs available. Collect " +
+          quantity(shortfall, "more reviewed task") +
+          " before approval.",
+        "warning",
+      ),
+    );
+  else if (r.reasons.length) body.child(notice(r.reasons.join(" "), "warning"));
+  else
+    body.child(
+      status(label(r.status), r.status === "eligible" ? "done" : "neutral"),
+    );
+  const before = r.baseline.falsePositives,
+    after = r.candidate.falsePositives;
+  body.child(
+    metrics(v, [
+      [
+        "False positives",
+        before + " → " + after,
+        before - after + " fewer",
+        before > after ? theme().ansi2 : undefined,
+      ],
+      [
+        "Extra good holds",
+        r.regressions.length,
+        rules ? "Limit " + rules.maxExtraHolds : "Exploratory",
+      ],
+      [
+        "Check regressions",
+        r.checkRegressions.length,
+        rules ? "Limit 0" : "Exploratory",
+      ],
+    ]),
+  );
+  const card = panel("DECISION TABLE");
+  const action = (b) => (b ? "Recommend" : "Hold");
+  for (const d of r.decisions.filter((d) => d.before !== d.after))
+    card.child(
+      fact(
+        v,
+        "Score " + d.value.toFixed(1) + " · " + label(d.outcome),
+        action(d.before) + " → " + action(d.after),
+      ),
+    );
+  if (r.pairs > r.changed.length)
+    card.child(
+      fact(
+        v,
+        quantity(r.pairs - r.changed.length, "other task"),
+        "Unchanged recommendations",
+      ),
+    );
+  if (!r.pairs) card.child(note("No held-out pairs yet."));
+  body
+    .child(card)
+    .child(
+      note(
+        "Existing reports are preserved. Compare again when more production outcomes arrive.",
+      ),
+    );
+}
+
 export function changeFooter(v) {
   const s = v.state,
     actions = changeActions(s);
   if (!actions) return null;
   const { key, approve } = actions,
     locked = !controls(v) || s.loading;
-  const box = stack().bg(theme().chrome).px(14).py(9),
-    bar = row().justify_between(),
-    buttons = row();
-  const rejecting = s.rejecting === key;
+  const buttons = row(),
+    rejecting = s.rejecting === key;
+  const c = selectedChange(s);
+  let hint = approve ? "Local checkout only" : "Not eligible for approval";
   if (rejecting) {
-    box.child(field("Why reject this change?", v.rejection));
+    const length = v.rejection.value().trim().length;
+    hint = length > 2048 ? "2,048 characters maximum" : "No revision change";
     buttons
       .child(
         button(
           "cancel-rejection",
-          "Back to review",
+          "Cancel",
           (cx) => v.cancelRejection(cx),
           "",
           s.pending,
@@ -278,9 +514,7 @@ export function changeFooter(v) {
           "Reject change",
           (cx) => v.decideChange(cx, key, "reject"),
           "danger",
-          locked ||
-            !v.rejection.value().trim() ||
-            v.rejection.value().trim().length > 2048,
+          locked || !length || length > 2048,
         ),
       );
   } else {
@@ -293,6 +527,25 @@ export function changeFooter(v) {
         locked,
       ),
     );
+    if (c.item.draft && !s.review) {
+      if (!approve) {
+        const latest = c.item.comparisons.at(-1);
+        hint = !latest
+          ? "No change until approval"
+          : latest.status === "inconclusive"
+            ? "Insufficient evidence"
+            : label(latest.status);
+      }
+      buttons.child(
+        button(
+          "compare",
+          "Compare held-out cases",
+          (cx) => v.submit(cx, { command: "compare", proposal: c.id }),
+          approve ? "" : "primary",
+          locked,
+        ),
+      );
+    }
     if (approve)
       buttons.child(
         button(
@@ -304,16 +557,11 @@ export function changeFooter(v) {
         ),
       );
   }
-  const hint = s.pending
-    ? "Saving…"
-    : !s.online
-      ? "Offline"
-      : rejecting
-        ? "Reason required · 2,048 characters max"
-        : approve
-          ? "Future runs only"
-          : "Not eligible for approval";
-  return box.child(bar.child(note(hint)).child(buttons));
+  return workFooter(
+    v,
+    note(s.pending ? "Saving…" : !s.online ? "Offline" : hint),
+    buttons,
+  );
 }
 
 function builderProtocol(v, body, item) {

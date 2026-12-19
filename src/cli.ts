@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { herdrCore } from "./runtime/core.ts";
-import { envelope, execute } from "./commands.ts";
 import { backup, cleanup, restore } from "./storage/database.ts";
 import { CommandError } from "./contract.ts";
 import { Store } from "./storage/store.ts";
@@ -31,6 +30,10 @@ async function main() {
     return benchmarkCommand(root, process.argv.slice(3));
   }
   if (action === "panel") {
+    if (name === "schedules") {
+      const { panelSchedules } = await import("./panel/checkout.ts");
+      return panelSchedules(root);
+    }
     const { panelCommand } = await import("./panel/bridge.ts");
     return panelCommand(root, core, name, option);
   }
@@ -80,6 +83,7 @@ async function main() {
       const { qualityCommand } = await import("./quality/report.ts");
       return qualityCommand(store, process.argv.slice(3));
     }
+    const { envelope, execute } = await import("./commands.ts");
     if (jsonMode && !name) {
       let input: unknown;
       try {

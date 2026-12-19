@@ -67,6 +67,8 @@ export function checkSummary(r) {
 
 export function acceptanceBlocker(r) {
   if (r.issue) return r.issue;
+  if (r.task?.files && r.regression?.exit !== 1)
+    return "Base failure not reproduced";
   const failed = checkSummary(r).find((item) => item.ok === false);
   return failed?.title || null;
 }
@@ -78,8 +80,16 @@ export function runView(r) {
     files,
     rows: files.flatMap((file) => file.rows),
     file: 0,
-    tab: "patch",
+    tab:
+      r?.state === "accepted"
+        ? "retained"
+        : r?.state === "inspection"
+          ? "inspection"
+          : r?.state === "running" || r?.state === "canceling"
+            ? "progress"
+            : "patch",
     raw: false,
+    reading: false,
     action: null,
   };
 }

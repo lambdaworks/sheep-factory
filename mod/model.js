@@ -54,6 +54,8 @@ export function canGoBack(s) {
     s.review ||
     s.proposal ||
     s.benchmark ||
+    s.investigation ||
+    s.metric ||
     s.qualityOrigin ||
     s.page === "Projects" ||
     s.page === "New run"
@@ -222,19 +224,28 @@ export function draftIssue({ task, taskType, daily }) {
   return "";
 }
 
-export function starterIssue(f) {
+export function invalidAttempts(input) {
+  const attempts = Number(input.value());
+  return !Number.isSafeInteger(attempts) || attempts < 1;
+}
+
+export function starterIssues(f) {
+  const issues = {};
   const name = f.name.value().trim();
   if (!name || name.length > 120 || /[\x00-\x1f]/.test(name))
-    return "Enter a factory name of up to 120 characters.";
+    issues.name = "Enter a factory name of up to 120 characters.";
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(f.model.value().trim()))
-    return "Enter a Codex model ID such as gpt-5.";
-  const attempts = Number(f.attempts.value());
-  if (!Number.isSafeInteger(attempts) || attempts < 1)
-    return "Use a positive whole number of attempts.";
+    issues.model = "Enter a Codex model ID such as gpt-5.";
+  if (invalidAttempts(f.attempts))
+    issues.attempts = "Use a positive whole number of attempts.";
   const threshold = Number(f.threshold.value());
   if (!f.threshold.value().trim() || !(threshold >= 0 && threshold <= 10))
-    return "Use a shadow threshold from 0 to 10.";
-  return "";
+    issues.threshold = "Use a shadow threshold from 0 to 10.";
+  return issues;
+}
+
+export function starterIssue(f) {
+  return Object.values(starterIssues(f))[0] ?? "";
 }
 
 export function buildStage(graph) {

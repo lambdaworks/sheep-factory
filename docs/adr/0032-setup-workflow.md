@@ -10,7 +10,7 @@ The first setup used the same navigation and actions as an active factory. Inspe
 
 Use a three-step flow until the checkout has an active revision. Start on Basics, create a local starter on Edit workflow, and reuse the editor’s draft controls for subsequent changes to Basics. Import and demo remain available on the first screen. Returning to Basics must preserve prompts, workers, skills and stage order.
 
-Use the same diagram and stage selection for setup, configured editing and revision inspection. The configured editor exposes model, thinking and worker instructions inline. Setup keeps them in the worker inspector. Highlight the owner decision and keep rework connected to Build.
+Use the same diagram and stage selection for setup, configured editing and revision inspection. During [setup](../plans/34-setup-projects.md), edit model, thinking and worker instructions inline or in the worker inspector. In a configured factory, the stage shows the effective model and opens the worker profile to edit those settings. Highlight the owner decision and keep rework connected to Build.
 
 Use the validated comparison to inspect generated YAML in the editor. Keep Undo available while the inserted stage is selected. Require a separate Review setup or Review changes action before activation. Use the existing binding operation for an unchanged initial revision and the comparison-bound activation operation for edited files.
 

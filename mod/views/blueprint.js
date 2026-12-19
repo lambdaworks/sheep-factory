@@ -1,3 +1,4 @@
+import { selector } from "./selector.js";
 import { diagram } from "./workflow.js";
 import { split } from "./workflow-ui.js";
 import { stageTitle } from "../model.js";
@@ -30,22 +31,86 @@ function sourceLink(v, b, file, title, id) {
 }
 
 export function reader(v, body, b, file) {
-  const header = row();
-  if (file.path !== "factory.yaml")
-    header.child(
+  const s = v.state,
+    d = s.data,
+    locked = !controls(v) || s.loading;
+  const pinned = d.revisions.find((r) => r.digest === b.revision);
+  const active = b.revision === d.activeRevision;
+  const compare = (cx) => v.factoryAction(cx, "revision", b.revision);
+  const revisions = row().child(
+    selector(
+      v,
+      "select-revision",
+      short(b.revision),
+      "history",
+      d.revisions.map((r, i) => ({
+        id: "history-revision-" + i,
+        label: short(r.digest),
+        detail:
+          r.digest === d.activeRevision ? "Active" : r.imported?.slice(0, 10),
+        selected: r.digest === b.revision,
+        pick: (cx) => {
+          if (r.digest !== b.revision) v.navigate(cx, "YAML", null, r.digest);
+        },
+      })),
+      { disabled: locked },
+    ),
+  );
+  revisions.child(
+    note(
+      [
+        active ? "Active" : null,
+        pinned?.imported?.slice(0, 16).replace("T", " · "),
+      ]
+        .filter(Boolean)
+        .join("  ·  "),
+    ).flex_1(),
+  );
+  if (!active && d.activeRevision)
+    revisions.child(
       button(
-        "close-source",
-        v.state.page === "Revisions" ? "← Files" : "← Workflow",
-        (cx) => v.back(cx),
+        "preview-revision",
+        "Preview restore",
+        compare,
+        "",
+        locked || !b.ready,
       ),
     );
-
-  const status =
-    b.revision === v.state.data.activeRevision ? "Active" : "Preview";
-  body.child(
-    header.child(note("Read only · " + status + " " + short(b.revision))),
-  );
-  body.child(path(file.path, v.narrow));
+  body.child(revisions);
+  const files = row()
+    .justify_between()
+    .child(
+      selector(
+        v,
+        "revision-source-file",
+        file.path,
+        "file",
+        b.sources.map((name, index) => ({
+          id: "revision-file-" + index,
+          icon: "file",
+          label: name,
+          selected: name === file.path,
+          pick: (cx) => v.inspectSource(cx, b.revision, index),
+        })),
+        {
+          width: 382,
+          search: "Find file…",
+          max: v.narrow ? 175 : 245,
+          disabled: locked,
+        },
+      ),
+    );
+  if (!active && d.activeRevision)
+    files.child(
+      button(
+        "compare-revision",
+        "Compare with active  →",
+        compare,
+        "link",
+        locked || !b.ready,
+      ).text_color(theme().accent),
+    );
+  body.child(files);
   if (file.error) {
     body
       .child(text(file.error, theme().blocked))
@@ -53,7 +118,12 @@ export function reader(v, body, b, file) {
   } else if (!file.loaded) body.child(note("Loading source…"));
   else
     body.child(
-      Editor.new(v.source).min_w(0).h(425).rounded(8).bg(theme().background),
+      Editor.new(v.source)
+        .min_w(0)
+        .min_h(0)
+        .flex_1()
+        .rounded(8)
+        .bg(theme().background),
     );
 }
 

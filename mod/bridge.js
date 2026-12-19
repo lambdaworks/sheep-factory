@@ -14,8 +14,8 @@ async function invoke(cwd, args, timeout = 30000) {
   return reply;
 }
 export async function read(cwd, runId, revision, filters, page) {
-  if (page === "Projects" || page === "Schedules")
-    return (await invoke(cwd, ["projects"])).result;
+  if (page === "Schedules") return (await invoke(cwd, ["schedules"])).result;
+  if (page === "Projects") return (await invoke(cwd, ["projects"])).result;
   if (page === "Revisions" && !revision)
     return (await invoke(cwd, ["revisions"])).result;
   if (page === "Setup" || page === "Improve" || page === "Experiments")

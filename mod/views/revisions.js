@@ -1,4 +1,7 @@
 import { theme } from "herdr";
+import { displayName } from "./factory-navigation.js";
+import { generations } from "./factory-model.js";
+import { workList, record } from "./work-ui.js";
 import { reader } from "./blueprint.js";
 import { fileGroups, label } from "../model.js";
 import {
@@ -10,6 +13,7 @@ import {
   section,
   button,
   path,
+  notice,
 } from "./shared.js";
 
 export function revisionFiles(v, body) {
@@ -17,160 +21,203 @@ export function revisionFiles(v, body) {
   const b = data.graph;
   if (b?.revision === revision && source?.revision === revision)
     return reader(v, body, b, source);
-  body.child(
-    row()
-      .child(button("back-history", "← History", (cx) => v.back(cx)))
-      .child(heading("Revision " + short(revision))),
-  );
-  body.child(path(revision, v.narrow));
   if (b?.revision !== revision)
     return body.child(note(data.diagnostic || "Loading revision files…"));
   body.child(
     b.source
-      ? path("Imported from · " + b.source, v.narrow)
+      ? path(b.source, v.narrow)
       : note("Stored revision · No import directory"),
   );
-  const files = section("PINNED FILES   /   " + b.sources.length);
+  const rows = [];
+  const role = {
+    "": "Workflow & defaults",
+    "Stage prompts": "Stage prompt",
+    "Worker instructions": "Worker instructions",
+    "Shared skills": "Shared skill",
+    "Scoring rubrics": "Scoring rubric",
+    "Other files": "Other file",
+  };
   for (const [group, entries] of fileGroups(b.sources)) {
-    if (group) files.child(note(group).font_semibold().mt(5));
-    for (const { path: file, index } of entries) {
-      const yaml = file === "factory.yaml";
-      files.child(
-        row()
-          .child(
-            button(
-              "revision-file-" + index,
-              yaml ? "YAML" : "View",
-              (cx) =>
-                yaml ? v.showYaml(cx) : v.inspectSource(cx, revision, index),
-              "",
-              !v.state.online || v.state.pending,
-            ),
-          )
-          .child(path(file, v.narrow)),
+    for (const { path: file, index, nested, worker } of entries) {
+      const description = nested
+        ? displayName(worker) +
+          (b.sources.includes(file.slice(("workers/" + worker + "/").length))
+            ? " override"
+            : " skill")
+        : role[group];
+      const view = button(
+        "revision-file-" + index,
+        "View",
+        (cx) => v.inspectSource(cx, revision, index),
+        "link",
+        !v.state.online || v.state.pending,
       );
+      const line = row()
+        .flex_nowrap()
+        .child(
+          text(file).font_family("Menlo").flex_1().truncate().tooltip(file),
+        );
+      if (!v.narrow) line.child(note(description));
+      rows.push(line.child(view));
     }
   }
-  body.child(files);
+  if (rows.length) body.child(workList(rows));
+  body
+    .child(note("Inspecting a revision leaves the active factory unchanged."))
+    .child(path(revision, v.narrow));
 }
 
+const captions = {
+  manual: "Manual edit",
+  restore: "Restored",
+  undo: "Undone",
+  approve: "Approved",
+  reject: "Rejected",
+};
 export function revisionView(v, body, data, locked) {
-  const snapshots = v.state.data.revisions;
-  const active = section(
-    data.activeRevision
-      ? "ACTIVE   /   GENERATION " + data.generation
-      : "SETUP REQUIRED",
-  )
-    .child(heading("Active revision · " + short(data.activeRevision)))
-    .child(note("Latest import · " + short(data.latestImport)))
-    .child(
-      note(
-        "Approval and undo affect future runs in this checkout. Existing runs keep their revisions.",
-      ),
-    );
-  const inspect = (digest, title) =>
+  const t = theme();
+  const s = v.state,
+    snapshots = s.data.revisions;
+  const entries = generations(data);
+  const current = entries[0];
+  const seen = new Set();
+  const inspect = (id, digest, active) =>
     button(
-      "inspect-" + digest,
-      title,
+      "inspect-" + id,
+      active ? "View active" : "Inspect",
       (cx) => v.navigate(cx, "Blueprint", null, digest),
       "",
-      v.state.pending,
+      s.pending,
     );
-  const files = (digest) =>
+  const files = (id, digest) =>
     button(
-      "files-" + digest,
+      "files-" + id,
       "Files & details",
       (cx) => v.navigate(cx, "Revisions", null, digest),
       "",
-      v.state.pending,
+      s.pending,
     );
-  if (data.activeRevision)
-    active.child(
-      row()
-        .child(inspect(data.activeRevision, "View factory"))
-        .child(files(data.activeRevision)),
+  const review = (id, digest, restore) =>
+    button(
+      "restore-" + id,
+      restore ? "Review restore" : "Review changes",
+      (cx) => v.factoryAction(cx, "revision", digest),
+      "",
+      locked,
     );
-  else
-    active.child(
+  if (current) {
+    body.child(
+      notice(
+        (current.kind === "restore" ? "Restored revision " : "Revision ") +
+          short(current.digest) +
+          " is active for future runs.",
+        "success",
+        t.ansi2,
+      ),
+    );
+    const rows = entries.map((entry) => {
+      const { generation, digest, kind } = entry;
+      const active = entry === current;
+      const id = "generation-" + generation;
+      const buttons = [files(id, digest)];
+      if (!seen.has(digest)) {
+        buttons.push(inspect(id, digest, active));
+        if (!active) buttons.push(review(id, digest, true));
+      }
+      seen.add(digest);
+      const meta = [
+        captions[kind] ??
+          (generation === 1 ? "Initial binding" : "Previously active"),
+        active ? "Active" : null,
+        digest === data.latestImport ? "Latest import" : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return record(
+        v,
+        "Generation " + generation + " · " + short(digest),
+        meta,
+        ...buttons,
+      );
+    });
+    body.child(workList(rows));
+    if (s.data.scheduleCounts?.total && current.generation > 1)
+      body
+        .child(heading("Pinned schedules"))
+        .child(
+          note(
+            "Schedules pinned to older generations cannot start. Review their launch settings in Schedules.",
+          ),
+        );
+  } else
+    body.child(
       note(
         snapshots.length
           ? "Inspect a stored revision to bind this checkout."
-          : "Validate and import a factory in Factory → Workflow.",
+          : "Import a factory to get started.",
       ),
     );
   if (data.undo)
-    active.child(
-      button(
-        "undo-activation",
-        "Undo to " + short(data.undo.previous),
-        (cx) => v.submit(cx, data.undo),
-        "danger",
-        locked,
+    body.child(
+      row().child(
+        button(
+          "undo-activation",
+          "Undo to " + short(data.undo.previous),
+          (cx) => v.submit(cx, data.undo),
+          "danger",
+          locked,
+        ),
       ),
     );
   if (data.missingUndo)
-    active.child(
+    body.child(
       path("Undo unavailable. Restore revision " + data.missingUndo, v.narrow),
     );
-  active.child(
+  const others = snapshots.filter((r) => !seen.has(r.digest));
+  if (others.length) {
+    body.child(heading("Other revisions")).child(
+      workList(
+        others.map((r) => {
+          const buttons = [
+            files(r.digest, r.digest),
+            inspect(r.digest, r.digest, false),
+          ];
+          if (data.activeRevision && r.fromImport)
+            buttons.push(review(r.digest, r.digest, false));
+          return record(
+            v,
+            short(r.digest),
+            [
+              r.digest === data.latestImport ? "Latest import" : "Stored",
+              r.imported?.slice(0, 10),
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            ...buttons,
+          );
+        }),
+      ),
+    );
+  }
+  if (!data.history?.length) return;
+  body.child(
     row().child(
       button(
-        "import-history",
-        "Import factory…",
-        (cx) => v.chooseFactory(cx),
-        "",
-        locked,
+        "toggle-decisions",
+        (s.showDecisions ? "▾  " : "›  ") +
+          "Decision history  ·  " +
+          data.history.length,
+        (cx) => {
+          s.showDecisions = !s.showDecisions;
+          cx.notify();
+        },
+        "link",
       ),
     ),
   );
-  body.child(active);
-  const other = snapshots.filter((r) => r.digest !== data.activeRevision);
-  if (other.length) {
-    const list = section("OTHER REVISIONS   /   " + other.length);
-    for (const r of other) {
-      const generations = new Set();
-      for (const e of data.history || []) {
-        if (e.kind === "reject") continue;
-        if (e.revision === r.digest) generations.add(e.generation);
-        if (e.previous === r.digest) generations.add(e.generation - 1);
-      }
-      const details = [...generations]
-        .sort((a, b) => b - a)
-        .map((n) => "Generation " + n);
-      if (r.digest === data.latestImport) details.push("Latest import");
-      const entry = row()
-        .child(inspect(r.digest, "Inspect " + short(r.digest)))
-        .child(files(r.digest));
-      if (data.activeRevision && (generations.size || r.fromImport))
-        entry.child(
-          button(
-            "restore-" + r.digest,
-            generations.size ? "Review restore" : "Review changes",
-            (cx) => v.factoryAction(cx, "revision", r.digest),
-            "",
-            locked,
-          ),
-        );
-      list.child(
-        entry
-          .child(note(details.join(" · ") || "Stored"))
-          .child(note(r.imported?.slice(0, 10) || "")),
-      );
-    }
-    body.child(list);
-  }
-  if (data.history?.length) body.child(heading("Decision history"));
+  if (!s.showDecisions) return;
   for (const item of data.history || []) {
-    const title =
-      item.kind === "manual"
-        ? "Manual edit"
-        : item.kind === "restore"
-          ? "Restored"
-          : item.kind === "undo"
-            ? "Undone"
-            : item.kind === "approve"
-              ? "Approved"
-              : "Rejected";
+    const title = captions[item.kind];
     const card = section(
       title.toUpperCase() + "   /   " + item.actor + "   ·   " + item.at,
     )

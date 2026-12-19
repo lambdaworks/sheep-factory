@@ -1,19 +1,42 @@
-import { title, link, rule, split, label, icon } from "./workflow-ui.js";
+import { workerView, skillView, removeWorkerView } from "./worker.js";
+import { sectionOf, factoryDestination } from "./factory-navigation.js";
+import {
+  title,
+  link,
+  rule,
+  split,
+  stackFields,
+  label,
+  icon,
+  attemptsField,
+} from "./workflow-ui.js";
 import { modelField, modelSummary } from "./model-picker.js";
-import { effectiveSettings } from "./model-checks.js";
+import { effectiveSettings, modelIssue } from "./model-checks.js";
 import { InputState, TextareaState } from "gpui-base";
 import { theme } from "herdr";
-import { button, field, note, row, section, stack, text } from "./shared.js";
+import {
+  button,
+  field,
+  note,
+  row,
+  section,
+  stack,
+  text,
+  notice,
+  trackField,
+} from "./shared.js";
 import { stageTitle } from "../model.js";
 import {
   diagram,
   previewPane,
   stagePane,
+  startPreview,
   workerUsage,
   showPane,
 } from "./workflow.js";
 
-const multi = (key) => /instructions$|prompt$|^gate$|^rubric$/.test(key);
+const multi = (key) =>
+  /instructions$|outputs$|prompt$|^gate$|^rubric$/.test(key);
 
 function changed(v, cx) {
   const d = v.factoryEdit;
@@ -25,7 +48,7 @@ function changed(v, cx) {
   cx.notify();
 }
 
-function control(v, value, large = false, placeholder = "") {
+export function control(v, value, large = false, placeholder = "") {
   const state = large
     ? TextareaState.new({ value, rows: 3, placeholder })
     : InputState.new({ value, placeholder });
@@ -59,6 +82,8 @@ export function visualState(v, form, index, pending) {
             ? "Off"
             : "",
     );
+    if (key === "attempts")
+      trackField(inputs[key], pending?.changes[key] !== undefined);
   }
   const skills = form.skills.map((skill) =>
     skillState(v, skill.worker, skill.name, skill.body),
@@ -315,14 +340,30 @@ function skillList(v, worker) {
   return list;
 }
 
-function modelSettings(v, prefix) {
+function modelSettings(v, prefix, width) {
   const { inputs } = v.factoryEdit.visual;
   return modelField(
     v,
-    "Model & thinking",
+    !prefix && v.state.data.activeRevision
+      ? "Default model & thinking"
+      : "Model & thinking",
     inputs[prefix + "model"],
     effectiveSettings(inputs, prefix),
     {
+      ...(v.state.data.activeRevision
+        ? {
+            width:
+              prefix && !stackFields(v)
+                ? Math.min(
+                    450,
+                    Math.max(200, ((v.workspaceWidth ?? 632) - 62) / 2),
+                  )
+                : Math.min((v.workspaceWidth ?? 632) - 44, 256),
+            workerProfile: !!prefix,
+          }
+        : width
+          ? { width, workerProfile: true, inline: true }
+          : {}),
       reasoning: inputs[prefix + "reasoning"],
       fallback: inputs[prefix + "fallback"],
       defaults: prefix ? effectiveSettings(inputs, "") : null,
@@ -330,10 +371,64 @@ function modelSettings(v, prefix) {
   );
 }
 
+export function workerDialog(v) {
+  const dialog = stack()
+    .w(Math.min(468, (v.panelWidth ?? 820) - 32))
+    .id("worker-removal")
+    .gap(16)
+    .p(22)
+    .rounded(12)
+    .bg(theme().surface)
+    .border_1()
+    .border_color(theme().border)
+    .shadow_lg();
+  // The native scrollbar consumes the full height of its parent. Keep
+  // short confirmations intrinsic and bound the list on smaller windows.
+  if ((v.panelHeight ?? 700) < 470) dialog.max_h("90%").overflow_y_scrollbar();
+  removeWorkerView(v, dialog, (cx) =>
+    startPreview(v, cx, control, "newWorker", 0),
+  );
+  return stack()
+    .absolute()
+    .inset_0()
+    .items_center()
+    .justify_center()
+    .bg("#030509be")
+    .on_mouse_down("left", (_, cx) => cx.stop_propagation())
+    .child(dialog);
+}
+
 export function visualEditor(v, body) {
   const editor = v.factoryEdit.visual;
+  if (v.state.data.activeRevision) {
+    if (editor.preview?.kind === "newWorker")
+      return previewPane(v, body, control);
+    const section = sectionOf(v);
+    if (section === "Workers")
+      return workerView(v, body, modelSettings, addSkill, (prefix) => {
+        if (v.state.catalog?.source !== "bundled") return;
+        const issue = modelIssue(
+          v.state.catalog,
+          effectiveSettings(editor.inputs, prefix),
+        );
+        return issue ? notice(issue, "warning") : null;
+      });
+    if (section === "Skills") return skillView(v, body, addSkill, changed);
+    if (section === "Settings") return workflowPane(v, body);
+  }
   const nav = diagram(v, control);
-  const pane = stack().flex_1().gap(13);
+  const pane = stack()
+    .flex_1()
+    .gap(v.state.data.activeRevision ? 16 : 13);
+  if (editor.preview) {
+    if (v.panelHeight < 680) pane.gap(9);
+    else
+      pane.min_h(
+        v.state.data.activeRevision && editor.preview.kind === "insert"
+          ? 456
+          : 405,
+      );
+  }
   if (editor.preview?.kind === "override") {
     const p = editor.preview;
     const back = (cx) => showPane(v, cx, "skills");
@@ -359,7 +454,6 @@ export function visualEditor(v, body) {
         ),
       )
       .child(stack().flex_1())
-      .min_h(405)
       .child(rule())
       .child(
         row()
@@ -382,7 +476,10 @@ export function visualEditor(v, body) {
       );
   } else if (editor.preview) previewPane(v, pane, control);
   else workflowPane(v, pane);
-  body.child(split(v, nav, pane));
+  // Keep the open form in view when the diagram stacks above the editor.
+  const formFirst =
+    (v.narrow || v.compactWorkflow) && (editor.preview || editor.pane);
+  body.child(formFirst ? split(v, pane, nav) : split(v, nav, pane));
 }
 const displayName = (name) => name[0].toUpperCase() + name.slice(1);
 
@@ -399,7 +496,14 @@ function workflowPane(v, body) {
     );
   const checks = () => {
     for (const check of form.checks ?? [])
-      body.child(note("Independent check · " + check.argv.join(" ")));
+      body.child(
+        note(
+          "Required independent check · " +
+            check.id +
+            " · " +
+            check.argv.join(" "),
+        ),
+      );
   };
   const e = v.factoryEdit.visual;
   const open = (name, label, pane) =>
@@ -431,12 +535,7 @@ function workflowPane(v, body) {
           ),
       )
       .child(field("Decision prompt", inputs.gate, true, 60))
-      .child(
-        row()
-          .justify_between()
-          .child(label("Maximum attempts"))
-          .child(field("", inputs.attempts, false, 36).w(66)),
-      )
+      .child(attemptsField(inputs.attempts, true))
       .child(rule())
       .child(
         row()
@@ -461,6 +560,41 @@ function workflowPane(v, body) {
     return;
   }
   if (index === form.stages.length + 1) {
+    if (v.state.data.activeRevision) {
+      body
+        .gap(14)
+        .child(note("factory.yaml").font_family("Menlo").h(32))
+        .child(rule())
+        .child(input("Factory name", "name"))
+        .child(modelSettings(v, ""))
+        .child(attemptsField(inputs.attempts));
+      checks();
+      body
+        .child(
+          row().child(
+            button(
+              "import",
+              "Import factory…",
+              (cx) => v.chooseFactory(cx),
+              "",
+              v.state.pending || !v.state.online,
+            ),
+          ),
+        )
+        .child(rule())
+        .child(
+          row().child(
+            link(
+              "shared-skills",
+              "Manage shared skills  ↗",
+              (cx) => factoryDestination(v, cx, "Skills"),
+              "skills",
+              v.state.pending,
+            ),
+          ),
+        );
+      return;
+    }
     body.child(
       row()
         .justify_between()
@@ -478,7 +612,7 @@ function workflowPane(v, body) {
       section("FACTORY DEFAULTS")
         .child(input("Factory name", "name"))
         .child(modelSettings(v, ""))
-        .child(input("Maximum attempts", "attempts"))
+        .child(attemptsField(inputs.attempts))
         .child(note("The independent node-test check is required.")),
     );
     checks();
@@ -501,6 +635,100 @@ function workflowPane(v, body) {
         ),
       ),
     );
+    return;
+  }
+  if (index === form.stages.length && v.state.data.activeRevision) {
+    body
+      .gap(12)
+      .child(
+        note(
+          form.scorer
+            ? "factory.yaml  ·  " + form.scorer.split("/").pop()
+            : "factory.yaml",
+        )
+          .font_family("Menlo")
+          .h(32),
+      )
+      .child(rule());
+    const group = (name) => section(name).p(10).gap(6);
+    const pair = () =>
+      v.narrow ? stack() : row().gap(12).items_start().flex_nowrap();
+    const owner = group("OWNER DECISION")
+      .child(field("Decision prompt", inputs.gate, true, 52))
+      .child(
+        row()
+          .justify_between()
+          .child(note("Only the owner can accept. Rework returns to Build."))
+          .child(
+            link(
+              "decision-details",
+              e.rules ? "Hide rules" : "View rules",
+              (cx) => {
+                e.rules = !e.rules;
+                cx.notify();
+              },
+              null,
+              false,
+            ).h(20),
+          ),
+      );
+    if (e.rules) {
+      if (form.gateOutput) owner.child(note(form.gateOutput));
+      for (const edge of form.routes ?? [])
+        owner.child(note(edge.when + " → " + edge.stage));
+      owner.child(
+        note(
+          "Acceptance requires successful checks and no blocking findings. Accepted changes stay on a local branch.",
+        ),
+      );
+    }
+    body.child(owner);
+    body.child(
+      group("SHADOW SCORING  ·  ADVISORY").child(
+        pair()
+          .child(
+            field(
+              "Threshold · 0–10 or blank to disable",
+              inputs.threshold,
+              false,
+              34,
+            ).flex_auto(),
+          )
+          .child(field("Sample · %", inputs.sampling, false, 34).flex_auto()),
+      ),
+    );
+    if (form.scorer) {
+      body.child(
+        group("TASK SCORER")
+          .child(
+            row()
+              .justify_between()
+              .child(
+                modelField(
+                  v,
+                  "",
+                  inputs.scorerModel,
+                  { model: inputs.scorerModel.value().trim() },
+                  { scorer: true, compact: true },
+                ),
+              )
+              .child(fileLink("rubric", "Open scoring rubric", form.scorer)),
+          )
+          .child(
+            pair()
+              .child(field("Rubric", inputs.rubric, true, 74).flex_auto())
+              .child(field("Passing score", inputs.passing, false, 34).w(140)),
+          )
+          .child(
+            note(
+              (form.scorerName ?? "Task scorer") +
+                " · Sample " +
+                (form.scorerRate ?? 100) +
+                "%",
+            ),
+          ),
+      );
+    }
     return;
   }
   if (index === form.stages.length) {
@@ -553,7 +781,7 @@ function workflowPane(v, body) {
   }
   const stage = form.stages[index];
   const prefix = workerPrefix(form, stage);
-  if (!e.pane) return stagePane(v, body, control, fileLink);
+  if (!e.pane) return stagePane(v, body, control, fileLink, modelSettings);
   const tab = (id, title) =>
     button(
       "worker-" + id,

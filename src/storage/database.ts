@@ -27,6 +27,7 @@ const migrations = [
   new URL("../machine/schema.sql", import.meta.url),
   new URL("../improve/generated.sql", import.meta.url),
   new URL("../activation/manual.sql", import.meta.url),
+  new URL("../machine/project-destinations.sql", import.meta.url),
 ];
 
 export function transaction<T>(db: DatabaseSync, work: () => T): T {

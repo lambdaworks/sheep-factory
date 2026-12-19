@@ -195,6 +195,7 @@ test("an explicit, pinned comparison preserves earlier reports, ignores overlapp
   assert.equal(panel.monitor.reviewed, 2);
   assert.equal(panel.monitor.labeled, 2);
   assert.equal(panel.monitor.revision, revision);
+  assert.equal(panel.monitor.target, 9.1);
   assert.equal(pattern.population, 2);
   assert.deepEqual(pattern.counterexamples, ["counter"]);
   assert.deepEqual(pattern.falsePositives, ["first"]);

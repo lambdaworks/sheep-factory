@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { seed } from "../../src/delivery/demo.ts";
-import { importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { Store } from "../../src/storage/store.ts";
 import { localCore } from "../support/core.ts";
@@ -606,7 +605,11 @@ test("panel binds an imported revision only in the selected project and preserve
     rmSync(dir, { recursive: true, force: true });
   });
   const store = new Store(home);
-  const imported = importFactory(store, source);
+  const request = {
+    version: 1,
+    projectId: store.projectId,
+    directory: join(cwd, "examples/reminders"),
+  };
   store.close();
   const { core } = localCore();
   const snapshot = () => panelCommand(home, core, "snapshot").result;
@@ -615,6 +618,32 @@ test("panel binds an imported revision only in the selected project and preserve
     writeFileSync(path, JSON.stringify(values));
     return panelCommand(home, core, "send", token);
   };
+  const checked = send({
+    ...request,
+    command: "previewImport",
+    requestId: "preview",
+  });
+  assert.deepEqual(checked.result, {
+    revision: source.revision,
+    workers: 3,
+    prompts: 1,
+    checks: ["node --test"],
+  });
+  assert.equal(snapshot().revisions.length, 0);
+  const stale = send({
+    ...request,
+    command: "import",
+    requestId: "stale",
+    revision: "obsolete",
+  });
+  assert.match(stale.error!.message, /factory changed/);
+  assert.equal(snapshot().revisions.length, 0);
+  const imported = send({
+    ...request,
+    command: "import",
+    requestId: "save",
+    revision: checked.result.revision,
+  }).result;
   const first = snapshot();
   const sourceView = panelCommand(
     home,
@@ -687,6 +716,8 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   const saves: Record<string, unknown>[] = [];
   const sends: string[] = [];
   const requests: string[] = [];
+  let scheduled = false;
+  let enabled = false;
   const host = {
     context: () => folder,
     write: async (_path: string, payload: string) => {
@@ -705,6 +736,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
           { kind: "benchmark", id: "test", comparison: "report" },
         ],
         runs: [],
+        scheduleCounts: { total: scheduled ? 1 : 0, enabled: enabled ? 1 : 0 },
         generation: 1,
         activeRevision: setupMode ? null : "rev",
         root: options.cwd,
@@ -713,6 +745,15 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
         base: "base",
         refreshed: "now",
       };
+      if (action === "schedules") {
+        result = {
+          projectId: options.cwd,
+          root: options.cwd,
+          generation: 1,
+          activeRevision: "rev",
+          schedules: scheduled ? [{ id: "daily", enabled }] : [],
+        };
+      }
       if (action === "projects")
         Object.assign(result, {
           directory: {
@@ -782,6 +823,20 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
             }),
           };
         }
+        if (pendingRequest.command === "previewImport")
+          return {
+            code: 0,
+            stdout: JSON.stringify({
+              ok: true,
+              requestId: pendingRequest.requestId,
+              result: {
+                revision: "saved",
+                workers: 3,
+                prompts: 1,
+                checks: ["node --test"],
+              },
+            }),
+          };
         posted++;
         if (setupMode) saved = true;
         if (setupMode)
@@ -836,6 +891,17 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   const cx = {
     spawn: (job: (ctx: unknown) => Promise<void>) => jobs.push(job(cx)),
     focus_handle: () => ({ focus() {} }),
+    bind_keys(bindings: { keystroke: string; context: string }[]) {
+      // A wrapper-only binding loses to the native editor's own shortcuts.
+      for (const key of ["enter", "tab", "up", "down"]) {
+        const binding = bindings.find((b) => b.keystroke === key);
+        assert.ok(binding);
+        assert.match(binding.context, /FactoryChoices > /);
+        assert.doesNotMatch(binding.context, /FactoryPopup|FactoryYaml/);
+      }
+      assert.ok(bindings.every(({ context }) => context));
+      return bindings.length;
+    },
     notify() {},
     stop_propagation() {},
     timer: {
@@ -874,6 +940,23 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.equal(view.state.source.path, "factory.yaml");
   view.back(cx);
   view.state.stageIndex = 2;
+  view.navigate(cx, "Machines");
+  await settle();
+  const machinePicker = view.state.picker;
+  assert.ok(machinePicker.machines);
+  const box = machinePicker.data.directory.destinations[0];
+  assert.equal(machinePicker.choice, projectModel.destinationKey(box));
+  view.submit(cx, { command: "counts", value: "on" });
+  assert.equal(view.state.pending, false);
+  view.showRemote(cx, box);
+  view.submit(cx, { command: "linkMachine", name: "box" });
+  assert.equal(view.state.pending, false);
+  view.keyboard(cx, "escape");
+  assert.equal(view.state.picker.remote, null);
+  view.keyboard(cx, "escape");
+  await settle();
+  assert.equal(view.state.picker, null);
+  assert.equal(view.state.page, "Blueprint");
   view.keyboard(cx, "cmd-k");
   await settle();
   view.search.set_value("box");
@@ -934,6 +1017,12 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.reason.set_value("Please cover retries");
   view.updateRun({ ...reviewRun });
   assert.equal(view.reason.value(), "Please cover retries");
+  view.run.reading = true;
+  view.decide(cx, reviewRun, "rework");
+  assert.equal(view.state.pending, false);
+  view.keyboard(cx, "cmd-[");
+  assert.equal(view.run.reading, false);
+  assert.equal(view.reason.value(), "Please cover retries");
   view.decide(cx, reviewRun, "accept");
   view.keyboard(cx, "cmd-[");
   assert.equal(view.state.selected, "recent");
@@ -989,10 +1078,40 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
     evaluator: "checks",
     taskType: "Fix",
   });
+  view.state.metric = "falsePositives";
   view.navigate(cx, "Quality", "case");
   await settle();
+  const first = {
+    attempt: 1,
+    gateId: "first",
+    digest: "original",
+    action: "rework",
+  };
+  const qualityRun = {
+    runId: "case",
+    state: "accepted",
+    attempt: 2,
+    candidate: { digest: "fixed" },
+    quality: {
+      gates: [first],
+      evidence: [{ candidate: { digest: "original" } }],
+    },
+  };
+  view.updateRun(qualityRun);
+  assert.equal(view.run.tab, "history");
+  assert.equal(view.state.expanded, "first");
+  view.updateRun({
+    ...qualityRun,
+    attempt: 1,
+    candidate: { digest: "original" },
+  });
+  assert.equal(view.run.tab, "patch");
   view.back(cx);
   await settle();
+  assert.equal(view.state.page, "Quality");
+  assert.equal(view.state.metric, "falsePositives");
+  view.back(cx);
+  assert.equal(view.state.metric, null);
   assert.equal(view.state.page, "Quality");
   view.back(cx);
   await settle();
@@ -1021,20 +1140,69 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   await settle();
   assert.equal(requests.at(-1), "snapshot");
   view.navigate(cx, "Schedules");
+  assert.deepEqual(
+    view.state.schedules,
+    [],
+    "No schedules is already known on the first frame",
+  );
   await settle();
+  assert.equal(requests.at(-1), "schedules");
+  scheduled = true;
+  view.navigate(cx, "Work");
+  await settle();
+  assert.equal(
+    requests.at(-1),
+    "schedules",
+    "Warm a newly populated schedule list",
+  );
+  assert.equal(view.state.schedules[0].id, "daily");
+  enabled = true;
+  view.navigate(cx, "Schedules");
+  assert.equal(view.state.loading, true);
+  assert.equal(
+    view.state.schedules[0].enabled,
+    false,
+    "Show the cached rows before the read finishes",
+  );
+  await settle();
+  assert.equal(view.state.schedules[0].enabled, true);
+  assert.equal(view.state.data.scheduleCounts.enabled, 1);
+  assert.equal(
+    view.state.data.changes.length,
+    2,
+    "Keep the Inbox during schedule-only reads",
+  );
+  assert.equal(view.state.data.runs.length, 0);
+  view.openSchedule(cx);
+  await settle();
+  assert.equal(view.state.page, "New run");
+  assert.equal(view.draft.daily, true);
+  view.back(cx);
+  await settle();
+  assert.equal(view.state.page, "Schedules");
   view.navigate(cx, "Schedules", "daily");
   await settle();
   assert.equal(requests.at(-1), "snapshot");
   view.back(cx);
   await settle();
   assert.equal(view.state.page, "Schedules");
-  assert.equal(requests.at(-1), "projects");
+  assert.equal(requests.at(-1), "schedules");
+  disconnected = true;
+  view.refresh(cx);
+  await settle();
+  assert.equal(view.state.online, false);
+  assert.equal(view.state.schedules[0].id, "daily");
+  disconnected = false;
+  view.refresh(cx);
+  await settle();
+  assert.equal(view.state.online, true);
   view.navigate(cx, "Revisions");
   await settle();
   assert.equal(requests.at(-1), "revisions");
   assert.equal(posted, 0);
   view.navigate(cx, "New run");
   await settle();
+  view.draft.daily = false;
   view.draft.task.set_value("Preserve this task");
   view.launch(cx);
   assert.equal(view.draft.task.value(), "Preserve this task");
@@ -1042,6 +1210,11 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.draft.acceptance.set_value("No duplicate save");
   const action = () => model.intakeAction(view.draft, view.state);
   assert.equal(action(), "Start run");
+  view.state.data.codex = false;
+  view.launch(cx);
+  assert.equal(view.state.notice, "Codex unavailable");
+  assert.equal(view.draft.task.value(), "Preserve this task");
+  assert.equal(view.state.pending, false);
   view.draft.daily = true;
   view.draft.scheduleName.set_value("daily");
   assert.equal(action(), "Review schedule →");
@@ -1084,8 +1257,14 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.equal(view.state.online, true);
   view.submit(cx, input);
   setupMode = true;
+  scheduled = enabled = false;
   folder = "/second";
   tick!();
+  assert.equal(
+    view.state.schedules,
+    undefined,
+    "Never render the previous checkout's tasks",
+  );
   await settle();
   assert.equal(posted, 2);
   assert.equal(sends.at(-1), "/first");
@@ -1121,6 +1300,16 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.navigate(cx, "Setup");
   await settle();
   view.chooseFactory(cx);
+  await settle();
+  assert.equal(pendingRequest.command, "previewImport");
+  assert.equal(view.state.setup, "import");
+  assert.equal(view.state.importPreview.directory, "/folder");
+  assert.equal(posted, 3);
+  view.submit(cx, {
+    command: "import",
+    directory: "/folder",
+    revision: view.state.importPreview.revision,
+  });
   await settle();
   assert.equal(pendingRequest.command, "import");
   assert.equal(pendingRequest.directory, "/folder");

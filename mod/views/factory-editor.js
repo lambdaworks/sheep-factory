@@ -1,14 +1,29 @@
-import { stageTitle } from "../model.js";
-import { basics } from "./setup.js";
 import {
-  editorHeading,
-  setupSummary,
-  sourceTree,
-  sourceLayout,
-  yamlChanges,
-} from "./workflow-chrome.js";
+  checkCompletion,
+  dismissCompletion,
+  queueCompletion,
+} from "./autocomplete.js";
+import { hasConflict, showingConflict, editSummary } from "./factory-model.js";
+import {
+  draftConflict,
+  replaceDraft,
+  reviewChanges,
+} from "./factory-review.js";
+import { workFooter } from "./work-ui.js";
+import { sourceSelector } from "./editor-controls.js";
+import { scopeFor } from "./source-scope.js";
+import { stageTitle, invalidAttempts } from "../model.js";
+import { basics } from "./setup.js";
+import { editorHeading, setupSummary, yamlChanges } from "./workflow-chrome.js";
 import { action as primary, link, inset, rule } from "./workflow-ui.js";
-import { showPane, workflowPreview } from "./workflow.js";
+import {
+  sectionOf,
+  displayName,
+  sectionPath,
+  restoreDestination,
+  factoryDestination,
+} from "./factory-navigation.js";
+import { showPane, startPreview, workflowPreview } from "./workflow.js";
 
 import {
   value,
@@ -22,12 +37,14 @@ import { checkFile } from "../check.js";
 import { planIssues } from "./model-checks.js";
 import { modelSummary } from "./model-picker.js";
 import {
+  control,
   visualState,
   visualEditor,
   visualChanges,
   visualDirty,
 } from "./visual-editor.js";
-import { Editor, EditorState } from "gpui-base";
+import { diagnostics, sourceEditor, pollAlerts } from "./source-editor.js";
+import { EditorState } from "gpui-base";
 import { theme } from "herdr";
 import {
   button,
@@ -36,7 +53,6 @@ import {
   note,
   path,
   row,
-  short,
   stack,
   text,
 } from "./shared.js";
@@ -47,9 +63,10 @@ const checkDelay = 250;
 function checkNow(file) {
   const text = value(file);
   if (text === null || file.checkedText === text) return;
+  file.issues = checkFile(file.path, text);
   file.checkedText = text;
   file.problemIndex = undefined;
-  file.issues = checkFile(file.path, text);
+  return true;
 }
 
 // Desktop reports no event when only the caret moves, so poll its line.
@@ -69,8 +86,23 @@ function trackCursor(v, cx) {
     file = d?.file;
   if (!file?.editor || file.current === null || d.visual || !v.state.editing)
     return;
-  const line = lineAt(file.editor.value(), file.editor.selected_range().start);
-  if (line === file.cursorLine) return;
+  checkCompletion(file, cx);
+  const range = file.editor.selected_range();
+  const line = lineAt(file.editor.value(), range.start);
+  const moved =
+    file.cursorStart !== range.start || file.cursorEnd !== range.end;
+  if (moved) {
+    file.reveal = file.cursorEnd === range.end ? range.start : range.end;
+    file.cursorStart = range.start;
+    file.cursorEnd = range.end;
+    file.showIssue = null;
+  }
+  // A native edit can reach autosave before its change callback. Reconcile
+  // stale diagnostics on the existing caret poll once the debounce expires.
+  const checked =
+    (!file.pendingCheck || Date.now() >= file.checkDue) && checkNow(file);
+  const focused = pollAlerts(v, file, cx);
+  if (!focused && !checked && !moved && line === file.cursorLine) return;
   file.cursorLine = line;
   cx.notify();
 }
@@ -78,23 +110,59 @@ function trackCursor(v, cx) {
 function select(v, cx, file, line) {
   const draft = v.factoryEdit;
   if (!file || !draft) return;
+  if (draft.file) dismissCompletion(draft.file, cx);
   draft.file = file;
+  const s = v.state;
+  const scope =
+    s.data.activeRevision && !s.fullSource ? s.factorySection : null;
+  if (
+    file.path === "factory.yaml" &&
+    file.scope?.section !== (scope ?? undefined)
+  ) {
+    const text = value(file);
+    const next = scopeFor(file, text, scope);
+    if (file.scope || next) {
+      file.pendingCheck?.cancel();
+      file.pendingCheck = null;
+      file.current = text;
+      file.scope = next;
+      file.editor = null;
+      file.cursorLine = null;
+    }
+  }
   v.cursorTimer ??= cx.timer.every(cursorPoll, (cx) => trackCursor(v, cx));
   if (!file.editor) {
+    file.offset = 0;
+    file.showIssue = file.hoverIssue = null;
+    file.anchor = null;
     file.editor = EditorState.new({
       language: /\.ya?ml$/i.test(file.path) ? "yaml" : "markdown",
-      value: file.current ?? "",
+      value: file.scope?.visible ?? file.current ?? "",
       soft_wrap: true,
       font_size: 13,
+      font_family: "Menlo",
+      folding: false,
       tab_size: 2,
     });
+    const editor = file.editor;
+    for (const event of ["focus", "blur"])
+      editor.on(event, (_, c) => {
+        if (file.editor !== editor) return;
+        file.focused = event === "focus";
+        if (!file.focused) dismissCompletion(file, c);
+        c.notify();
+      });
     file.editor.on("change", (_event, cx) => {
-      if (draft !== v.factoryEdit) return;
+      if (draft !== v.factoryEdit || file.editor !== editor) return;
+      file.showIssue = file.hoverIssue = null;
+      file.reveal = editor.selected_range().end;
+      if (file.path === "factory.yaml") queueCompletion(v, file, cx);
       draft.status = "";
       draft.diagnostic = null;
       draft.confirm = false;
       v.state.notice = "";
       file.pendingCheck?.cancel();
+      file.checkDue = Date.now() + checkDelay;
       file.pendingCheck = cx.timer.after(checkDelay, (cx) => {
         file.pendingCheck = null;
         if (draft !== v.factoryEdit) return;
@@ -117,6 +185,8 @@ function select(v, cx, file, line) {
       start: Math.min(start, content.length),
       end: end < 0 ? content.length : end,
     });
+    file.cursorStart = file.reveal = Math.min(start, content.length);
+    file.cursorEnd = end < 0 ? content.length : end;
     file.editor.focus();
   }
   cx.notify();
@@ -129,7 +199,14 @@ function mergeEdits(draft, edits) {
       draft.files.push({ path: e.path, content: null });
   for (const f of draft.files) {
     const next = updates.has(f.path) ? updates.get(f.path) : f.content;
-    if (f.editor && value(f) !== next) f.editor.set_value(next ?? "");
+    if (f.editor && value(f) !== next) {
+      f.scope = null;
+      f.editor = null;
+      f.pendingCheck?.cancel();
+      f.pendingCheck = null;
+      f.checkedText = undefined;
+      f.issues = [];
+    }
     f.current = next;
   }
 }
@@ -137,21 +214,30 @@ function mergeEdits(draft, edits) {
 function rawView(v, cx, form) {
   const d = v.factoryEdit;
   const stage = d.visual?.index;
+  v.state.factorySection = v.state.data.activeRevision
+    ? sectionOf(v)
+    : "Workflow";
   d.form = form ?? d.visual?.form ?? d.form;
   d.visual = null;
   v.state.modelPicker = null;
+  const path =
+    v.state.requestedFile ??
+    (v.state.data.activeRevision && !v.state.fullSource
+      ? sectionPath(v)
+      : null);
   const file =
-    d.files.find(
-      (f) => f.path === v.state.requestedFile && f.current !== null,
-    ) ?? d.files.find((f) => f.path === "factory.yaml");
-  select(
-    v,
-    cx,
-    file,
-    file.path === "factory.yaml" && stage !== undefined
-      ? d.form?.stages[stage]?.yamlLine
-      : undefined,
-  );
+    d.files.find((f) => f.path === path && f.current !== null) ??
+    d.files.find((f) => f.path === "factory.yaml");
+  select(v, cx, file);
+  const line = d.form?.stages[stage]?.yamlLine;
+  if (
+    file.path === "factory.yaml" &&
+    line &&
+    file.scope?.section !== "Settings"
+  ) {
+    select(v, cx, file, line - (file.scope?.offset ?? 0));
+    file.centerStage = !v.state.data.activeRevision;
+  }
 }
 
 function applyVisual(v, cx, action, workflow) {
@@ -196,6 +282,10 @@ function visualReply(v, cx, request, result) {
   const s = v.state,
     d = v.factoryEdit;
   const next = s.visualNext;
+  if (result.diagnostic) {
+    s.workerIntent = null;
+    if (d.visual) s.fullSource = false;
+  }
   s.visualNext = null;
   const { changes, skills } = visualChanges(d.visual);
   if (
@@ -219,12 +309,13 @@ function visualReply(v, cx, request, result) {
   }
   let index = d.visual?.index ?? s.visualIndex ?? 0;
   const op = request.workflow;
+  const replacing = d.visual?.preview?.replacing;
   const undo =
     op?.kind === "insert"
       ? { form: d.visual.form, index, edits: request.edits, changes, skills }
       : null;
   if (op) {
-    if (op.kind === "insert" || op.kind === "create" || op.kind === "assign")
+    if (["insert", "create", "assign", "moveAfter"].includes(op.kind))
       index = result.form.stages.findIndex(
         (stage) => stage.name === (op.kind === "insert" ? op.name : op.stage),
       );
@@ -241,8 +332,27 @@ function visualReply(v, cx, request, result) {
   if (next === "yaml") rawView(v, cx, result.form);
   else {
     d.visual = visualState(v, result.form, index);
+    if (op?.kind === "newWorker" || op?.kind === "deleteWorker") {
+      s.worker =
+        op.kind === "newWorker"
+          ? op.name
+          : (op.worker ?? result.form.workers[0].name);
+      s.factorySection = "Workers";
+    } else if (op) s.factorySection = "Workflow";
+    restoreDestination(v);
+    if (op?.kind === "newWorker" && replacing) {
+      s.worker = replacing;
+      d.visual.pane = "delete";
+      d.visual.replacement = op.name;
+    }
+    if (next === "visual" && s.workerIntent === "newWorker")
+      startPreview(v, cx, control, "newWorker", 0);
+    if (next === "visual" && s.workerIntent === "delete")
+      showPane(v, cx, "delete");
+    s.workerIntent = null;
     if (s.openBasics && next === "visual") d.visual.pane = "basics";
-    s.stageIndex = d.visual.index;
+    if (d.visual.index < result.form.stages.length)
+      s.stageIndex = d.visual.index;
     s.openBasics = false;
   }
   if (op) {
@@ -313,9 +423,15 @@ export function openEditor(v, cx, file, index) {
     s.factoryReview = null;
     if (v.factoryEdit.diagnostic) {
       s.openBasics = false;
+      if (!v.factoryEdit.visual && index === undefined && file)
+        return select(
+          v,
+          cx,
+          v.factoryEdit.files.find((f) => f.path === file),
+        );
       if (!!v.factoryEdit.visual === (index !== undefined)) return cx.notify();
       s.notice = v.factoryEdit.visual
-        ? "Fix the highlighted issue before opening YAML."
+        ? "Fix the highlighted issue before opening Source."
         : "Fix the file error before opening Visual.";
       cx.notify();
       return;
@@ -323,6 +439,9 @@ export function openEditor(v, cx, file, index) {
     if (index !== undefined) {
       if (!v.factoryEdit.visual) return applyVisual(v, cx, "visual");
       v.factoryEdit.visual.index = index;
+      if (!s.factorySection && s.data.activeRevision)
+        v.factoryEdit.visual.pane = null;
+      restoreDestination(v);
     } else if (v.factoryEdit.visual) return applyVisual(v, cx, "yaml");
     if (file)
       select(
@@ -346,6 +465,12 @@ export function editorAction(v, cx, action, revision) {
     !["save", "workflow"].includes(action)
   )
     return;
+  if (hasConflict(v) && action !== "revision") {
+    draft.keepLocal = false;
+    s.factoryReview = null;
+    cx.notify();
+    return;
+  }
   if (action === "workflow") {
     if (!s.editing || s.factoryReview || !draft?.visual) return;
     const editor = draft.visual;
@@ -496,13 +621,17 @@ export function editorReply(v, cx, request, result) {
         pending?.index ?? s.visualIndex,
         pending,
       );
-      s.stageIndex = d.visual.index;
+      if (!pending) restoreDestination(v);
+      if (d.visual.index < result.form.stages.length)
+        s.stageIndex = d.visual.index;
     }
     d.savedKey = saveKey(d);
     d.savedDiagnostic = d.diagnostic;
     return true;
   }
   if (command === "discardFactoryDraft" || command === "activateFactory") {
+    s.fullSource = false;
+    s.factorySection = null;
     if (request.mode !== "revision") v.factoryEdit = null;
     s.editing = false;
     s.factoryReview = null;
@@ -553,143 +682,52 @@ export function editorReply(v, cx, request, result) {
 // between files, which the per-file schema check cannot resolve.
 function sourceProblems(d, file) {
   if (!file.pendingCheck) checkNow(file);
-  if (file.current !== null && file.issues?.length)
-    return file.issues.map((p) => ({ ...p, file: file.path }));
-  const issue = d.diagnostic;
-  return issue ? [{ ...issue, line: issue.line ?? 1 }] : [];
+  const issues =
+    file.current !== null && file.issues?.length
+      ? file.issues.map((p) => ({ ...p, file: file.path }))
+      : d.diagnostic
+        ? [{ ...d.diagnostic, line: d.diagnostic.line ?? 1 }]
+        : [];
+  if (!file.scope || !issues.length) return issues;
+  const visible = file.editor.value();
+  const count =
+    visible.split("\n").length -
+    (file.scope.suffix && visible.endsWith("\n") ? 1 : 0);
+  return issues.map((p) => {
+    if (p.file !== file.path) return p;
+    const line = p.line - file.scope.offset;
+    return line > 0 && line <= count ? { ...p, line } : { ...p, outside: true };
+  });
 }
 
-// The native editor owns wrapping and scrolling. Map the entire document to
-// its right edge so markers stay useful even when a line is out of view.
-function problemRuler(lines, problems, current, jump, locked) {
-  const t = theme();
-  const ruler = stack().relative().w(16).my(8).rounded(4).bg(t.surface);
-  const marked = new Set();
-  for (const [index, issue] of problems.entries()) {
-    if (marked.has(issue.line)) continue;
-    marked.add(issue.line);
-    const active = problems[current].line === issue.line;
-    const hint =
-      "Line " +
-      issue.line +
-      " · " +
-      problems
-        .filter((p) => p.line === issue.line)
-        .map((p) => p.message)
-        .join(" ");
-    const offset =
-      Math.min(issue.line - 1, lines.length - 1) /
-      Math.max(1, lines.length - 1);
-    ruler.child(
-      button(
-        "problem-mark-" + issue.line,
-        stack()
-          .w(14)
-          .h(active ? 5 : 3)
-          .rounded(2)
-          .bg(t.blocked),
-        jump(index),
-        "link",
-        locked,
-      )
-        .absolute()
-        .top(100 * offset + "%")
-        .mt(-7)
-        .w(16)
-        .h(14)
-        .px(0)
-        .bg("#00000000")
-        .tooltip(hint)
-        .accessibility_label(hint),
-    );
-  }
-  return ruler;
+function fileHeading(file, controls) {
+  const line = row().gap(12).flex_nowrap().flex_1();
+  const name = text(file.path, theme().muted, 12)
+    .font_family("Menlo")
+    .truncate()
+    .tooltip(file.path);
+  line.child(name);
+  if (controls) line.child(controls);
+  return line;
 }
-
-function problemControls(v, file, problems) {
-  const t = theme();
-  const atCaret = (p) => p.file === file.path && p.line === file.cursorLine;
-  const selected = file.problemIndex;
-  const current =
-    problems[selected] && atCaret(problems[selected])
-      ? selected
-      : Math.max(0, problems.findIndex(atCaret));
-  const issue = problems[current];
-  const other = issue.file !== file.path;
-  const jump = (i) => (cx) => {
-    const index = (i + problems.length) % problems.length;
-    const target = problems[index];
-    const destination = v.factoryEdit.files.find((f) => f.path === target.file);
-    if (!destination) return;
-    destination.problemIndex = index;
-    select(v, cx, destination, target.line);
-  };
-  const field = issue.field?.split("/").at(-1);
-  const message = [
-    other && issue.file,
-    "Line " + issue.line,
-    field,
-    issue.message,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const locked = v.state.pending;
-  const lines =
-    other || file.current === null ? null : file.checkedText.split("\n");
-  const source = lines?.[issue.line - 1]?.trim();
-  const detail = row().flex_nowrap().flex_1().gap(9);
-  if (source)
-    detail.child(
-      text(issue.line + "  " + source, t.blocked, 12)
-        .font_family("Menlo")
-        .max_w("46%")
-        .truncate(),
-    );
-  detail.child(
-    text(source ? issue.message : message, t.foreground, 12)
-      .flex_1()
-      .truncate(),
+// Keep the saved diagnostic for review gating. The visible field owns the
+// message and its timing, even when autosave replies before the first blur.
+function inlineAttemptsIssue(v) {
+  const { visual: e, diagnostic } = v.factoryEdit;
+  if (!e || e.preview || !diagnostic) return false;
+  const visible =
+    e.pane === "basics" ||
+    e.pane === "rework" ||
+    (e.index === e.form.stages.length + 1 && sectionOf(v) === "Settings");
+  return (
+    visible &&
+    invalidAttempts(e.inputs.attempts) &&
+    (diagnostic.field === "/x-herdr/maxAttempts" ||
+      diagnostic.message === "Enter a number for maxAttempts.")
   );
-  const line = row()
-    .flex_nowrap()
-    .gap(4)
-    .flex_none()
-    .bg(t.blocked.slice(0, 7) + "14")
-    .border_l_2()
-    .border_color(t.blocked)
-    .pl(9)
-    .rounded(4)
-    .child(
-      button("problem-open", detail, jump(current), "link", locked)
-        .px(0)
-        .bg("#00000000")
-        .flex_1()
-        .min_w(0)
-        .justify_start()
-        .tooltip(message)
-        .accessibility_label(message),
-    );
-  if (problems.length > 1)
-    line
-      .child(note(current + 1 + " of " + problems.length))
-      .child(
-        button("problem-previous", "‹", jump(current - 1), "link", locked)
-          .bg("#00000000")
-          .tooltip("Previous problem"),
-      )
-      .child(
-        button("problem-next", "›", jump(current + 1), "link", locked)
-          .bg("#00000000")
-          .tooltip("Next problem"),
-      );
-  return {
-    line,
-    jump: jump(current),
-    ruler: lines && problemRuler(lines, problems, current, jump, locked),
-  };
 }
 
-export function factoryEditor(v, body) {
+export function factoryEditor(v, body, toolbar) {
   const s = v.state,
     d = v.factoryEdit,
     r = s.factoryReview,
@@ -712,47 +750,17 @@ export function factoryEditor(v, body) {
     }
     return;
   }
-  if (r) {
-    const restore = r.kind === "restore";
-    body.child(
-      heading(
-        restore ? "Restore a previous factory" : "Review factory changes",
-      ),
-    );
-    body.child(
-      text(
-        (r.base ? "Active " + short(r.base) : "Initial setup") +
-          "  →  " +
-          short(r.candidate) +
-          "    ·    " +
-          r.changes.length +
-          " file" +
-          (r.changes.length === 1 ? "" : "s"),
-      ),
-    );
-    body.child(note("Validation passed. Existing runs keep their revisions."));
-    if (r.modelPlan) modelSummary(v, body, r.modelPlan);
-    if (s.data.scheduleCounts?.total)
-      body.child(
-        text(
-          "Schedules pinned to the current generation will stop dispatching. Review them after activation.",
-          t.blocked,
-        ),
-      );
-    for (const change of r.changes) {
-      body.child(path(change.kind + " · " + change.path, v.narrow));
-      if (change.patch)
-        body.child(
-          diffText("factory-" + r.candidate + "-" + change.path, change.patch),
-        );
-    }
-    return;
-  }
+  if (r) return reviewChanges(v, body, r);
+  if (showingConflict(v))
+    return draftConflict(v, body, draftInput(d).edits, visualChanges(d.visual));
   const file = d.file;
   const editingBasics = !s.data.activeRevision && d.visual?.pane === "basics";
   const problems = d.visual ? [] : sourceProblems(d, file);
-  const problem = problems.length ? problemControls(v, file, problems) : null;
-  if (!editingBasics) body.child(editorHeading(v, problems, problem?.jump));
+  const info = d.visual ? null : diagnostics(v, file, problems, select);
+  if (!editingBasics) {
+    const head = editorHeading(v, info, toolbar);
+    if (head) body.child(head);
+  }
   if (s.data.activeRevision && s.data.activeRevision !== d.source)
     body.child(
       text(
@@ -760,26 +768,20 @@ export function factoryEditor(v, body) {
         t.blocked,
       ),
     );
-  if (!d.saving && (s.data.factoryDraft?.token ?? null) !== d.token)
+  if (hasConflict(v))
     body.child(
       row()
-        .child(text("A different draft was saved.", t.blocked))
+        .child(text("The saved draft changed elsewhere.", t.blocked))
         .child(
-          button(
-            "reload-draft",
-            "Replace local edits with saved copy",
-            (cx) => {
-              v.submit(cx, {
-                command: "openFactoryDraft",
-                source: s.data.activeRevision ?? d.source,
-              });
-            },
-            "danger",
-            !controls(v),
-          ),
+          s.data.activeRevision
+            ? button("inspect-conflict", "Inspect local edits", (cx) => {
+                d.keepLocal = false;
+                cx.notify();
+              })
+            : replaceDraft(v),
         ),
     );
-  if (d.failure)
+  if (d.failure && !hasConflict(v))
     body.child(
       row()
         .child(text(d.failure, t.blocked))
@@ -793,7 +795,7 @@ export function factoryEditor(v, body) {
           ),
         ),
     );
-  if (d.visual && d.diagnostic)
+  if (d.visual && d.diagnostic && !inlineAttemptsIssue(v))
     body.child(
       text(
         [d.diagnostic.field, d.diagnostic.message].filter(Boolean).join(" · "),
@@ -803,7 +805,7 @@ export function factoryEditor(v, body) {
   if (editingBasics) return basics(v, body, !controls(v));
   if (d.visual?.pane === "changes") return yamlChanges(v, body);
   if (d.visual) return visualEditor(v, body);
-  const nav = sourceTree(v, file.path, (cx, f) => select(v, cx, f));
+
   const stages = d.form?.stages ?? [];
   const index = stages.findIndex((stage) => stage.promptFile === file.path);
   const actions = row();
@@ -820,10 +822,10 @@ export function factoryEditor(v, body) {
   actions.child(
     button(
       "revert-file",
-      "Revert file",
+      file.scope ? "Revert section" : "Revert file",
       (cx) => {
-        file.current = file.content;
-        file.editor.set_value(file.content ?? "");
+        if (!file.scope) file.current = file.content;
+        file.editor.set_value(file.scope?.original ?? file.content ?? "");
         if (file.content === null)
           select(
             v,
@@ -835,46 +837,72 @@ export function factoryEditor(v, body) {
         cx.notify();
       },
       "link",
-      s.pending || value(file) === file.content,
+      s.pending ||
+        (file.scope
+          ? file.editor.value() === file.scope.original
+          : value(file) === file.content),
     ),
   );
+  if (s.fullSource) actions.child(sourceSelector(v));
   const pane = stack()
-    .gap(6)
+    .gap(10)
     .child(
       row()
+        .min_h(32)
         .flex_none()
         .justify_between()
-        .child(
-          text(file.path, t.foreground, 13)
-            .font_family("Menlo")
-            .flex_1()
-            .truncate(),
-        )
+        .child(fileHeading(file, toolbar && info.controls))
         .child(actions),
     )
     .child(rule());
+  if (s.factorySection === "Skills" && !s.fullSource && file.current !== null) {
+    const local = /^workers\/([^/]+)\/(skills\/[^/]+\/SKILL\.md)$/.exec(
+      file.path,
+    );
+    const shared =
+      local && d.files.find((f) => f.path === local[2] && f.current !== null);
+    if (shared)
+      pane.child(
+        row()
+          .justify_between()
+          .child(
+            note(
+              displayName(local[1]) + " override · Applies only to this worker",
+            ).flex_1(),
+          )
+          .child(
+            link(
+              "source-view-shared",
+              "View shared",
+              (cx) => {
+                s.skill = shared.path;
+                v.editFactory(cx, shared.path);
+              },
+              null,
+              s.pending,
+            ),
+          ),
+      );
+  }
   if (file.current === null)
     pane.child(note("Removed from this draft. Revert the file to restore it."));
-  else {
-    const editor = row()
-      .items_stretch()
-      .flex_nowrap()
-      .min_h(0)
-      .flex_1()
-      .gap(2)
-      .child(
-        Editor.new(file.editor)
-          .min_w(0)
-          .min_h(0)
-          .flex_1()
-          .rounded(8)
-          .bg(t.background),
-      );
-    if (problem?.ruler) editor.child(problem.ruler);
-    pane.child(editor);
-  }
-  if (problem) pane.child(problem.line);
-  body.child(sourceLayout(v, nav, pane));
+  else pane.child(sourceEditor(v, file, info));
+  if (file.scope?.section === "Settings")
+    pane.child(
+      row()
+        .justify_between()
+        .child(note("The blueprint is in Workflow."))
+        .child(
+          link(
+            "open-workflow",
+            "Open workflow  ↗",
+            (cx) => factoryDestination(v, cx, "Workflow"),
+            "visual",
+            s.pending,
+          ),
+        ),
+    );
+  body.child(pane.flex_1().min_h(0).overflow_hidden());
 }
 
 export function editorFooter(v) {
@@ -894,9 +922,10 @@ export function editorFooter(v) {
   const footer = row()
     .justify_between()
     .flex_none()
-    .px(setup ? 0 : 15)
-    .py(10)
+    .px(setup ? 0 : 16)
+    .py(setup ? 10 : 12)
     .bg(setup ? theme().surface : theme().chrome);
+  if (!setup) footer.min_h(58).border_t_1().border_color(theme().border);
   const wrap = () =>
     setup
       ? stack().px(inset(v)).pb(12).gap(0).child(rule()).child(footer)
@@ -936,21 +965,32 @@ export function editorFooter(v) {
       "",
       s.pending,
     );
-    return footer
-      .child(cancel)
-      .child(note(r.base ? "Future runs only" : "First binding"))
-      .child(
-        action(
-          r.kind === "restore"
-            ? "Restore revision"
-            : r.base
-              ? "Activate revision"
-              : "Bind revision",
-          "activate",
-          "primary",
+    const restore = r.kind === "restore";
+    const hint = restore
+      ? "Future runs only"
+      : r.changes.length +
+        (r.changes.length === 1 ? " file changed" : " files changed");
+    return workFooter(
+      v,
+      note(hint),
+      row()
+        .child(cancel)
+        .child(
+          action(
+            restore ? "Restore revision" : "Activate revision",
+            "activate",
+            "primary",
+            hasConflict(v),
+          ),
         ),
-      );
+    );
   }
+  if (showingConflict(v))
+    return workFooter(
+      v,
+      note("Draft changed elsewhere"),
+      row().child(action("Review changes", "review", "primary", true)),
+    );
   if (d.confirm)
     return footer
       .child(text("Discard all draft edits?", theme().blocked))
@@ -966,20 +1006,24 @@ export function editorFooter(v) {
       );
   const dirty = unsaved(d);
   const hasEdits = dirty || !!d.token || !!d.saving;
-  const status = d.failure
-    ? "Save failed"
-    : d.saving
-      ? "Saving…"
-      : dirty
-        ? "Unsaved changes"
-        : d.diagnostic
-          ? "Draft saved · Fix errors"
+  if (!setup && !hasEdits && !d.failure && !hasConflict(v)) return null;
+  const status = hasConflict(v)
+    ? "Local copy"
+    : d.failure
+      ? "Save failed"
+      : d.saving
+        ? "Saving…"
+        : dirty
+          ? "Unsaved changes"
           : d.token
             ? "Draft saved"
             : s.data.activeRevision
               ? "No changes"
               : "Ready to bind";
-  const preview = !!d.visual?.preview;
+  // Both setup controls are disabled while the preview owns the actions.
+  if (setup && d.visual?.preview && (v.compactWorkflow || v.panelHeight < 680))
+    return null;
+  const preview = !!d.visual?.preview || d.visual?.pane === "delete";
   const actions = row().gap(13);
   if (setup) {
     if (d.visual?.pane === "basics")
@@ -1007,28 +1051,32 @@ export function editorFooter(v) {
       ),
     );
   } else {
-    const changes = visualChanges(d.visual);
-    const keys = Object.keys(changes.changes);
-    const edits = draftInput(d).edits;
-    const promptOnly =
-      !changes.skills.length &&
-      ((keys.length === 1 && keys[0].endsWith(".prompt") && !edits.length) ||
-        (!keys.length &&
-          edits.length === 1 &&
-          d.form?.stages?.some((stage) => stage.promptFile === edits[0].path)));
-    const summary = hasEdits
-      ? (promptOnly ? "1 prompt changed" : "Draft changes") +
-        "  ·  Future runs only"
-      : "No changes";
+    const invalid =
+      (d.diagnostic && !inlineAttemptsIssue(v)) ||
+      (!d.visual && d.file?.current !== null && d.file?.issues?.length);
+    const count = !d.visual && d.file?.issues?.length;
+    const summary = invalid
+      ? "Fix " +
+        (count > 1 ? count + " errors" : "the error") +
+        " to review changes"
+      : editSummary(
+          d.visual?.form ?? d.form,
+          draftInput(d).edits,
+          visualChanges(d.visual),
+        ) + "  ·  Future runs only";
     footer.child(note(summary));
   }
   if (!preview && (hasEdits || setup)) {
     actions.child(
-      (status === "Draft saved" || (setup && !hasEdits)) && !d.diagnostic
+      status === "Draft saved" || (setup && !hasEdits && !d.diagnostic)
         ? text("✓  Draft saved", theme().ansi2, 13)
         : note(status),
     );
-    if (hasEdits && (!setup || !d.visual || d.diagnostic || d.failure))
+    if (
+      !hasConflict(v) &&
+      hasEdits &&
+      (!setup || !d.visual || d.diagnostic || d.failure)
+    )
       actions.child(action("Discard", "discard", "link", !!d.saving));
   }
   actions.child(
@@ -1038,6 +1086,9 @@ export function editorFooter(v) {
       (cx) => v.factoryAction(cx, "review"),
       locked ||
         preview ||
+        hasConflict(v) ||
+        (d.visual && invalidAttempts(d.visual.inputs.attempts)) ||
+        (!d.visual && !!d.file?.issues?.length && d.file.current !== null) ||
         (!setup && !hasEdits) ||
         !!d.failure ||
         (!dirty && !!d.diagnostic),

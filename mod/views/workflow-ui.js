@@ -1,17 +1,24 @@
-import { svg } from "gpui-kit";
 import { theme } from "herdr";
-import { row, stack, text, button } from "./shared.js";
+import { row, stack, text, button, icon, field } from "./shared.js";
+import { invalidAttempts } from "../model.js";
 
-export const icon = (name, color = theme().muted, size = 15) =>
-  svg("mods/herdr-factory/icons/" + name + ".svg")
-    .w(size)
-    .h(size)
-    .flex_none()
-    .text_color(color);
+export { icon } from "./shared.js";
 export const label = (title) => text(title, theme().muted, 13);
 export const title = (name, size = 21) =>
   text(name, theme().foreground, size).font_semibold();
 export const rule = () => stack().h(1).bg(theme().border);
+export function attemptsField(input, inline = false) {
+  const error = invalidAttempts(input) ? "Enter a whole number above 0." : null;
+  if (inline)
+    return row()
+      .justify_between()
+      .child(text("Maximum attempts").font_medium())
+      .child(field(null, input, false, 36, { error }).w(error ? 192 : 66));
+  return field("Maximum attempts", input, false, 40, {
+    error,
+    helper: "Includes the first attempt.",
+  });
+}
 export const action = (id, caption, click, disabled = false) =>
   button(id, caption, click, "primary", disabled).px(18).h(38).text_size(13);
 export function link(
@@ -27,10 +34,20 @@ export function link(
   content.child(text(name, color, 13));
   return button(id, content, click, "link", disabled).px(0).h(28);
 }
-export const inset = (v) => (v.narrow ? 12 : v.compactWorkflow ? 20 : 36);
+export const inset = (v) =>
+  v.narrow
+    ? 12
+    : v.state.data?.activeRevision
+      ? 22
+      : v.compactWorkflow
+        ? 20
+        : 36;
+// The drawer can leave more workspace than the rail just above its breakpoint.
+export const stackFields = (v) =>
+  (v.workspaceWidth ?? v.panelWidth ?? 820) < 460;
 export const split = (v, left, right) =>
   (v.narrow || v.compactWorkflow ? stack() : row().items_start())
-    .gap(v.narrow ? 12 : 25)
+    .gap(v.narrow ? 12 : v.state.data?.activeRevision ? 20 : 25)
     .child(left)
     .child(right);
 export const steps = ["Basics", "Workflow", "Review"];
@@ -45,6 +62,7 @@ export function setupStep(v) {
 }
 export function setupProgress(v, step) {
   const t = theme();
+  const brief = v.narrow || (v.panelWidth ?? 820) < 580;
   const progress = row().gap(7);
   steps.forEach((name, i) => {
     const done = i + 1 < step,
@@ -52,7 +70,7 @@ export function setupProgress(v, step) {
     if (i)
       progress.child(
         stack()
-          .w(v.narrow ? 9 : 18)
+          .w(brief ? 9 : 18)
           .h(2)
           .bg(t.border),
       );
@@ -70,8 +88,60 @@ export function setupProgress(v, step) {
         .rounded(10)
         .bg(done ? t.ansi2.slice(0, 7) + "22" : current ? t.solid : t.raised),
     );
-    if (!v.narrow || current)
+    if (!brief || current)
       progress.child(text(name, current ? t.foreground : t.muted));
   });
   return progress;
+}
+
+export function viewSwitch(
+  v,
+  source,
+  visualClick,
+  sourceClick,
+  visualLocked,
+  sourceLocked,
+) {
+  const t = theme();
+  const compact = v.narrow || (v.workspaceWidth ?? 820) < 610;
+  const toggle = row()
+    .flex_nowrap()
+    .gap(2)
+    .p(3)
+    .border_1()
+    .border_color(t.input)
+    .rounded(9)
+    .bg(t.chrome);
+  for (const [id, name, asset, current, click, locked] of [
+    [
+      "Blueprint",
+      "Visual",
+      source && visualLocked ? "lock" : "visual",
+      !source,
+      visualClick,
+      visualLocked,
+    ],
+    ["YAML", "Source", "code", source, sourceClick, sourceLocked],
+  ]) {
+    const color = current ? t.foreground : t.muted;
+    const label = row().flex_nowrap().gap(6);
+    if (!compact) label.child(icon(asset, color, 14));
+    label.child(text(name, color, 13));
+    toggle.child(
+      button(
+        "section-" + id,
+        label,
+        (cx) => {
+          if (!current) click(cx);
+        },
+        current ? "selected" : "tab",
+        !!locked,
+      )
+        .h(31)
+        .px(compact ? 9 : 15)
+        .selected(current)
+        .accessibility_label(name),
+    );
+  }
+  return toggle;
 }

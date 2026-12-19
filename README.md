@@ -1,14 +1,14 @@
-# Herdr Factory
+# Sheep Factory
 
-Herdr Factory runs bounded tasks in a local checkout. You review each patch and decide which factory changes apply to future runs. Nothing is pushed or merged.
+Sheep Factory runs bounded tasks in a local checkout. You review each patch and decide which factory changes apply to future runs. Nothing is pushed or merged.
 
 | Where | What to do |
 | --- | --- |
-| **Work** | Start with **Needs you** for patches, inspections and eligible factory changes. Open **All runs** for history or **Schedules** for daily tasks. |
+| **Work** | Open **Inbox** for patches, inspections and eligible factory changes. Open **Runs** for history or **Schedules** for daily tasks. |
 | **Factory** | Inspect the workflow, source files and revision history, follow approved changes and [undo an activation](#approve-and-undo-a-local-change). |
 | **Improve** | Investigate suggestions, compare [offline experiments](#compare-builder-behavior) and inspect quality metrics. |
 
-Use the checkout name in the header to [switch projects](#switch-projects-and-use-the-keyboard), manage delivery counts and inspect cached remote status. See the [operating guide](docs/operations.md) for generated experiments, launch agents and remote access over SSH.
+Use the checkout name in the sidebar to [switch projects](#switch-projects-and-use-the-keyboard), manage delivery counts and inspect cached remote status. See the [operating guide](docs/operations.md) for generated experiments, launch agents and remote access over SSH.
 
 Read the [implementation guide](docs/README.md), [verification report](docs/plans/09-activate.md) or [native Factory screenshot](docs/images/19-visual.png).
 
@@ -21,17 +21,19 @@ npm ci
 npm run panel:install
 ```
 
-Open **Herdr Factory** in the Desktop command palette. You can also toggle the overlay with `herdr-app do mod.open '{"name":"herdr-factory"}'`. The installer uses `$HERDR_APP_HOME/mods/herdr-factory`, defaulting to `~/.config/herdr-app/mods/herdr-factory`. It records absolute Node and CLI paths. Rerun the installer after moving the checkout or changing Node. Installation preserves Desktop layouts and global shortcuts.
+Open **Sheep Factory** in the Desktop command palette. You can also toggle the overlay with `herdr-app do mod.open '{"name":"herdr-factory"}'`. The installer uses `$HERDR_APP_HOME/mods/herdr-factory`, defaulting to `~/.config/herdr-app/mods/herdr-factory`. It records absolute Node and CLI paths. Rerun the installer after moving the checkout or changing Node. Installation preserves Desktop layouts and global shortcuts.
 
 ### Switch projects and use the keyboard
 
-The panel follows the focused local Herdr terminal. It opens the enclosing Git checkout automatically, including when you work in a subdirectory. Press **⌘K** or select its name in the header. Projects searches local paths, destination names, machines and SSH aliases. Type enough to narrow the results to one match and press **Enter**, or choose a row's **Open** or **View snapshot** button.
+The panel follows the focused local Herdr terminal. It opens the enclosing Git checkout automatically, including when you work in a subdirectory. Press **⌘K** or select its name in the sidebar. Projects searches local paths, destination names, machines and SSH aliases. Type enough to narrow the results to one match and press **Enter**, or choose a row's **Open** or **View snapshot** button.
+
+Use the sidebar button to collapse navigation to icons. On narrow panels, the menu opens over the current page. Press **Esc** or click outside the drawer to close it. **New run** stays in the Inbox toolbar when the sidebar is hidden.
 
 Selecting a local project opens it until the focused space, tab or folder changes. While the panel stays open, it remembers where you were in each checkout. Closing Projects preserves your draft. Switching checkouts clears drafts and unsent feedback.
 
-Remote snapshots show the last recorded runs and the age of the data. The panel automatically rereads the local cache. To contact the destination, run the `remote status` command shown in the snapshot from a local terminal.
+Open **Machines** at the bottom of the sidebar to see local capacity. Choose an [enrolled destination](docs/operations.md#keep-a-remote-project-enrolled) and select **Link machine** to list it for this checkout. **View snapshot** shows cached run IDs, states and update times. Review and approve work on the machine that ran it. The panel automatically rereads the local cache. To contact the destination, run the `remote status` command shown in the snapshot from a local terminal.
 
-Choose **Keys** in the footer for shortcuts. Use **⌥⌘1**, **⌥⌘2** and **⌥⌘3** for Work, Factory and Improve. **⇧⌘N** opens New run or setup. The panel updates automatically. **⌘R** checks immediately. **Esc** or **⌥⌘B** goes back one step.
+Press **⌘/** for shortcuts. Use **⌥⌘1**, **⌥⌘2** and **⌥⌘3** for Work, Factory and Improve. **⇧⌘N** opens New run or setup. The panel updates automatically. **⌘R** checks immediately. **Esc** or **⌥⌘B** goes back one step.
 
 ### Try a patch without model credentials
 
@@ -43,24 +45,26 @@ node src/cli.ts delivery demo "$project"
 cd "$project"
 ```
 
-1. Open **Herdr Factory**. The project name in the header should be **reminders**.
+1. Open **Sheep Factory**. The project name in the sidebar should be **reminders**.
 2. Open **New run**, choose **Reminders demo**, select **Start run**. Close the overlay at any point. A detached coordinator continues the work.
-3. Reopen the same project. **Work → Overview** shows deliveries in progress. A patch moves to **Needs you** when it is ready for review.
+3. Reopen the same project. **Work → Inbox** shows deliveries in progress. A patch moves to **Needs you** when it is ready for review.
 4. Select **Review patch**. Expand the new test with **Show** or open **Full diff**. In **Checks & review**, inspect the reproduced failure on the base commit, the passing candidate suite and the independent review.
 5. Choose **Request rework** in the footer. Select **Confirmed defect**, enter `Test offline replay` and submit the request.
 6. Inspect the second patch and choose **Accept locally**. The retained branch appears in the detail view. The timeline keeps both decisions.
 7. Open **Improve → Quality** and select **Demo**. The first patch earned a recommendation and you requested a correction. Select **False positives** to inspect the first diff and its checks.
 
-During a delivery, **View live** opens the progress view. A verified worker terminal can be opened there. **Timeline & details** contains the run ID, pinned revision, full digests and event history. **Decisions** shows completed attempts. Return to the current patch before deciding.
+During a delivery, **View live** opens numbered progress. After acceptance, **Retained branch** shows where to find the local result. While writing feedback, open **Patch** or **Checks & review**, then choose **Return to feedback** to continue writing.
+
+The timeline tracks the run from launch through the owner decision. A verified worker terminal can be opened there. **Timeline & details** contains the run ID, pinned revision, full digests and event history. **Decisions** shows completed attempts. Return to the current patch before deciding.
 
 The panel retries automatically after a disconnect. Use Esc to close a feedback form or return to the list. Missing Core terminals leave the recorded evidence accessible.
 
 ### Set up an unbound checkout
 
-Open Herdr Factory in a local Git checkout with at least one commit. A new checkout opens **Basics** directly.
+Open Sheep Factory in a local Git checkout with at least one commit. A new checkout opens **Basics** directly.
 
-1. Check the factory name, Codex model and thinking level. **Advanced settings** controls attempts and the shadow threshold. **Import factory…** accepts a folder containing `factory.yaml`. **Try demo** shows synthetic reviews.
-2. Choose **Edit workflow**. Select a stage to edit its prompt, worker and skills. **Back to basics** edits the same draft. Setup runs locally without calling a model.
+1. Check the factory name, Codex model and thinking level. **Advanced settings** controls attempts and the shadow threshold. **Import factory…** checks the folder and previews workers, prompt files and test commands. **Try demo** compares two outcomes for the same nine recommendations. Returning to setup preserves your inputs.
+2. Choose **Edit workflow** to save the starter or the previewed factory privately. Select a stage to edit its prompt, worker, model, thinking level and instructions. Worker changes affect every stage using that worker. **Back to basics** edits the same draft. Setup runs locally without calling a model.
 3. Choose **Review setup**. Check the workflow, settings and any file changes. **Use this factory** enables **New run**.
 
 A saved, unbound workflow reopens for editing. To find saved revisions or start again, use **Back to basics**.
@@ -71,38 +75,42 @@ The deterministic adapter is available only for the reminders example. For model
 
 Select **Start run**. The foreman identifies the relevant files after launch. Codex receives task details, project file names, selected file contents and review evidence. Model calls can incur charges. Review the resulting patch before accepting it. A documentation edit can be delivered without adding a test.
 
-**Advanced settings** shows the task type, optional bug ID, stage limit and launch settings. For recurring work, switch to [Daily schedule](docs/operations.md#a-daily-task).
+**Advanced settings** shows the task type, optional bug ID and stage limit. Expand **Launch details** to inspect the checkout, commit, checks and models. For recurring work, use [**Schedules → New schedule**](docs/operations.md#a-daily-task).
 
 ### Inspect a factory
 
-Open **Factory → Workflow**. The configured factory shows the stage prompt, worker instructions and model controls together in **Visual**. Select a stage to edit its prompt. Open **Worker** to reassign it or create a compatible worker. **Edit worker** shows which stages share its instructions and model. **Edit skills** opens its skills directly.
+Open **Factory → Workflow**. Select a stage to edit its prompt and expected output. Use the **Worker** field to change who runs it. Select the model or **Edit worker** to change settings for every stage using that worker. Select a skill to open the instructions that worker receives.
 
-Use **+** between stages to preview a read-only step such as Verify. Select **Add stage** to update the draft or press Escape to cancel. **View YAML changes** shows the generated diff with **Undo** and **Edit file**. Each added stage makes another worker call and can add cost. Reports before Build help plan the patch. Reports after Build use the independent checks and reach Review. Rework repeats the steps after Build.
+In **Factory → Workers**, search by name, role or stage. Selecting a worker keeps its assignments intact. **Create worker** adds an unassigned worker. To remove one, open **… → Delete worker**. Choose a replacement for any assigned stages, then confirm which files to remove. The foreman is required.
+
+Use **Next stage** to move an existing reporting stage or **+** between stages to preview a read-only step such as Verify. Select **Add stage** to update the draft or press Escape to cancel. **View source changes** shows the generated diff with **Undo** and **Edit file**. Each added stage makes another worker call and can add cost. Reports before Build help plan the patch. Reports after Build use the independent checks and reach Review. Rework repeats the steps after Build.
 
 A **Worker override** replaces the shared skill for that worker. Choose **Decision** for acceptance requirements, rework routing and scoring rules.
 
-Select [**YAML**](docs/images/factory-files.png) to edit the YAML and Markdown behind the same draft. Find stage prompts, worker instructions, shared skills and scoring rubrics by purpose. **Visual** returns to the selected stage. Use **History → Files & details** to read the exact files of a saved revision.
+Use **Source** in Workflow, Workers, Skills or Settings to edit the selected definition. For example, Workflow shows the blueprint and stage prompts. Settings shows defaults and scoring. Choose **… → Edit full factory source** to search all draft files. **Review changes** includes edits across every section.
 
-In **Factory → History**, choose [**Files & details**](docs/images/19-files.png) beside a revision for its full hash, original import folder when available and all pinned files, including shared skills hidden by an override. **Inspect** previews a stored workflow without activating it. **View active** returns to the current factory. Press **⌘K** for the checkout path.
+In **Factory → History**, choose [**Files & details**](docs/images/19-files.png) beside a revision for its full hash, original import folder when available and all pinned files, including shared skills hidden by an override. **Inspect** previews a stored workflow without activating it. In the read-only **Source** view, use the revision and file selectors to inspect another snapshot or compare it with the active revision. **View active** returns to the current factory. Press **⌘K** for the checkout path.
 
 ### Change prompts and models
 
-1. Open [**Factory → Visual → Build → Edit worker**](docs/images/model-thinking.png). Select the button showing the model and thinking level. Pick a model or choose **Custom model ID…**. **Use factory default** removes the model override.
-2. Under **Thinking**, choose a level, follow the **Factory** value or let **Codex default** decide at runtime. A blue dot marks a worker override. Hover over the button to see which settings differ. **Defaults & scoring** opens the factory settings. **Decision** edits the decision prompt, shadow scoring and an existing scorer.
+1. Open **Factory → Workers** and select **Builder**. Select the button showing the model and thinking level. Pick a model or choose **Custom model ID…**. **Use factory default** removes the model override.
+2. Under **Thinking**, choose a level, use **Reset** to inherit the factory value or let **Codex default** decide at runtime. A blue dot marks a worker override. Hover over the button to see which settings differ. **Settings → Defaults** opens the factory settings. **Decision** edits the decision prompt, shadow scoring and an existing scorer.
 3. Changes save and validate locally after a short pause. Wait for **Draft saved** before closing the panel. **⌘S** saves immediately. A saved draft has no effect on deliveries.
 4. Select **Review changes** and read the [file diff](docs/images/25-diff.png). **Activate revision** applies the reviewed files to future deliveries. During setup, choose **Review setup** and then **Use this factory**.
 
-Under **Factory defaults**, use **+ Add shared skill** for instructions that apply across workers. In a worker, use **+ Add skill** or **Override** on a shared skill. To remove a saved override, choose **Edit → Use shared**.
+Under **Skills**, use **+ Add shared skill** for instructions that apply across workers. In a worker, use **+ Add skill** or **Override** on a shared skill. Shared skills list the workers that inherit changes. Choose **Manage overrides** to inspect individual copies. To remove a saved override, open the override and choose **Use shared**.
 
 ### Check model compatibility
 
-The picker lists models from your installed Codex CLI. Setup and the scorer offer model selection only. In **Factory defaults** and worker stages the picker also shows thinking levels. If a [warning](docs/images/model-thinking-warning.png) appears, choose a supported level, **Codex default** or a different model. The screenshots use a test catalog.
+The picker lists models from your installed Codex CLI. Setup, **Settings → Defaults** and **Workers** offer model and thinking choices. The scorer offers model selection only. If a [warning](docs/images/model-thinking-warning.png) appears, choose a supported level, **Codex default** or a different model. The screenshots use a test catalog.
 
 The panel shows warnings before activation and on **New run**. Custom IDs are allowed. If the list is unavailable, keep typing IDs manually. To inspect the local list, run `node src/cli.ts panel models | jq '.result'` from the checkout. Reopen the panel after upgrading Codex. Discovery runs offline and makes no paid requests. Only the provider can confirm account access.
 
 ### Edit the same draft as files
 
-Switch between **Visual** and **YAML** to edit settings or their source files. Both views save unfinished work. Correct any inline error before switching views or reviewing. Select a file error to jump to its line. **Revert file** restores a single file. **Discard** asks before removing the entire draft.
+Switch between **Visual** and **Source** to edit settings or their source files. Both views save unfinished work. Correct any inline error before switching views or reviewing. Select a file error to jump to its line. **Revert section** restores only the visible part of `factory.yaml`. **Revert file** restores the entire selected file. **Discard** asks before removing the entire draft.
+
+If another panel saves a different draft, **Draft conflict** shows your local changes. Go back to inspect or copy them. **Replace local edits with saved copy** drops local edits and opens the saved version.
 
 | To change | Edit |
 | --- | --- |
@@ -169,7 +177,7 @@ Acceptance retains `herdr/retry` locally. Your checkout, index and remotes stay 
 
 ### Inspect quality
 
-Reinstall the panel after upgrading with `npm run panel:install`. **Improve → Quality** starts with production deliveries in the current project. Switch to **Demo** for deterministic runs. The [Quality overview](docs/images/16-quality.png) shows first pass, agreement and false positives. Select either count to inspect the contributing deliveries. Choose **Last 30 days** for an inclusive UTC window or open **Filters** to set task type, revision prefix, evaluator and dates. A dash means the ratio has no denominator.
+Reinstall the panel after upgrading with `npm run panel:install`. **Improve → Quality** starts with production deliveries in the current project. Switch to **Demo** for deterministic runs. The [Quality overview](docs/images/33-quality.png) shows first pass, agreement and the number of false positives. Select **False positives** or **Agreement** to inspect the contributing patches. **All metrics and deliveries** shows trends, costs, coverage gaps and links to each numerator and denominator. Choose **Last 30 days** for an inclusive UTC window or open **Filters** to set task type, revision prefix, evaluator and dates. A dash means the ratio has no denominator.
 
 Use the CLI from the target checkout. Replace the example IDs with IDs from `delivery list`. The commands below use the absolute CLI path saved in `$cli` above.
 
@@ -204,7 +212,7 @@ Both histories start with nine recommendations and two defects at 8.8. At 9.1 th
 
 For a real investigation, select **Confirmed defect** when appropriate and describe the issue consistently. Add an optional **Bug ID** in **New run** for differently worded variants of the same problem. A single false positive enables manual investigation. Ten distinct failures for one reason among the last 100 eligible tasks flag a recurring problem.
 
-1. Inspect the supporting tasks, counterexamples and gaps in **Improve**. Choose **Draft exploratory** or explicitly adopt the example protocol. The proposal raises the pinned threshold by up to 0.3 and shows the one-line diff.
+1. Open **Improve → Suggestions** and choose **Investigate** to preview the threshold change, supporting tasks, counterexamples and gaps. Choose **Draft exploratory** or explicitly adopt the example protocol. The proposal raises the pinned threshold by up to 0.3 and shows the one-line diff.
 2. Let new production tasks reach owner review. Existing tasks are reserved for discovery. Choose **Compare held-out cases** to see changed recommendations, additional good holds, excluded cases and the complete decision table.
 3. Recompare as evidence grows. The history preserves earlier reports. Choose **Reject**, enter a reason and confirm **Reject change** to suppress that suggestion until new supporting evidence arrives. An eligible replay can be [approved for future runs](#approve-and-undo-a-local-change).
 
@@ -237,7 +245,7 @@ node "$cli" benchmark show record-policy | jq '{plan, trials}'
 
 The candidate adds one instruction to `workers/builder/skills/retry/SKILL.md`. Two tasks exercise lost replies and overlapping address books. Both versions run twice per task, with the starting order reversed for the second repeat. Expect two wins, no check regressions and zero model cost. This measures the fixture builder. It provides no estimate of live Codex performance.
 
-Open **Improve → Experiments** in that checkout and select the experiment to [review paired results](docs/images/16-change.png). Use **Cancel benchmark** during a run or run `node "$cli" benchmark cancel record-policy` from another terminal in the same checkout with the same CLI path. Completed trials stay visible. List earlier experiments with `node "$cli" benchmark list`.
+Open **Improve → Experiments** in that checkout and select the experiment to [review paired results](docs/images/33-change.png). Use **Cancel benchmark** during a run or run `node "$cli" benchmark cancel record-policy` from another terminal in the same checkout with the same CLI path. Completed trials stay visible. List earlier experiments with `node "$cli" benchmark list`.
 
 For your own project, see the [suite format](docs/specs/04-factory.md#offline-benchmark-suites). Import both factories. Use `benchmark run ID SUITE CANDIDATE [BASELINE]` with a new experiment ID, a suite directory name and full revision digests. The baseline defaults to the active revision. Passing both digests lets you compare two imports without binding either one. Inspect the [eligibility rules](docs/specs/07-improvement.md#iteration-08-benchmarks) before interpreting the result. No result switches the active revision.
 
@@ -245,10 +253,10 @@ For your own project, see the [suite format](docs/specs/04-factory.md#offline-be
 
 Run the [benchmark example](#compare-builder-behavior) in a fresh checkout to try this without model credentials. Use a benchmark recorded against the active revision in iteration 09 or later. Earlier experiments remain available as evidence and need a new run to pin the active generation.
 
-1. Open **Work → Needs you** and select **Review change** for the eligible comparison. The same comparison appears in [Improve → Suggestions](docs/images/16-suggestions.png) and **Improve → Experiments**. Read the diff, cases, results, limits and rollback target. The example measures only its offline builder.
+1. Open **Work → Inbox** and select **Review change** for the eligible comparison. The same comparison appears in [Improve → Suggestions](docs/images/33-suggestions.png) and **Improve → Experiments**. Read the diff, cases, results, limits and rollback target. The example measures only its offline builder.
 2. Choose **Approve for future runs** to activate that exact revision, or choose **Reject**, enter a reason and confirm **Reject change**. If the base or evidence changed, refresh and compare again. Approval never edits your source factory, Git checkout or queued runs.
-3. Open **Improve → Suggestions → Decided** for the owner decision and production follow-up. **View quality** opens the approved revision. Use **Factory → History** to inspect the active generation and undo target. Production reports count the first labeled candidate per logical task with the same task type and evaluator. The optional protocol field `observationWindow` sets the rolling sample size and defaults to `minPairs`. Alerts list affected tasks and never trigger an automatic change.
-4. **Undo to …** restores the previous revision and increments the generation again. It remains available while follow-up is pending. If evidence is missing, restore the displayed revision before retrying.
+3. Approval opens **Activation follow-up**. Return through **Improve → Suggestions → Decided** for the owner decision and production outcomes. **View quality** opens the approved revision. Use **Factory → History** to inspect the active generation and undo target. Production reports count the first labeled candidate per logical task with the same task type and evaluator. The optional protocol field `observationWindow` sets the rolling sample size and defaults to `minPairs`. Alerts list affected tasks and never trigger an automatic change.
+4. Choose **Undo** on the current activation or **Undo to …** in History. This restores the previous revision and increments the generation again. It remains available while follow-up is pending. If evidence is missing, restore the displayed revision before retrying.
 
 The CLI uses the same decision receipts. In the benchmark example checkout, keep `$cli` from the walkthrough. The following commands save and display the exact evidence and request for inspection.
 
@@ -427,7 +435,8 @@ npm run verify
 | `npm test` | Both offline groups. Use `node --test test/integration/delivery.test.ts` to run just one file. |
 | `npm run verify` | Static checks followed by both offline groups. |
 | `npm run test:live` | Local Herdr Core recovery, patch delivery, scoring with a stand-in and the panel bridge. |
-| `npm run test:desktop` | Native rendering, installation and a review in a temporary Desktop window. |
+| `npm run test:desktop` | Native rendering, installation and a review in a temporary Desktop window. Work, Factory, Improve, Machines and navigation screenshots stay in separate folders under `artifacts/screenshots/`. |
+| `npm run test:visual` | Capture [the responsive screen matrix](docs/plans/35-visual-verification.md) in private Desktop windows on macOS. Pass one or more sizes to limit the run, for example `npm run test:visual -- 388x700 820x700`. |
 | `npm run test:screenshots` | Capture setup, workflow editing and YAML in a private Herdr window. Run from a graphical macOS session. PNGs named for the screens in `docs/design.pen` stay in a new `artifacts/screenshots/workflow-*` folder. |
 
 The full offline suite needs macOS, Git, Command Line Tools and access to the

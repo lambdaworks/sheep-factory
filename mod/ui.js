@@ -1,211 +1,42 @@
-import { setupStep, setupProgress, inset, link } from "./views/workflow-ui.js";
+import { showingConflict } from "./views/factory-model.js";
+import { setupStep, setupProgress, inset } from "./views/workflow-ui.js";
 import { ready } from "./views/setup.js";
-import { showPane } from "./views/workflow.js";
+import { sidebar, toolbar, drawer, shellLayout } from "./views/sidebar.js";
 import { factoryEditor, editorFooter } from "./views/factory-editor.js";
+import { workerDialog } from "./views/visual-editor.js";
 import { v_flex } from "gpui-base";
 import { theme } from "herdr";
-import { overview, canGoBack } from "./model.js";
+import { overview } from "./model.js";
 import {
-  short,
   row,
   text,
   note,
   heading,
+  icon,
   button,
   controls,
+  notice,
+  shortcuts,
 } from "./views/shared.js";
-import { listing } from "./views/inbox.js";
+import { machineDialog } from "./views/machines.js";
+import { listing, reconnecting } from "./views/inbox.js";
 import { blueprint } from "./views/blueprint.js";
 import { intake, intakeActions } from "./views/intake.js";
 import { detail, runActions } from "./views/delivery.js";
 import { qualityView } from "./views/quality.js";
 import { changeFooter } from "./views/change-detail.js";
-import { improveView } from "./views/improve.js";
+import { improveView, investigationFooter } from "./views/improve.js";
 import { revisionFiles, revisionView } from "./views/revisions.js";
 import { projectList, scheduleList } from "./views/projects.js";
-
-const groups = [
-  [
-    "Work",
-    [
-      ["Work", "Overview"],
-      ["Runs", "All runs"],
-      ["Schedules", "Schedules"],
-    ],
-  ],
-  [
-    "Factory",
-    [
-      ["Blueprint", "Workflow"],
-      ["YAML", "Source files"],
-      ["Revisions", "History"],
-    ],
-  ],
-  [
-    "Improve",
-    [
-      ["Improve", "Suggestions"],
-      ["Experiments", "Experiments"],
-      ["Quality", "Quality"],
-    ],
-  ],
-];
-
-function navigation(v, panel, body, work) {
-  const s = v.state,
-    d = s.data;
-  if (s.page === "Setup" || setupStep(v)) return;
-  if (!d.activeRevision && s.page === "Experiments") {
-    body.child(
-      row().child(
-        button("back-setup", "← Setup", (cx) => v.navigate(cx, "Setup")),
-      ),
-    );
-    return;
-  }
-  const firstRun = s.justBound && !d.runs.length && !work.count;
-  const visible = d.activeRevision
-    ? groups
-    : groups.filter(([name]) => name === "Factory");
-  const group = visible.find(([, items]) =>
-    items.some(([page]) => page === s.page),
-  );
-  const tabs = row();
-  for (const entry of visible) {
-    const [title, items] = entry;
-    const count =
-      title === "Work"
-        ? work.count === null
-          ? "  ?"
-          : work.count
-            ? "  " + work.count
-            : ""
-        : "";
-    tabs.child(
-      button(
-        "tab-" + title,
-        title + count,
-        (cx) => v.navigate(cx, items[0][0]),
-        group === entry ? "primary" : "tab",
-        s.pending,
-      ),
-    );
-  }
-  const mainBar = row()
-    .justify_between()
-    .px(14)
-    .pb(10)
-    .bg(theme().chrome)
-    .child(tabs);
-  if (!firstRun)
-    mainBar.child(
-      note(
-        (d.dirty ? "Uncommitted changes" : "Clean") +
-          "  ·  " +
-          (s.selected && d.detail?.runId === s.selected
-            ? "Run revision " + short(d.detail.revision)
-            : d.activeRevision
-              ? "Active " + short(d.activeRevision)
-              : "Setup required"),
-      ),
-    );
-  if (s.page === "New run") {
-    body.child(
-      row()
-        .child(
-          button(
-            "back-page",
-            s.preview ? "← Edit" : "← Back",
-            (cx) => v.back(cx),
-            "",
-            s.pending,
-          ),
-        )
-        .child(heading(s.preview ? "Review schedule" : "New run")),
-    );
-  } else if (!group) {
-    body.child(
-      row().child(
-        button("back-page", "← Back", (cx) => v.back(cx), "", s.pending),
-      ),
-    );
-  } else if (!s.selected && !s.review && !s.proposal && !s.benchmark) {
-    const links = row();
-    const editing = group[0] === "Factory" && s.editing && !s.factoryReview;
-    const current =
-      s.page === "Blueprint" && s.source?.path === "factory.yaml"
-        ? "YAML"
-        : s.page;
-    const e = editing && v.factoryEdit.visual;
-    for (const [page, title] of group[1]) {
-      if (editing && page === "YAML") continue;
-      links.child(
-        button(
-          (editing ? "workflow-nav-" : "section-") + page,
-          title,
-          (cx) => {
-            if (page === "YAML") return v.showYaml(cx);
-            if (editing && page === "Blueprint") {
-              if (e)
-                return showPane(
-                  v,
-                  cx,
-                  null,
-                  Math.min(s.stageIndex ?? 0, e.form.stages.length - 1),
-                );
-              return v.editFactory(cx, null, s.stageIndex ?? 0);
-            }
-            if (page === "Blueprint" && s.page === "Blueprint" && s.source)
-              return v.back(cx);
-            v.navigate(cx, page);
-          },
-          page === current ? "selected" : "link",
-          s.pending ||
-            !!e?.preview ||
-            (page === "YAML" && (!d.graph || !s.online || s.loading)),
-        )
-          .h(group[0] === "Factory" ? 31 : 28)
-          .text_size(group[0] === "Factory" ? 13 : 12),
-      );
-    }
-    if (group[0] === "Factory") {
-      const bar = row().px(inset(v)).pt(16).justify_between().child(links);
-      if (editing)
-        bar.child(
-          link(
-            "workflow-defaults",
-            "Defaults & scoring",
-            (cx) => {
-              const index = (d.graph?.stages.length ?? 0) + 1;
-              if (e) return showPane(v, cx, null, e.form.stages.length + 1);
-              v.editFactory(
-                cx,
-                null,
-                v.factoryEdit.form
-                  ? v.factoryEdit.form.stages.length + 1
-                  : index,
-              );
-            },
-            "settings",
-            s.pending || !!e?.preview,
-            theme().muted,
-          ),
-        );
-      panel.child(mainBar).child(bar);
-      return;
-    } else if (firstRun) mainBar.child(links);
-    else body.child(links);
-  }
-  panel.child(mainBar);
-}
 
 export function renderPanel(v, cx) {
   const t = theme(),
     s = v.state,
     d = s.data;
   const step = setupStep(v);
-  const panel = v_flex()
+  const root = v_flex()
     .id("factory-panel")
+    .relative()
     .size_full()
     .min_w(0)
     .bg(t.surface)
@@ -217,100 +48,162 @@ export function renderPanel(v, cx) {
       if (
         v.narrow !== narrow ||
         v.compactWorkflow !== compactWorkflow ||
+        v.panelHeight !== size.height ||
         v.panelWidth !== size.width
       ) {
+        if (size.width >= 768) s.drawer = false;
         v.panelWidth = size.width;
+        v.panelHeight = size.height;
         v.compactWorkflow = compactWorkflow;
         v.narrow = narrow;
         cx.notify();
       }
     })
     .on_key_down((e, cx) => v.keyboard(cx, e.keystroke));
-  const bar = row()
-    .px(step ? 22 : 15)
-    .py(step ? 18 : 13)
-    .bg(t.chrome)
-    .justify_between();
-  if (step) bar.min_h(72).border_b_1().border_color(t.border);
-  const brand = row().child(
-    text("HF", t.solid_foreground, 12)
-      .font_semibold()
-      .bg(t.solid)
-      .p(7)
-      .rounded(7),
+  const machines = !!s.picker?.machines;
+  const switching = !!s.picker && !machines;
+  const demo = s.page === "Setup" && s.setup === "demo" && !switching;
+  const offline =
+    !s.online &&
+    s.error &&
+    d &&
+    s.page === "Work" &&
+    !s.selected &&
+    !s.review &&
+    !s.editing &&
+    !s.picker;
+  const shell = !!(
+    d &&
+    !step &&
+    !switching &&
+    s.page !== "Setup" &&
+    (d.activeRevision || s.page !== "Experiments")
   );
-  if (!v.narrow || !d) brand.child(heading("Herdr Factory"));
-  if (step) {
-    if (v.compactWorkflow)
-      brand.child(
-        button(
-          "project-picker",
-          "▾",
-          (cx) => v.navigate(cx, "Projects"),
-          "tab",
-          s.pending,
-        )
-          .accessibility_label("Switch project")
-          .track_focus(v.pickerFocus),
-      );
-    else
-      brand.child(
-        button(
-          "project-picker",
-          text(d.root.replace(/^\/Users\/[^/]+/, "~"), t.muted, 13)
-            .font_family("Menlo")
-            .w(Math.min(274, (v.panelWidth ?? 820) - 563))
-            .truncate(),
-          (cx) => v.navigate(cx, "Projects"),
-          "tab",
-          s.pending,
-        )
-          .px(3)
-          .track_focus(v.pickerFocus),
-      );
-  } else if (d && !s.picker) {
-    const name = d.root.split("/").pop();
-    const max = v.narrow ? 14 : 32;
-    const projectName = name.length > max ? name.slice(0, max - 1) + "…" : name;
-    brand.child(
-      button(
-        "project-picker",
-        projectName + (v.narrow ? "  ▾" : "   /   Machines   ▾"),
-        (cx) => v.navigate(cx, "Projects"),
-        "",
-        s.pending,
-      ).track_focus(v.pickerFocus),
-    );
-  }
-  bar.child(brand);
-  if (step) bar.child(setupProgress(v, step));
-  else if (s.justBound && !s.picker && !d.runs.length && !d.changes?.length)
-    bar.child(text("✓  Factory active", t.ansi2));
-  else if (s.picker) {
-    bar.child(
-      note(s.picker.remote ? "Cached · Read only" : "Projects and machines"),
-    );
-  } else if (d && s.page !== "New run" && s.page !== "Setup") {
-    bar.child(
-      button(
-        "new-run",
-        d.activeRevision ? "+ New run" : "Setup options",
-        (cx) => v.navigate(cx, d.activeRevision ? "New run" : "Setup"),
-        "primary",
-        s.pending || !s.online,
-      ),
-    );
-  }
-  panel.child(bar);
-  const sourceView =
+
+  const panel = v_flex().flex_1().min_w(0).min_h(0).size_full();
+  const conflict = showingConflict(v);
+  const full =
+    !conflict &&
+    !!(s.fullSource && s.editing && !s.factoryReview && !v.factoryEdit?.visual);
+  const layout = shellLayout(v, shell && !full);
+  v.workspaceWidth = layout.workspace;
+  const showDrawer = shell && !full && layout.compact && s.drawer;
+  const showDelete =
+    shell &&
+    !conflict &&
     s.editing &&
     !s.factoryReview &&
-    !s.picker &&
+    v.factoryEdit?.visual?.pane === "delete";
+  const finish = () => {
+    if (s.keys) panel.child(shortcuts());
+    if (layout.inset) {
+      const frame = row()
+        .flex_1()
+        .min_h(0)
+        .gap(0)
+        .items_stretch()
+        .flex_nowrap();
+      if (showDrawer) frame.child(v_flex().w(layout.inset).flex_none());
+      else frame.child(sidebar(v, layout.rail));
+      root.child(frame.child(panel));
+    } else root.child(panel);
+    if (machines) root.child(machineDialog(v));
+    else if (showDrawer) root.child(drawer(v));
+    else if (showDelete) root.child(workerDialog(v));
+    return root;
+  };
+  const head = shell ? toolbar(v) : null;
+  if (!shell) {
+    const bar = row()
+      .px(step ? 22 : 15)
+      .py(step ? 18 : 13)
+      .bg(t.chrome)
+      .justify_between();
+    if (step || demo) bar.min_h(72).border_b_1().border_color(t.border);
+    const logo =
+      v.narrow && d
+        ? icon("crown-wave", t.foreground, 32)
+        : icon("sheep-factory", t.foreground, 32).w(163);
+    const brand = row()
+      .gap(14)
+      .child(logo.accessibility_label("Sheep Factory"));
+    if (step) {
+      if (v.compactWorkflow)
+        brand.child(
+          button(
+            "project-picker",
+            "▾",
+            (cx) => v.navigate(cx, "Projects"),
+            "tab",
+            s.pending,
+          )
+            .accessibility_label("Switch project")
+            .track_focus(v.pickerFocus),
+        );
+      else
+        brand.child(
+          button(
+            "project-picker",
+            text(d.root.replace(/^\/Users\/[^/]+/, "~"), t.muted, 13)
+              .font_family("Menlo")
+              .w(Math.min(274, (v.panelWidth ?? 820) - 583))
+              .truncate(),
+            (cx) => v.navigate(cx, "Projects"),
+            "tab",
+            s.pending,
+          )
+            .px(3)
+            .track_focus(v.pickerFocus),
+        );
+    } else if (d && !s.picker && !demo) {
+      const name = d.root.split("/").pop();
+      const max = v.narrow ? 14 : 32;
+      const projectName =
+        name.length > max ? name.slice(0, max - 1) + "…" : name;
+      brand.child(
+        button(
+          "project-picker",
+          projectName + (v.narrow ? "  ▾" : "   /   Machines   ▾"),
+          (cx) => v.navigate(cx, "Projects"),
+          "",
+          s.pending,
+        ).track_focus(v.pickerFocus),
+      );
+    }
+    bar.child(brand);
+    if (step) bar.child(setupProgress(v, step));
+    else if (demo)
+      bar.child(
+        row()
+          .child(icon("flask", t.accent, 15))
+          .child(text("Demo  ·  Sample data", t.accent)),
+      );
+    else if (s.picker)
+      bar.child(
+        note(s.picker.remote ? "Cached · Read only" : "Projects and machines"),
+      );
+    panel.child(bar);
+  }
+  const sourceView =
+    !conflict &&
+    s.editing &&
+    !s.factoryReview &&
+    !switching &&
     (!v.factoryEdit?.visual || v.factoryEdit.visual.pane === "changes");
+  const workPage =
+    !switching &&
+    !s.review &&
+    !s.editing &&
+    !s.factoryReview &&
+    (s.selected || ["New run", "Work", "Runs", "Schedules"].includes(s.page));
+  const improving =
+    !switching &&
+    (s.review || ["Improve", "Quality", "Experiments"].includes(s.page));
   const body = v_flex()
     .id(
       "factory-" +
-        ((s.picker && (s.picker.remote || "projects")) ||
+        ((switching && (s.picker.remote || "projects")) ||
+          (conflict && "draft-conflict") ||
           (s.factoryReview && "factory-diff") ||
           (s.editing &&
             "factory-editor-" +
@@ -320,7 +213,14 @@ export function renderPanel(v, cx) {
                 v.factoryEdit?.visual?.preview?.kind ??
                 "stage")) ||
           (s.selected &&
-            [s.selected, v.run.key, v.run.tab, v.run.raw].join("-")) ||
+            [
+              s.selected,
+              v.run.key,
+              v.run.tab,
+              v.run.raw,
+              v.run.action,
+              v.run.reading,
+            ].join("-")) ||
           (s.page === "Revisions" &&
             s.revision &&
             ["files", s.revision, s.source?.path].join("-")) ||
@@ -333,6 +233,9 @@ export function renderPanel(v, cx) {
             ].join("-")) ||
           (s.preview && "review-run") ||
           (s.page === "New run" && s.notice && "intake-issue") ||
+          s.rejecting ||
+          s.investigation ||
+          s.metric ||
           s.benchmark ||
           s.comparison ||
           s.proposal ||
@@ -349,14 +252,31 @@ export function renderPanel(v, cx) {
           : 22
         : step === 3
           ? 17
-          : s.editing
-            ? 20
-            : 13,
+          : s.editing && !s.factoryReview && !conflict
+            ? 14
+            : improving && !s.selected
+              ? 14
+              : workPage
+                ? 15
+                : 13,
     )
-    .px(step || s.editing ? inset(v) : v.narrow ? 12 : 18)
-    .py(step ? 24 : s.editing ? 18 : 14);
+    .px(step || s.editing ? inset(v) : v.narrow ? 16 : 22)
+    .py(
+      step
+        ? 24
+        : s.factoryReview ||
+            conflict ||
+            s.page === "Revisions" ||
+            workPage ||
+            improving
+          ? 20
+          : s.editing && v.factoryEdit?.visual && !v.factoryEdit.visual.pane
+            ? 24
+            : 14,
+    );
   // Native editors own the scroll offset. Keep the page header outside it.
-  if (sourceView) body.overflow_hidden();
+  if (sourceView || (!switching && !s.factoryReview && s.source && s.revision))
+    body.overflow_hidden();
   else body.overflow_y_scrollbar();
   if (!s.location.cwd)
     body
@@ -368,9 +288,9 @@ export function renderPanel(v, cx) {
           "Choose a local Herdr space with a Git checkout and at least one commit.",
         ),
       );
-  if (s.error)
+  if (s.error && !offline && !machines)
     body
-      .child(text(s.error, t.blocked))
+      .child(notice(s.error, "error"))
       .child(
         note(
           d
@@ -380,10 +300,12 @@ export function renderPanel(v, cx) {
             : "Retrying automatically.",
         ),
       );
-  if (s.notice && !s.picker?.remote) body.child(text(s.notice, t.blocked));
-  if (s.picker) {
+  if (s.notice && !s.picker?.remote && !machines)
+    body.child(notice(s.notice, "warning"));
+  if (switching) {
     projectList(v, body);
-    return panel.child(body);
+    panel.child(body);
+    return finish();
   }
   if (!d && s.previous)
     body.child(
@@ -393,10 +315,18 @@ export function renderPanel(v, cx) {
     );
   if (d) {
     const work = overview(d);
-    navigation(v, panel, body, work);
+    if (!shell && !step && s.page === "Experiments")
+      body.child(
+        button("back-setup", "← Setup", (cx) => v.navigate(cx, "Setup")),
+      );
+    if (head && (!s.editing || s.factoryReview)) panel.child(head);
     if (s.editing || s.factoryReview) {
-      factoryEditor(v, body);
-      return panel.child(body).child(editorFooter(v));
+      factoryEditor(v, body, head);
+      if (head && !s.factoryReview) panel.child(head);
+      panel.child(body);
+      const footer = editorFooter(v);
+      if (footer) panel.child(footer);
+      return finish();
     }
     if (s.selected) {
       if (d.detail?.runId === s.selected) detail(v, body, d.detail);
@@ -417,50 +347,29 @@ export function renderPanel(v, cx) {
     )
       improveView(v, body);
     else if (s.page === "New run") intake(v, body);
+    else if (offline) reconnecting(v, body, work);
     else if (s.justBound && !d.runs.length && s.page === "Work" && !work.count)
       ready(v, body);
     else listing(v, body, work);
   }
   if (!d && s.loading) body.child(note("Reading the active checkout…"));
-  if (d && s.selected && d.detail?.runId === s.selected)
-    return panel.child(body).child(runActions(v, d.detail));
-  if (d && !s.selected && (s.proposal || s.benchmark)) {
-    const footer = changeFooter(v);
-    if (footer) return panel.child(body).child(footer);
+  if (d && s.selected && d.detail?.runId === s.selected) {
+    panel.child(body);
+    const actions = runActions(v, d.detail);
+    if (actions) panel.child(actions);
+    return finish();
   }
-  if (d && s.page === "New run" && v.draft)
-    return panel.child(body).child(intakeActions(v));
+  if (d && !s.selected && (s.proposal || s.benchmark || s.investigation)) {
+    const footer = s.investigation ? investigationFooter(v) : changeFooter(v);
+    if (footer) {
+      panel.child(body).child(footer);
+      return finish();
+    }
+  }
+  if (d && s.page === "New run" && v.draft) {
+    panel.child(body).child(intakeActions(v));
+    return finish();
+  }
   panel.child(body);
-  if (s.keys)
-    panel.child(
-      note(
-        "⌘K  Projects    ⌥⌘1  Work    ⌥⌘2  Factory    ⌥⌘3  Improve    ⇧⌘N  New run    ⌥⌘B  Back    ⌘R  Check now",
-      )
-        .px(15)
-        .py(8),
-    );
-  if (!d || step) return panel;
-  return panel.child(
-    row()
-      .justify_between()
-      .px(15)
-      .py(8)
-      .bg(t.chrome)
-      .child(
-        note(
-          s.pending ? "Saving…" : canGoBack(s) ? "Esc  Back" : "⌘K  Projects",
-        ),
-      )
-      .child(
-        button(
-          "shortcuts",
-          s.keys ? "Hide keys" : "Keys",
-          (cx) => {
-            s.keys = !s.keys;
-            cx.notify();
-          },
-          "tab",
-        ),
-      ),
-  );
+  return finish();
 }

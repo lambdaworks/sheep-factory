@@ -90,6 +90,7 @@ function project(resolved: Prepared) {
     values[index + ".reasoning"] = config.reasoning;
     values[index + ".instructions"] = worker.body;
     values[index + ".prompt"] = stage.prompt;
+    values[index + ".outputs"] = stage.outputs ?? "";
     return {
       name: stage.name,
       yamlLine: stageLines.get(stage.name),
@@ -133,10 +134,20 @@ function project(resolved: Prepared) {
   return {
     values,
     stages,
-    workers: Object.entries(manifest.workers).map(([name, w]) => ({
-      name,
-      role: w.role,
-    })),
+    workers: Object.entries(manifest.workers).map(([name, w]) => {
+      const assigned = stages.findIndex((stage) => stage.worker === name);
+      const prefix = assigned < 0 ? "worker." + name + "." : assigned + ".";
+      if (assigned < 0) {
+        const { doc } = documentFor(w.file, source.read(w.file));
+        const settings = modelFields(doc, false);
+        values[prefix + "model"] = settings.model;
+        values[prefix + "reasoning"] = settings.reasoning;
+        values[prefix + "fallback"] =
+          doc.getIn(["harness", "model"]) === "" ? "codex" : "inherit";
+        values[prefix + "instructions"] = w.body;
+      }
+      return { name, role: w.role, file: w.file, prefix };
+    }),
     skills,
     scorer,
     checks: settings.checks,
@@ -198,7 +209,7 @@ function updateWorkflow(
   doc: ReturnType<typeof parseDocument>,
   form: ReturnType<typeof project>,
   operation: unknown,
-  put: (path: string, value: string) => void,
+  put: (path: string, value: string | null) => void,
 ) {
   requireState(
     operation && typeof operation === "object",
@@ -217,11 +228,61 @@ function updateWorkflow(
   } = operation as Record<string, unknown>;
   const index = form.stages.findIndex((s) => s.name === stage);
   const current = form.stages[index];
-  requireState(current, "Select an existing stage.");
+  if (kind === "deleteWorker") {
+    const target = form.workers.find((w) => w.name === name);
+    requireState(
+      target &&
+        target.name !== form.stages[0]!.worker &&
+        target.role !== "foreman",
+      "Keep the factory foreman.",
+    );
+    const used = form.stages.filter((s) => s.worker === name);
+    if (used.length) {
+      const replacement = form.workers.find((w) => w.name === worker);
+      requireState(
+        replacement && replacement !== target,
+        "Choose a replacement worker.",
+      );
+      for (const stage of used)
+        doc.setIn(
+          ["blueprint", "stages", stage.name, "worker"],
+          replacement.name,
+        );
+    }
+    put(target.file, null);
+    for (const skill of form.skills.filter((s) => s.worker === name))
+      put(
+        "workers/" + target.name + "/skills/" + skill.name + "/SKILL.md",
+        null,
+      );
+    return;
+  }
+  const standalone = kind === "newWorker";
+  requireState(current || standalone, "Select an existing stage.");
   const path = ["blueprint", "stages"];
   const setTarget = (from: string, to: string) =>
     doc.setIn([...path, from, "to"], to);
-  if (kind === "remove") {
+  if (current && kind === "moveAfter") {
+    const from = form.stages.findIndex((s) => s.name === name);
+    const moved = form.stages[from];
+    const next = form.stages[index + 1];
+    requireState(
+      moved?.kind === "analysis" && next && moved !== current && moved !== next,
+      "Choose a different reporting stage and keep Review last.",
+    );
+    setTarget(form.stages[from - 1]!.name, form.stages[from + 1]!.name);
+    setTarget(current.name, moved.name);
+    setTarget(moved.name, next.name);
+    const stages = doc.getIn(path, true);
+    if (isMap(stages)) {
+      const locate = (id: string) =>
+        stages.items.findIndex((pair) => String(pair.key) === id);
+      const [pair] = stages.items.splice(locate(moved.name), 1);
+      stages.items.splice(locate(current.name) + 1, 0, pair!);
+    }
+    return;
+  }
+  if (current && kind === "remove") {
     requireState(
       current.kind === "analysis",
       "Scope, Build and Review are required.",
@@ -230,7 +291,7 @@ function updateWorkflow(
     doc.deleteIn([...path, current.name]);
     return;
   }
-  if (kind === "assign" || kind === "insert") {
+  if (current && (kind === "assign" || kind === "insert")) {
     requireState(
       typeof worker === "string" && form.workers.some((w) => w.name === worker),
       "Select an existing worker.",
@@ -275,7 +336,7 @@ function updateWorkflow(
     return;
   }
   requireState(
-    kind === "create" && current.kind !== "scope",
+    standalone || (kind === "create" && current?.kind !== "scope"),
     "Keep the original foreman for Scope.",
   );
   requireState(
@@ -294,19 +355,25 @@ function updateWorkflow(
       typeof fallback === "string",
     "Choose a worker model and thinking level.",
   );
-  const role =
-    current.kind === "build"
+  const role = standalone
+    ? (operation as Record<string, unknown>).role
+    : current?.kind === "build"
       ? "implement"
-      : current.kind === "review"
+      : current?.kind === "review"
         ? "review"
         : "custom";
+  requireState(
+    role === "implement" || role === "review" || role === "custom",
+    "Choose a worker role.",
+  );
   const workerDoc = parseDocument(stringify({ workerRole: role }));
   updateModel(workerDoc, [], model, reasoning, fallback);
   put(
     "workers/" + name + "/worker.md",
     "---\n" + workerDoc.toString() + "---\n" + instructions.trim() + "\n",
   );
-  doc.setIn([...path, current.name, "worker"], name);
+  if (!standalone && current)
+    doc.setIn([...path, current.name, "worker"], name);
 }
 
 function changeFiles(
@@ -364,17 +431,32 @@ function changeFiles(
     }
     dirty = true;
   }
-  for (const [index, stage] of form.stages.entries()) {
-    const prefix = index + ".";
+  const removing =
+    workflow &&
+    typeof workflow === "object" &&
+    "kind" in workflow &&
+    workflow.kind === "deleteWorker" &&
+    "name" in workflow
+      ? form.workers.find((w) => w.name === workflow.name)
+      : undefined;
+  const subjects = [
+    ...form.stages.map((stage, index) => ({
+      file: stage.file,
+      prefix: index + ".",
+    })),
+    ...form.workers.filter((w) => w.prefix.startsWith("worker.")),
+  ];
+  for (const { file, prefix } of subjects) {
+    if (file === removing?.file) continue;
     const fields = ["model", "reasoning", "fallback"].some((k) =>
       changed(prefix + k),
     );
     const instructions = changed(prefix + "instructions");
     if (fields || instructions) {
-      const original = read(stage.file);
+      const original = read(file);
       let content = original;
       if (fields) {
-        const worker = documentFor(stage.file, original);
+        const worker = documentFor(file, original);
         updateModel(
           worker.doc,
           [],
@@ -385,11 +467,21 @@ function changeFiles(
         content = worker.write();
       }
       put(
-        stage.file,
+        file,
         instructions
           ? bodyText(content, val(prefix + "instructions"))
           : content,
       );
+    }
+  }
+  for (const [index, stage] of form.stages.entries()) {
+    const prefix = index + ".";
+    if (changed(prefix + "outputs")) {
+      const path = ["blueprint", "stages", stage.name, "outputs"];
+      const value = val(prefix + "outputs").trim();
+      if (value) doc.setIn(path, value);
+      else doc.deleteIn(path);
+      dirty = true;
     }
     if (changed(prefix + "prompt")) {
       const prompt = val(prefix + "prompt");
@@ -440,8 +532,9 @@ function changeFiles(
     put(file, changed("rubric") ? bodyText(content, val("rubric")) : content);
   }
   if (workflow !== undefined) {
+    const before = root.write();
     updateWorkflow(doc, form, workflow, put);
-    dirty = true;
+    dirty ||= root.write() !== before;
   }
   if (dirty) put(rootFile, root.write());
   for (const skill of skills) {
@@ -450,9 +543,10 @@ function changeFiles(
         typeof skill.name === "string" &&
         typeof skill.worker === "string" &&
         (skill.worker === "" ||
-          form.stages.some((s) => s.worker === skill.worker)),
+          form.workers.some((w) => w.name === skill.worker)),
       "Select a worker or a shared skill.",
     );
+    if (removing && skill.worker === removing.name) continue;
     const existing = form.skills.some(
       (s) => s.worker === skill.worker && s.name === skill.name,
     );
