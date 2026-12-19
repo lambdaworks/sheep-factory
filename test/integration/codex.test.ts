@@ -57,7 +57,7 @@ test("Desktop finds standalone Codex with no override or shell PATH and respects
 test("missing Core credential is distinct from an absent executable and cannot queue work", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "hf-credential-"));
   const cwd = process.cwd(),
-    override = process.env.HERDR_FACTORY_CODEX;
+    override = process.env.SHEEP_FACTORY_CODEX;
   const home = join(dir, "state");
   const project = join(dir, "project");
   seed(project);
@@ -67,11 +67,11 @@ test("missing Core credential is distinct from an absent executable and cannot q
     store.close();
     process.chdir(cwd);
     rmSync(dir, { recursive: true, force: true });
-    if (override === undefined) delete process.env.HERDR_FACTORY_CODEX;
-    else process.env.HERDR_FACTORY_CODEX = override;
+    if (override === undefined) delete process.env.SHEEP_FACTORY_CODEX;
+    else process.env.SHEEP_FACTORY_CODEX = override;
   });
   const { core } = localCore();
-  process.env.HERDR_FACTORY_CODEX = process.execPath;
+  process.env.SHEEP_FACTORY_CODEX = process.execPath;
   assert.equal(panelCommand(home, core, "snapshot").result.codex, true);
   core.codexCredential = () => "missing";
   assert.throws(() => requireCodex(store, core), /CODEX_API_KEY/);
@@ -80,9 +80,9 @@ test("missing Core credential is distinct from an absent executable and cannot q
     binary: realpathSync(process.execPath),
     auth: "api-key",
   });
-  process.env.HERDR_FACTORY_CODEX = join(dir, "missing");
+  process.env.SHEEP_FACTORY_CODEX = join(dir, "missing");
   assert.equal(panelCommand(home, core, "snapshot").result.codex, false);
-  assert.throws(() => requireCodex(store, core), /HERDR_FACTORY_CODEX/);
+  assert.throws(() => requireCodex(store, core), /SHEEP_FACTORY_CODEX/);
   assert.equal(
     store.db.prepare("SELECT count(*) AS n FROM deliveries").get()?.n,
     0,

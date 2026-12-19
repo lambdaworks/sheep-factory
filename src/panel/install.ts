@@ -16,12 +16,12 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const marker = ".herdr-factory-owner";
-const signature = "herdr-factory v1\n";
+const marker = ".sheep-factory-owner";
+const signature = "sheep-factory v1\n";
 
 export function install(home: string, remove = false) {
   const mods = join(home, "mods"),
-    dest = join(mods, "herdr-factory");
+    dest = join(mods, "sheep-factory");
   const existing = lstatSync(dest, { throwIfNoEntry: false });
   if (
     existing &&
@@ -81,7 +81,7 @@ export function install(home: string, remove = false) {
     if (existing) {
       const backups = join(home, "backups");
       mkdirSync(backups, { recursive: true, mode: 0o700 });
-      previous = join(mkdtempSync(join(backups, "factory-")), "herdr-factory");
+      previous = join(mkdtempSync(join(backups, "factory-")), "sheep-factory");
       renameSync(dest, previous);
     }
     if (!remove) renameSync(stage, dest);

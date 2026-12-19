@@ -419,7 +419,7 @@ test("schedule preview and launchd arguments pin the project and reject a differ
     ),
   );
   assert.equal(parsed.ProgramArguments.at(-1), store.projectId);
-  assert.equal(parsed.EnvironmentVariables.HERDR_FACTORY_HOME, store.root);
+  assert.equal(parsed.EnvironmentVariables.SHEEP_FACTORY_HOME, store.root);
   assert.throws(() => scheduleCommand(store, core, ["tick", "wrong"]));
 });
 
@@ -440,7 +440,7 @@ test("destination CLI on a separate store and process returns only pinned status
         encoding: "utf8",
         cwd: repo,
         input: JSON.stringify(message),
-        env: { ...process.env, HERDR_FACTORY_HOME: store.root },
+        env: { ...process.env, SHEEP_FACTORY_HOME: store.root },
       });
       return { ...JSON.parse(reply), unexpected: "secret" };
     },

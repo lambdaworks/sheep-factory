@@ -41,7 +41,7 @@ export function wake(store: Store, runId: string) {
     [fileURLToPath(import.meta.url), runId],
     {
       cwd: r.root,
-      env: { ...process.env, HERDR_FACTORY_HOME: store.root },
+      env: { ...process.env, SHEEP_FACTORY_HOME: store.root },
       stdio: "ignore",
       detached: true,
     },
@@ -75,7 +75,7 @@ function observe(store: Store, runId: string) {
 }
 
 if (import.meta.main) {
-  const store = new Store(process.env.HERDR_FACTORY_HOME!);
+  const store = new Store(process.env.SHEEP_FACTORY_HOME!);
   try {
     observe(store, process.argv[2]!);
   } finally {

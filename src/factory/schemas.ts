@@ -25,7 +25,7 @@ function directory(path: string) {
 function documents(root: string) {
   const found: [string, string][] = [];
   if (file(join(root, rootFile)))
-    found.push([rootFile, "herdr-factory.schema.json"]);
+    found.push([rootFile, "sheep-factory.schema.json"]);
   const benchmarks = join(root, "benchmarks");
   if (!directory(benchmarks)) return found;
   for (const suite of readdirSync(benchmarks).sort()) {

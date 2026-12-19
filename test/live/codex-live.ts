@@ -17,8 +17,8 @@ import { importFactory } from "../../src/factory/revisions.ts";
 
 test("live Codex scope, patch, review and scoring on disposable reminders", async (t) => {
   const home =
-    process.env.HERDR_FACTORY_HOME ||
-    join(homedir(), ".local/state/herdr-factory/fixtures");
+    process.env.SHEEP_FACTORY_HOME ||
+    join(homedir(), ".local/state/sheep-factory/fixtures");
   const core = herdrCore();
   const probe = deliveryCommand(home, core, ["probe"]);
   t.diagnostic(JSON.stringify(probe));
@@ -45,7 +45,7 @@ test("live Codex scope, patch, review and scoring on disposable reminders", asyn
   const runId = randomUUID();
   t.diagnostic(repo + " " + runId);
   t.after(() => store.close());
-  process.env.HERDR_FACTORY_MODEL_SCORES = "1";
+  process.env.SHEEP_FACTORY_MODEL_SCORES = "1";
   importFactory(store, resolveFactory(source), true);
   create(
     store,

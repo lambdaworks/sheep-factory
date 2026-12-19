@@ -41,7 +41,7 @@ for (const [section, prefix, count] of [
         }
       }
       writeFileSync(
-        join(home, "mods/herdr-factory/data.js"),
+        join(home, "mods/sheep-factory/data.js"),
         "export default " +
           JSON.stringify({
             ...panelData(),
@@ -54,13 +54,13 @@ for (const [section, prefix, count] of [
           new URL("../support/capture-" + name + ".js", import.meta.url),
         );
       writeFileSync(
-        join(home, "mods/herdr-factory/frames.js"),
+        join(home, "mods/sheep-factory/frames.js"),
         copy(section.toLowerCase()),
       );
       if (prefix === "N")
         for (const name of ["factory", "work"])
           writeFileSync(
-            join(home, "mods/herdr-factory/capture-" + name + ".js"),
+            join(home, "mods/sheep-factory/capture-" + name + ".js"),
             copy(name),
           );
       writeFileSync(path, copy("frames"));
@@ -110,7 +110,7 @@ test("native workflow autocomplete filters, dismisses and replaces only the sele
       projectId: draft.projectId,
     };
     writeFileSync(
-      join(home, "mods/herdr-factory/data.js"),
+      join(home, "mods/sheep-factory/data.js"),
       "export default " + JSON.stringify({ data, draft }),
     );
   } finally {

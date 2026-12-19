@@ -26,7 +26,7 @@ for (const name of readdirSync(local).sort())
 
 // Desktop has no require(): import the two ajv runtime helpers instead.
 const validators = (standalone.default ?? standalone)(ajv, {
-  factory: "herdr-factory.schema.json",
+  factory: "sheep-factory.schema.json",
   worker: "worker.schema.json",
   scorer: "scorer.schema.json",
 }).replace(
@@ -64,7 +64,7 @@ function messages(schema) {
   return found;
 }
 const factoryMessages = messages(
-  JSON.parse(readFileSync(local + "herdr-factory.schema.json", "utf8")),
+  JSON.parse(readFileSync(local + "sheep-factory.schema.json", "utf8")),
 );
 
 const entry = `import * as validators from "virtual:validators";

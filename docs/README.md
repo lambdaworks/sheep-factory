@@ -121,7 +121,7 @@ On 2026-12-16 the following run passed all 119 checks with an SSH destination co
 
 ```sh
 npm run typecheck
-HERDR_FACTORY_LIVE_SSH=my-mac npm test -- test/live/remote-live.ts test/live/panel-desktop.ts test/live/panel-live.ts test/live/quality-live.ts test/live/delivery-live.ts test/live/provider-live.ts test/live/panel-native.ts
+SHEEP_FACTORY_LIVE_SSH=my-mac npm test -- test/live/remote-live.ts test/live/panel-desktop.ts test/live/panel-live.ts test/live/quality-live.ts test/live/delivery-live.ts test/live/provider-live.ts test/live/panel-native.ts
 ```
 
 ## Assumptions to verify

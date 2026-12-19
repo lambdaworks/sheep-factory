@@ -140,7 +140,7 @@ function setup(t: TestContext) {
         [join(cwd, "src/cli.ts"), "improve", ...args],
         {
           encoding: "utf8",
-          env: { ...process.env, HERDR_FACTORY_HOME: store.root },
+          env: { ...process.env, SHEEP_FACTORY_HOME: store.root },
         },
       ),
     );
@@ -468,7 +468,7 @@ test("crash during receipt insertion rolls back the switch and a lost response r
   const program = `
  import {Store} from "${url("storage/store")}";
  import {revisionCommand} from "${url("activation/service")}";
- const store=new Store(process.env.HERDR_FACTORY_HOME);
+ const store=new Store(process.env.SHEEP_FACTORY_HOME);
  if(process.argv[1]==="before"){
  store.db.function("interrupt",()=>process.exit(77));
  store.db.exec("CREATE TEMP TRIGGER interrupt BEFORE INSERT ON receipts BEGIN SELECT interrupt(); END;");
@@ -477,7 +477,7 @@ test("crash during receipt insertion rolls back the switch and a lost response r
  process.exit(78);`;
   const crash = (step: string) =>
     spawnSync(process.execPath, ["--input-type=module", "-e", program, step], {
-      env: { ...process.env, HERDR_FACTORY_HOME: store.root },
+      env: { ...process.env, SHEEP_FACTORY_HOME: store.root },
       encoding: "utf8",
     });
   const before = crash("before");
@@ -512,7 +512,7 @@ test("concurrent panel rejection and CLI approval serialize to exactly one final
       const child = spawn(
         process.execPath,
         [fileURLToPath(new URL("../../src/cli.ts", import.meta.url)), ...args],
-        { env: { ...process.env, HERDR_FACTORY_HOME: store.root } },
+        { env: { ...process.env, SHEEP_FACTORY_HOME: store.root } },
       );
       let output = "";
       child.stdout.on("data", (chunk) => (output += chunk));

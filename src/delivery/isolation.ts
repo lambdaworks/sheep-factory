@@ -67,7 +67,7 @@ function workerEnv(cwd: string): NodeJS.ProcessEnv {
     TMPDIR: cwd,
     LANG: "en_US.UTF-8",
     PATH: "",
-    HERDR_FACTORY_WORKER: "1",
+    SHEEP_FACTORY_WORKER: "1",
   };
 }
 
@@ -146,7 +146,7 @@ export function probe(binary?: string) {
         denied(()=>fs.writeFileSync("../owner","forged")),
         denied(()=>fs.writeFileSync("result","forged")),
         denied(()=>require("node:child_process").execFileSync(process.execPath,["-e",""])),
-        !process.env.HERDR_FACTORY_HOME && !process.env.CODEX_API_KEY
+        !process.env.SHEEP_FACTORY_HOME && !process.env.CODEX_API_KEY
       ];
       console.log(JSON.stringify(blocked));
     `,

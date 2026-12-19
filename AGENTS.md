@@ -1,4 +1,4 @@
-# Working on Herdr Factory
+# Working on Sheep Factory
 
 Start with the row for your change. The [architecture map](docs/architecture.md)
 traces a request through the implementation. The [implementation guide](docs/README.md)

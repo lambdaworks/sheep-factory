@@ -423,12 +423,12 @@ for (const auth of ["api-key", "chatgpt"] as const)
     }
   `,
     });
-    const override = process.env.HERDR_FACTORY_CODEX;
+    const override = process.env.SHEEP_FACTORY_CODEX;
     t.after(() => {
-      if (override === undefined) delete process.env.HERDR_FACTORY_CODEX;
-      else process.env.HERDR_FACTORY_CODEX = override;
+      if (override === undefined) delete process.env.SHEEP_FACTORY_CODEX;
+      else process.env.SHEEP_FACTORY_CODEX = override;
     });
-    process.env.HERDR_FACTORY_CODEX = binary;
+    process.env.SHEEP_FACTORY_CODEX = binary;
     core.codexCredential = () =>
       auth === "chatgpt" ? "missing" : "configured";
     if (auth === "chatgpt") {
@@ -465,7 +465,7 @@ for (const auth of ["api-key", "chatgpt"] as const)
         process.execPath,
         [cli, "delivery", "login"],
         {
-          env: { ...process.env, HERDR_FACTORY_HOME: store.root },
+          env: { ...process.env, SHEEP_FACTORY_HOME: store.root },
           encoding: "utf8",
         },
       );
@@ -664,9 +664,9 @@ test("linked replacement after a failed builder preserves one logical task and a
 
 test("scoring can be disabled independently of delivery and the owner label", (t) => {
   const { store, core } = setup(t);
-  const flag = process.env.HERDR_FACTORY_SCORING;
+  const flag = process.env.SHEEP_FACTORY_SCORING;
   try {
-    process.env.HERDR_FACTORY_SCORING = "off";
+    process.env.SHEEP_FACTORY_SCORING = "off";
     create(store, "unscored");
     const r = drive(store, core, "unscored");
     assert.ok(r.gate, [r.stage, r.state, r.reason].join(" "));
@@ -678,8 +678,8 @@ test("scoring can be disabled independently of delivery and the owner label", (t
     assert.equal(report.cases[0]?.gates[0]?.outcome, "good");
     assert.equal(report.cases[0]?.taskScore?.status, "disabled");
   } finally {
-    if (flag === undefined) delete process.env.HERDR_FACTORY_SCORING;
-    else process.env.HERDR_FACTORY_SCORING = flag;
+    if (flag === undefined) delete process.env.SHEEP_FACTORY_SCORING;
+    else process.env.SHEEP_FACTORY_SCORING = flag;
   }
 });
 

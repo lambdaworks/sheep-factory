@@ -23,7 +23,7 @@ export function privateDesktop(t: TestContext) {
   const env = {
     ...process.env,
     HERDR_APP_HOME: home,
-    HERDR_FACTORY_HOME: store,
+    SHEEP_FACTORY_HOME: store,
   };
   const cli = join(process.cwd(), "src/cli.ts");
   const call = (...args: string[]) =>
@@ -63,7 +63,7 @@ export function privateDesktop(t: TestContext) {
     const runner = join(home, "runner.mjs");
     writeFileSync(
       runner,
-      `process.env.HERDR_FACTORY_HOME=${JSON.stringify(store)};process.env.HERDR_FACTORY_CODEX=${JSON.stringify(binary)};await import(${JSON.stringify(cli)});`,
+      `process.env.SHEEP_FACTORY_HOME=${JSON.stringify(store)};process.env.SHEEP_FACTORY_CODEX=${JSON.stringify(binary)};await import(${JSON.stringify(cli)});`,
     );
     writeFileSync(
       join(dest, "config.js"),
@@ -122,9 +122,9 @@ export function privateDesktop(t: TestContext) {
       while (!existsSync(join(home, file))) {
         if (existsSync(join(home, "failure")))
           throw Error(readFileSync(join(home, "failure"), "utf8"));
-        if (existsSync(join(home, "herdr-factory.error")))
+        if (existsSync(join(home, "sheep-factory.error")))
           throw Error(
-            readFileSync(join(home, "herdr-factory.error"), "utf8").slice(
+            readFileSync(join(home, "sheep-factory.error"), "utf8").slice(
               0,
               600,
             ),
@@ -150,7 +150,7 @@ export function privateDesktop(t: TestContext) {
     await delay(1000);
     remote("do", "layout.switch", JSON.stringify({ name: "review-test" }));
     const select = () =>
-      remote("do", "mod.open", JSON.stringify({ name: "herdr-factory" }));
+      remote("do", "mod.open", JSON.stringify({ name: "sheep-factory" }));
     select();
 
     return { remote, select, waitFor };

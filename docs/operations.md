@@ -1,6 +1,6 @@
 # Operating Sheep Factory
 
-From the Factory repository set `cli="$PWD/src/cli.ts"`. Keep that shell open and switch to the target checkout before running commands. Use one absolute `HERDR_FACTORY_HOME` for Desktop, Core and the CLI on this machine.
+From the Factory repository set `cli="$PWD/src/cli.ts"`. Keep that shell open and switch to the target checkout before running commands. Use one absolute `SHEEP_FACTORY_HOME` for Desktop, Core and the CLI on this machine.
 
 ## Projects
 
@@ -73,21 +73,21 @@ Inspect the comparison in **Improve → Experiments**. An eligible candidate sti
 Use a trusted SSH alias with a verified host key and the same owner's account on both machines. To rerun the [two-machine acceptance test](plans/12-remote.md), start in the Factory repository after installing dependencies. Replace `my-mac` with the destination alias. Both Macs need Node 24.12 or newer, Git and Herdr Core. The SSH login must work in batch mode.
 
 ```sh
-HERDR_FACTORY_LIVE_SSH=my-mac npm test -- test/live/remote-live.ts
+SHEEP_FACTORY_LIVE_SSH=my-mac npm test -- test/live/remote-live.ts
 ```
 
 The test also accepts an alias on one line in the ignored file `.remote-live-host`. Without either setting it skips the remote exercise. It transfers Factory runtime files, the pinned schemas, the reminders example and installed runtime dependencies into a new private temporary directory. It starts a synthetic delivery, intentionally loses one reply, observes the remote check twice, checks read-only behavior during an outage, revokes the grant and removes the test installation. It leaves existing projects and the user's Herdr machine registration alone.
 
 ### Keep a remote project enrolled
 
-For ongoing access, start with a bound checkout on the destination. The destination account needs a command named `herdr-factory-bridge` on its noninteractive PATH. For example, adapt this executable script to the destination's absolute paths.
+For ongoing access, start with a bound checkout on the destination. The destination account needs a command named `sheep-factory-bridge` on its noninteractive PATH. For example, adapt this executable script to the destination's absolute paths.
 
 ```sh
 #!/bin/sh
 set -eu
 cd /absolute/path/to/disposable-checkout
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/bin:/bin"
-exec /absolute/path/to/node /absolute/path/to/herdr-factory/src/cli.ts remote serve
+exec /absolute/path/to/node /absolute/path/to/sheep-factory/src/cli.ts remote serve
 ```
 
 On the destination, run `node "$cli" remote grant read` in that checkout. On the client, substitute the existing SSH alias and the returned project and enrollment IDs.

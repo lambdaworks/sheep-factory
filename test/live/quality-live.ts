@@ -30,7 +30,7 @@ test("Core evaluates a completed task once in the sandbox using a stand-in model
     source = join(base, "factory"),
     binary = join(base, "fixture");
   const runId = randomUUID(),
-    flag = process.env.HERDR_FACTORY_MODEL_SCORES;
+    flag = process.env.SHEEP_FACTORY_MODEL_SCORES;
   cpSync("examples/reminders", source, { recursive: true });
   const file = join(source, "scorers/delivery/scorer.md");
   writeFileSync(
@@ -49,8 +49,8 @@ test("Core evaluates a completed task once in the sandbox using a stand-in model
       ),
     ).terminals;
   t.after(() => {
-    if (flag === undefined) delete process.env.HERDR_FACTORY_MODEL_SCORES;
-    else process.env.HERDR_FACTORY_MODEL_SCORES = flag;
+    if (flag === undefined) delete process.env.SHEEP_FACTORY_MODEL_SCORES;
+    else process.env.SHEEP_FACTORY_MODEL_SCORES = flag;
     process.chdir(cwd);
     store.close();
     for (const term of terminals())
@@ -58,7 +58,7 @@ test("Core evaluates a completed task once in the sandbox using a stand-in model
         execFileSync("hc", ["rm", "--json", term.address]);
     rmSync(base, { recursive: true, force: true });
   });
-  process.env.HERDR_FACTORY_MODEL_SCORES = "1";
+  process.env.SHEEP_FACTORY_MODEL_SCORES = "1";
   mkdirSync(join(store.root, "codex-login"), { mode: 0o700 });
   const response = JSON.stringify(
     JSON.stringify({ label: "clean", rationale: "Fixture verified." }),

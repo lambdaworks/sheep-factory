@@ -21,7 +21,7 @@ npm ci
 npm run panel:install
 ```
 
-Open **Sheep Factory** in the Desktop command palette. You can also toggle the overlay with `herdr-app do mod.open '{"name":"herdr-factory"}'`. The installer uses `$HERDR_APP_HOME/mods/herdr-factory`, defaulting to `~/.config/herdr-app/mods/herdr-factory`. It records absolute Node and CLI paths. Rerun the installer after moving the checkout or changing Node. Installation preserves Desktop layouts and global shortcuts.
+Open **Sheep Factory** in the Desktop command palette. You can also toggle the overlay with `herdr-app do mod.open '{"name":"sheep-factory"}'`. The installer uses `$HERDR_APP_HOME/mods/sheep-factory`, defaulting to `~/.config/herdr-app/mods/sheep-factory`. It records absolute Node and CLI paths. Rerun the installer after moving the checkout or changing Node. Installation preserves Desktop layouts and global shortcuts.
 
 ### Switch projects and use the keyboard
 
@@ -37,7 +37,7 @@ Press **⌘/** for shortcuts. Use **⌥⌘1**, **⌥⌘2** and **⌥⌘3** for W
 
 ### Try a patch without model credentials
 
-In a local Herdr terminal, start from this repository and create a separate example checkout. The CLI and Desktop must use the same factory state directory. For the default configuration, leave `HERDR_FACTORY_HOME` unset in both processes.
+In a local Herdr terminal, start from this repository and create a separate example checkout. The CLI and Desktop must use the same factory state directory. For the default configuration, leave `SHEEP_FACTORY_HOME` unset in both processes.
 
 ```sh
 project="$(mktemp -d)/reminders"
@@ -69,7 +69,7 @@ Open Sheep Factory in a local Git checkout with at least one commit. A new check
 
 A saved, unbound workflow reopens for editing. To find saved revisions or start again, use **Back to basics**.
 
-Find the starter's editable folder under **Factory → History → Files & details** for the imported revision. It lives under `$HERDR_FACTORY_HOME`, which defaults to `~/.local/state/herdr-factory/fixtures`. To preview edits, choose **Import factory…** in History and select that folder again. Later imports leave the active revision intact.
+Find the starter's editable folder under **Factory → History → Files & details** for the imported revision. It lives under `$SHEEP_FACTORY_HOME`, which defaults to `~/.local/state/sheep-factory/fixtures`. To preview edits, choose **Import factory…** in History and select that folder again. Later imports leave the active revision intact.
 
 The deterministic adapter is available only for the reminders example. For model runs, set up [Codex sign-in](#optional-codex-adapter) once for Factory. In [**New run**](docs/images/27-start-run.png), describe the change and how to check it.
 
@@ -144,7 +144,7 @@ Use Node 24.12 or newer, macOS with `sandbox-exec`, Git and a running Herdr Core
 ```sh
 npm ci
 cli="$PWD/src/cli.ts"
-export HERDR_FACTORY_HOME="$(mktemp -d)"
+export SHEEP_FACTORY_HOME="$(mktemp -d)"
 project="$(mktemp -d)/reminders"
 node "$cli" delivery probe
 node "$cli" delivery demo "$project"
@@ -198,7 +198,7 @@ node "$cli" quality cost accepted-run 1 0.37
 
 The [shadow evaluator](docs/specs/06-quality.md) runs locally when the pinned revision sets `x-herdr.shadowThreshold`. The [example task scorer](examples/reminders/scorers/delivery/scorer.md) also runs locally. Older imports keep their original files. Run the demo in a fresh checkout to try the new example.
 
-Set `HERDR_FACTORY_SCORING=off` in the launching environment to disable scoring independently. An imported Codex task scorer requires explicit opt-in with `HERDR_FACTORY_MODEL_SCORES=1` in the environment recording the final decision. This permits one additional model request containing the task, patch, checks and reviews. It can incur charges. The input and time limits are described in the [quality specification](docs/specs/06-quality.md).
+Set `SHEEP_FACTORY_SCORING=off` in the launching environment to disable scoring independently. An imported Codex task scorer requires explicit opt-in with `SHEEP_FACTORY_MODEL_SCORES=1` in the environment recording the final decision. This permits one additional model request containing the task, patch, checks and reviews. It can incur charges. The input and time limits are described in the [quality specification](docs/specs/06-quality.md).
 
 ### Investigate a threshold change
 
@@ -285,7 +285,7 @@ Retrying an identical request returns its original receipt, even after undo. A n
 
 ### Optional Codex adapter
 
-Use only a trusted local checkout with small, self-contained Node tests. Bind a reviewed factory in that checkout first. Desktop and the CLI automatically look for the standalone executable in `~/.local/bin/codex`, `~/.codex/packages/standalone/current/bin/codex`, `/opt/homebrew/bin/codex` and `/usr/local/bin/codex`. Use `HERDR_FACTORY_CODEX` only to select another absolute executable path. An invalid override disables discovery. The executable must live outside the target checkout and factory state directory.
+Use only a trusted local checkout with small, self-contained Node tests. Bind a reviewed factory in that checkout first. Desktop and the CLI automatically look for the standalone executable in `~/.local/bin/codex`, `~/.codex/packages/standalone/current/bin/codex`, `/opt/homebrew/bin/codex` and `/usr/local/bin/codex`. Use `SHEEP_FACTORY_CODEX` only to select another absolute executable path. An invalid override disables discovery. The executable must live outside the target checkout and factory state directory.
 
 **Sign in with ChatGPT** from the factory repository. Complete the device authorization in your own terminal. Keep the code private.
 
@@ -294,7 +294,7 @@ node src/cli.ts delivery login
 node src/cli.ts delivery probe
 ```
 
-When `factoryLogin` shows `signed-in`, retry **Start run**. The `workerCredential` field can still say `missing` because it checks only the Core API key. Factory uses a dedicated `codex-login` directory under its state directory. Your personal Codex login stays separate. If you set `HERDR_FACTORY_HOME`, use the same absolute path in Desktop and the terminal.
+When `factoryLogin` shows `signed-in`, retry **Start run**. The `workerCredential` field can still say `missing` because it checks only the Core API key. Factory uses a dedicated `codex-login` directory under its state directory. Your personal Codex login stays separate. If you set `SHEEP_FACTORY_HOME`, use the same absolute path in Desktop and the terminal.
 
 **API key users** can skip device sign-in when Herdr Core already has a nonempty `CODEX_API_KEY`. The probe reports `workerCredential` as `configured` in that case. The Core key takes precedence for new deliveries. Keep credentials out of task JSON, repository files and factory settings.
 
@@ -322,7 +322,7 @@ Run this demo in a subshell to keep the example binding separate from your usual
 
 ```sh
 (
-  export HERDR_FACTORY_HOME="$(mktemp -d)"
+  export SHEEP_FACTORY_HOME="$(mktemp -d)"
   node src/cli.ts factory validate examples/reminders
   node src/cli.ts factory import examples/reminders --bind
   node src/cli.ts factory graph
@@ -365,7 +365,7 @@ The first command reports the installed CLI version and supported flags. The fir
 
 Read the JSON `state` field. For `pending`, wait before another lookup. For `blocked`, inspect the terminal. For `needs_inspection`, check Core and the recorded directory before reconciling again. A missing terminal after dispatch never triggers an automatic retry. Failed and ambiguous outcomes exit with code 1.
 
-The CLI stores private job directories under `~/.local/state/herdr-factory/fixtures`. Set `HERDR_FACTORY_HOME` to choose a separate local state directory. Keep the same directory across invocations. Removing launch records loses duplicate protection. Use opaque request IDs because Core labels are visible.
+The CLI stores private job directories under `~/.local/state/sheep-factory/fixtures`. Set `SHEEP_FACTORY_HOME` to choose a separate local state directory. Keep the same directory across invocations. Removing launch records loses duplicate protection. Use opaque request IDs because Core labels are visible.
 
 ## Inspect persisted runs
 
@@ -409,7 +409,7 @@ An optional `projectId` must match the current project. Reuse a mutation request
 work=$(mktemp -d)
 node src/cli.ts backup "$work/backup"
 node src/cli.ts restore "$work/backup" "$work/copy"
-HERDR_FACTORY_HOME="$work/copy" node src/cli.ts list
+SHEEP_FACTORY_HOME="$work/copy" node src/cli.ts list
 ```
 
 Backup covers the machine database and all referenced objects. Restore verifies checksums and requires a new directory. It preserves original terminal identities and working paths. Use a restored copy for inspection. Running terminals and their working directories stay on the source machine. A queued fixture bound to another state directory cannot launch from the copy.

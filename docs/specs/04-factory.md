@@ -35,7 +35,7 @@ The blueprint routes scope to implementation and independent review, with an own
 | `x-herdr` | Versioned local metadata for attempt limits, trusted check IDs and shadow threshold |
 | Automations, webhooks, imported scopes, shared components, custom runners and hooks | Report unsupported until a dedicated adapter enforces their semantics |
 
-The [example factory](../../examples/reminders/factory.yaml) uses the local profile. Its versioned `x-herdr` mapping has these fields. The [factory controls schema](../../schemas/herdr-factory.schema.json) defines them.
+The [example factory](../../examples/reminders/factory.yaml) uses the local profile. Its versioned `x-herdr` mapping has these fields. The [factory controls schema](../../schemas/sheep-factory.schema.json) defines them.
 
 | Field | Allowed values |
 | --- | --- |
@@ -149,7 +149,7 @@ The local schemas in [`schemas/`](../../schemas) add the `x-herdr` controls to t
 `factory schemas DIR` copies the verified upstream schemas, their license and the local schemas into `DIR/.schemas/open-factory-0.2.0/`. It adds this first line to `factory.yaml`, each `benchmarks/<suite>/suite.yaml` and each task, with a path relative to the file:
 
 ```yaml
-# yaml-language-server: $schema=.schemas/open-factory-0.2.0/herdr-factory.schema.json
+# yaml-language-server: $schema=.schemas/open-factory-0.2.0/sheep-factory.schema.json
 ```
 
 Editors that use yaml-language-server, such as VS Code with the Red Hat YAML extension, Zed and Neovim, then complete fields and report schema errors offline. They do not check Markdown frontmatter, references between files or the delivery topology. Run `factory validate` for the complete check. The comment changes the file bytes, so the next import creates a new revision with the same settings. Rerunning the command replaces the bundle and the comments. [ADR 0029](../adr/0029-editor-schemas.md) records this decision.

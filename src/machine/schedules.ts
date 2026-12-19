@@ -290,7 +290,7 @@ function agent(store: Store) {
 <plist version="1.0"><dict><key>Label</key><string>${label}</string>
 <key>ProgramArguments</key><array>${args.map((a) => "<string>" + escape(a) + "</string>").join("")}</array>
 <key>WorkingDirectory</key><string>${escape(store.projectRoot)}</string>
-<key>EnvironmentVariables</key><dict><key>HERDR_FACTORY_HOME</key><string>${escape(store.root)}</string><key>PATH</key><string>${escape(process.env.PATH ?? "/usr/bin:/bin")}</string></dict>
+<key>EnvironmentVariables</key><dict><key>SHEEP_FACTORY_HOME</key><string>${escape(store.root)}</string><key>PATH</key><string>${escape(process.env.PATH ?? "/usr/bin:/bin")}</string></dict>
 <key>StartInterval</key><integer>30</integer></dict></plist>`;
   return { label, xml };
 }

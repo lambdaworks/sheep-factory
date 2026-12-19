@@ -25,7 +25,7 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
     (item: { command: string }) => item.command === "mod.open",
   );
   assert.equal(entry.title, manifest.title);
-  assert.equal(entry.args.name, "herdr-factory");
+  assert.equal(entry.args.name, "sheep-factory");
   for (const name of ["sheep-factory", "crown-wave", "crown-wave-16"]) {
     assert.ok(existsSync(join(dest, "icons", name + ".svg")), name);
   }

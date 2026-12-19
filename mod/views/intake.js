@@ -252,7 +252,7 @@ export function intake(v, body) {
     if (!d.codex && !f.daily)
       body.child(
         notice(
-          "Codex was not found. Install the standalone CLI or set HERDR_FACTORY_CODEX to its absolute path in Desktop. Your task stays in this form.",
+          "Codex was not found. Install the standalone CLI or set SHEEP_FACTORY_CODEX to its absolute path in Desktop. Your task stays in this form.",
           "error",
         ),
       );

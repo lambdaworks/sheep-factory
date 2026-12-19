@@ -251,7 +251,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   }
   const editor = () => view.factoryEdit.visual;
   render();
-  assert.ok(icons.has("mods/herdr-factory/icons/sheep-factory.svg"));
+  assert.ok(icons.has("mods/sheep-factory/icons/sheep-factory.svg"));
   assert.ok(
     labels.has("Basics") && labels.has("Workflow") && labels.has("Review"),
   );
@@ -361,8 +361,8 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   await click("back-stage");
   view.narrow = true;
   await click("worker-picker");
-  assert.ok(icons.has("mods/herdr-factory/icons/crown-wave.svg"));
-  assert.ok(!icons.has("mods/herdr-factory/icons/sheep-factory.svg"));
+  assert.ok(icons.has("mods/sheep-factory/icons/crown-wave.svg"));
+  assert.ok(!icons.has("mods/sheep-factory/icons/sheep-factory.svg"));
   await click("new-worker");
   editor().preview.name.set_value("Verifier");
   render();
@@ -386,7 +386,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   view.narrow = false;
   await click("visual-tab-1");
   render();
-  assert.ok(icons.has("mods/herdr-factory/icons/crown-wave.svg"));
+  assert.ok(icons.has("mods/sheep-factory/icons/crown-wave.svg"));
   assert.ok(labels.has("Expected output") && labels.has("Builder model"));
   assert.ok(!actions.has("model-picker"));
   await click("stage-model");
@@ -537,7 +537,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   await click("edit-all-source");
   render();
   assert.ok(actions.has("exit-full-source") && !actions.has("section-Workers"));
-  assert.ok(icons.has("mods/herdr-factory/icons/crown-wave-16.svg"));
+  assert.ok(icons.has("mods/sheep-factory/icons/crown-wave-16.svg"));
   await click("exit-full-source");
   await click("section-Blueprint");
   assert.equal(editor().pane, "worker");
@@ -580,7 +580,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   gestures.get("source-scrollbar-on_window_mouse_up")!({}, cx);
   render();
   assert.ok(!ids.has("error-row-14") && ids.has("problem-mark-14"));
-  assert.ok(icons.has("mods/herdr-factory/icons/up.svg"));
+  assert.ok(icons.has("mods/sheep-factory/icons/up.svg"));
   assert.equal(yaml.offset, layout.height - 360);
   gestures.get("source-editor-on_scroll_wheel")!({ delta: { y: 10000 } }, cx);
   render();
@@ -649,7 +649,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   Object.assign(draft, { diagnostic });
   yaml.offset = 0;
   render();
-  assert.ok(icons.has("mods/herdr-factory/icons/down.svg"));
+  assert.ok(icons.has("mods/sheep-factory/icons/down.svg"));
   await click("jump-to-error");
   render();
   assert.ok(labels.has("Unknown worker"));

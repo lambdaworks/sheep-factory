@@ -10,7 +10,7 @@ import { hash } from "../../src/digest.ts";
 
 test("live Core recovers one terminal after reply loss and observer death", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "factory-live-"));
-  const env = { ...process.env, HERDR_FACTORY_HOME: root };
+  const env = { ...process.env, SHEEP_FACTORY_HOME: root };
   const cli = (...args: string[]) =>
     JSON.parse(
       execFileSync(process.execPath, ["src/cli.ts", ...args], {

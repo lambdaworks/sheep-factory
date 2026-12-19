@@ -14,7 +14,7 @@ import { remote, ssh } from "../../src/machine/remote.ts";
 import { demoTask } from "../../src/delivery/demo.ts";
 
 const alias =
-  process.env.HERDR_FACTORY_LIVE_SSH ??
+  process.env.SHEEP_FACTORY_LIVE_SSH ??
   (existsSync(".remote-live-host")
     ? readFileSync(".remote-live-host", "utf8").trim()
     : "");
@@ -97,13 +97,13 @@ test(
     const runId = randomUUID();
     const base =
       environment +
-      "; set -eu; export HERDR_FACTORY_HOME=" +
+      "; set -eu; export SHEEP_FACTORY_HOME=" +
       dir +
       "/store; cd " +
       dir;
     const cli = "node " + dir + "/src/cli.ts";
     const work = base + "; cd reminders; ";
-    const bridge = dir + "/herdr-factory-bridge";
+    const bridge = dir + "/sheep-factory-bridge";
     t.after(() => {
       store.close();
       rmSync(client, { recursive: true, force: true });
@@ -166,7 +166,7 @@ JS
     // Disconnect only this test connection. The destination still commits the
     // request and dispatches through its normal coordinator.
     command(
-      base + "; cat >herdr-factory-bridge; chmod 700 herdr-factory-bridge",
+      base + "; cat >sheep-factory-bridge; chmod 700 sheep-factory-bridge",
       `#!/bin/sh
 ${work}
 if test -f ../disconnect; then exit 255; fi
@@ -294,7 +294,7 @@ exec ${cli} remote serve
           `node --input-type=module <<'VERIFY'
 import {Store} from "../src/storage/store.ts";
 import {load,history} from "../src/delivery/records.ts";
-const db=new Store(process.env.HERDR_FACTORY_HOME);
+const db=new Store(process.env.SHEEP_FACTORY_HOME);
 const r=load(db,"${runId}");
 const claims=history(db,r.runId).filter(e=>e.event==="dispatch_claimed");
 console.log(JSON.stringify({state:r.state,version:r.version,stages:claims.map(e=>e.stage),deliveries:db.db.prepare("SELECT count(*) n FROM deliveries").get().n,regression:r.regression?.exit,checks:r.check?.exit}));

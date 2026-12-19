@@ -76,7 +76,7 @@ test("API profile can write a scratch answer but cannot reach sibling files or i
     );
     assert.equal(check.status, 0, check.stderr);
     const binary =
-      process.env.HERDR_FACTORY_CODEX ??
+      process.env.SHEEP_FACTORY_CODEX ??
       spawnSync("/usr/bin/which", ["codex"], {
         encoding: "utf8",
       }).stdout?.trim();

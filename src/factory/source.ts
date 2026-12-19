@@ -23,7 +23,7 @@ const vendor = new URL("../../vendor/open-factory/0.2.0/", import.meta.url);
 // Herdr's x-herdr extensions, layered over the pinned upstream schemas.
 export const localSchemas = new URL("../../schemas/", import.meta.url);
 export const localSchemaNames = [
-  "herdr-factory.schema.json",
+  "sheep-factory.schema.json",
   "herdr-benchmark-suite.schema.json",
   "herdr-benchmark-task.schema.json",
 ] as const;
@@ -106,8 +106,12 @@ export function schemaFiles() {
 export function herdrControls<T>(
   name: "factory" | "benchmark-suite" | "benchmark-task",
 ) {
+  const file =
+    name === "factory"
+      ? "sheep-factory.schema.json"
+      : "herdr-" + name + ".schema.json";
   return validators().getSchema<T>(
-    "herdr-" + name + ".schema.json#/$defs/controls",
+    file + "#/$defs/controls",
   ) as ValidateFunction<T>;
 }
 

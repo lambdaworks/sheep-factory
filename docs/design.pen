@@ -11367,14 +11367,14 @@
                 {
                   "type": "text",
                   "id": "J3NfFr",
-                  "name": "Herdr Factory",
+                  "name": "Sheep Factory",
                   "fill": "$ink",
                   "fontFamily": "$ui",
                   "fontSize": "$heading",
                   "fontWeight": "600",
                   "letterSpacing": -0.3,
                   "lineHeight": 1.36,
-                  "content": "Herdr Factory"
+                  "content": "Sheep Factory"
                 },
                 {
                   "type": "frame",
@@ -46002,7 +46002,7 @@
                       "width": "fill_container",
                       "descendants": {
                         "duWyP": {
-                          "content": "Codex was not found. Set HERDR_FACTORY_CODEX to the full executable path or install Codex on this Mac."
+                          "content": "Codex was not found. Set SHEEP_FACTORY_CODEX to the full executable path or install Codex on this Mac."
                         }
                       }
                     },

@@ -36,7 +36,7 @@ function setup(t: TestContext) {
   const cmd = (...args: string[]) =>
     JSON.parse(
       execFileSync(process.execPath, [cli, ...args], {
-        env: { ...process.env, HERDR_FACTORY_HOME: home },
+        env: { ...process.env, SHEEP_FACTORY_HOME: home },
         encoding: "utf8",
       }),
     );
@@ -144,7 +144,7 @@ test("CLI compares an offline instruction edit on two pinned cases, keeps discov
     const json = (request: object) =>
       JSON.parse(
         execFileSync(process.execPath, [cli, "json"], {
-          env: { ...process.env, HERDR_FACTORY_HOME: p.home },
+          env: { ...process.env, SHEEP_FACTORY_HOME: p.home },
           input: JSON.stringify(request),
           encoding: "utf8",
         }),
@@ -373,7 +373,7 @@ test("a real guardrail failure blocks gains and the builder sees only public inp
  assert.deepEqual(Object.keys(input).sort(),["files","instructions","prompt"]);
  assert.deepEqual(fs.readdirSync(".").sort(),["builder.mjs","input.json"]);
  assert.equal(process.env.CODEX_API_KEY,undefined);
- assert.equal(process.env.HERDR_FACTORY_HOME,undefined);
+ assert.equal(process.env.SHEEP_FACTORY_HOME,undefined);
  assert.throws(()=>fs.writeFileSync("forged",""));
  assert.throws(()=>fs.readFileSync("../owner"));
  assert.throws(()=>execFileSync(process.execPath,["-v"]));

@@ -22,7 +22,7 @@ export function fixtureCatalog(home: string) {
     #include <string.h>
     int main(int argc,char **argv){
       if(argc==4 && !strcmp(argv[1],"debug") && !strcmp(argv[2],"models") && !strcmp(argv[3],"--bundled")){
-        if(getenv("CODEX_API_KEY") || getenv("HERDR_FACTORY_HOME") || !getenv("CODEX_HOME") || strcmp(getenv("CODEX_HOME"),getenv("HOME")))return 4;
+        if(getenv("CODEX_API_KEY") || getenv("SHEEP_FACTORY_HOME") || !getenv("CODEX_HOME") || strcmp(getenv("CODEX_HOME"),getenv("HOME")))return 4;
         puts(${JSON.stringify(JSON.stringify(catalog))});return 0;
       }
       if(argc==2 && !strcmp(argv[1],"--version")){puts("codex-cli fixture");return 0;}

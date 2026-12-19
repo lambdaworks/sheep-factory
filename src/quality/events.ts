@@ -55,7 +55,7 @@ export function predict(store: Store, r: Run) {
       sampleKey: store.projectId + "/" + (r.logicalTask ?? r.runId),
     };
     if (
-      process.env.HERDR_FACTORY_SCORING === "off" ||
+      process.env.SHEEP_FACTORY_SCORING === "off" ||
       plan?.threshold === undefined
     )
       return seal(store, r, { ...meta, status: "disabled" });
@@ -98,7 +98,7 @@ export function completed(store: Store, r: Run) {
       ...data,
       latencyMs: Math.round(performance.now() - start),
     });
-  if (process.env.HERDR_FACTORY_SCORING === "off")
+  if (process.env.SHEEP_FACTORY_SCORING === "off")
     return save({ status: "disabled" });
   if (!sampled(meta.sampleKey, scorer.version, scorer.samplingRate))
     return save({ status: "unsampled" });
@@ -117,7 +117,7 @@ export function completed(store: Store, r: Run) {
       costUsd: 0,
     });
   }
-  if (r.adapter !== "codex" || process.env.HERDR_FACTORY_MODEL_SCORES !== "1")
+  if (r.adapter !== "codex" || process.env.SHEEP_FACTORY_MODEL_SCORES !== "1")
     return save({ status: "disabled" });
   if (!append(store, r, "requested", r.runId, meta)) return;
   // Launch after the enclosing decision and receipt transaction has returned.

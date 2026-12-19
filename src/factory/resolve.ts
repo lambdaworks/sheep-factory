@@ -82,7 +82,7 @@ type Controls = {
   shadowSamplingRate?: number;
 };
 
-// The rules live in schemas/herdr-factory.schema.json, shared with editors.
+// The rules live in schemas/sheep-factory.schema.json, shared with editors.
 function controls(value: unknown = { version: 1 }) {
   const check = herdrControls<Controls>("factory");
   if (!check(value)) controlIssue(rootFile, "/x-herdr", check.errors![0]!);

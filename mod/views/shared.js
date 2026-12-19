@@ -135,7 +135,7 @@ export function field(title, state, multi = false, height, feedback) {
   return group;
 }
 export const icon = (name, color = theme().muted, size = 15) =>
-  svg("mods/herdr-factory/icons/" + name + ".svg")
+  svg("mods/sheep-factory/icons/" + name + ".svg")
     .w(size)
     .h(size)
     .flex_none()

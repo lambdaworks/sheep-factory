@@ -29,7 +29,7 @@ export function git(root: string, ...args: string[]) {
       "-c",
       "core.fsmonitor=false",
       "-c",
-      "user.name=Herdr Factory",
+      "user.name=Sheep Factory",
       "-c",
       "user.email=herdr@localhost",
       "-c",

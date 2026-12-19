@@ -30,7 +30,7 @@ export function locations(home = homedir()) {
 export function findCodex(
   storeRoot: string,
   root = projectRoot(),
-  override = process.env.HERDR_FACTORY_CODEX,
+  override = process.env.SHEEP_FACTORY_CODEX,
   defaults = locations(),
 ) {
   for (const path of override ? [override] : defaults) {
@@ -84,7 +84,7 @@ function executable(root: string, project: string) {
   if (!binary)
     throw new CommandError(
       "conflict",
-      "Select a trusted standalone Codex executable outside the project with HERDR_FACTORY_CODEX.",
+      "Select a trusted standalone Codex executable outside the project with SHEEP_FACTORY_CODEX.",
     );
   return binary;
 }

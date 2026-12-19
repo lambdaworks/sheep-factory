@@ -306,7 +306,7 @@ test("stdin returns one versioned result or a safe error", (t) => {
     execFileSync(process.execPath, ["src/cli.ts", "json"], {
       input,
       encoding: "utf8",
-      env: { ...process.env, HERDR_FACTORY_HOME: root },
+      env: { ...process.env, SHEEP_FACTORY_HOME: root },
     });
   assert.deepEqual(
     JSON.parse(run('{"version":1,"command":"list","requestId":"read"}')).result

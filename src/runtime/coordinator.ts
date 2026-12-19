@@ -6,7 +6,7 @@ import { Store } from "../storage/store.ts";
 
 const runId = id(process.argv[2]);
 const coordinatorId = id(process.argv[3]);
-const store = new Store(process.env.HERDR_FACTORY_HOME!);
+const store = new Store(process.env.SHEEP_FACTORY_HOME!);
 const core = herdrCore();
 
 // Bound the lifetime of this fixture observer. A later reconcile can resume

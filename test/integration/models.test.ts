@@ -25,20 +25,20 @@ test("model discovery uses the isolated configured CLI without login, a worker o
   const store = open(project);
   const { core, terminals } = localCore();
   const lookup = () => panelCommand(store.root, core, "models").result;
-  const previous = process.env.HERDR_FACTORY_CODEX;
+  const previous = process.env.SHEEP_FACTORY_CODEX;
   t.after(() => {
-    if (previous === undefined) delete process.env.HERDR_FACTORY_CODEX;
-    else process.env.HERDR_FACTORY_CODEX = previous;
+    if (previous === undefined) delete process.env.SHEEP_FACTORY_CODEX;
+    else process.env.SHEEP_FACTORY_CODEX = previous;
   });
-  process.env.HERDR_FACTORY_CODEX = fixtureCatalog(project);
+  process.env.SHEEP_FACTORY_CODEX = fixtureCatalog(project);
   assert.deepEqual(lookup(), {
     source: "missing",
     projectId: store.projectId,
     models: [],
   });
-  process.env.HERDR_FACTORY_CODEX = process.execPath;
+  process.env.SHEEP_FACTORY_CODEX = process.execPath;
   assert.equal(lookup().source, "unavailable");
-  process.env.HERDR_FACTORY_CODEX = fixtureCatalog(root);
+  process.env.SHEEP_FACTORY_CODEX = fixtureCatalog(root);
   const result = lookup();
   assert.equal(result.source, "bundled");
   assert.equal(result.projectId, store.projectId);

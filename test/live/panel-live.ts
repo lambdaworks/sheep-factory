@@ -21,7 +21,7 @@ test("panel closes mid-run, reopens, requests rework and retains only the second
   const root = realpathSync(mkdtempSync(join(tmpdir(), "hf-panel-")));
   const project = join(root, "project"),
     other = join(root, "other");
-  const env = { ...process.env, HERDR_FACTORY_HOME: join(root, "store") };
+  const env = { ...process.env, SHEEP_FACTORY_HOME: join(root, "store") };
   const cli = join(process.cwd(), "src/cli.ts");
   function call(cwd: string, ...args: string[]) {
     return JSON.parse(
@@ -70,7 +70,7 @@ test("panel closes mid-run, reopens, requests rework and retains only the second
         );
         if (
           terminal.state === "finished" &&
-          terminal.cwd.startsWith(env.HERDR_FACTORY_HOME + "/stage-")
+          terminal.cwd.startsWith(env.SHEEP_FACTORY_HOME + "/stage-")
         )
           execFileSync("hc", ["rm", "--json", address]);
       }
@@ -85,7 +85,7 @@ test("panel closes mid-run, reopens, requests rework and retains only the second
   // Observe only SQLite while the panel is gone. No polling command can wake the coordinator.
   const cwd = process.cwd();
   process.chdir(project);
-  const store = new Store(env.HERDR_FACTORY_HOME);
+  const store = new Store(env.SHEEP_FACTORY_HOME);
   process.chdir(cwd);
   async function waitForGate() {
     const deadline = Date.now() + 90000;

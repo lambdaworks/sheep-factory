@@ -12,15 +12,15 @@ import { Store } from "./storage/store.ts";
 const [action, name, option, ...extra] = process.argv.slice(2);
 const jsonMode = action === "json" || !action;
 async function main() {
-  if (process.env.HERDR_FACTORY_WORKER === "1")
+  if (process.env.SHEEP_FACTORY_WORKER === "1")
     throw new CommandError("forbidden", "Workers cannot issue owner commands.");
   const core = herdrCore();
   if (action === "capabilities" && !name) return core.capabilities();
   if (action === "restore" && name && option && !extra.length)
     return restore(name, option);
   const root =
-    process.env.HERDR_FACTORY_HOME ||
-    join(homedir(), ".local/state/herdr-factory/fixtures");
+    process.env.SHEEP_FACTORY_HOME ||
+    join(homedir(), ".local/state/sheep-factory/fixtures");
   if (action === "improve" && name === "examples" && !option) {
     const { examples } = await import("./improve/replay.ts");
     return examples();
@@ -102,7 +102,7 @@ async function main() {
           {
             stdio: "ignore",
             detached: true,
-            env: { ...process.env, HERDR_FACTORY_HOME: store.root },
+            env: { ...process.env, SHEEP_FACTORY_HOME: store.root },
           },
         );
         worker.on("error", () =>

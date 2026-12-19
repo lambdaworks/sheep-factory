@@ -45,14 +45,14 @@ function fixture(t: TestContext) {
 test("review checks the exact checkout and adapter without creating a receipt, delivery or worktree", (t) => {
   const { store, project, core, terminals, send } = fixture(t);
   const before = git(project, "worktree", "list");
-  const original = process.env.HERDR_FACTORY_CODEX;
+  const original = process.env.SHEEP_FACTORY_CODEX;
   t.after(() => {
-    if (original === undefined) delete process.env.HERDR_FACTORY_CODEX;
-    else process.env.HERDR_FACTORY_CODEX = original;
+    if (original === undefined) delete process.env.SHEEP_FACTORY_CODEX;
+    else process.env.SHEEP_FACTORY_CODEX = original;
   });
-  process.env.HERDR_FACTORY_CODEX = join(project, "missing");
-  assert.match(send().error!.message, /HERDR_FACTORY_CODEX/);
-  process.env.HERDR_FACTORY_CODEX = process.execPath;
+  process.env.SHEEP_FACTORY_CODEX = join(project, "missing");
+  assert.match(send().error!.message, /SHEEP_FACTORY_CODEX/);
+  process.env.SHEEP_FACTORY_CODEX = process.execPath;
   core.codexCredential = () => "missing";
   assert.match(send().error!.message, /CODEX_API_KEY/);
   const demo = send({ adapter: "demo" });

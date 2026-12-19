@@ -273,7 +273,7 @@ test("CLI validation and import never execute hc, invalid import leaves binding 
   const { tree, home, edit } = setup(t);
   const opts = {
     encoding: "utf8" as const,
-    env: { ...process.env, HERDR_FACTORY_HOME: home, PATH: "" },
+    env: { ...process.env, SHEEP_FACTORY_HOME: home, PATH: "" },
   };
   const cli = (...args: string[]) =>
     JSON.parse(
@@ -500,7 +500,7 @@ test("x-herdr schema defaults omitted controls and lists every registered check"
     ["node-test"],
   );
   const schema = JSON.parse(
-    readFileSync("schemas/herdr-factory.schema.json", "utf8"),
+    readFileSync("schemas/sheep-factory.schema.json", "utf8"),
   );
   assert.deepEqual(schema.$defs.controls.properties.checks.items.enum, [
     ...checkRegistry.keys(),
@@ -526,7 +526,7 @@ test("factory schemas writes a self-contained bundle and editor comments", (t) =
   ]);
   assert.match(
     readFileSync(join(tree, root), "utf8"),
-    /^# yaml-language-server: \$schema=\.schemas\/open-factory-0\.2\.0\/herdr-factory\.schema\.json\nschemaVersion/,
+    /^# yaml-language-server: \$schema=\.schemas\/open-factory-0\.2\.0\/sheep-factory\.schema\.json\nschemaVersion/,
   );
   assert.equal(
     readFileSync(join(tasks, "retry.yaml"), "utf8"),
@@ -547,7 +547,7 @@ test("factory schemas writes a self-contained bundle and editor comments", (t) =
   for (const name of readdirSync(folder))
     if (name.endsWith(".json"))
       ajv.addSchema(JSON.parse(readFileSync(join(folder, name), "utf8")), name);
-  const validate = ajv.getSchema("herdr-factory.schema.json")!;
+  const validate = ajv.getSchema("sheep-factory.schema.json")!;
   const yaml = readFileSync(join(tree, root), "utf8");
   assert.ok(validate(parse(yaml)), JSON.stringify(validate.errors));
   assert.equal(

@@ -13,7 +13,7 @@ test("real Core delivers the reviewed tree through the CLI", async (t) => {
     mkdtempSync(join(tmpdir(), "factory-live-delivery-")),
   );
   const project = join(root, "project");
-  const env = { ...process.env, HERDR_FACTORY_HOME: join(root, "store") };
+  const env = { ...process.env, SHEEP_FACTORY_HOME: join(root, "store") };
   const path = join(process.cwd(), "src/cli.ts");
   function cli(...args: string[]) {
     return JSON.parse(
@@ -38,7 +38,7 @@ test("real Core delivers the reviewed tree through the CLI", async (t) => {
       );
       if (
         terminal.state === "finished" &&
-        terminal.cwd.startsWith(env.HERDR_FACTORY_HOME + "/stage-")
+        terminal.cwd.startsWith(env.SHEEP_FACTORY_HOME + "/stage-")
       )
         execFileSync("hc", ["rm", "--json", address]);
     }

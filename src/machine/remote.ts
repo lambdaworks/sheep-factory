@@ -24,14 +24,14 @@ type Transport = (target: string, message: Message) => any;
 export function ssh(
   target: string,
   message: Message,
-  bridge = "herdr-factory-bridge",
+  bridge = "sheep-factory-bridge",
 ) {
   requireState(hostAlias.test(target), "Invalid SSH alias.");
   // A temporary installation may live outside the destination's login PATH.
   // The only remote command is the bridge executable. Requests use stdin.
   requireState(
-    bridge === "herdr-factory-bridge" ||
-      /^\/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\/)*herdr-factory-bridge$/.test(
+    bridge === "sheep-factory-bridge" ||
+      /^\/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\/)*sheep-factory-bridge$/.test(
         bridge,
       ),
     "Invalid bridge path.",
