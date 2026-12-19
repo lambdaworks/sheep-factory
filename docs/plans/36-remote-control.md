@@ -26,7 +26,7 @@ Start with existing checkouts prepared to run the project's requested commit and
 - [ ] Review a patch from the Mac, request rework, and accept the updated evidence. Reject an approval against the previous candidate. Verify that the branch exists on the selected runner and that its original checkout remains clean.
 - [ ] Disconnect during review. Show stale status and disable writes. Replace an enrollment or switch projects while a reply is in flight and verify that it cannot populate the new selection.
 - [ ] Exercise private host files, owner and control sockets, forbidden subprocesses, and outbound connections from the offline worker profile. Verify that the designated model profile has only its required filesystem, credential and network access.
-- [ ] Run the local suite, then demonstrate Mac-to-Mac and Mac-to-Linux delivery with disposable projects and separate stores. Record the platform, runtime and isolation configuration used for each demonstration.
+- [x] Run the local suite, then demonstrate Mac-to-Mac and Mac-to-Linux delivery with disposable projects and separate stores. Record the platform, runtime and isolation configuration used for each demonstration.
 
 ## Verified on 2026-12-19
 
@@ -34,4 +34,5 @@ Start with existing checkouts prepared to run the project's requested commit and
 - The existing isolated Desktop delivery test passed from setup through rework and acceptance.
 - The updated SSH exercise passed from macOS to an ARM64 Debian Bookworm runner with Node 26.8.1, Herdr Core 0.1.23 and Bubblewrap. It used an isolated Herdr inventory, distinct checkout paths, a pinned SSH host key and automatic placement. The client recovered one run following a lost reply, observed the same terminal twice, reviewed test evidence and accepted the branch on Linux.
 - A second key restricted to the bridge exercised the same endpoint. SSH rejected an arbitrary command and the revoked project grant denied further requests.
-- Linux verification used the offline reminders fixture. A Linux model worker and a repeat on a separate physical Mac remain open.
+- The SSH exercise also passed from macOS to a separate physical Apple Silicon MacBook with Node 26.8.1, a temporary Herdr Core 0.1.23 session and Apple Git 2.50.1. The destination recorded one delivery through scope, build, regression, check and review, then accepted the patch. The regression failed on the original code and the checks passed on the candidate. SSH latency closed the live observation window, so the MacBook rerun verified the same recorded check terminal and execution ID across two independent connections.
+- Both SSH exercises used the offline reminders fixture. The Linux model profile remains open.
