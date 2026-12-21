@@ -514,3 +514,7 @@ charges. These three checks require explicit selection.
 See the [task map](AGENTS.md) for focused tests, the [architecture guide](docs/architecture.md)
 for request handling and the [implementation guide](docs/README.md) for plans,
 specifications and decisions.
+
+## License
+
+Sheep Factory is licensed under [Apache-2.0](LICENSE). [Third-party notices](THIRD-PARTY-NOTICES) cover the bundled dependencies and schemas.

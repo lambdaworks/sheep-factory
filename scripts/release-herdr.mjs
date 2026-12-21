@@ -28,14 +28,7 @@ if (existsSync(destination))
   throw Error("A release for this version already exists at " + destination);
 const stage = mkdtempSync(join(output, ".herdr-"));
 try {
-  const tracked = execFileSync("git", ["ls-tree", "--name-only", "HEAD"], {
-    cwd: root,
-    encoding: "utf8",
-  })
-    .trimEnd()
-    .split("\n");
-  const inputs = [...runtimeFiles, "gallery"];
-  if (tracked.includes("LICENSE")) inputs.push("LICENSE");
+  const inputs = [...runtimeFiles, "LICENSE", "gallery"];
   const sourceArchive = join(stage, "source.tar");
   const sources = join(stage, "source");
   mkdirSync(sources);
@@ -66,7 +59,6 @@ try {
   mkdirSync(packageRoot);
   for (const entry of [...runtimeFiles, "LICENSE"]) {
     const source = join(sources, entry);
-    if (entry === "LICENSE" && !existsSync(source)) continue;
     cpSync(source, join(packageRoot, entry), {
       recursive: true,
       filter: (path) =>
@@ -111,8 +103,7 @@ try {
     join(sources, "THIRD-PARTY-NOTICES"),
     join(mod, "THIRD-PARTY-NOTICES"),
   );
-  if (existsSync(join(sources, "LICENSE")))
-    copyFileSync(join(sources, "LICENSE"), join(mod, "LICENSE"));
+  copyFileSync(join(sources, "LICENSE"), join(mod, "LICENSE"));
   copyFileSync(join(sources, "gallery/RECIPE.md"), join(gallery, "RECIPE.md"));
   copyFileSync(join(sources, "HERDR.md"), join(gallery, "HERDR.md"));
   writeFileSync(join(gallery, "preview.png"), screenshot);
