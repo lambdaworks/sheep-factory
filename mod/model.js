@@ -182,6 +182,17 @@ export function intakeAction(draft, state) {
   return "Review schedule →";
 }
 
+export function startRunners(data) {
+  return (data.remoteRunners ?? []).filter((runner) =>
+    runner.snapshot.capabilities.includes("start"),
+  );
+}
+
+export function executionRunner(choice, runners) {
+  if (choice === null) return runners.length ? null : undefined;
+  return runners.some(({ name }) => name === choice) ? choice : undefined;
+}
+
 export function launchInput(draft, data) {
   const demo = draft.adapter === "demo";
   const value = (key) => draft[key].value().trim();

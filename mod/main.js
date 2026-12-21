@@ -18,8 +18,10 @@ import {
   active,
   canGoBack,
   currentChange,
+  executionRunner,
   launchInput,
   draftIssue,
+  startRunners,
   starterIssue,
   decision,
 } from "./model.js";
@@ -1185,13 +1187,23 @@ export default class Factory extends View {
     )
       return;
     const input = launchInput(this.draft, s.data);
+    const runner = executionRunner(this.draft.runner, startRunners(s.data));
+    if (!input.daily && runner !== this.draft.runner) {
+      this.draft.runner = runner;
+      s.notice =
+        "The selected runner is unavailable. Review the target and start again.";
+      cx.notify();
+      return;
+    }
     const issue =
       !input.daily &&
-      this.draft.runner === undefined &&
+      runner === undefined &&
       input.adapter === "codex" &&
       s.data.codex === false
         ? "Codex unavailable"
-        : draftIssue(input);
+        : !input.daily && runner === undefined && s.data.runs.some(active)
+          ? "Project busy"
+          : draftIssue(input);
     if (issue) {
       s.notice = issue;
       cx.notify();
@@ -1201,9 +1213,9 @@ export default class Factory extends View {
     if (!daily && !s.preview)
       return this.submit(
         cx,
-        this.draft.runner === undefined
+        runner === undefined
           ? { command: "start", ...start }
-          : { command: "remoteStart", choice: this.draft.runner, ...start },
+          : { command: "remoteStart", choice: runner, ...start },
       );
     if (!s.preview) {
       s.checkingInput = input;

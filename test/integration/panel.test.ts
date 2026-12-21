@@ -1413,6 +1413,12 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.draft.acceptance.set_value("One save");
   assert.equal(posted, 4);
   const initial = sends.length;
+  view.draft.runner = "removed";
+  view.launch(cx);
+  assert.equal(view.draft.runner, undefined);
+  assert.match(view.state.notice, /selected runner is unavailable/);
+  assert.equal(sends.length, initial);
+  assert.equal(view.draft.task.value(), "Fix save");
   view.launch(cx);
   assert.equal(action(), "Starting…");
   view.launch(cx);

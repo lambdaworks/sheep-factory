@@ -1,7 +1,14 @@
 import { modelSummary } from "./model-picker.js";
 import { planIssues } from "./model-checks.js";
 import { theme } from "herdr";
-import { active, draftIssue, intakeAction, launchInput } from "../model.js";
+import {
+  active,
+  draftIssue,
+  executionRunner,
+  intakeAction,
+  launchInput,
+  startRunners,
+} from "../model.js";
 import {
   button,
   controls,
@@ -210,9 +217,8 @@ export function intake(v, body) {
       ),
   );
   body.child(options);
-  const runners = (d.remoteRunners ?? []).filter((runner) =>
-    runner.snapshot.capabilities.includes("start"),
-  );
+  const runners = startRunners(d);
+  f.runner = executionRunner(f.runner, runners);
   if (!f.daily && runners.length) {
     const targets = [
       { key: undefined, label: "This Mac" },
@@ -368,9 +374,10 @@ export function intakeActions(v) {
   const s = v.state,
     d = s.data,
     f = v.draft;
-  const busy = !f.daily && f.runner === undefined && d.runs.some(active);
+  const runner = executionRunner(f.runner, startRunners(d));
+  const busy = !f.daily && runner === undefined && d.runs.some(active);
   const unavailable =
-    !f.daily && f.runner === undefined && f.adapter === "codex" && !d.codex;
+    !f.daily && runner === undefined && f.adapter === "codex" && !d.codex;
   const issue = unavailable
     ? "Codex unavailable"
     : busy
