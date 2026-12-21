@@ -57,6 +57,25 @@ Use isolated fixtures for automated checks. A fake adapter can verify recovery l
 
 Iteration 05 delivers a usable local factory. Iteration 07 shows the first evidence-backed suggestion. Iteration 09 completes the local improvement loop. Iterations 11 and 12 can proceed independently after project separation.
 
+## Proposed iterations 36–47
+
+Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. These plans await review. Implement and verify one iteration at a time.
+
+| Plan | Observable result |
+| --- | --- |
+| [36 Pin the specification and separate validation from execution](plans/36-compatibility.md) | Distinguish invalid definitions, unresolved references and unavailable runtime capabilities. |
+| [37 Discover and create a factory in the repository](plans/37-factory-root.md) | Open a fresh clone and migrate an existing private factory without losing history. |
+| [38 Save reviewed files and detect repository changes](plans/38-factory-files.md) | Round-trip edits between Desktop and Git while keeping active runs pinned. |
+| [39 Author and validate automation files](plans/39-automations.md) | Create a portable automation from Visual or Source without starting work. |
+| [40 Dispatch UTC cron and migrate daily schedules](plans/40-cron.md) | Run each authorized occurrence once and retain local schedules that cannot convert safely. |
+| [41 Route provider events and authenticated webhooks](plans/41-events.md) | Match incoming events to authorized automations and prevent duplicate delivery. |
+| [42 Execute blueprint branches and preserve sessions](plans/42-blueprints.md) | Follow ordered transitions and keep inline stages in the enclosing worker session. |
+| [43 Support multiple gates and targeted entry](plans/43-gates.md) | Pause for named decisions and start work at an eligible worker or stage. |
+| [44 Enforce runner and hook requirements](plans/44-runners.md) | Explain whether a machine can satisfy a factory’s effective execution policies. |
+| [45 Resolve shared components and imports](plans/45-components.md) | Resolve selected components reproducibly and explain every unresolved reference. |
+| [46 Expand scorer targets and benchmark variants](plans/46-evaluation.md) | Compare named configurations with reproducible task, stage and worker evidence. |
+| [47 Verify end-to-end compatibility](plans/47-conformance.md) | Publish verified support and migration instructions for the chosen upstream pin. |
+
 ## Specification index
 
 Each requirement prefix identifies a stable section. Follow the plan links for implementation tasks and verification.

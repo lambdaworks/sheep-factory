@@ -1,0 +1,70 @@
+# Open Factory alignment review
+
+**Proposed phases 36–47 · Awaiting review · 2026-12-21**
+
+The goal is for a teammate to clone a repository, inspect the same factory, edit its definitions and review the changes in Git. Executing that factory still requires approval on the machine that will run it.
+
+This proposal follows [phase 35](plans/35-visual-verification.md). Review the decisions below before starting [phase 36](plans/36-compatibility.md). Take one phase at a time. The [current compatibility contract](specs/04-factory.md) and accepted decisions remain in effect until the corresponding work lands.
+
+## What we verified
+
+Reviewed Sheep Factory at `173fac8` against the [current Open Factory specification](https://github.com/warpdotdev/open-factory-spec/blob/main/SPEC.md) and [our pinned upstream revision](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md). Both say 0.2.0. The current text adds Git imports and changes how defaults can be supplied. A version string alone cannot identify the rules we tested.
+
+| Finding | Reproduction and consequence | Plan |
+| --- | --- | --- |
+| Setup and edits stay private | [Create a starter](../src/factory/starter.ts#L150) in an empty project. The project stays empty. Import a tree, edit its name and [activate](../src/activation/manual.ts#L117). The active name changes while the original YAML stays byte-for-byte identical. A teammate cannot recover those edits from Git. | [37](plans/37-factory-root.md), [38](plans/38-factory-files.md) |
+| External edits are invisible | Edit the bound YAML on disk. A fresh resolution produces another digest, but [factory status](../src/factory/revisions.ts#L149) reports no changed files because it compares two stored revisions. Reimporting an older tree can reverse panel edits. | [38](plans/38-factory-files.md) |
+| Automations prevent import | Add a disabled automation with valid weekday cron frontmatter. The [resolver](../src/factory/resolve.ts#L432) rejects the directory before reading the file. A [test](../test/integration/factory.test.ts#L206) explicitly expects that rejection. | [36](plans/36-compatibility.md), [39](plans/39-automations.md) |
+| Schedules are machine-local | The [calendar](../src/machine/calendar.ts) accepts one daily wall time and zone. The [scheduler](../src/machine/schedules.ts) stores task intent in SQLite. Neither reads a portable trigger or routes an incoming event. | [40](plans/40-cron.md), [41](plans/41-events.md) |
+| Shared automations can disappear silently | Add `imports/shared.yaml` selecting a shared automation to an otherwise supported tree. The [manifest](../src/factory/resolve.ts#L477) keeps the same digest. An unresolved selection must produce a diagnostic even before a resolver exists. | [36](plans/36-compatibility.md), [45](plans/45-components.md) |
+| Blueprint execution is narrower than the graph suggests | Two consecutive foreman stages resolve as [inline](../src/factory/resolve.ts#L356). The [stage dispatcher](../src/delivery/stages.ts) makes separate [ephemeral Codex calls](../src/delivery/codex-json.ts#L63). The graph also requires a linear route with one disposition gate. | [42](plans/42-blueprints.md), [43](plans/43-gates.md) |
+
+The review used temporary projects for storage and resolution checks and inspected the execution code for session handling. The existing factory and machine suites passed 65 tests. This establishes current behavior only. Reproduce the baseline with `node --test test/integration/factory.test.ts test/integration/machine.test.ts` on a Mac with worker isolation available.
+
+## Compatibility boundaries
+
+Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Factory defines a directory containing `factory.yaml`. The directory name, Git workflow, private drafts and machine authorization are Sheep Factory choices. Provider event vocabularies and supported execution environments also depend on the runtime.
+
+| Capability | Current coverage | Proposed treatment |
+| --- | --- | --- |
+| Configuration and workers | One local repository, Codex, worker defaults and worker overrides | Check the declared schema and resolved references independently of machine support. Preserve namespaced extensions. |
+| Skills and prompts | Shared and worker-local standalone skills, inline and file prompts | Preserve precedence, files and relative references through edits. Report unsupported auxiliary resources. |
+| Runners and governance | Local isolation, explicit rejection of custom runners and unsupported controls | Preserve declarations. Block affected execution if hooks, network policy or permissions cannot be enforced. |
+| Scorers and benchmarks | One task scorer, paired offline comparisons with local controls | Add scoped scoring and named variants while retaining reproducible local experiments. |
+| Delivery and history | Immutable revisions, owner decisions, check evidence and rollback | Preserve the exact version used by queued and running work across external edits and migrations. |
+
+## Decisions for review
+
+| Decision | Proposed default | Why it matters |
+| --- | --- | --- |
+| Where do definitions live? | Use `.factory/factory.yaml` for new projects. Recognize an existing root-level `factory.yaml` or an explicitly chosen folder. Ask the owner to choose if ambiguous. | Existing factory repositories and monorepos can keep their layout. |
+| What does Save do? | Autosave unfinished drafts privately. A reviewed save writes the selected files to the working tree. Activation separately authorizes a verified snapshot. Leave staging, commits and pushes to the owner. | Git can show the change before it affects future work. |
+| What happens on external edits, restore or Improve approval? | Show disk, draft and active differences. Offer a reviewed write for restore and Improve. Never silently replace local work or activate a branch change. | Private history may be newer than the imported source. |
+| What belongs in Git? | Definitions, prompts, triggers, policies, secret names and portable evaluation fixtures. Keep credentials, grants, execution snapshots, evidence, cursors, receipts and drafts private. | A clone carries no machine permissions. Review task text before exporting it. |
+| How should automations appear? | Author under **Factory → Automations**. Monitor runs, upcoming occurrences and local pauses under **Work → Automations**. Keep existing schedules accessible during migration. | A shared enabled flag and permission to run on this machine have different owners. |
+| Which triggers come first? | Begin with UTC cron and the foreman. Preserve local schedules that cannot be converted exactly. Choose the first event provider and ingress model before phase 41. | A fixed UTC time cannot preserve every local daylight-saving schedule. |
+
+## Proposed sequence
+
+The first five phases address the two reported problems. Each plan has its own review question, scope, acceptance checks and verification steps. All phases are pending.
+
+| Phase | Priority | Outcome |
+| --- | --- | --- |
+| [36 Pin the specification and separate validation from execution](plans/36-compatibility.md) | Critical | Distinguish invalid definitions, unresolved references and unavailable runtime capabilities. |
+| [37 Discover and create a factory in the repository](plans/37-factory-root.md) | Critical | Open a fresh clone and migrate an existing private factory without losing history. |
+| [38 Save reviewed files and detect repository changes](plans/38-factory-files.md) | Critical | Round-trip edits between Desktop and Git while keeping active runs pinned. |
+| [39 Author and validate automation files](plans/39-automations.md) | Critical | Create a portable automation from Visual or Source without starting work. |
+| [40 Dispatch UTC cron and migrate daily schedules](plans/40-cron.md) | Critical | Run each authorized occurrence once and retain local schedules that cannot convert safely. |
+| [41 Route provider events and authenticated webhooks](plans/41-events.md) | High | Match incoming events to authorized automations and prevent duplicate delivery. |
+| [42 Execute blueprint branches and preserve sessions](plans/42-blueprints.md) | High | Follow ordered transitions and keep inline stages in the enclosing worker session. |
+| [43 Support multiple gates and targeted entry](plans/43-gates.md) | High | Pause for named decisions and start work at an eligible worker or stage. |
+| [44 Enforce runner and hook requirements](plans/44-runners.md) | High | Explain whether a machine can satisfy a factory’s effective execution policies. |
+| [45 Resolve shared components and imports](plans/45-components.md) | High | Resolve selected components reproducibly and explain every unresolved reference. |
+| [46 Expand scorer targets and benchmark variants](plans/46-evaluation.md) | Medium | Compare named configurations with reproducible task, stage and worker evidence. |
+| [47 Verify end-to-end compatibility](plans/47-conformance.md) | High | Publish verified support and migration instructions for the chosen upstream pin. |
+
+## Review and verification
+
+For each phase, agree on the scope, add regression fixtures for the observed gap and update the affected contract alongside the implementation. Record changed architectural decisions in a new [decision record](README.md#architecture-decision-records). Record verification results in the phase plan before marking any check complete. Separate unsupported capabilities from malformed files and preserve owner control over every execution path.
+
+Return to the [implementation guide](README.md).

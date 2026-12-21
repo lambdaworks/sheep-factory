@@ -1,0 +1,28 @@
+# 41 Route provider events and authenticated webhooks
+
+**Proposed · Awaiting review** · [Alignment review](../open-factory-alignment.md) · Follows [40 Dispatch UTC cron and migrate daily schedules](40-cron.md)
+
+Match incoming events to authorized automations and prevent duplicate delivery.
+
+[Machine authority](../adr/0012-machine.md) · [Trust](../adr/0005-trust.md) · [Upstream sections 5.4 and 5.6](https://github.com/warpdotdev/open-factory-spec/blob/main/SPEC.md)
+
+## Decision for review
+
+Which provider should ship first, and how should a local desktop receive events? Review the transport, authentication and event vocabulary before exposing a receiver.
+
+## Scope
+
+Parse webhook sources and link them to automation triggers. Document supported providers, event names and filters. Reuse admission checks and occurrence history from cron. Treat external payloads as untrusted task data. Limit retained payloads and keep secret values in machine storage.
+
+## Acceptance checks
+
+- [ ] Match provider and event. Require every declared filter to match. Missing filter constraints act as wildcards. Diagnose unknown predicates without widening the match.
+- [ ] Validate authentication mode, secret reference, signature scheme and delivery ID header. Reject unsupported modes and failed authentication before dispatch.
+- [ ] Replay a delivery across a restart. Verify deduplication per matching automation, project isolation and redacted diagnostics.
+- [ ] Pause an automation or change its pinned revision during intake. Confirm stale events cannot bypass owner authorization.
+
+## Verification
+
+Use fixtures for provider payloads and a local test receiver with synthetic credentials. Extend [machine](../../test/integration/machine.test.ts) and [delivery](../../test/integration/delivery.test.ts) coverage. Record which integrations were exercised live.
+
+Next proposed phase · [42 Execute blueprint branches and preserve sessions](42-blueprints.md)
