@@ -37,7 +37,7 @@ import { openEditor, autosave } from "../../src/factory/autosave.ts";
 import { reviewFactory } from "../../src/activation/manual.ts";
 import { mutate } from "../../src/panel/bridge.ts";
 import { snapshot } from "../../src/panel/snapshot.ts";
-import { preflight } from "../../src/panel/preflight.ts";
+
 import { hash } from "../../src/digest.ts";
 import { canonical } from "../../src/factory/profile.ts";
 import { Store } from "../../src/storage/store.ts";
@@ -218,10 +218,8 @@ test("schema, semantic and compatibility checks precede execution", (t) => {
   const { put, read, check } = fixture(t);
   const yaml = read("factory.yaml");
   put(automation, cron);
-  assert.deepEqual(
-    check().diagnostics.map((d) => [d.file, d.code]),
-    [[automation, "unsupported"]],
-  );
+  assert.deepEqual(check().diagnostics, []);
+  assert.equal(check().executable, true);
   put(
     automation,
     cron.replace("enabled: false", "enabled: false\nenabled: true"),
@@ -271,7 +269,7 @@ test("new worker defaults inherit per worker and warn on the deprecated alias", 
   );
 });
 
-test("the same unsupported automation reaches preview, Source, preflight and CLI without a launch", (t) => {
+test("a disabled automation reaches preview, Source and CLI without scheduling work", (t) => {
   const { tree, root, project, open, put } = fixture(t);
   put(automation, cron);
   const cli = (...args: string[]) =>
@@ -282,11 +280,10 @@ test("the same unsupported automation reaches preview, Source, preflight and CLI
   const validation = cli("validate", tree);
   assert.equal(validation.status, 0);
   const result = JSON.parse(validation.stdout);
-  assert.ok(result.valid && !result.executable);
+  assert.ok(result.valid && result.executable);
   const snapshotOnly = cli("import", tree);
   assert.equal(snapshotOnly.status, 0);
   assert.equal(JSON.parse(snapshotOnly.stdout).revision, result.revision);
-  assert.equal(cli("import", tree, "--bind").status, 1);
   assert.equal(JSON.parse(cli("status").stdout).activeRevision, null);
   seed(project);
   const store = open(project),
@@ -305,13 +302,13 @@ test("the same unsupported automation reaches preview, Source, preflight and CLI
   assert.deepEqual(preview.diagnostics, result.diagnostics);
   send("import", { revision: result.revision });
   const view = snapshot(store, undefined, result.revision, false);
-  assert.equal(view.graph?.ready, false);
+  assert.equal(view.graph?.ready, true);
   assert.ok(view.graph?.sources.includes(automation));
-  assert.match(view.diagnostic, /automations\/daily/);
-  assert.throws(
-    () => preflight(store, core, { revision: result.revision }),
-    (e) => e instanceof FactoryError && e.diagnostic.file === automation,
+  assert.equal(
+    showFactory(store, result.revision).manifest.automations?.[0]?.enabled,
+    false,
   );
+  assert.equal(store.db.prepare("SELECT 1 FROM schedules").get(), undefined);
   assert.equal(view.runs.length, 0);
 });
 
@@ -380,4 +377,67 @@ test("the portable graph and scorer rules apply before the local delivery profil
   );
   assert.equal(check().valid, true);
   assert.equal(check().diagnostics[0]?.code, "unsupported");
+});
+
+test("automation target, overrides, filters and schedule identity are resolved without dispatch", (t) => {
+  const { put, tree, check } = fixture(t);
+  const event =
+    "  - provider: custom\n    event: deployment.failed\n    filter: {team: infra, count: 2}\n";
+  put(
+    automation,
+    cron
+      .replace("enabled: false", "displayName: Daily")
+      .replace("\n---\nReview", "\n" + event + "---\nReview"),
+  );
+  const manifest = resolveFactory(tree).manifest;
+  const a = manifest.automations![0]!;
+  assert.equal(a.name, "daily");
+  assert.equal(a.displayName, "Daily");
+  assert.equal(a.enabled, true);
+  assert.ok("worker" in a);
+  assert.equal(a.worker, "foreman");
+  assert.equal(a.harness?.reasoningLevel, "medium");
+  assert.equal(a.prompt, "Review recent changes.");
+  assert.deepEqual(a.triggers[1]?.filter, { team: "infra", count: 2 });
+  assert.equal(manifest.diagnostics?.[0]?.severity, "warning");
+  assert.equal(manifest.diagnostics?.[0]?.field, "/triggers/1/provider");
+  const repo = "requiredRepos: [{owner: example, name: reminders}]";
+
+  put(
+    automation,
+    cron.replace(
+      "enabled: false",
+      "worker: builder\nharness: {model: test-model}\n" + repo,
+    ),
+  );
+  const override = resolveFactory(tree).manifest.automations![0]!;
+  assert.ok("worker" in override);
+  assert.equal(override.worker, "builder");
+  assert.equal(override.harness?.model, "test-model");
+  assert.equal(override.harness?.reasoningLevel, "medium");
+  assert.equal(override.requiredRepos?.length, 1);
+  put(automation, cron.replace("enabled: false", "stage: review"));
+  const staged = resolveFactory(tree).manifest.automations![0]!;
+  assert.ok("stage" in staged);
+  assert.equal(staged.stage, "review");
+  for (const bad of [
+    cron.replace("enabled: false", "worker: builder\nstage: review"),
+    cron.replace("enabled: false", "stage: review\nsecrets: []"),
+    cron.replace("enabled: false", "stage: review\nmodel: gpt-5"),
+    cron.replace("enabled: false", "worker: missing"),
+    cron.replace("provider: schedule", "provider: linear"),
+    cron.replace(/schedule: .+/, "schedule: {}"),
+    cron.replace("cron_fired", "not_cron"),
+    cron.replace("triggers:", "triggers: []\nignored:"),
+    cron.replace(/triggers:[\s\S]*?---/, "---"),
+    cron.replace(
+      "\n---\nReview",
+      "\n  - provider: schedule\n    event: cron_fired\n    schedule: {cron: '@daily'}\n---\nReview",
+    ),
+  ]) {
+    put(automation, bad);
+    assert.equal(check().diagnostics[0]?.code, "invalid", bad);
+  }
+  put(automation, "---\nextends: shared/nightly\n---\nReview.\n");
+  assert.equal(check().diagnostics[0]?.code, "unresolved");
 });

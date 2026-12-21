@@ -1,4 +1,5 @@
 import { hasConflict, showingConflict } from "./views/factory-model.js";
+import { automationSection } from "./views/automation-model.js";
 import { factoryDestination, sectionOf } from "./views/factory-navigation.js";
 import { bindCompletions } from "./views/autocomplete.js";
 import { dismissMenu } from "./views/selector.js";
@@ -508,6 +509,18 @@ export default class Factory extends View {
       if (key === "escape" && !s.pending) showPane(this, cx, "worker");
       return;
     }
+    if (
+      key === "escape" &&
+      s.editing &&
+      !s.picker &&
+      !s.factoryReview &&
+      automationSection(this) &&
+      this.factoryEdit.automation?.panel
+    ) {
+      cx.stop_propagation();
+      this.factoryEdit.automation.panel = null;
+      return cx.notify();
+    }
     if (key === "cmd-/") {
       s.keys = !s.keys;
       cx.stop_propagation();
@@ -656,7 +669,11 @@ export default class Factory extends View {
       )
         return showPane(this, cx, null);
       else if (this.factoryEdit.confirm) this.factoryEdit.confirm = false;
-      else if (!this.factoryEdit.visual)
+      else if (automationSection(this)) {
+        if (this.factoryEdit.automation?.path)
+          return factoryDestination(this, cx, "Automations");
+        return this.navigate(cx, "Work");
+      } else if (!this.factoryEdit.visual)
         return this.editFactory(cx, null, s.stageIndex ?? 0);
       else if (!s.data.activeRevision) return showPane(this, cx, "basics");
       else return this.navigate(cx, "Work");

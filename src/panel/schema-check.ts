@@ -1,3 +1,4 @@
+import { automationIssues } from "../factory/automation.ts";
 import { resourceSchema, type SchemaName } from "../factory/resources.ts";
 // Instant schema checks for the Desktop editor. scripts/build-mod-check.mjs
 // bundles this module with precompiled validators into mod/check.js, which
@@ -230,6 +231,14 @@ export function createChecker(validators: Validators, messages: Messages) {
           message: "Use one YAML mapping without aliases or custom tags.",
         },
       ];
+    }
+    if (resourceSchema(path) === "automation") {
+      const problems = automationIssues(data);
+      if (problems.length)
+        return problems.slice(0, limit).map((issue) => ({
+          ...issue,
+          line: line(locate(doc.contents, segments(issue.field))),
+        }));
     }
     if (validate(data)) return [];
     const seen = new Set<string>();

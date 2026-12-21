@@ -30,4 +30,4 @@ Use the same review path for manual edits, approved improvements and restores. D
 
 [Repository tests](../../test/integration/repository.test.ts) cover changes across checkouts, private drafts, file comparisons, rollback and a killed writer. [Improve tests](../../test/integration/improve-project.test.ts) verify approval evidence. The [Desktop walkthrough](../../test/live/panel-desktop.ts) exercises saving, later activation, restore and improvement in a private home.
 
-Next proposed phase · [39 Author and validate automation files](39-automations.md)
+Next phase · [39 Author and validate automation files](39-automations.md)

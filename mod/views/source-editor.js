@@ -433,7 +433,7 @@ export function sourceEditor(v, file, info) {
     .on_scroll_wheel(wheel)
     .child(body)
     .child(rail(file, info));
-  return file.path === "factory.yaml"
+  return file.path === "factory.yaml" || file.path.endsWith("/automation.md")
     ? autocomplete(v, file, editor, zoom)
     : editor;
 }

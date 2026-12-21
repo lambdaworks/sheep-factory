@@ -2,6 +2,7 @@ import { showingConflict } from "./views/factory-model.js";
 import { setupStep, setupProgress, inset } from "./views/workflow-ui.js";
 import { ready } from "./views/setup.js";
 import { sidebar, toolbar, drawer, shellLayout } from "./views/sidebar.js";
+import { automationSection } from "./views/automation-model.js";
 import { factoryEditor, editorFooter } from "./views/factory-editor.js";
 import { workerDialog } from "./views/visual-editor.js";
 import { v_flex } from "gpui-base";
@@ -177,11 +178,13 @@ export function renderPanel(v, cx) {
       );
     panel.child(bar);
   }
+  const automation = automationSection(v) ? v.factoryEdit?.automation : null;
   const sourceView =
     !conflict &&
     s.editing &&
     !s.factoryReview &&
     !switching &&
+    (!automationSection(v) || (automation?.source && !automation.panel)) &&
     (!v.factoryEdit?.visual || v.factoryEdit.visual.pane === "changes");
   const workPage =
     !switching &&
@@ -200,7 +203,10 @@ export function renderPanel(v, cx) {
           (s.factoryReview && "factory-diff") ||
           (s.editing &&
             "factory-editor-" +
-              (v.factoryEdit?.visual?.index ?? "yaml") +
+              (automation?.panel?.kind ??
+                automation?.path ??
+                v.factoryEdit?.visual?.index ??
+                "yaml") +
               "-" +
               (v.factoryEdit?.visual?.pane ??
                 v.factoryEdit?.visual?.preview?.kind ??

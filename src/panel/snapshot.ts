@@ -89,6 +89,9 @@ function blueprint(store: Store, revision: string, inspecting: boolean) {
     source: revisionSource(store, revision),
     revision,
     settings,
+    automations: manifest.automations?.map(
+      ({ name, displayName, enabled }) => ({ name, displayName, enabled }),
+    ),
     scorer: manifest.scorer && {
       name: manifest.scorer.name,
       model: manifest.scorer.model,

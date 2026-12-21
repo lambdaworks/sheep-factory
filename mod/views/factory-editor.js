@@ -1,4 +1,14 @@
 import {
+  automationSection,
+  visualAutomation,
+  missingTrigger,
+} from "./automation-model.js";
+import {
+  automationView,
+  automationFooter,
+  prepareAutomation,
+} from "./automations.js";
+import {
   checkCompletion,
   dismissCompletion,
   queueCompletion,
@@ -87,6 +97,7 @@ function trackCursor(v, cx) {
     file = d?.file;
   if (!file?.editor || file.current === null || d.visual || !v.state.editing)
     return;
+  if (automationSection(v) && !d.automation?.source) return;
   checkCompletion(file, cx);
   const range = file.editor.selected_range();
   const line = lineAt(file.editor.value(), range.start);
@@ -157,7 +168,8 @@ function select(v, cx, file, line) {
       if (draft !== v.factoryEdit || file.editor !== editor) return;
       file.showIssue = file.hoverIssue = null;
       file.reveal = editor.selected_range().end;
-      if (file.path === "factory.yaml") queueCompletion(v, file, cx);
+      if (file.path === "factory.yaml" || file.path.endsWith("/automation.md"))
+        queueCompletion(v, file, cx);
       draft.status = "";
       if (!["unsupported", "unresolved"].includes(draft.diagnostic?.code))
         draft.diagnostic = null;
@@ -421,7 +433,13 @@ export function enterFactory(v, cx, draft) {
     v.factoryEdit = null;
   const inspection = s.data.graph.inspection;
   if (inspection) s.fullSource = true;
-  const yaml = inspection || s.openYaml;
+  const yaml = inspection || s.openYaml || s.factorySection === "Automations";
+  if (s.factorySection === "Automations" && v.factoryEdit) {
+    v.factoryEdit.automation = {};
+    if (v.factoryEdit.visual && !v.factoryEdit.diagnostic)
+      v.factoryEdit.visual.pane = "automations";
+    prepareAutomation(v);
+  }
   s.openYaml = false;
   openEditor(
     v,
@@ -519,6 +537,8 @@ export function editorAction(v, cx, action, revision) {
     cx.notify();
     return;
   }
+  if (automationSection(v) && draft?.automation?.panel && action === "review")
+    return;
   if (action === "workflow") {
     if (!s.editing || s.factoryReview || !draft?.visual) return;
     const editor = draft.visual;
@@ -700,6 +720,7 @@ export function editorReply(v, cx, request, result) {
       if (d.visual.index < result.form.stages.length)
         s.stageIndex = d.visual.index;
     }
+    if (automationSection(v)) prepareAutomation(v);
     d.savedKey = saveKey(d);
     d.savedDiagnostic = d.diagnostic;
     return true;
@@ -874,13 +895,16 @@ export function factoryEditor(v, body, toolbar) {
     return draftConflict(v, body, draftInput(d).edits, visualChanges(d.visual));
   const file = d.file;
   const editingBasics = !s.data.activeRevision && d.visual?.pane === "basics";
-  const problems = d.visual ? [] : sourceProblems(d, file);
-  const info = d.visual ? null : diagnostics(v, file, problems, select);
-  if (!editingBasics) {
+  const automated = automationSection(v);
+  const hidden =
+    d.visual || (automated && (!d.automation?.source || d.automation.panel));
+  const problems = hidden ? [] : sourceProblems(d, file);
+  const info = hidden ? null : diagnostics(v, file, problems, select);
+  if (!editingBasics && !automated) {
     const head = editorHeading(v, info, toolbar);
     if (head) body.child(head);
   }
-  repositoryNotice(v, body, d);
+  repositoryNotice(v, body, d, !!visualAutomation(v));
   if (
     s.data.activeRevision &&
     s.data.activeRevision !== d.source &&
@@ -926,6 +950,7 @@ export function factoryEditor(v, body, toolbar) {
         t.blocked,
       ),
     );
+  if (automated && !automationView(v, body, toolbar, select)) return;
   if (editingBasics) return basics(v, body, !controls(v));
   if (d.visual?.pane === "changes") return yamlChanges(v, body);
   if (d.visual) return visualEditor(v, body);
@@ -950,7 +975,10 @@ export function factoryEditor(v, body, toolbar) {
       (cx) => {
         if (!file.scope) file.current = file.content;
         file.editor.set_value(file.scope?.original ?? file.content ?? "");
-        if (file.content === null)
+        if (file.content === null && automated) {
+          d.automation = {};
+          prepareAutomation(v);
+        } else if (file.content === null)
           select(
             v,
             cx,
@@ -1095,6 +1123,7 @@ export function editorFooter(v) {
       note("Draft changed elsewhere"),
       row().child(action("Review changes", "review", "primary", true)),
     );
+  if (automationSection(v) && d.automation?.panel) return automationFooter(v);
   if (d.confirm)
     return footer
       .child(text("Discard all draft edits?", theme().blocked))
@@ -1109,6 +1138,8 @@ export function editorFooter(v) {
           .child(action("Discard draft", "discard", "danger")),
       );
   const dirty = unsaved(d);
+  const sourceVisible =
+    !d.visual && (!automationSection(v) || d.automation?.source);
   const hasEdits = dirty || !!d.token || !!d.saving;
   if (
     !setup &&
@@ -1137,7 +1168,9 @@ export function editorFooter(v) {
   if (setup && d.visual?.preview && (v.compactWorkflow || v.panelHeight < 680))
     return null;
   const preview = !!d.visual?.preview || d.visual?.pane === "delete";
-  const actions = row().gap(13);
+  const automation = visualAutomation(v);
+  const needsTrigger = missingTrigger(automation);
+  const actions = row().gap(automation ? 8 : 13);
   if (setup) {
     if (d.visual?.pane === "basics")
       return hasEdits
@@ -1171,31 +1204,44 @@ export function editorFooter(v) {
   } else {
     const invalid =
       (d.diagnostic && !inlineAttemptsIssue(v)) ||
-      (!d.visual && d.file?.current !== null && d.file?.issues?.length);
-    const count = !d.visual && d.file?.issues?.length;
-    const summary = invalid
-      ? "Fix " +
-        (count > 1 ? count + " errors" : "the error") +
-        " to review changes"
-      : editSummary(
-          d.visual?.form ?? d.form,
-          draftInput(d).edits,
-          visualChanges(d.visual),
-        );
+      (sourceVisible && d.file?.current !== null && d.file?.issues?.length);
+    const count = sourceVisible && d.file?.issues?.length;
+    const summary = needsTrigger
+      ? "Add a trigger to review changes"
+      : invalid
+        ? "Fix " +
+          (count > 1 ? count + " errors" : "the error") +
+          " to review changes"
+        : editSummary(
+            d.visual?.form ?? d.form,
+            draftInput(d).edits,
+            visualChanges(d.visual),
+          );
     footer.child(note(summary));
   }
   if (!preview && (hasEdits || setup)) {
     actions.child(
       status === "Draft saved" || (setup && !hasEdits && !d.diagnostic)
-        ? text("✓  Draft saved privately", theme().ansi2, 13)
+        ? automation
+          ? row()
+              .gap(5)
+              .flex_nowrap()
+              .child(icon("lock", theme().ansi2, 14))
+              .child(
+                text("Draft saved privately", theme().ansi2, 13).font_medium(),
+              )
+          : text("✓  Draft saved privately", theme().ansi2, 13)
         : note(status),
     );
     if (
       !hasConflict(v) &&
       hasEdits &&
       (!setup || !d.visual || d.diagnostic || d.failure)
-    )
-      actions.child(action("Discard", "discard", "link", !!d.saving));
+    ) {
+      const discard = action("Discard", "discard", "link", !!d.saving);
+      if (automation) discard.bg(theme().chrome);
+      actions.child(discard);
+    }
   }
   actions.child(
     primary(
@@ -1207,10 +1253,13 @@ export function editorFooter(v) {
           : "Review changes",
       (cx) => v.factoryAction(cx, "review"),
       locked ||
+        needsTrigger ||
         preview ||
         hasConflict(v) ||
         (d.visual && invalidAttempts(d.visual.inputs.attempts)) ||
-        (!d.visual && !!d.file?.issues?.length && d.file.current !== null) ||
+        (sourceVisible &&
+          !!d.file?.issues?.length &&
+          d.file.current !== null) ||
         (!setup && !hasEdits && !s.data.repository?.changed.length) ||
         !!d.failure ||
         ((!dirty || s.fullSource) && !!d.diagnostic),

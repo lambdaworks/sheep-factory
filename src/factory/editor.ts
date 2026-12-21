@@ -111,12 +111,15 @@ export function applyDraft(store: Store, input: Input) {
     if (!existing) {
       requireState(
         /^stages\/[a-zA-Z0-9_-]+\.md$/.test(e.path) ||
+          /^automations\/[a-z0-9][a-z0-9_-]{0,63}\/automation\.md$/.test(
+            e.path,
+          ) ||
           newWorkers.has(e.path) ||
           (skill &&
             (!skill[1] ||
               files.has("workers/" + skill[1] + "/worker.md") ||
               newWorkers.has("workers/" + skill[1] + "/worker.md"))),
-        "Add a stage prompt, worker definition or standalone skill.",
+        "Add a stage prompt, worker, automation or standalone skill.",
       );
       requireState(
         ![...files.keys()].some(
@@ -129,9 +132,10 @@ export function applyDraft(store: Store, input: Input) {
       requireState(
         existing &&
           (/^stages\/[a-zA-Z0-9_-]+\.md$/.test(e.path) ||
+            /^automations\/[^/]+\/automation\.md$/.test(e.path) ||
             /^workers\/[^/]+\/worker\.md$/.test(e.path) ||
             /^(?:workers\/[^/]+\/)?skills\/[^/]+\/SKILL\.md$/.test(e.path)),
-        "Select an existing stage prompt, worker or skill to remove.",
+        "Select an existing stage prompt, worker, automation or skill to remove.",
       );
       if (e.path.endsWith("/worker.md"))
         removedWorkers.add(e.path.split("/")[1]!);

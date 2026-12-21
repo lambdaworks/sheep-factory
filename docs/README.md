@@ -59,7 +59,7 @@ Iteration 05 delivers a usable local factory. Iteration 07 shows the first evide
 
 ## Open Factory alignment · 36–47
 
-Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–38 are implemented. Phases 39–47 remain open.
+Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–39 are implemented. Phases 40–47 remain open.
 
 | Plan | Observable result |
 | --- | --- |
@@ -68,7 +68,7 @@ Start with the [Open Factory alignment review](open-factory-alignment.md) for th
 | [38 Save reviewed files and detect repository changes](plans/38-factory-files.md) | Round-trip edits between Desktop and Git while keeping active runs pinned. |
 | [39 Author and validate automation files](plans/39-automations.md) | Create a portable automation from Visual or Source without starting work. |
 | [40 Dispatch UTC cron and migrate daily schedules](plans/40-cron.md) | Run each authorized occurrence once and retain local schedules that cannot convert safely. |
-| [41 Route provider events and authenticated webhooks](plans/41-events.md) | Match incoming events to authorized automations and prevent duplicate delivery. |
+| [41 Route provider events and authenticated webhooks](plans/41-events.md) | Start with local custom events, then route authenticated provider events and deduplicate delivery. |
 | [42 Execute blueprint branches and preserve sessions](plans/42-blueprints.md) | Follow ordered transitions and keep inline stages in the enclosing worker session. |
 | [43 Support multiple gates and targeted entry](plans/43-gates.md) | Pause for named decisions and start work at an eligible worker or stage. |
 | [44 Enforce runner and hook requirements](plans/44-runners.md) | Explain whether a machine can satisfy a factory’s effective execution policies. |
@@ -139,6 +139,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0040 Create reviewed starters in the checkout](adr/0040-starter-destination.md)
 - [0041 Discover repository factories and recover interrupted creation](adr/0041-repository-factory.md)
 - [0042 Save reviewed factory files in the bound checkout](adr/0042-repository-saves.md)
+- [0043 Keep automation definitions separate from dispatch](adr/0043-automation-definitions.md)
 
 ## Integration checks
 

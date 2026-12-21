@@ -1,6 +1,6 @@
 # Open Factory alignment review
 
-**Phases 36–38 implemented · Phases 39–47 proposed · 2026-12-21**
+**Phases 36–39 implemented · Phases 40–47 proposed · 2026-12-21**
 
 The goal is for a teammate to clone a repository, inspect the same factory, edit its definitions and review the changes in Git. Executing that factory still requires approval on the machine that will run it.
 
@@ -28,6 +28,7 @@ Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Facto
 | Capability | Current coverage | Proposed treatment |
 | --- | --- | --- |
 | Configuration and workers | One local repository, Codex, worker defaults and worker overrides | Check the declared schema and resolved references independently of machine support. Preserve namespaced extensions. |
+| Automations | Visual and Source editing, validation, review and activation | Add authorized UTC schedules in phase 40 and local events in phase 41. |
 | Skills and prompts | Shared and worker-local standalone skills, inline and file prompts | Preserve precedence, files and relative references through edits. Report unsupported auxiliary resources. |
 | Runners and governance | Local isolation, explicit rejection of custom runners and unsupported controls | Preserve declarations. Block affected execution if hooks, network policy or permissions cannot be enforced. |
 | Scorers and benchmarks | One task scorer, paired offline comparisons with local controls | Add scoped scoring and named variants while retaining reproducible local experiments. |
@@ -42,7 +43,7 @@ Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Facto
 | What happens on external edits, restore or Improve approval? | Show disk, draft and active differences. Offer a reviewed write for restore and Improve. Compare changed or deleted files before saving and require explicit activation. | Private history may be newer than the imported source. |
 | What belongs in Git? | Definitions, prompts, triggers, policies, secret names and portable evaluation fixtures. Keep credentials, grants, execution snapshots, evidence, cursors, receipts and drafts private. | A clone carries no machine permissions. Review task text before exporting it. |
 | How should automations appear? | Author under **Factory → Automations**. Monitor runs, upcoming occurrences and local pauses under **Work → Automations**. Keep existing schedules accessible during migration. | A shared enabled flag and permission to run on this machine have different owners. |
-| Which triggers come first? | Begin with UTC cron and the foreman. Preserve local schedules that cannot be converted exactly. Choose the first event provider and ingress model before phase 41. | A fixed UTC time cannot preserve every local daylight-saving schedule. |
+| Which triggers come first? | Begin with UTC cron and the foreman. Preserve local schedules that cannot be converted exactly. Start phase 41 with a local CLI event and decide how to receive authenticated webhooks. | A fixed UTC time cannot preserve every local daylight-saving schedule. |
 
 ## Proposed sequence
 
@@ -55,7 +56,7 @@ The first five phases address the two reported problems. Each plan has its own r
 | [38 Save reviewed files and detect repository changes](plans/38-factory-files.md) | Critical | Round-trip edits between Desktop and Git while keeping active runs pinned. |
 | [39 Author and validate automation files](plans/39-automations.md) | Critical | Create a portable automation from Visual or Source without starting work. |
 | [40 Dispatch UTC cron and migrate daily schedules](plans/40-cron.md) | Critical | Run each authorized occurrence once and retain local schedules that cannot convert safely. |
-| [41 Route provider events and authenticated webhooks](plans/41-events.md) | High | Match incoming events to authorized automations and prevent duplicate delivery. |
+| [41 Route provider events and authenticated webhooks](plans/41-events.md) | High | Start with local custom events, then match authenticated provider events and prevent duplicate delivery. |
 | [42 Execute blueprint branches and preserve sessions](plans/42-blueprints.md) | High | Follow ordered transitions and keep inline stages in the enclosing worker session. |
 | [43 Support multiple gates and targeted entry](plans/43-gates.md) | High | Pause for named decisions and start work at an eligible worker or stage. |
 | [44 Enforce runner and hook requirements](plans/44-runners.md) | High | Explain whether a machine can satisfy a factory’s effective execution policies. |

@@ -333,6 +333,7 @@ function executionPlan(tree: ResolvedFactory) {
     repository,
     settings,
     workers: staff,
+    ...(tree.automations.length ? { automations: tree.automations } : {}),
     blueprint,
     scorerDefaults: f.scorerDefaults ?? {},
     scorer,

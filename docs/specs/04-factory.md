@@ -40,12 +40,22 @@ The [resource matcher](../../src/factory/resources.ts) selects the single-file s
 | Blueprint and `stages/*.md` | Ordered edges, nested scopes, gates and prompt files | Source, plus Visual for local stages | Flat scope, optional read-only stages, Build and independent Review with a disposition gate |
 | `workers/*/worker.md` | Worker roles, defaults, instructions and overrides | Source and Visual | Local Codex workers with one foreman |
 | Shared and worker-local skills | Preserve files including auxiliary bytes | Source for YAML and Markdown, Visual for standalone skills | Standalone skills with local precedence |
-| `automations/*/automation.md` | Frontmatter, trigger declarations, target references and prompt | Source | Blocked, including disabled definitions |
+| `automations/*/automation.md` | Frontmatter, trigger declarations, target references and prompt | Source and Visual | Stored with the revision. No automatic dispatch |
 | `webhooks/*.yaml` and `runners/*.yaml` | Ingress and platform definitions | Source | Blocked pending adapters |
 | Hooks, network and credential requirements | Preserve declarations and check local references | Source | Blocked if effective requirements cannot be enforced |
 | `imports/*.{yaml,yml}` and shared components | Preserve selectors, overrides, settings and export manifests | Source | Shared references remain unresolved offline |
 | `scorers/*/scorer.md` | Names, targets, labels and rubrics | Source, plus Visual for local scoring | One optional task scorer with independent defaults |
 | Benchmark suites and tasks | Validate target, task inventory and named configurations | Source for YAML | [Paired offline suites](#offline-benchmark-suites) with a frozen builder and local controls |
+
+### Automation definitions
+
+Each `automations/<name>/automation.md` identifies an automation by its folder. The frontmatter holds its optional display label, enabled flag (default true), triggers and target. Markdown after the closing fence supplies the run prompt. Preserve original bytes through import and review. A folder rename appears as a removal and addition in the diff. A display label change keeps the same identity.
+
+Require one or more triggers. Only a resolved shared definition may supply inherited triggers. Imports remain unresolved offline. Use `schedule` with `cron_fired` and a UTC cron expression. Each schedule name must be unique and at most one may omit a name. Event triggers accept a provider, event and optional mapping of filters that must all match. Preserve unrecognized providers and show a warning. A custom event uses `provider: custom` and a user-defined event name.
+
+A worker target defaults to the foreman. Inherit the worker’s effective harness and runner, replace declared secret lists and MCP server maps, and combine required repositories. A stage target must exist in the blueprint and excludes worker selection and per-run overrides. Before switching, show any settings the user would remove.
+
+The enabled flag travels with the file. Import, editing, review and activation never add a machine schedule or authorize delivery. See [ADR 0043](../adr/0043-automation-definitions.md).
 
 ### Reading a compatibility result
 

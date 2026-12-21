@@ -19,12 +19,10 @@ test("capture setup and workflow in a private native window", async (t) => {
     config,
     readFileSync(config, "utf8").replace("workerDefaults:", "agentDefaults:"),
   );
-  mkdirSync(join(home, "unsupported", "automations", "daily"), {
-    recursive: true,
-  });
+  mkdirSync(join(home, "unsupported", "webhooks"), { recursive: true });
   writeFileSync(
-    join(home, "unsupported", "automations", "daily", "automation.md"),
-    "---\nenabled: false\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      cron: '0 2 * * 1-5'\n---\nReview recent changes to the reminders app.\n",
+    join(home, "unsupported", "webhooks", "alerts.yaml"),
+    "secretName: ALERT\n",
   );
   mkdirSync(join(home, "unresolved", "imports"));
   writeFileSync(

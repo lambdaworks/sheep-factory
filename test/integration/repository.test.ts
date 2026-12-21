@@ -387,14 +387,14 @@ test("restore rechecks disk changes and separates writes from the activation dif
   assert.equal(read(prompt), original);
 });
 
-test("a schema 15 checkout keeps the first bound factory across activations and later imports", (t) => {
+test("a schema 18 checkout keeps the first bound factory across activations and later imports", (t) => {
   const { store, send, review, dir, root, base } = fixture(t);
   const saved = review();
   send("activateFactory", saved.request);
   const other = join(root, "other");
   cpSync(dir, other, { recursive: true });
   send("import", { directory: other });
-  store.db.exec("DROP TABLE factory_checkout; PRAGMA user_version=15");
+  store.db.exec("DROP TABLE factory_checkout; PRAGMA user_version=18");
   const status = factoryCommand(store.root, ["status"]);
   assert.ok(status && "repository" in status);
   assert.equal(status.repository?.directory, dir);

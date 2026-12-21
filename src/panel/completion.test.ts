@@ -139,3 +139,22 @@ test("setup and scoped workflow insert the same key in an unfinished stage", () 
   for (const text of [draft, draft.slice(draft.indexOf("blueprint:"))])
     assert.equal(apply(text), text.replace("pr|", "prompt: "));
 });
+
+test("automation completion is scoped to frontmatter, trigger fields and actual targets", () => {
+  const query = (text: string) => {
+    const source = "---\n" + text + "\n---\nReview";
+    return completeYaml(source.replace("|", ""), source.indexOf("|"), {
+      ...sources,
+      section: "Automations",
+      stages: ["review"],
+    })?.items.map((i) => i.label);
+  };
+  assert.deepEqual(query("worker: b|"), ["builder"]);
+  assert.deepEqual(query("stage: r|"), ["review"]);
+  assert.deepEqual(query("triggers:\n  - provider: cu|"), ["custom"]);
+  assert.deepEqual(query("triggers:\n  - provider: schedule\n    event: cr|"), [
+    "cron_fired",
+  ]);
+  assert.ok(!query("stage: review\n|")?.includes("worker:"));
+  assert.equal(query("enabled: true\n---\nworker: b|"), undefined);
+});

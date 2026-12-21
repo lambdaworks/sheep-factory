@@ -19,3 +19,5 @@ Keep previous manifests under their original hashes. Resolve new imports and edi
 The first release conservatively blocks the whole factory when a required adapter is unavailable, including a tree containing a disabled automation. Capability-specific execution belongs to later phases. The CLI reports validity and executability separately. Consumers that intend to run a factory must check both and still pass machine preflight.
 
 See [the compatibility matrix](../specs/04-factory.md#cfg-1-supported-profile) and [the panel contract](../specs/03-storage.md#panel-bridge).
+
+[ADR 0043](0043-automation-definitions.md) supersedes the blanket block for automation definitions. Other capability checks remain in effect.

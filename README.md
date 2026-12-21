@@ -99,6 +99,15 @@ Use **Source** in Workflow, Workers, Skills or Settings to edit the selected def
 
 In **Factory → History**, choose [**Files & details**](docs/images/19-files.png) beside a revision for its full hash, original import folder when available and all pinned files, including shared skills hidden by an override. **Inspect** previews a stored workflow without activating it. In the read-only **Source** view, use the revision and file selectors to inspect another snapshot or compare it with the active revision. **View active** returns to the current factory. Press **⌘K** for the checkout path.
 
+### Author an automation
+
+1. Open **Factory → Automations → New automation**. Name it and confirm its folder. Choose **Create draft**.
+2. Select **Add trigger**. For a local script, choose **Custom event**, enter an event name such as `deployment.failed` and add any filters. For example, match `branch` to `main`. All filters must match. You can also define a UTC schedule or a provider event.
+3. Choose a worker or blueprint stage. Leaving the worker at its default targets the foreman. Write the run prompt. **Source** shows the complete Markdown file with YAML autocomplete in the frontmatter.
+4. Choose **Review changes**. Both save options write `automations/<folder>/automation.md` under the selected factory root. **Save & activate** also updates the active revision. Renaming the folder changes the automation’s identity.
+
+Automation files are definitions only in this release. An enabled definition grants no machine permission and starts no work. Use **Work → Schedules** for existing daily tasks. See the [automation contract](docs/specs/04-factory.md#automation-definitions).
+
 ### Change prompts and models
 
 1. Open **Factory → Workers** and select **Builder**. Select the button showing the model and thinking level. Pick a model or choose **Custom model ID…**. **Use factory default** removes the model override.
@@ -443,7 +452,7 @@ npm run verify
 | `npm test` | Both offline groups. Use `node --test test/integration/delivery.test.ts` to run just one file. |
 | `npm run verify` | Static checks followed by both offline groups. |
 | `npm run test:live` | Local Herdr Core recovery, patch delivery, scoring with a stand-in and the panel bridge. |
-| `npm run test:desktop` | Native rendering, installation and a review in a temporary Desktop window. Work, Factory, Improve, Machines and navigation screenshots stay in separate folders under `artifacts/screenshots/`. |
+| `npm run test:desktop` | Native rendering, installation and a review in a temporary Desktop window. Work, Factory, Automations, Improve, Machines and navigation screenshots stay in separate folders under `artifacts/screenshots/`. |
 | `npm run test:visual` | Capture [the responsive screen matrix](docs/plans/35-visual-verification.md) in private Desktop windows on macOS. Pass one or more sizes to limit the run, for example `npm run test:visual -- 388x700 820x700`. |
 | `npm run test:screenshots` | Capture setup, workflow editing and YAML in a private Herdr window. Run from a graphical macOS session. PNGs named for the screens in `docs/design.pen` stay in a new `artifacts/screenshots/workflow-*` folder. |
 

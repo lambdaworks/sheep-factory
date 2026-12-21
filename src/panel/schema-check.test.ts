@@ -3,7 +3,12 @@ import { test } from "node:test";
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 // The generated bundle is what Desktop loads, so test it rather than the source.
-import { blueprintOffset, checkFile } from "../../mod/check.js";
+import {
+  automationData,
+  updateAutomation,
+  blueprintOffset,
+  checkFile,
+} from "../../mod/check.js";
 
 const example = "examples/reminders/";
 const factory = readFileSync(example + "factory.yaml", "utf8");
@@ -218,4 +223,54 @@ test("Desktop checks each resource against the pinned upstream schemas", () => {
     ),
     [],
   );
+});
+
+test("automation errors point at the conflicting target and invalid schedule", () => {
+  const path = "automations/task/automation.md";
+  const source =
+    "---\nworker: builder\nstage: review\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule: {}\n---\nReview.";
+  assert.deepEqual(
+    checkFile(path, source).map((i) => [i.field, i.line]),
+    [
+      ["/stage", 3],
+      ["/triggers/0/schedule/cron", 7],
+    ],
+  );
+});
+
+test("Visual edits preserve unknown provider fields, filter types, extensions and Markdown", () => {
+  const raw = [
+    "---",
+    "# Keep for the shared factory",
+    "displayName: Triage",
+    "enabled: true",
+    "triggers:",
+    "  - provider: internal",
+    "    event: issue",
+    "    filter: {number: 7, labels: [bug, mobile], archived: false}",
+    "    x-tenant: team",
+    "x-audit: 123",
+    "---",
+    "",
+    "Review **changes**.  ",
+    "Keep this line.",
+    "",
+  ].join("\r\n");
+  const before = automationData(raw);
+  assert.equal(updateAutomation(raw, { enabled: true }, before.prompt), raw);
+  const edited = updateAutomation(raw, { enabled: false });
+  assert.equal(edited, raw.replace("enabled: true", "enabled: false"));
+  const result = updateAutomation(edited, {
+    triggers: [
+      ...before.meta.triggers,
+      { provider: "custom", event: "deploy.failed" },
+    ],
+  });
+  const after = automationData(result);
+  assert.deepEqual(after.meta.triggers[0], before.meta.triggers[0]);
+  assert.equal(after.meta["x-audit"], 123);
+  assert.ok(
+    result.endsWith("\r\n\r\nReview **changes**.  \r\nKeep this line.\r\n"),
+  );
+  assert.deepEqual(checkFile("automations/example/automation.md", result), []);
 });

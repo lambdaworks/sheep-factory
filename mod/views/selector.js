@@ -35,16 +35,18 @@ export function selector(v, id, label, symbol, items, options = {}) {
   if (open && !action) trigger.border_1().border_color(t.accent);
   if (action) trigger.child(icon("more", t.foreground, 18));
   else {
-    const caption = row()
-      .flex_nowrap()
-      .gap(8)
-      .child(icon(symbol))
-      .child(
-        text(label, t.foreground, options.worker ? 14 : 13)
-          .font_medium()
-          .max_w(options.max ?? 140)
-          .truncate(),
-      );
+    const value = text(
+      label,
+      t.foreground,
+      options.worker || options.target ? 14 : 13,
+    )
+      .font_medium()
+      .truncate();
+    if (options.target) {
+      trigger.h(40);
+      value.flex_1();
+    } else value.max_w(options.max ?? 140);
+    const caption = row().flex_nowrap().gap(8).child(icon(symbol)).child(value);
     if (options.field) {
       trigger.w_full();
       caption.flex_1().justify_between();

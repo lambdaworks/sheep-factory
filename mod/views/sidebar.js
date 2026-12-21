@@ -31,6 +31,7 @@ const groups = [
       ["Workflow", "Workflow", "visual"],
       ["Workers", "Workers", "worker"],
       ["Skills", "Skills", "skills"],
+      ["Automations", "Automations", "zap"],
       ["Settings", "Settings", "settings"],
       ["Revisions", "History", "history"],
     ],

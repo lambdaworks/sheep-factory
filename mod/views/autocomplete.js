@@ -66,7 +66,7 @@ function suggest(v, file, cx, manual) {
     s.picker ||
     s.menu ||
     file.current === null ||
-    file.path !== "factory.yaml"
+    (file.path !== "factory.yaml" && !file.path.endsWith("/automation.md"))
   )
     return;
   const editor = file.editor;
@@ -76,7 +76,12 @@ function suggest(v, file, cx, manual) {
   if (!manual && !/[\w./ -]/.test(source[start - 1] ?? "")) return;
   const result = completeYaml(source, start, {
     files: draft.files.filter((f) => f.current !== null).map((f) => f.path),
-    section: file.scope?.section,
+    section: file.path.endsWith("/automation.md")
+      ? "Automations"
+      : file.scope?.section,
+    stages: (draft.form?.stages ?? s.data.graph?.stages ?? []).map(
+      (stage) => stage.name,
+    ),
     workers: draft.form?.workers ?? [],
     models: s.catalog?.models ?? [],
   });

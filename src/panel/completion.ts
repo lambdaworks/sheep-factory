@@ -9,6 +9,7 @@ import {
 
 export type CompletionSources = {
   section?: string;
+  stages?: string[];
   files: string[];
   workers: { name: string; role: string }[];
   models: { id: string; levels?: string[] | null }[];
@@ -32,6 +33,20 @@ const item = (
 // Only offer the local profile. Imported scopes, for example, are legal in
 // upstream YAML but the delivery engine cannot execute them.
 const keys = {
+  enabled: [
+    "Enable this definition independently of machine permission.",
+    "switch",
+  ],
+  triggers: ["Choose events or schedules.", "calendar"],
+  provider: ["Event source, including custom and schedule.", "switch"],
+  event: ["Name the event to match.", "bell"],
+  filter: ["Match every key in this mapping.", "settings"],
+  schedule: ["Define an inline UTC schedule.", "calendar"],
+  cron: ["Five UTC fields or a descriptor.", "clock"],
+  requiredRepos: ["Add to the worker’s repositories.", "folder"],
+  runner: ["Override the worker runner.", "monitor"],
+  secrets: ["Replace inherited secret names.", "lock"],
+  mcpServers: ["Replace inherited MCP servers.", "settings"],
   schemaVersion: ["Use Open Factory version 0.2.0.", "yaml"],
   name: ["Name this factory.", "edit"],
   repositories: ["Declare the project repository.", "folder"],
@@ -81,6 +96,82 @@ function choices(
         ),
       ),
   });
+  const automation = sources.section === "Automations";
+  if (automation) {
+    const list = (kind: string, values: string[], icon: string) => ({
+      kind,
+      items: values.map((v) => item(v, kind, "Insert " + v, icon)),
+    });
+    if (isKey) {
+      if (!at) {
+        const optional: Key[] = ["displayName", "enabled"];
+        if (!parent.has("stage")) {
+          optional.push(
+            "worker",
+            "runner",
+            "secrets",
+            "mcpServers",
+            "requiredRepos",
+          );
+          if (!parent.has("model")) optional.push("harness");
+          if (!parent.has("harness")) optional.push("model");
+          if (
+            ![
+              "worker",
+              "model",
+              "harness",
+              "runner",
+              "secrets",
+              "mcpServers",
+              "requiredRepos",
+            ].some((k) => parent.has(k))
+          )
+            optional.push("stage");
+        }
+        return fields(["triggers"], optional);
+      }
+      if (at === "triggers")
+        return fields(
+          ["provider", "event"],
+          parent.get("provider") === "schedule"
+            ? ["schedule", "filter"]
+            : ["filter"],
+        );
+      if (at === "triggers/schedule") return fields(["cron"], ["name"]);
+      if (at === "harness")
+        return fields([], ["type", "model", "reasoningLevel"]);
+      return;
+    }
+    if (at === "stage") return list("stages", sources.stages ?? [], "visual");
+    if (at === "triggers/provider")
+      return list(
+        "providers",
+        [
+          "schedule",
+          "custom",
+          "github",
+          "gitlab",
+          "linear",
+          "jira",
+          "slack",
+          "webhook",
+        ],
+        "calendar",
+      );
+    if (at === "triggers/event") {
+      const provider = parent.get("provider");
+      if (provider === "custom") return;
+      return list(
+        "events",
+        provider === "schedule"
+          ? ["cron_fired"]
+          : provider === "webhook"
+            ? ["received"]
+            : ["pull_request_opened", "issue_created"],
+        "bell",
+      );
+    }
+  }
   const stage = /^blueprint\/stages\/[^/]+$/;
   const route = /^blueprint\/(start|stages\/[^/]+)\/to$/;
   if (isKey) {
@@ -114,7 +205,10 @@ function choices(
   }
   const field = path.pop(),
     owner = path.join("/");
-  if (field === "worker" && (owner === "blueprint" || stage.test(owner))) {
+  if (
+    field === "worker" &&
+    (owner === "blueprint" || stage.test(owner) || (automation && !owner))
+  ) {
     const items: Item[] = [];
     for (const file of sources.files) {
       const name = /^workers\/([^/]+)\/worker\.md$/.exec(file)?.[1];
@@ -172,6 +266,7 @@ function choices(
         ),
     };
   if (
+    !(automation && (owner === "harness" || (!owner && field === "model"))) &&
     owner !== "workerDefaults/harness" &&
     !(owner === "workerDefaults" && field === "model")
   )
@@ -221,6 +316,15 @@ export function completeYaml(
   cursor: number,
   sources: CompletionSources,
 ) {
+  if (sources.section === "Automations") {
+    const fence = /^---[ \t]*\r?\n/.exec(source);
+    if (!fence || cursor < fence[0].length) return;
+    const end = source.slice(fence[0].length).search(/^---[ \t]*\r?$/m);
+    if (end >= 0) {
+      if (cursor >= end + fence[0].length) return;
+      source = source.slice(0, end + fence[0].length);
+    }
+  }
   const lineStart = source.lastIndexOf("\n", cursor - 1) + 1;
   const before = source.slice(lineStart, cursor);
   // A manual request immediately after the colon also inserts the YAML separator.

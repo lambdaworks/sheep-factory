@@ -370,13 +370,6 @@ export function compatibilityNotice(issue, editing = false) {
     message = editing
       ? "Resolve the shared dependency in this file to unlock Visual and review."
       : "Sheep Factory can’t load shared components offline. Resolve this import before review.";
-  else if (
-    issue.code === "unsupported" &&
-    issue.file.startsWith("automations/")
-  )
-    message = editing
-      ? "You can edit this draft. Visual and review are unavailable while the factory includes an automation."
-      : "Even a disabled automation prevents Sheep Factory from running this factory. You can still edit a private draft.";
   else if (invalid && issue.field && issue.field !== "/")
     message = issue.field + " · " + message;
   return stack()

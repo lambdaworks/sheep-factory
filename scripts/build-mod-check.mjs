@@ -79,6 +79,7 @@ const factoryMessages = messages(
 const entry = `import * as validators from "virtual:validators";
 import { createChecker } from "./src/panel/schema-check.ts";
 export {blueprintOffset} from "./src/panel/schema-check.ts";
+export {automationData,updateAutomation,runOverrides} from "./src/panel/automation.ts";
 export {completeYaml} from "./src/panel/completion.ts";
 export const checkFile = createChecker(validators, ${JSON.stringify(factoryMessages)});
 `;

@@ -397,6 +397,97 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   assert.ok(icons.has("mods/sheep-factory/icons/crown-wave.svg"));
   assert.ok(labels.has("Expected output") && labels.has("Builder model"));
   assert.ok(!actions.has("model-picker"));
+  await click("section-Automations");
+  await click("new-automation");
+  render();
+  const automation = () => Reflect.get(draft, "automation");
+  automation().panel.label.set_value("Nightly review");
+  automation().panel.name.set_value("nightly-review");
+  await click("automation-apply");
+  const directory = "/Users/example/Projects/reminders/.factory";
+  Object.assign(view.state.data, {
+    repository: { directory, changed: ["factory.yaml"], deleted: [] },
+  });
+  render();
+  assert.ok(disabled.has("draft-review"));
+  assert.ok(labels.has("Add a trigger to review changes"));
+  assert.ok(!labels.has("Fix the error to review changes"));
+  assert.ok(!labels.has(directory));
+  assert.ok(labels.has("automations/nightly-review/automation.md"));
+  assert.ok(labels.has("factory.yaml changed on disk. Compare before saving."));
+  assert.ok(labels.has("Compare changes"));
+  Reflect.deleteProperty(view.state.data, "repository");
+  await click("add-trigger");
+  render();
+  automation().panel.cron.set_value("0 2 * * 1-5");
+  await click("automation-apply");
+  render();
+  assert.ok(labels.has("Weekdays at 02:00 UTC"));
+  assert.ok(!labels.has("Add a trigger to review changes"));
+  await click("add-trigger");
+  await click("trigger-Custom event");
+  render();
+  automation().panel.custom.set_value("deployment.failed");
+  await click("add-filter");
+  render();
+  const filter = automation().panel.filters[0];
+  filter.key.set_value("environment");
+  filter.value.set_value("production");
+  await click("automation-apply");
+  await click("section-YAML");
+  const autoSource = () => Reflect.get(draft, "file").editor.value();
+  assert.match(autoSource(), /provider: custom/);
+  assert.match(autoSource(), /environment: production/);
+  Reflect.get(draft, "file").editor.set_value(
+    autoSource() + "Review changed files.\n",
+  );
+  await click("section-Blueprint");
+  assert.equal(automation().prompt.value(), "Review changed files.");
+  await click("automation-enabled-Off");
+  await click("automation-target-popover");
+  await click("automation-target-builder");
+  await click("automation-overrides");
+  await click("override-Model");
+  render();
+  automation().panel.model.set_value("different-model");
+  await click("automation-apply");
+  await click("target-Stage");
+  await click("automation-cancel");
+  await click("section-YAML");
+  assert.match(autoSource(), /worker: builder/);
+  assert.match(autoSource(), /model: different-model/);
+  await click("section-Blueprint");
+  await click("target-Stage");
+  await click("replacement-stage-popover");
+  await click("replacement-stage-review");
+  await click("automation-apply");
+  await click("section-YAML");
+  assert.match(autoSource(), /stage: review/);
+  assert.match(autoSource(), /enabled: false/);
+  assert.match(autoSource(), /Review changed files/);
+  assert.doesNotMatch(autoSource(), /worker:|model:/);
+  await click("section-Blueprint");
+  await click("factory-actions-popover");
+  await click("rename-automation");
+  render();
+  automation().panel.name.set_value("deploy-check");
+  await click("automation-apply");
+  assert.ok(
+    draftInput(draft).edits.some(
+      (f: { path: string }) =>
+        f.path === "automations/deploy-check/automation.md",
+    ),
+  );
+  await click("factory-actions-popover");
+  await click("delete-automation");
+  await click("automation-apply");
+  assert.ok(
+    !draftInput(draft).edits.some((f: { path: string }) =>
+      f.path.startsWith("automations/"),
+    ),
+  );
+  await click("section-Workflow");
+  await click("visual-tab-1");
   await click("stage-model");
   render();
   assert.ok(
@@ -917,12 +1008,12 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
 
   {
     // A source-only import has no blueprint, worker form or execution controls.
-    const path = "automations/nightly/automation.md";
+    const path = "webhooks/alerts.yaml";
     const diagnostic = {
       file: path,
       field: "/",
       code: "unsupported",
-      message: "Automation execution is unavailable.",
+      message: "Webhook execution is unavailable.",
     };
     Object.assign(view.state, {
       fullSource: true,
@@ -953,8 +1044,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
           { path: "factory.yaml", content: "schemaVersion: 0.2.0" },
           {
             path,
-            content:
-              "---\ntriggers: [{provider: test, event: ping}]\n---\nTest.",
+            content: "secretName: ALERT\n",
           },
         ],
         edits: [],

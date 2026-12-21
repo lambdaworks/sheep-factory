@@ -23,8 +23,8 @@ flowchart LR
     Improve --> Quality
     Suggestions -->|Eligible| Needs
     Experiments -->|Eligible| Needs
-    Factory --> Workflow & Workers & Skills & Settings
-    Workflow & Workers & Skills & Settings --> Editor[Visual or Source]
+    Factory --> Workflow & Workers & Skills & Automations & Settings
+    Workflow & Workers & Skills & Automations & Settings --> Editor[Visual or Source]
     Factory --> History
     Change -->|Approve or reject| History
     Patch -->|Record outcome| Quality
@@ -103,7 +103,7 @@ flowchart LR
 | Destination | Sections | What the owner can do |
 | --- | --- | --- |
 | Work | Inbox, Runs, Schedules | Review decisions, inspect activity and retained branches, enable or pause recurring work |
-| Factory | Workflow, Workers, Skills, Settings, History | Inspect and edit factory files, validate drafts, review diffs and restore earlier revisions |
+| Factory | Workflow, Workers, Skills, Automations, Settings, History | Inspect and edit factory files, validate drafts, review diffs and restore earlier revisions |
 | Improve | Suggestions, Experiments, Quality | Inspect production cases, compare thresholds, review builder changes and explore metrics |
 
 [ADR 0014](../adr/0014-work.md) defines one project-scoped count for Work and **Needs you**. Show inspections, patch reviews and exhausted deliveries, oldest first within each priority. Then show each eligible, undecided threshold or benchmark comparison. Drafts, rejected changes, stale generations, cached remote results and synthetic examples do not contribute. If improvement evidence cannot be verified, show an unknown count and keep delivery rows accessible.
@@ -216,6 +216,8 @@ flowchart TD
 Keep the current comparison selected when returning from Quality. Show approval only on the latest eligible comparison listed in Work. Hide owner actions while reading earlier replays. Clear the rejection draft if the comparison changes. Show the patch and required reason together when rejecting. Approval opens the activation record with production observations, the prior revision and the new generation. Offer Undo only for the current activation with a matching rollback request. Keep the owner and recorded decision available after switching revisions. See [ADR 0017](../adr/0017-change-review.md).
 
 ## UI-5 Factory
+
+**Automations** lists the repository definitions. Search by name or folder, filter by state and open a definition in Visual or Source. A new draft collects a display name, folder and enabled flag. Add a UTC schedule, provider event or custom event. A custom event takes a name such as `deployment.failed` and optional filter pairs. Choose a worker or stage and write the run prompt. The overflow menu offers rename and delete. Review the exact Markdown before saving. See [automation definitions](04-factory.md#automation-definitions) and F38–F57 in [Factory](../design.pen).
 
 Open the [Workflow editor](../images/factory-workflow.png) directly on the active factory or during first setup. Resume the checkout’s private draft automatically. A later import opens as a preview. History retains read-only access to the exact pinned files.
 

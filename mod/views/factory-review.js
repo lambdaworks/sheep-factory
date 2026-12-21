@@ -74,6 +74,16 @@ export function reviewChanges(v, body, r) {
       ),
     );
   renderChanges(body, r.changes, r.candidate);
+  if (
+    [...r.changes, ...(repo?.activation ?? [])].some((change) =>
+      change.path.startsWith("automations/"),
+    )
+  )
+    body.child(
+      note(
+        "Saving or activating an automation won’t authorize runs on this Mac.",
+      ),
+    );
   if (r.blocked) return;
   if (repo?.activation.length) {
     body.child(heading("Changes from the active revision"));

@@ -1,3 +1,4 @@
+import { automationIssues, type Trigger } from "./automation.ts";
 import { resourceSchema, type SchemaName } from "./resources.ts";
 import {
   FactoryError,
@@ -94,7 +95,9 @@ type Resource = Worker & {
   workers?: string[];
   stages?: string[];
   deliveryIdHeader?: string;
-  triggers?: { schedule?: { name?: string } }[];
+  triggers?: Trigger[];
+  enabled?: boolean;
+  displayName?: string | null;
   labels?: Label[];
   passingScore?: number;
   tasks?: string[];
@@ -198,6 +201,10 @@ export function parseFactory(source: Source) {
     const { meta, body } = file.endsWith(".md")
       ? markdown(file, text, true)
       : { meta: mapping(file, text), body: "" };
+    if (kind === "automation") {
+      const problem = automationIssues(meta)[0];
+      if (problem) invalid(file, problem.field, problem.message);
+    }
     const data = validateSchema<Resource>(file, kind, meta);
     if ((kind === "scorer" || kind === "worker") && !body && !data.extends)
       invalid(file, "/body", "Provide nonempty Markdown instructions.");
@@ -494,7 +501,8 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
     if (!stages.has(name) && !importedScope)
       invalid(file, field, "Reference an existing blueprint stage.");
   }
-  for (const { file, kind, data } of documents.values()) {
+  const automations = [];
+  for (const { file, kind, data, body } of documents.values()) {
     references(file, data);
     if (kind === "automation" || kind === "benchmark-suite") {
       if (data.worker) worker(file, "/worker", data.worker);
@@ -515,11 +523,64 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
         );
     }
     if (kind === "automation") {
-      if (
-        (data.triggers ?? []).filter((t) => t.schedule && !t.schedule.name)
-          .length > 1
-      )
-        invalid(file, "/triggers", "Name all but one inline schedule.");
+      if (data.extends || !data.triggers) continue;
+      const name = file.split("/")[1]!;
+      const target = data.stage ? undefined : (data.worker ?? foremen[0]?.[0]);
+      const w = target ? workers.get(target) : undefined;
+      const spec = w?.data;
+      const base = w ? harnesses.get(w.file)?.harness : undefined;
+      const effective = base
+        ? inheritHarness({ harness: base }, data).harness
+        : undefined;
+      if (effective && effective.model == null)
+        invalid(
+          file,
+          "/harness/model",
+          "Specify a model when switching harness type.",
+        );
+      const required = new Set(
+        [
+          ...(spec?.requiredRepos ?? defaults.requiredRepos ?? []),
+          ...(data.requiredRepos ?? []),
+        ].map((ref) =>
+          repositories.find(
+            (r) =>
+              r.owner === ref.owner &&
+              r.name === ref.name &&
+              (!ref.codeForge || r.codeForge === ref.codeForge),
+          )!,
+        ),
+      );
+      automations.push({
+        name,
+        file,
+        displayName: data.displayName ?? name,
+        enabled: data.enabled ?? true,
+        prompt: body,
+        triggers: data.triggers,
+        ...(data.stage
+          ? { stage: data.stage }
+          : {
+              worker: target,
+              harness: effective,
+              runner: data.runner ?? spec?.runner ?? defaults.runner,
+              secrets: data.secrets ?? spec?.secrets ?? defaults.secrets,
+              mcpServers:
+                data.mcpServers ?? spec?.mcpServers ?? defaults.mcpServers,
+              requiredRepos: [...required],
+            }),
+      });
+      for (const [i, t] of data.triggers.entries()) {
+        if (t.provider !== "schedule")
+          report(
+            file,
+            "/triggers/" + i + "/provider",
+            "warning",
+            "This Mac cannot run " +
+              t.provider +
+              " events. The trigger and filters are preserved.",
+          );
+      }
     } else if (kind === "scorer") {
       data.workers?.forEach((name, i) => worker(file, "/workers/" + i, name));
       data.stages?.forEach((name, i) => stage(file, "/stages/" + i, name));
@@ -580,6 +641,7 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
     documents,
     workers,
     harnesses,
+    automations,
     prompts,
     stages,
     diagnostics,
@@ -599,7 +661,7 @@ export function capabilityIssues(tree: ResolvedFactory) {
     issues.push({ file, field, code, severity: "error", message });
   }
   for (const { file, kind, data } of tree.documents.values()) {
-    if (kind === "automation" || kind === "webhook" || kind === "runner")
+    if (kind === "webhook" || kind === "runner")
       report(
         file,
         "/",

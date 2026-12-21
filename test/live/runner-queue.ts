@@ -28,9 +28,9 @@ import { workspace } from "../support/checkout.ts";
 
 test("places independent deliveries on two runner processes and reviews the exact remote attempt", async (t) => {
   const ws = workspace(t);
-  const factory = resolveFactory("examples/reminders");
   const client = join(ws.root, "client");
-  const { base } = seed(client);
+  const { base } = seed(client, { factory: true });
+  const factory = resolveFactory(join(client, ".factory"));
   const local = ws.open(client);
   importFactory(local, factory, true);
   const cli = join(ws.cwd, "src/cli.ts");
@@ -86,7 +86,7 @@ test("places independent deliveries on two runner processes and reviews the exac
     git(client, "clone", "--quiet", "--no-local", client, root);
     const home = join(ws.root, name + "-state");
     const runner = new Store(home, Date.now, root);
-    importFactory(runner, factory, true);
+    importFactory(runner, resolveFactory(join(root, ".factory")), true);
     const { identity } = grant(runner, "manage");
     assert.ok(identity);
     targets.set(name, { root, home, projectId: runner.projectId, identity });

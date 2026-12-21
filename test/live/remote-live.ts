@@ -208,7 +208,7 @@ JS
       Date.now,
       checkout,
     ));
-    importFactory(store, resolveFactory("examples/reminders"), true);
+    importFactory(store, resolveFactory(join(checkout, ".factory")), true);
     process.env.XDG_STATE_HOME = client;
     const catalog = join(client, "herdr", "client");
     const machineId = randomUUID().replaceAll("-", "");

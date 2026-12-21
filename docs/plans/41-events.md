@@ -14,7 +14,13 @@ Which provider should ship first, and how should a local desktop receive events?
 
 Parse webhook sources and link them to automation triggers. Document supported providers, event names and filters. Reuse admission checks and occurrence history from cron. Treat external payloads as untrusted task data. Limit retained payloads and keep secret values in machine storage.
 
+## Custom events · queued
+
+Start with an owner-issued local CLI event for a selected checkout. Accept a named event, JSON payload and stable delivery ID. Match the Phase 39 definition using provider `custom`, its exact event name and all declared filter values. Include a copyable command in the trigger editor and a Test trigger action that previews matching definitions without starting work. Require separate machine authorization for real delivery, enforce project scope, redact payloads and deduplicate retries. Add authenticated webhook delivery after the receiver design is approved. Evaluate native Herdr event sources separately.
+
 ## Acceptance checks
+
+- [ ] Exercise a custom event from a local script, a nonmatching payload, a dry run, a duplicate and an unauthorized checkout.
 
 - [ ] Match provider and event. Require every declared filter to match. Missing filter constraints act as wildcards. Diagnose unknown predicates without widening the match.
 - [ ] Validate authentication mode, secret reference, signature scheme and delivery ID header. Reject unsupported modes and failed authentication before dispatch.

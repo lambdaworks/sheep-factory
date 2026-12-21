@@ -1,5 +1,5 @@
 import { theme } from "herdr";
-import { displayName } from "./factory-navigation.js";
+import { displayName, factoryDestination } from "./factory-navigation.js";
 import { repositoryHistory } from "./repository.js";
 import { generations } from "./factory-model.js";
 import { workList, record } from "./work-ui.js";
@@ -7,6 +7,7 @@ import { reader } from "./blueprint.js";
 import { fileGroups, label } from "../model.js";
 import {
   short,
+  stack,
   row,
   text,
   note,
@@ -117,6 +118,47 @@ export function revisionView(v, body, data, locked) {
         t.ansi2,
       ),
     );
+    const definitions =
+      s.data.graph?.revision === current.digest
+        ? s.data.graph.automations
+        : null;
+    if (definitions?.length) {
+      const count = definitions.filter((a) => a.enabled).length;
+      body.child(
+        row()
+          .justify_between()
+          .child(
+            stack()
+              .flex_1()
+              .child(
+                text(
+                  definitions.length === 1
+                    ? definitions[0].displayName
+                    : "Automations",
+                ).font_medium(),
+              )
+              .child(
+                note(
+                  (definitions.length === 1
+                    ? count
+                      ? "Enabled"
+                      : "Disabled"
+                    : count + " of " + definitions.length + " enabled") +
+                    " in repository · Not authorized on this Mac",
+                ),
+              ),
+          )
+          .child(
+            button(
+              "history-automations",
+              "View automations",
+              (cx) => factoryDestination(v, cx, "Automations"),
+              "",
+              locked,
+            ),
+          ),
+      );
+    }
     const rows = entries.map((entry) => {
       const { generation, digest, kind } = entry;
       const active = entry === current;

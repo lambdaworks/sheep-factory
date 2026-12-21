@@ -3,6 +3,7 @@ import {
   button,
   controls,
   heading,
+  icon,
   note,
   notice,
   path,
@@ -13,20 +14,25 @@ import {
 } from "./shared.js";
 import { workFooter } from "./work-ui.js";
 
-export function repositoryNotice(v, body, draft) {
+export function repositoryNotice(v, body, draft, compact = false) {
   const repo = v.state.data.repository;
   if (!repo) return;
-  body.child(path(repo.directory, v.narrow));
+  if (!compact) body.child(path(repo.directory, v.narrow));
   if (repo.changed.length) {
     const deleted = repo.deleted.length;
+    const message =
+      (deleted
+        ? repo.deleted.join(", ") + " deleted on disk"
+        : repo.changed.join(", ") + " changed on disk") +
+      ". Compare before saving.";
     body.child(
-      notice(
-        deleted
-          ? repo.deleted.join(", ") + " deleted on disk. Compare before saving."
-          : repo.changed.join(", ") +
-              " changed on disk. Compare before saving.",
-        "warning",
-      ),
+      compact
+        ? row()
+            .gap(7)
+            .flex_nowrap()
+            .child(icon("warning", theme().ansi3, 14))
+            .child(text(message, theme().ansi3, 12).flex_1())
+        : notice(message, "warning"),
     );
   } else if (repo.issue) body.child(notice(repo.issue, "warning"));
   else if (

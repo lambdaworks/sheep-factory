@@ -865,3 +865,64 @@ test("unassigned workers keep independent settings and deletion must reassign ev
     deleted.edits.every((e: { path: string }) => !e.path.includes("patcher")),
   );
 });
+
+test("automation create, rename and deletion only publish reviewed files, never schedules", (t) => {
+  const { send, store, checkout, edit, review } = fixture(t);
+  const path = "automations/nightly/automation.md";
+  const renamed = "automations/weekday/automation.md";
+  const content =
+    "---\r\ndisplayName: Nightly review\r\nenabled: true\r\ntriggers:\r\n  - provider: custom\r\n    event: deploy.failed\r\n    filter: {branch: main}\r\n---\r\n\r\nReview the last deployment.\r\n";
+  const publish = (edits: { path: string; content: string | null }[]) => {
+    const { activeRevision: source, generation } = active(store);
+    const saved = send("autosaveFactory", {
+      source,
+      token: null,
+      edits,
+      visual: null,
+    });
+    assert.ok(saved.ok, saved.error?.message);
+    const opened = send("openFactoryDraft", { source });
+    assert.deepEqual(opened.result.edits, edits);
+    const { changes, activate } = review({
+      ...edit,
+      base: source,
+      generation,
+      source,
+      edits,
+      token: saved.result.token,
+    });
+    assert.equal(changes.length, edits.length);
+    const result = send("activateFactory", activate);
+    assert.ok(result.ok, result.error?.message);
+    for (const table of ["schedules", "occurrences", "deliveries"])
+      assert.equal(store.db.prepare("SELECT 1 FROM " + table).get(), undefined);
+  };
+  for (const bad of [
+    "automations/../automation.md",
+    "automations/a/b/automation.md",
+    "automations/a/other.md",
+  ])
+    assert.equal(
+      send("saveFactoryDraft", {
+        source: edit.source,
+        token: null,
+        edits: [{ path: bad, content }],
+      }).ok,
+      false,
+    );
+  publish([{ path, content }]);
+  assert.equal(readFileSync(join(checkout, ".factory", path), "utf8"), content);
+  assert.equal(showFactory(store).manifest.automations?.[0]?.name, "nightly");
+  publish([
+    { path, content: null },
+    { path: renamed, content },
+  ]);
+  assert.equal(showFactory(store).manifest.automations?.[0]?.name, "weekday");
+  assert.throws(() => readFileSync(join(checkout, ".factory", path)), /ENOENT/);
+  publish([{ path: renamed, content: null }]);
+  assert.equal(showFactory(store).manifest.automations, undefined);
+  assert.throws(
+    () => readFileSync(join(checkout, ".factory", renamed)),
+    /ENOENT/,
+  );
+});

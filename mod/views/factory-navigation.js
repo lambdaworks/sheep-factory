@@ -1,3 +1,4 @@
+import { prepareAutomation } from "./automations.js";
 import { stageTitle } from "../model.js";
 
 export const displayName = (name) =>
@@ -9,6 +10,7 @@ export function sectionOf(v) {
   const s = v.state,
     d = v.factoryEdit,
     e = d?.visual;
+  if (e?.pane === "automations") return "Automations";
   if (!s.editing || !e) return s.factorySection || "Workflow";
   if (
     e.pane === "worker" ||
@@ -44,6 +46,27 @@ export function factoryDestination(v, cx, destination) {
     v.navigate(cx, "Blueprint");
     s.factorySection = destination;
     return;
+  }
+  if (destination === "Automations") {
+    const d = v.factoryEdit;
+    d.automation = {};
+    prepareAutomation(v);
+    if (!e) return cx.notify();
+    if (d.diagnostic) {
+      s.factorySection = previous;
+      s.notice = "Fix the highlighted issue before opening Automations.";
+      return cx.notify();
+    }
+    e.pane = "automations";
+    return v.editFactory(cx, "factory.yaml");
+  }
+  if (
+    previous === "Automations" &&
+    !e &&
+    !v.factoryEdit.diagnostic &&
+    !v.factoryEdit.automation?.source
+  ) {
+    return v.editFactory(cx, null, s.stageIndex ?? 0);
   }
   if (!e) {
     const path = sectionPath(v);
@@ -153,6 +176,10 @@ export function sectionFiles(v, section = sectionOf(v)) {
       v,
       d.files.filter((f) => f.current !== null),
     );
+  if (section === "Automations")
+    return d.files
+      .filter((f) => f.current !== null && f.path.startsWith("automations/"))
+      .map((f) => ({ path: f.path, label: f.path.split("/")[1] }));
   if (section === "Workers")
     return form.workers.map((w) => ({
       path: w.file,

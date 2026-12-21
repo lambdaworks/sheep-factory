@@ -31,9 +31,9 @@ function setup(t: TestContext) {
   const { cwd, root, open } = workspace(t);
   const { core } = localCore();
   const client = join(root, "client");
-  const { base } = seed(client);
+  const { base } = seed(client, { factory: true });
   const store = open(client);
-  const factory = resolveFactory(join(cwd, "examples/reminders"));
+  const factory = resolveFactory(join(client, ".factory"));
   importFactory(store, factory, true);
   const { revision } = factory;
   function request(runId: string, choice: string | null = null) {
@@ -66,7 +66,7 @@ function setup(t: TestContext) {
     git(client, "clone", "--quiet", "--no-local", client, checkout);
     const runner = new Store(join(root, name + "-state"), Date.now, checkout);
     t.after(() => runner.close());
-    importFactory(runner, factory, true);
+    importFactory(runner, resolveFactory(join(checkout, ".factory")), true);
     const { identity } = grant(runner, "start");
     assert.ok(identity);
     enroll(name, runner.projectId, identity, (_, msg) =>

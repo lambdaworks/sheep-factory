@@ -19,6 +19,7 @@ for (const [section, prefix, count] of [
   ["Work", "W", 18],
   ["Improve", "I", 9],
   ["Factory", "F", 40],
+  ["Automations", "T", 11],
 ] as const)
   test(
     section + " renders distinct native frames without submitting work",
@@ -26,7 +27,7 @@ for (const [section, prefix, count] of [
       const { home, prepare, open, call, store, project } = privateDesktop(t);
       const path = prepare();
       let draft;
-      if (prefix === "F" || prefix === "N") {
+      if (prefix === "F" || prefix === "N" || prefix === "T") {
         const db = new Store(store, Date.now, project);
         try {
           const folder = join(project, ".factory");
@@ -91,30 +92,35 @@ for (const [section, prefix, count] of [
     },
   );
 
-test("native workflow autocomplete filters, dismisses and replaces only the selected token", async (t) => {
-  const { home, prepare, open, store, project } = privateDesktop(t);
-  const path = prepare();
-  const db = new Store(store, Date.now, project);
-  try {
-    const folder = join(project, ".factory");
-    cpSync("examples/reminders", folder, { recursive: true });
-    const { revision } = importFactory(db, resolveFactory(folder), true);
-    const draft = openEditor(db, { source: revision });
-    const data = {
-      ...panelData(),
-      activeRevision: revision,
-      projectId: draft.projectId,
-    };
-    writeFileSync(
-      join(home, "mods/sheep-factory/data.js"),
-      "export default " + JSON.stringify({ data, draft }),
-    );
-  } finally {
-    db.close();
-  }
-  writeFileSync(
-    path,
-    `
+for (const section of ["Workflow", "Automations"])
+  test(
+    "native " +
+      section +
+      " autocomplete filters, dismisses and replaces only the selected token",
+    async (t) => {
+      const { home, prepare, open, store, project } = privateDesktop(t);
+      const path = prepare();
+      const db = new Store(store, Date.now, project);
+      try {
+        const folder = join(project, ".factory");
+        cpSync("examples/reminders", folder, { recursive: true });
+        const { revision } = importFactory(db, resolveFactory(folder), true);
+        const draft = openEditor(db, { source: revision });
+        const data = {
+          ...panelData(),
+          activeRevision: revision,
+          projectId: draft.projectId,
+        };
+        writeFileSync(
+          join(home, "mods/sheep-factory/data.js"),
+          "export default " + JSON.stringify({ data, draft }),
+        );
+      } finally {
+        db.close();
+      }
+      writeFileSync(
+        path,
+        `
 import Factory from "./controller.js";
 import {checking,writeTextFile,appHome} from "herdr";
 import fixture from "./data.js";
@@ -137,8 +143,13 @@ export default class CompletionTest extends Factory {
       window.dispatch_action(actions.get(key));
     };
     const {data,draft}=fixture;
-    Object.assign(this.state,{data,page:"Blueprint",online:false,factorySection:"Workflow",requestedFile:"factory.yaml"});
+    const section="${section}";
+    const automation=section==="Automations";
+    const path=automation?"automations/test/automation.md":"factory.yaml";
+    if(automation)draft.edits.push({path,content:"---\\nworker: builder\\ntriggers: [{provider: custom, event: example}]\\n---\\nReview changes.\\n"});
+    Object.assign(this.state,{data,page:"Blueprint",online:false,factorySection:section,requestedFile:path});
     editorReply(this,cx,{command:"openFactoryDraft",projectId:data.projectId},draft);
+    if(automation)Object.assign(this.factoryEdit.automation,{source:true,path});
     const file=this.factoryEdit.file,editor=file.editor,original=completeSource(file);
     const at=editor.value().indexOf("builder");
     let step=0,started=Date.now();
@@ -210,7 +221,8 @@ export default class CompletionTest extends Factory {
   }
 }
 `,
+      );
+      const { waitFor } = await open();
+      await waitFor("done", 25000);
+    },
   );
-  const { waitFor } = await open();
-  await waitFor("done", 25000);
-});

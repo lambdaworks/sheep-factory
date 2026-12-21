@@ -56,6 +56,14 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
     "OwnerRules",
     "SourceReader",
     "Editor",
+    "AutomationLibrary",
+    "AutomationNew",
+    "AutomationVisual",
+    "AutomationTrigger",
+    "AutomationCustom",
+    "AutomationOverrides",
+    "AutomationSource",
+    "AutomationError",
     "VisualStage",
     "VisualSkills",
     "VisualWorker",
@@ -131,6 +139,17 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
      this.state.catalog={source:"bundled",models:[{id:"gpt-5",levels:["low","medium"]},{id:"gpt-5.5",levels:["high"]}]};
      this.state.modelPicker=this.factoryEdit.visual.inputs[index===1?"1.model":index===3?"scorerModel":"model"];
    }
+   if(this.state.page.startsWith("Automation")){
+     const kind=this.state.page;
+     Object.assign(this.state,{page:"Blueprint",editing:true,factorySection:"Automations"});
+     const path="automations/nightly-review/automation.md";
+     const content="---\\ndisplayName: Nightly review\\nenabled: true\\n"+(kind==="AutomationError"?"worker: builder\\nstage: review\\n":"")+"triggers:\\n  - provider: schedule\\n    event: cron_fired\\n    schedule: {cron: '0 2 * * 1-5'}\\n---\\nReview changes.\\n";
+     const source=["AutomationSource","AutomationError"].includes(kind);
+     const file={path,content,current:content,editor:source?EditorState.new({value:content,language:"markdown"}):null,offset:0};
+     const panel=kind==="AutomationNew"?{kind:"New automation"}:kind==="AutomationOverrides"?{kind:"Worker overrides"}:kind==="AutomationTrigger"||kind==="AutomationCustom"?{kind:"Add trigger",index:1,triggerKind:kind==="AutomationCustom"?"Custom event":"Schedule"}:null;
+     this.factoryEdit={file,files:[file],token:null,source:this.state.data.activeRevision,automation:{source,path:kind==="AutomationLibrary"||kind==="AutomationNew"?null:path,panel}};
+   }
+   if(this.factoryEdit?.automation)prepareAutomation(this);
    if(this.state.page==="Editor"){
      Object.assign(this.state,{page:"Blueprint",editing:true});
      const file={path:"factory.yaml",content:"",saved:"",editor:EditorState.new({value:"name: Example"})};
@@ -200,7 +219,8 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
    return;
  }`;
     const js = (
-      'import {visualState} from "./views/visual-editor.js";\n' + source
+      'import {prepareAutomation} from "./views/automations.js";import {visualState} from "./views/visual-editor.js";\n' +
+      source
     ).replace(/if\s*\(checking\(\)\)\s*return;/, () => fixture);
     assert.notEqual(js, source);
     writeFileSync(file, js);
