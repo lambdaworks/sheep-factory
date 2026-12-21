@@ -43,6 +43,7 @@ export function install(home: string, remove = false) {
         "ui.js",
         "bridge.js",
         "schedule-cache.js",
+        "page-cache.js",
         "model.js",
         "check.js",
         "mod.json",

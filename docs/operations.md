@@ -1,6 +1,6 @@
 # Operating Sheep Factory
 
-From the Factory repository set `cli="$PWD/src/cli.ts"`. Keep that shell open and switch to the target checkout before running commands. Use one absolute `SHEEP_FACTORY_HOME` for Desktop, Core and the CLI on this machine.
+From the Factory repository set `cli="$PWD/src/cli.ts"`. Keep that shell open and switch to the target checkout before running commands. Use one absolute `SHEEP_FACTORY_HOME` for Desktop, Core and the CLI on this machine. The CLI keeps compiled code in its `compile-cache` folder to start faster. Delete that folder at any time. Backups never include it.
 
 ## Projects
 

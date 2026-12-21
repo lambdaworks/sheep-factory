@@ -146,6 +146,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
     new URL("../../mod/views/draft-save.js", import.meta.url).href
   );
   const jobs: Promise<void>[] = [];
+  let validations = 0;
   let pollCursor: (context: object) => void;
   const cx = {
     timer: {
@@ -219,9 +220,14 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
         editorReply(this, cx, request, review);
         return;
       }
+      assert.fail("Unexpected panel command " + String(request.command));
+    },
+    validate(_: object, action: Record<string, unknown>) {
+      validations++;
+      const { next, ...request } = action;
       const result = visualFactory(store, request);
       assert.ok(result.form, result.diagnostic?.message);
-      editorReply(this, cx, request, result);
+      editorReply(this, cx, { ...request, next }, result);
       if (!request.workflow) return;
       assert.equal(this.state.nextEditorAction, "save");
       this.state.nextEditorAction = "";
@@ -539,9 +545,19 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   assert.ok(actions.has("exit-full-source") && !actions.has("section-Workers"));
   assert.ok(icons.has("mods/sheep-factory/icons/crown-wave-16.svg"));
   await click("exit-full-source");
+  // Unchanged files reuse the last form instead of asking the CLI again.
+  const checks = validations;
   await click("section-Blueprint");
+  assert.equal(validations, checks);
   assert.equal(editor().pane, "worker");
   assert.equal(editor().form.stages[1].worker, "patcher");
+  await click("section-YAML");
+  const edited = source().editor.value();
+  assert.match(edited, /Read the results\./);
+  source().editor.set_value(edited.replace("the results", "every result"));
+  await click("section-Blueprint");
+  assert.equal(validations, checks + 1, "Changed files need a fresh form");
+  assert.match(JSON.stringify(editor().form), /Read every result\./);
   await click("section-Workflow");
   Object.assign(view.state, { factorySection: null });
   // Scrolling past both problems must leave the problem link and heading usable.

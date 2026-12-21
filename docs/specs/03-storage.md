@@ -75,7 +75,7 @@ A successful `reviewFactory` response includes `modelPlan` for the resolved cand
 
 Run detail includes the current terminal address and execution ID when assigned. No worker arguments or credentials are needed for the link. Historical links use the addresses and identities recorded on their events.
 
-The mod allocates a private request file with `panel prepare`, writes the JSON with exclusive creation and calls `panel send TOKEN`. The CLI consumes the file once. Calling `panel send` without a token reads the request from stdin instead. Every mutation names the current project and a unique request ID. Replay the original payload and ID after a lost reply.
+The mod allocates a private request file with `panel prepare`, writes the JSON with exclusive creation and calls `panel send TOKEN`. The CLI consumes the file once. The mod allocates its next request file after each write so the following write starts the CLI once. It discards an allocation after ten minutes. `panel prepare` removes request directories unused for an hour. Calling `panel send` without a token reads the request from stdin instead. Every mutation names the current project and a unique request ID. Replay the original payload and ID after a lost reply.
 
 | Command | Additional inputs |
 | --- | --- |

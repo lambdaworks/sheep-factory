@@ -1,13 +1,25 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { enableCompileCache } from "node:module";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { herdrCore } from "./runtime/core.ts";
-import { backup, cleanup, restore } from "./storage/database.ts";
 import { CommandError } from "./contract.ts";
-import { Store } from "./storage/store.ts";
+
+// The panel starts the CLI for every read. Compiling the TypeScript took about
+// a quarter of each start, so reuse compiled code between runs. Load the
+// remaining modules only after enabling the cache. The private state
+// directory holds it because workers cannot write there.
+function compileCache(root: string) {
+  try {
+    const dir = join(root, "compile-cache");
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    enableCompileCache(dir);
+  } catch {
+    // Without a cache every run compiles again.
+  }
+}
 
 const [action, name, option, ...extra] = process.argv.slice(2);
 const jsonMode = action === "json" || !action;
@@ -16,13 +28,18 @@ const bridgeMode =
 async function main() {
   if (process.env.SHEEP_FACTORY_WORKER === "1")
     throw new CommandError("forbidden", "Workers cannot issue owner commands.");
-  const core = herdrCore();
-  if (action === "capabilities" && !name) return core.capabilities();
-  if (action === "restore" && name && option && !extra.length)
+  // A restore needs a new directory, so it never creates the cache.
+  if (action === "restore" && name && option && !extra.length) {
+    const { restore } = await import("./storage/database.ts");
     return restore(name, option);
+  }
   const root =
     process.env.SHEEP_FACTORY_HOME ||
     join(homedir(), ".local/state/sheep-factory/fixtures");
+  compileCache(root);
+  const { herdrCore } = await import("./runtime/core.ts");
+  const core = herdrCore();
+  if (action === "capabilities" && !name) return core.capabilities();
   if (action === "improve" && name === "examples" && !option) {
     const { examples } = await import("./improve/replay.ts");
     return examples();
@@ -57,6 +74,8 @@ async function main() {
     const { serveMachine } = await import("./machine/remote.ts");
     return serveMachine(root, core);
   }
+  const { Store } = await import("./storage/store.ts");
+  const { backup, cleanup } = await import("./storage/database.ts");
   const store = new Store(root);
   try {
     if (action === "remote") {

@@ -42,6 +42,7 @@ import {
   editorReply,
 } from "./views/factory-editor.js";
 import { schedulePage, warmSchedules } from "./schedule-cache.js";
+import { pageKey, recall, remember } from "./page-cache.js";
 import { renderPanel } from "./ui.js";
 
 function location() {
@@ -70,8 +71,10 @@ export default class Factory extends View {
       if (
         !s.pending &&
         !s.loading &&
+        !s.polling &&
         !s.picker &&
         s.online &&
+        !this.factoryEdit?.validating &&
         flushDraft(this, cx, null, false)
       )
         return;
@@ -79,9 +82,10 @@ export default class Factory extends View {
         s.location.cwd &&
         !s.pending &&
         !s.loading &&
+        !s.polling &&
         Date.now() - this.lastRead > (s.data?.runs.some(active) ? 2200 : 12000)
       )
-        this.refresh(cx);
+        this.refresh(cx, null, null, true);
       this.pollRunners(cx);
     });
   }
@@ -145,15 +149,21 @@ export default class Factory extends View {
         this.rowFocus.set(r.runId, cx.focus_handle());
     }
   }
-  refresh(cx, mutation = null, restore = null) {
+  // A background poll leaves controls enabled. Locking them for each poll
+  // made the panel flash disabled every few seconds while runs were active.
+  refresh(cx, mutation = null, restore = null, background = false) {
     const s = this.state;
     if (!s.location.cwd || s.pending) return;
     const epoch = ++s.epoch;
     s.pending = !!mutation;
     if (mutation) s.scheduleRead = null;
-    s.loading = true;
+    s.loading = !background;
+    s.polling = background;
     const cwd = s.location.cwd;
-    cx.notify();
+    const cached = !mutation && !background && pageKey(s, this.filter);
+    if (recall(s, cached) && cached.field === "graph")
+      s.stageIndex = buildStage(s.data.graph);
+    if (!background) cx.notify();
     cx.spawn(async (cx) => {
       const current = () => s === this.state && epoch === s.epoch;
       try {
@@ -304,6 +314,7 @@ export default class Factory extends View {
             }
           }
         }
+        const page = pageKey(s, this.filter);
         const data = s.picker
           ? await read(cwd, null, null, null, "Projects")
           : s.page === "Schedules" && !s.selected && s.data
@@ -347,6 +358,7 @@ export default class Factory extends View {
         }
         const firstRead = !s.data;
         applySnapshot(s, data);
+        remember(s, page, data);
         if (data.schedules) s.schedules = data.schedules;
         else warmSchedules(s, cx);
         if (
@@ -418,6 +430,7 @@ export default class Factory extends View {
           s.pending = false;
           s.checkingInput = null;
           s.loading = false;
+          s.polling = false;
           this.lastRead = Date.now();
           if (
             s.online &&
@@ -980,6 +993,55 @@ export default class Factory extends View {
       return;
     this.submit(cx, { command: "bind", revision });
   }
+  // Checking a draft for Visual locks only the editor. The CLI replies in a
+  // few hundred milliseconds, and a panel-wide lock flashed every control.
+  validate(cx, action) {
+    const s = this.state,
+      d = this.factoryEdit;
+    if (
+      !d ||
+      d.validating ||
+      this.sync(cx) ||
+      !s.online ||
+      s.pending ||
+      !s.data
+    )
+      return;
+    const { next, ...input } = action;
+    const request = {
+      version: 1,
+      requestId: newId(),
+      projectId: s.data.projectId,
+      ...input,
+    };
+    const cwd = s.location.cwd;
+    const live = () => s === this.state && d === this.factoryEdit && s.editing;
+    d.validating = true;
+    s.notice = "";
+    cx.spawn(async (cx) => {
+      try {
+        const result = await send(cwd, request);
+        if (!live() || this.sync(cx)) return;
+        editorReply(this, cx, { ...request, next }, result);
+      } catch (e) {
+        if (!live()) return;
+        if (!e.code || e.code === "unavailable") {
+          s.online = false;
+          s.error = e.message || "Factory bridge unavailable.";
+        } else s.notice = e.message;
+      } finally {
+        d.validating = false;
+        if (live()) {
+          cx.notify();
+          if (s.nextEditorAction && !s.pending) {
+            const after = s.nextEditorAction;
+            s.nextEditorAction = null;
+            this.factoryAction(cx, after);
+          }
+        }
+      }
+    });
+  }
   editFactory(cx, file, index) {
     openEditor(this, cx, file, index);
   }
@@ -1104,7 +1166,14 @@ export default class Factory extends View {
           : !["counts", "rebind"].includes(action.command)))
     )
       return;
-    if (this.sync(cx) || !s.online || s.pending || !s.data) return;
+    if (
+      this.sync(cx) ||
+      !s.online ||
+      s.pending ||
+      !s.data ||
+      this.factoryEdit?.validating
+    )
+      return;
     s.notice = "";
     this.refresh(cx, {
       version: 1,

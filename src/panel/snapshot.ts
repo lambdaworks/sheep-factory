@@ -148,7 +148,14 @@ export function snapshot(
   recover = true,
 ) {
   const root = store.projectRoot;
-  const base = git(root, "rev-parse", "HEAD");
+  // The panel reads on every refresh. One status call reports both the
+  // commit and whether the checkout has changes.
+  const status = git(root, "status", "--porcelain=v2", "--branch").split("\n");
+  const base = status
+    .find((line) => line.startsWith("# branch.oid "))
+    ?.slice("# branch.oid ".length);
+  if (!base || !/^[0-9a-f]{40,64}$/.test(base))
+    throw Error("The checkout has no commit.");
   const { activeRevision, generation } = active(store);
   const revisions = listRevisions(store);
   const revision = inspect ?? activeRevision ?? revisions[0]?.digest;
@@ -177,7 +184,7 @@ export function snapshot(
     projectId: store.projectId,
     machine: hostname(),
     base,
-    dirty: !!git(root, "status", "--porcelain"),
+    dirty: status.some((line) => line && !line.startsWith("#")),
     revisions,
     activeRevision,
     generation,

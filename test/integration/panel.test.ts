@@ -2,9 +2,19 @@ import { git } from "../../src/delivery/git.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  statSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { seed } from "../../src/delivery/demo.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { Store } from "../../src/storage/store.ts";
@@ -592,6 +602,25 @@ test("Start run needs only a description and acceptance with the default setting
   assert.equal(model.intakeAction({}, {}), "Start run");
   assert.equal(model.intakeAction({}, { pending: true }), "Starting…");
 });
+test("the panel CLI refuses a checkout without a commit and keeps a private compile cache", (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "hf-cli-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const project = join(dir, "empty"),
+    home = join(dir, "data");
+  mkdirSync(project);
+  git(project, "init", "-q");
+  const run = spawnSync(
+    process.execPath,
+    [join(process.cwd(), "src/cli.ts"), "panel", "snapshot"],
+    { cwd: project, env: { ...process.env, SHEEP_FACTORY_HOME: home } },
+  );
+  const reply = JSON.parse(run.stdout.toString());
+  assert.equal(reply.ok, false);
+  assert.match(reply.error.message, /Git checkout with a commit/);
+  const cache = statSync(join(home, "compile-cache"));
+  assert.ok(cache.isDirectory());
+  assert.equal(cache.mode & 0o777, 0o700);
+});
 test("panel binds an imported revision only in the selected project and preserves source errors", (t) => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "hf-bind-"))),
     cwd = process.cwd();
@@ -618,6 +647,21 @@ test("panel binds an imported revision only in the selected project and preserve
     writeFileSync(path, JSON.stringify(values));
     return panelCommand(home, core, "send", token);
   };
+  const head = git(project, "rev-parse", "HEAD");
+  assert.equal(snapshot().base, head);
+  assert.equal(snapshot().dirty, false);
+  writeFileSync(join(project, "untracked.txt"), "new");
+  assert.equal(snapshot().dirty, true, "Report untracked files as changes");
+  rmSync(join(project, "untracked.txt"));
+  const left = panelCommand(home, core, "prepare").result;
+  const kept = panelCommand(home, core, "prepare").result;
+  const hours = (Date.now() - 2 * 60 * 60 * 1000) / 1000;
+  utimesSync(dirname(left.path), hours, hours);
+  panelCommand(home, core, "prepare");
+  assert.ok(
+    !existsSync(dirname(left.path)) && existsSync(dirname(kept.path)),
+    "Remove only request directories unused for an hour",
+  );
   const checked = send({
     ...request,
     command: "previewImport",
@@ -716,6 +760,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   const saves: Record<string, unknown>[] = [];
   const sends: string[] = [];
   const requests: string[] = [];
+  const calls: string[] = [];
   let scheduled = false;
   let enabled = false;
   const host = {
@@ -727,7 +772,8 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
       if (argv[2] === "send") sends.push(options.cwd);
       if (disconnected) throw Error("offline");
       const action = argv[2];
-      requests.push(action!);
+      calls.push(action!);
+      if (action !== "prepare") requests.push(action!);
       let result: object = {
         projectId: options.cwd,
         ...(action === "improve" && { improve: changeFixture().improve }),
@@ -1198,6 +1244,24 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
     "Keep the Inbox during schedule-only reads",
   );
   assert.equal(view.state.data.runs.length, 0);
+  view.navigate(cx, "Improve");
+  await settle();
+  const improve = view.state.data.improve;
+  assert.ok(improve);
+  view.navigate(cx, "Work");
+  await settle();
+  assert.equal(view.state.data.improve, undefined);
+  view.navigate(cx, "Improve");
+  assert.equal(view.state.loading, true);
+  assert.equal(
+    view.state.data.improve,
+    improve,
+    "Show the last page data before the read finishes",
+  );
+  await settle();
+  assert.notEqual(view.state.data.improve, improve);
+  view.navigate(cx, "Schedules");
+  await settle();
   view.openSchedule(cx);
   await settle();
   assert.equal(view.state.page, "New run");
@@ -1278,8 +1342,13 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   disconnected = false;
   view.lastRead = Date.now() - 13000;
   tick!();
+  assert.equal(view.state.loading, false, "A poll leaves controls enabled");
+  assert.equal(view.state.polling, true);
+  tick!();
   await settle();
+  assert.equal(view.state.polling, false);
   assert.equal(view.state.online, true);
+  const submitted = calls.length;
   view.submit(cx, input);
   setupMode = true;
   scheduled = enabled = false;
@@ -1293,6 +1362,12 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   await settle();
   assert.equal(posted, 2);
   assert.equal(sends.at(-1), "/first");
+  const write = calls.slice(submitted);
+  assert.ok(write.includes("send"));
+  assert.ok(
+    !write.slice(0, write.indexOf("send")).includes("prepare"),
+    "A write reuses the directory allocated after the previous write",
+  );
   assert.equal(view.state.data.projectId, "/second");
   assert.equal(view.state.online, true);
   assert.equal(view.state.notice, "");

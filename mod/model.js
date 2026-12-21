@@ -126,6 +126,7 @@ export function initial() {
     online: false,
     pending: false,
     loading: false,
+    polling: false,
     notice: "",
     data: null,
     epoch: 0,
@@ -135,6 +136,7 @@ export function applySnapshot(state, value) {
   const before = state.data;
   if (
     before?.detail?.gate &&
+    !before.detail.cached &&
     value.detail?.runId === before.detail.runId &&
     before.detail.version !== value.detail.version &&
     !state.pending

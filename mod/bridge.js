@@ -45,18 +45,39 @@ export async function catalog(cwd, projectId) {
   }
   return { source: "unavailable", models: [] };
 }
+// Each request needs its own private directory, and allocating one starts the
+// CLI. Allocate the next directory after a write so the following write starts
+// the CLI once. The CLI removes directories left unused for an hour.
+const spareAge = 10 * 60 * 1000;
+let spare = null;
+function allocate(cwd) {
+  const ticket = invoke(cwd, ["prepare"]).then(({ result }) => result);
+  ticket.catch(() => {});
+  return { cwd, ticket, at: Date.now() };
+}
+function directory(cwd) {
+  const next = spare;
+  spare = null;
+  if (next?.cwd === cwd && Date.now() - next.at < spareAge)
+    return next.ticket.catch(() => allocate(cwd).ticket);
+  return allocate(cwd).ticket;
+}
 export async function send(cwd, request) {
-  const { result } = await invoke(cwd, ["prepare"]);
-  await writeTextFile(result.path, JSON.stringify(request), null);
-  const reply = await invoke(
-    cwd,
-    ["send", result.token],
-    request.command.startsWith("remote") ||
-      request.command === "configureRunner"
-      ? 120000
-      : 30000,
-  );
-  if (reply.requestId !== request.requestId)
-    throw Error("The response did not match the request.");
-  return reply.result;
+  const result = await directory(cwd);
+  try {
+    await writeTextFile(result.path, JSON.stringify(request), null);
+    const reply = await invoke(
+      cwd,
+      ["send", result.token],
+      request.command.startsWith("remote") ||
+        request.command === "configureRunner"
+        ? 120000
+        : 30000,
+    );
+    if (reply.requestId !== request.requestId)
+      throw Error("The response did not match the request.");
+    return reply.result;
+  } finally {
+    spare ??= allocate(cwd);
+  }
 }

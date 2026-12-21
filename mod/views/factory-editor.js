@@ -211,6 +211,10 @@ function mergeEdits(draft, edits) {
   }
 }
 
+// The form the CLI last built, keyed by the file edits it describes. Visual
+// reuses it while those edits are unchanged instead of asking the CLI again.
+const editsKey = (d) => JSON.stringify(draftInput(d).edits);
+
 function rawView(v, cx, form) {
   const d = v.factoryEdit;
   const stage = d.visual?.index;
@@ -269,24 +273,48 @@ function applyVisual(v, cx, action, workflow) {
     cx.notify();
     return;
   }
-  s.visualNext = action;
-  v.submit(cx, {
+  v.validate(cx, {
     command: "visualFactory",
+    next: action,
     ...draftInput(d),
     ...patch,
     ...(workflow ? { workflow } : {}),
   });
 }
 
+// Apply what a visit to Visual asked for once its form exists.
+function visualIntents(v, cx, form, next) {
+  const s = v.state,
+    d = v.factoryEdit;
+  if (next === "visual" && s.workerIntent === "newWorker")
+    startPreview(v, cx, control, "newWorker", 0);
+  if (next === "visual" && s.workerIntent === "delete")
+    showPane(v, cx, "delete");
+  s.workerIntent = null;
+  if (s.openBasics && next === "visual") d.visual.pane = "basics";
+  if (d.visual.index < form.stages.length) s.stageIndex = d.visual.index;
+  s.openBasics = false;
+}
+
+function openVisual(v, cx, index) {
+  const s = v.state,
+    d = v.factoryEdit;
+  s.notice = "";
+  d.status = "";
+  d.visual = visualState(v, d.form, index ?? 0);
+  restoreDestination(v);
+  visualIntents(v, cx, d.form, "visual");
+  cx.notify();
+}
+
 function visualReply(v, cx, request, result) {
   const s = v.state,
     d = v.factoryEdit;
-  const next = s.visualNext;
+  const { next } = request;
   if (result.diagnostic) {
     s.workerIntent = null;
     if (d.visual) s.fullSource = false;
   }
-  s.visualNext = null;
   const { changes, skills } = visualChanges(d.visual);
   if (
     (d.visual?.preview &&
@@ -327,6 +355,7 @@ function visualReply(v, cx, request, result) {
     s.modelPicker = null;
   }
   if (result.edits) mergeEdits(d, result.edits);
+  d.formKey = editsKey(d);
   d.diagnostic = null;
   d.status = "";
   if (next === "yaml") rawView(v, cx, result.form);
@@ -345,15 +374,7 @@ function visualReply(v, cx, request, result) {
       d.visual.pane = "delete";
       d.visual.replacement = op.name;
     }
-    if (next === "visual" && s.workerIntent === "newWorker")
-      startPreview(v, cx, control, "newWorker", 0);
-    if (next === "visual" && s.workerIntent === "delete")
-      showPane(v, cx, "delete");
-    s.workerIntent = null;
-    if (s.openBasics && next === "visual") d.visual.pane = "basics";
-    if (d.visual.index < result.form.stages.length)
-      s.stageIndex = d.visual.index;
-    s.openBasics = false;
+    visualIntents(v, cx, result.form, next);
   }
   if (op) {
     s.stageIndex = index;
@@ -406,7 +427,14 @@ export function enterFactory(v, cx) {
 
 export function openEditor(v, cx, file, index) {
   const s = v.state;
-  if (s.pending || s.picker || !s.data?.graph || v.sync(cx)) return;
+  if (
+    s.pending ||
+    s.picker ||
+    !s.data?.graph ||
+    v.factoryEdit?.validating ||
+    v.sync(cx)
+  )
+    return;
   if (!editableGraph(s) || (s.editing && v.factoryEdit?.visual?.preview))
     return;
   if (v.factoryEdit?.saving) {
@@ -437,7 +465,11 @@ export function openEditor(v, cx, file, index) {
       return;
     }
     if (index !== undefined) {
-      if (!v.factoryEdit.visual) return applyVisual(v, cx, "visual");
+      const d = v.factoryEdit;
+      if (!d.visual)
+        return d.form && d.formKey === editsKey(d)
+          ? openVisual(v, cx, index)
+          : applyVisual(v, cx, "visual");
       v.factoryEdit.visual.index = index;
       if (!s.factorySection && s.data.activeRevision)
         v.factoryEdit.visual.pane = null;
@@ -458,7 +490,7 @@ export function openEditor(v, cx, file, index) {
 export function editorAction(v, cx, action, revision) {
   const s = v.state,
     draft = v.factoryEdit;
-  if (!controls(v) || s.picker || v.sync(cx)) return;
+  if (!controls(v) || s.picker || draft?.validating || v.sync(cx)) return;
   if (
     s.editing &&
     draft?.visual?.preview &&
@@ -487,6 +519,7 @@ export function editorAction(v, cx, action, revision) {
       const undo = editor.undo;
       if (undo && !visualDirty(editor)) {
         mergeEdits(draft, undo.edits);
+        draft.formKey = null;
         draft.visual = visualState(v, undo.form, undo.index, undo);
         s.stageIndex = undo.index;
         s.modelPicker = null;
@@ -606,6 +639,7 @@ export function editorReply(v, cx, request, result) {
       form: result.form,
     };
     mergeEdits(v.factoryEdit, result.edits);
+    v.factoryEdit.formKey = result.form ? editsKey(v.factoryEdit) : null;
     s.data.factoryDraft = result.token
       ? { source: result.source, token: result.token }
       : null;

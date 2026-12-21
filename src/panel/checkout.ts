@@ -8,8 +8,9 @@ import { scheduleRows } from "../machine/schedule-list.ts";
 export function openPanelStore(home: string) {
   const root = projectRoot();
   try {
-    if (git(root, "rev-parse", "--show-toplevel") !== root) throw Error();
-    git(root, "rev-parse", "HEAD");
+    // One process checks both. It fails when HEAD has no commit.
+    const [top] = git(root, "rev-parse", "--show-toplevel", "HEAD").split("\n");
+    if (top !== root) throw Error();
   } catch {
     throw new CommandError(
       "invalid",

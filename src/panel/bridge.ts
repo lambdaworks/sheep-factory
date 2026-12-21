@@ -40,6 +40,8 @@ import {
   readFileSync,
   unlinkSync,
   rmdirSync,
+  rmSync,
+  readdirSync,
   lstatSync,
 } from "node:fs";
 import { basename, join } from "node:path";
@@ -225,6 +227,24 @@ export function mutate(
   return result;
 }
 
+// The panel allocates its next request directory before it needs one. Remove
+// directories a closed panel or a failed write left behind. The panel discards
+// an allocation after ten minutes, so an hour never removes one in use.
+const unusedAge = 60 * 60 * 1000;
+function removeUnused(home: string) {
+  for (const name of readdirSync(home)) {
+    if (!/^panel-[a-zA-Z0-9]{6}$/.test(name)) continue;
+    const dir = join(home, name);
+    try {
+      const stat = lstatSync(dir);
+      if (stat.isDirectory() && Date.now() - stat.mtimeMs > unusedAge)
+        rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Another process removed or used it first.
+    }
+  }
+}
+
 // Desktop exec has argv but no stdin. Only an opaque, one-use directory
 // name appears in the process list. The direct CLI accepts the same JSON on stdin.
 function request(home: string, token?: string) {
@@ -270,6 +290,7 @@ export function panelCommand(
   try {
     if (command === "prepare") {
       mkdirSync(home, { recursive: true, mode: 0o700 });
+      removeUnused(realpathSync(home));
       const dir = mkdtempSync(join(realpathSync(home), "panel-"));
       return {
         ok: true,
