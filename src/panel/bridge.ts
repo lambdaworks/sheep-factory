@@ -1,4 +1,6 @@
 import { autosave, openEditor } from "../factory/autosave.ts";
+import { sessionSupport } from "../delivery/isolation.ts";
+import { findCodex } from "../delivery/codex.ts";
 import { visualFactory } from "../factory/visual.ts";
 import { modelCatalog } from "../delivery/models.ts";
 import { activateFactory, reviewFactory } from "../activation/manual.ts";
@@ -418,6 +420,7 @@ export function panelCommand(
           "revisions",
           "quality",
           "snapshot",
+          "intake",
           "events",
           "blueprint",
         ].includes(command ?? "")
@@ -433,6 +436,10 @@ export function panelCommand(
           : undefined,
         !["projects", "improve", "revisions"].includes(command!),
       );
+      const binary =
+        command === "intake" && base.graph?.needsSessions
+          ? findCodex(store.root, store.projectRoot)
+          : undefined;
       const evidence = command === "improve" ? review(store) : undefined;
       let changes;
       try {
@@ -443,6 +450,7 @@ export function panelCommand(
       }
       const result = {
         ...base,
+        ...(binary ? { sessionSupport: sessionSupport(binary) } : {}),
         remoteRunners: linkedRunners(store),
         remoteQueue: runnerQueue(store),
         factoryDraft: draftInfo(store),

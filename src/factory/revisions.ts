@@ -60,7 +60,12 @@ export function ready(store: Store, revision: string) {
     if ("inspection" in manifest) return false;
     return (
       canonical(manifest.adapters) ===
-        canonical(workflowAdapters(manifest.blueprint.stages.length)) &&
+        canonical(
+          workflowAdapters(
+            manifest.blueprint.stages.length,
+            !!manifest.blueprint.plan,
+          ),
+        ) &&
       manifest.settings.checks.every(
         (check) => canonical(checkRegistry.get(check.id)) === canonical(check),
       )

@@ -46,6 +46,10 @@ export function requestCancel(store: Store, r: Run) {
 export function resume(store: Store, r: Run) {
   current(store, r);
   if (r.state === "inspection") {
+    requireState(
+      !r.routeBlocked,
+      "No safe route is available. Cancel this run and correct the workflow.",
+    );
     update(store, r, () => {
       r.state = "running";
       delete r.reason;

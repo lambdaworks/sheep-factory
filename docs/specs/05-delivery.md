@@ -42,7 +42,9 @@ stateDiagram-v2
 | Await owner | Show the frozen diff and review. Capture disposition and reason. Record the outcome before revealing any shadow recommendation. |
 | Accept | Preserve a local branch pointing at the reviewed tree. Record the branch and digest. Leave the original checkout and remotes untouched. |
 
-Optional stages return a read-only summary of up to 4096 characters. Before Build they see the scoped files. After checks they see the frozen patch and check results. Forward reports to subsequent workers, retain each under its stage index and bind each digest to the owner gate. Rework starts at Build, retains planning reports and reruns downstream stages. Unsupported routes fail during validation. See [ADR 0031](../adr/0031-workflow-stages.md).
+Conditional transitions use a separate read-only routing call in the enclosing session. The coordinator records all condition results, the selected destination, the reason and the attempt before claiming the next execution. A route with no matches pauses for inspection. Repeating a transition more than three times or exceeding 128 transitions in one attempt also pauses the run. These limits are independent of the owner's attempt budget. See [ADR 0046](../adr/0046-blueprint-routing.md).
+
+Optional stages return a read-only summary of up to 4096 characters. Before Build they see the scoped files. After checks they see the frozen patch and check results. Forward reports to subsequent workers in the same scope, retain each visit under a distinct evidence key and bind each digest to the owner gate. Rework starts at Build, retains planning reports and reruns downstream stages. The enclosing Foreman session continues across attempts. Each builder and reviewer invocation uses a fresh child session. Unsupported routes fail during validation. See [ADR 0031](../adr/0031-workflow-stages.md).
 
 A new review opens a new gate ID. When the owner requests rework, the reviewer session ends and the foreman dispatches a fresh builder with the prior patch and feedback.
 
@@ -63,7 +65,7 @@ The foreman proposes the first applicable edge with a reason for each possible o
 
 ## FLOW-3 Interruptions and cleanup
 
-Any active stage can pause for input or inspection. Preserve the previous stage and execution reference. Resume only after [reconciliation](02-runtime.md). A confirmed execution failure records a failed run. A replacement keeps the same task identity. Cancellation remains pending until writers stop. A completed gate cannot be reopened by a late worker result.
+Any active stage can pause for input or inspection. Preserve the previous stage and execution reference. Resume only after [reconciliation](02-runtime.md). A completed route is already durable. Resume continues at the recorded destination without repeating the routing call. A confirmed execution failure records a failed run. Retrying a failed execution keeps the same task identity. After the rework limit, a replacement is a new task linked to the discarded run. The owner can review the new task before starting it. Cancellation remains pending until writers stop. A completed gate cannot be reopened by a late worker result.
 
 Remove only factory-owned clean worktrees after confirming all processes stopped and the owner retained or discarded the patch. Keep unexpected edits for inspection. Never force cleanup of the user's checkout.
 

@@ -1,5 +1,13 @@
 import { machineName } from "../projects/machine.ts";
-import { buildIndex } from "../factory/profile.ts";
+import {
+  currentStage,
+  named,
+  claimSession,
+  confirmSession,
+  follow,
+  routeEdges,
+  visibleReports,
+} from "./blueprint.ts";
 import { inventory, validateScope } from "./scope.ts";
 import { randomUUID } from "node:crypto";
 import {
@@ -44,6 +52,7 @@ export function prepare(store: Store, r: Run) {
     scope: r.scope,
     feedback: r.feedback,
   };
+  let session: Input["session"];
   let instructions = "",
     model = "",
     reasoning: string | null = null;
@@ -57,26 +66,64 @@ export function prepare(store: Store, r: Run) {
     mkdirSync(copy, { mode: 0o700 });
     materialize(r.work, copy, r.candidate!, stage === "regression");
   } else {
-    const stages = manifest.blueprint.stages;
-    const index = {
-      scope: 0,
-      build: buildIndex(stages),
-      review: stages.length - 1,
-      analysis: r.analysisIndex!,
-    }[stage];
-    if (r.reports?.length) context.stageReports = r.reports;
-    if (stage === "analysis") context.stageName = stages[index]!.name;
-    const item = manifest.blueprint.stages[index]!;
-    const worker = manifest.workers[item.worker]!;
+    const b = manifest.blueprint;
+    const item = currentStage(b, r);
+    const binding = b.plan ? claimSession(b, r, item) : undefined;
+    session = binding?.session;
+    const worker = manifest.workers[binding?.worker ?? item.worker]!;
+    const routing = stage === "route";
+    const parent =
+      item.start && (!routing || r.routing?.entry) ? item.name : item.parent;
+    const reports = visibleReports(r, parent);
+    if (reports?.length)
+      context.stageReports = reports.map(({ name, summary }) => ({
+        name,
+        summary,
+      }));
+    if (parent) {
+      const scope = named(b, parent);
+      context.enclosingScope = {
+        name: parent,
+        inputs: scope.inputs,
+        outputs: scope.outputs,
+      };
+      if (scope.inputs) {
+        const prior = visibleReports(r, scope.parent);
+        if (prior?.length)
+          context.handoff = prior.map(({ name, summary }) => ({
+            name,
+            summary,
+          }));
+      }
+    }
+    if (stage === "analysis" || routing) context.stageName = item.name;
+    if (routing) context.conditions = routeEdges(b, r).map((e) => e.when);
+    if (b.plan && !routing) {
+      context.inputs = item.inputs;
+      context.expectedOutput = item.outputs;
+    }
     const skills = Object.values(worker.skills).map((path) => {
       const file = manifest.files.find((file) => file.path === path)!;
       return readObject(store.root, file.digest).toString();
     });
-    instructions = [worker.body, item.prompt, ...skills].join("\n");
+    instructions = [
+      worker.body,
+      routing
+        ? "Evaluate the pinned route conditions."
+        : item.start
+          ? "Summarize only the declared result from this scope."
+          : item.prompt,
+      ...skills,
+    ].join("\n");
     model = worker.harness.model;
     reasoning = worker.harness.reasoningLevel;
-    if (stage === "scope") context.edges = stages.at(-1)!.to;
-    if (stage === "review" || (stage === "analysis" && r.candidate)) {
+    if (stage === "scope") context.edges = b.stages.find((s) => s.gates)!.to;
+    if (routing && !r.scope) {
+      context.entry = true;
+    } else if (
+      stage === "review" ||
+      ((stage === "analysis" || routing) && r.candidate)
+    ) {
       Object.assign(context, {
         diff: r.candidate!.diff,
         regression: r.regression,
@@ -111,6 +158,7 @@ export function prepare(store: Store, r: Run) {
   const executionId = randomUUID();
   const input: Input = {
     executionId,
+    session,
     tests: r.candidate?.tests,
     stage,
     attempt,
@@ -167,27 +215,46 @@ export function consume(store: Store, r: Run, job: Job) {
   );
   const bytes = readFileSync(path);
   const value = JSON.parse(bytes.toString());
-  const output = <S extends typeof r.stage>(stage: S) =>
-    result(stage, job.executionId, job.inputDigest, value);
-  const stage = r.stage;
-  const stages = showFactory(store, r.revision).manifest.blueprint.stages;
-  const build = buildIndex(stages);
-  function advance(index: number) {
-    delete r.analysisIndex;
-    if (index === build) r.stage = "build";
-    else if (index === stages.length - 1) r.stage = "review";
-    else {
-      r.stage = "analysis";
-      r.analysisIndex = index;
-    }
-  }
-  retain(
-    store,
-    r,
-    stage === "analysis" ? "analysis-" + r.analysisIndex : stage,
-    bytes,
+  const payload = result(
+    r.stage,
+    job.executionId,
+    job.inputDigest,
+    value,
+    !!r.claimedSession,
   );
-  if (stage === "scope") {
+  const output = <S extends typeof r.stage>(stage: S) => {
+    requireState(stage === r.stage, "Unexpected stage result.");
+    return payload as import("./protocol.ts").Results[S];
+  };
+  const stage = r.stage;
+  const b = showFactory(store, r.revision).manifest.blueprint;
+  const item = currentStage(b, r);
+  const review = b.stages.find((s) => s.gates)!;
+  const advance = () => follow(b, r, item.name, item.to);
+  const prefix = r.candidate ? "post-" : "plan-";
+  const first = "analysis-" + r.analysisIndex;
+  const key =
+    stage === "route"
+      ? prefix + "route-" + (r.routeLog?.length ?? 0)
+      : stage === "analysis"
+        ? r.evidence[first]
+          ? prefix + first + "-" + r.reports!.length
+          : first
+        : stage;
+  retain(store, r, key, bytes);
+  if (r.claimedSession) {
+    confirmSession(
+      r,
+      item,
+      r.claimedSession.worker,
+      value.session,
+      "summary" in payload ? payload.summary : undefined,
+    );
+  }
+  if (stage === "route") {
+    const { from, entry } = r.routing!;
+    follow(b, r, from, routeEdges(b, r), entry, output(stage));
+  } else if (stage === "scope") {
     r.scope = output(stage);
     const legacy = r.task.files;
     if (legacy)
@@ -196,7 +263,7 @@ export function consume(store: Store, r: Run, job: Job) {
         "Foreman exceeded original scope.",
       );
     else validateScope(r, r.scope.files);
-    const edges = stages.at(-1)!.to;
+    const edges = review.to;
     const routes = r.scope.routes;
     if (
       !Array.isArray(edges) ||
@@ -205,18 +272,29 @@ export function consume(store: Store, r: Run, job: Job) {
       routes.discard.to !== edges[1]!.stage
     ) {
       r.state = "inspection";
+      r.routeBlocked = true;
       r.reason =
         "Foreman routes conflict with the pinned blueprint. Cancel and correct the task or factory.";
-    } else advance(1);
+    } else advance();
   } else if (stage === "analysis") {
     const index = r.analysisIndex!;
+    if (item.start) {
+      requireState(
+        r.frames?.pop()?.name === item.name,
+        "Unexpected child result.",
+      );
+      if (item.mode === "child" && r.sessions)
+        delete r.sessions["scope/" + item.name];
+    }
     (r.reports ??= []).push({
       index,
-      name: stages[index]!.name,
+      name: item.name,
+      parent: item.parent,
+      evidenceKey: key,
       summary: output(stage).summary,
-      beforeBuild: index < build,
+      beforeBuild: !r.candidate,
     });
-    advance(index + 1);
+    advance();
   } else if (stage === "build") {
     const build = output(stage);
     r.summary = build.summary;
@@ -250,7 +328,7 @@ export function consume(store: Store, r: Run, job: Job) {
     r.stage = "check";
   } else if (stage === "check") {
     r.check = output(stage);
-    advance(build + 1);
+    advance();
   } else {
     r.review = output(stage);
     openGate(r);

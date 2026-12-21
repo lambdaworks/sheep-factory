@@ -73,6 +73,8 @@ The [Desktop bridge](../../src/panel/bridge.ts) uses the same version 1 identity
 
 A successful `reviewFactory` response includes `modelPlan` for the resolved candidate. It contains ordered stages with worker, model and reasoning, and the optional scorer model. For edits to an existing checkout during setup the response includes `setupFolder`. For a new Desktop starter the response also lists `destination` and `files`. Bind the review digest to the folder path and identity as well as the candidate.
 
+For extended blueprints, persist the cursor, scope frames, route assessments and adapter session references with the delivery. Run detail exposes `visits`, `routeLog` and public reports for inspection. Keep adapter storage keys private. A local `start` request may carry `replaces` for a discarded, exhausted run in the same project. Retain the link on the new delivery and include it in receipt identity.
+
 Run detail includes the current terminal address and execution ID when assigned. No worker arguments or credentials are needed for the link. Historical links use the addresses and identities recorded on their events.
 
 The mod allocates a private request file with `panel prepare`, writes the JSON with exclusive creation and calls `panel send TOKEN`. The CLI consumes the file once. The mod allocates its next request file after each write so the following write starts the CLI once. It discards an allocation after ten minutes. `panel prepare` removes request directories unused for an hour. Calling `panel send` without a token reads the request from stdin instead. Every mutation names the current project and a unique request ID. Replay the original payload and ID after a lost reply.

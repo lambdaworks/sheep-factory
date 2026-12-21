@@ -10,6 +10,7 @@ import { Store } from "../../src/storage/store.ts";
 import { herdrCore } from "../../src/runtime/core.ts";
 import { deliveryCommand } from "../../src/delivery/cli.ts";
 import { requireCodex } from "../../src/delivery/codex.ts";
+import { branchFixture } from "../support/blueprint.ts";
 import { seed, demoTask } from "../../src/delivery/demo.ts";
 import { create, drive, decide, clean } from "../../src/delivery/engine.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
@@ -32,6 +33,8 @@ test("live Codex scope, patch, review and scoring on disposable reminders", asyn
   seed(repo);
   const source = join(repo, ".factory");
   cpSync("examples/reminders", source, { recursive: true });
+  const branches = process.env.SHEEP_FACTORY_LIVE_BLUEPRINT === "1";
+  if (branches) branchFixture(repo);
   const model = "gpt-6.2-sol";
   const config = join(source, "factory.yaml");
   writeFileSync(config, readFileSync(config, "utf8").replace("gpt-5", model));
@@ -84,4 +87,13 @@ test("live Codex scope, patch, review and scoring on disposable reminders", asyn
   assert.equal(r.regression?.exit, 1);
   assert.equal(r.check?.exit, 0);
   assert.ok(r.review);
+  if (branches) {
+    const session = (name: string) =>
+      r.visits?.find((v) => v.name === name)?.session;
+    assert.ok(session("scope") && session("trace"));
+    assert.equal(session("scope"), session("plan"));
+    assert.equal(session("trace"), session("isolate"));
+    assert.notEqual(session("scope"), session("trace"));
+    assert.equal(r.routeLog?.find((e) => e.from === "plan")?.to, "diagnose");
+  }
 });

@@ -11,7 +11,7 @@ import { exclusive } from "./coordinator.ts";
 import { requestCancel } from "./transitions.ts";
 import { seed } from "./demo.ts";
 import { findCodex, requireCodex, login, factoryLogin } from "./codex.ts";
-import { probe } from "./isolation.ts";
+import { probe, sessionSupport } from "./isolation.ts";
 
 export function deliveryCommand(home: string, core: Core, args: string[]) {
   const [command, name, option, reason, ...extra] = args;
@@ -22,6 +22,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
     const supported = probe(codex);
     return {
       supported,
+      sessionSupport: codex ? sessionSupport(codex) : false,
       codex: codex ?? null,
       factoryLogin: codex ? factoryLogin(storeRoot, codex) : "unchecked",
       workerCredential: codex

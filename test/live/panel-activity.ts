@@ -8,6 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { privateDesktop } from "../support/desktop.ts";
 import { panelData, improveQuality } from "../support/panel-data.ts";
 
+import { branchFixture } from "../support/blueprint.ts";
 import { Store } from "../../src/storage/store.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
@@ -21,6 +22,7 @@ for (const [section, prefix, count] of [
   ["Factory", "F", 40],
   ["Automations", "T", 11],
   ["Events", "E", 5],
+  ["Blueprints", "P", 12],
 ] as const)
   test(
     section + " renders distinct native frames without submitting work",
@@ -32,12 +34,14 @@ for (const [section, prefix, count] of [
         prefix === "F" ||
         prefix === "N" ||
         prefix === "T" ||
-        prefix === "E"
+        prefix === "E" ||
+        prefix === "P"
       ) {
         const db = new Store(store, Date.now, project);
         try {
           const folder = join(project, ".factory");
           cpSync("examples/reminders", folder, { recursive: true });
+          if (prefix === "P") branchFixture(project);
           const { revision } = importFactory(db, resolveFactory(folder), true);
           draft = openEditor(db, { source: revision });
           assert.ok(draft.form);
@@ -62,7 +66,7 @@ for (const [section, prefix, count] of [
         join(home, "mods/sheep-factory/frames.js"),
         copy(section.toLowerCase()),
       );
-      if (prefix === "N")
+      if (prefix === "N" || prefix === "P")
         for (const name of ["factory", "work"])
           writeFileSync(
             join(home, "mods/sheep-factory/capture-" + name + ".js"),
@@ -135,9 +139,23 @@ import {completeSource} from "./views/source-scope.js";
 import {bindCompletions} from "./views/autocomplete.js";
 export default class CompletionTest extends Factory {
   refresh(){}
+  render(cx){
+    try { return super.render(cx); }
+    catch(error){this.renderError=String(error);throw error;}
+  }
   init(props,cx){
     super.init(props,cx);
     if(checking())return;
+    cx.timer.after(150,c=>c.spawn(async cx=>{
+      try {
+        this.startTest(cx);
+        cx.notify();
+        await writeTextFile(appHome()+"/editor-ready","ok",null);
+      }
+      catch(error) {await writeTextFile(appHome()+"/failure",String(error),null);}
+    }));
+  }
+  startTest(cx){
     // Desktop exposes action dispatch but no synthetic keypress API.
     // Exercise the actual key-to-action mapping as well as the native edit.
     const actions=new Map();
@@ -169,10 +187,14 @@ export default class CompletionTest extends Factory {
       default: return true;
       }
     };
-    const report=(key,message)=>cx.spawn(async()=>await writeTextFile(appHome()+"/"+key,message,null));
     cx.timer.every(400,c=>{
+      const report=(key,message)=>c.spawn(async()=>await writeTextFile(appHome()+"/"+key,message,null));
       try{
-        if(step===0 && !this.sourceSize)return;
+        if(this.renderError)throw Error(this.renderError);
+        if(step===0 && !this.sourceSize){
+          if(Date.now()-started>8000)throw Error("Source editor was never laid out for "+section);
+          return;
+        }
         if(!settled() && Date.now()-started<2000)return;
         started=Date.now();
         switch(step++){
@@ -228,7 +250,11 @@ export default class CompletionTest extends Factory {
 }
 `,
       );
-      const { waitFor } = await open();
+      const { waitFor, remote } = await open();
+      // An occluded test window can defer layout until a frame is requested.
+      await waitFor("editor-ready", 10000);
+      await delay(450);
+      remote("shot", join(home, "autocomplete.png"));
       await waitFor("done", 25000);
     },
   );

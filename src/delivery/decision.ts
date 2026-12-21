@@ -178,6 +178,7 @@ export function decide(
         r.state = "accepting";
       } else if (r.attempt >= r.limit) {
         r.state = "exhausted";
+        r.exhausted = true;
         r.gate = { ...actual, gateId: randomUUID() };
       } else {
         r.state = "running";
@@ -186,6 +187,8 @@ export function decide(
     save(store, r, "owner_" + action);
     if (r.state === "running") {
       r.stage = "build";
+      // The enclosing Foreman continues. The writer and reviewer each get a fresh child session.
+      if (r.cursor) r.cursor = routes.rework.to;
       r.attempt++;
       r.feedback = reason;
       delete r.decision;
@@ -201,10 +204,12 @@ export function decide(
       if (r.reports) {
         r.reports = r.reports.filter((report) => report.beforeBuild);
         for (const report of r.reports) {
-          const key = "analysis-" + report.index;
+          const key = report.evidenceKey ?? "analysis-" + report.index;
           scopeEvidence[key] = r.evidence[key]!;
         }
       }
+      for (const [key, value] of Object.entries(r.evidence))
+        if (key.startsWith("plan-")) scopeEvidence[key] = value;
       r.evidence = scopeEvidence;
       save(store, r, "rework_queued");
     }

@@ -173,6 +173,16 @@ test("the third rework exhausts the budget and only a fresh discard closes the g
     decide(store, "limit", run.gate!, "discard", "Reached cap").state,
     "discarded",
   );
+  const replacement = create(store, "replacement", demoTask, undefined, {
+    base: run.base,
+    revision: run.revision,
+    taskType: "Bug fix",
+    replaces: "limit",
+  });
+  assert.equal(replacement.replaces, "limit");
+  assert.equal(replacement.attempt, 1);
+  assert.deepEqual(replacement.evidence, {});
+  cancel(store, core, "replacement");
 });
 
 test("cancellation during a check waits for confirmed exit and never launches review", (t) => {

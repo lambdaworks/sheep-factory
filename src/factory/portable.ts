@@ -1,3 +1,4 @@
+import { routeIssues } from "./route-validation.ts";
 import { automationIssues, type Trigger } from "./automation.ts";
 import { resourceSchema, type SchemaName } from "./resources.ts";
 import {
@@ -47,7 +48,7 @@ export type Worker = Permissions & {
   extends?: unknown;
   requiredRepos?: Repo[];
 };
-type Edge = string | { stage: string; when: string }[];
+export type Edge = string | { stage: string; when: string }[];
 type Scope = {
   worker: string;
   start: { to: Edge };
@@ -213,9 +214,6 @@ export function parseFactory(source: Source) {
   return { factory, documents, source };
 }
 type Parsed = ReturnType<typeof parseFactory>;
-const targets = (e: Edge) =>
-  typeof e === "string" ? [e] : e.map((t) => t.stage);
-
 function inheritHarness(defaults: Worker, w: Worker) {
   const base = defaults.harness ?? { type: "codex", model: defaults.model };
   const override = w.harness;
@@ -444,34 +442,15 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
       !workers.get(b.worker)?.data.extends
     )
       invalid(rootFile, at + "/worker", "Set the root worker to the foreman.");
-    if (parents.includes(b.worker))
-      invalid(
-        rootFile,
-        at + "/worker",
-        "Nested scopes cannot contain their own worker.",
-      );
-    const starts = targets(b.start.to);
-    if (starts.some((n) => !Object.hasOwn(b.stages, n)))
-      invalid(rootFile, at + "/start/to", "Start at a declared sibling stage.");
     for (const [name, s] of Object.entries(b.stages)) {
       const field = at + "/stages/" + name;
-      if (stages.has(name))
-        invalid(rootFile, field, "Use a globally unique stage name.");
       stages.add(name);
-      if (targets(s.to).some((n) => n !== "end" && !Object.hasOwn(b.stages, n)))
-        invalid(rootFile, field + "/to", "Reference a sibling stage or end.");
       if (s.extends) {
         missing(rootFile, field + "/extends");
         importedScope = true;
         continue;
       }
       worker(rootFile, field + "/worker", s.worker);
-      if (parents.length && parents[0] === s.worker)
-        invalid(
-          rootFile,
-          field + "/worker",
-          "Do not staff a nested scope with the root foreman.",
-        );
       if (s.stages)
         scope({ start: s.start!, worker: s.worker, stages: s.stages }, field, [
           ...parents,
@@ -489,13 +468,9 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
         prompts.set(name, prompt);
       }
     }
-    const seen = new Set(starts);
-    for (const name of seen)
-      if (name !== "end")
-        for (const next of targets(b.stages[name]!.to)) seen.add(next);
-    if (!seen.has("end"))
-      invalid(rootFile, at + "/start", "Provide a path to end.");
   }
+  const issue = routeIssues(factory.blueprint)[0];
+  if (issue) invalid(rootFile, issue.field, issue.message);
   if (factory.blueprint) scope(factory.blueprint, "/blueprint", []);
   function stage(file: string, field: string, name: string) {
     if (!stages.has(name) && !importedScope)

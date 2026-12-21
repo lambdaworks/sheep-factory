@@ -1,8 +1,9 @@
-import { readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { isolated, scratch } from "./isolation.ts";
-import type { Input } from "./protocol.ts";
+import { sessionPattern, type Input } from "./protocol.ts";
 export class CodexFailure extends Error {}
+const sessionError = "Codex did not confirm the expected session.";
 const errors: [RegExp, string][] = [
   [
     /unsupported model|model.{0,70}(not supported|not available|does not exist|not found)|model_not_found/i,
@@ -43,24 +44,41 @@ const errors: [RegExp, string][] = [
 ];
 export function safeFailure(reason: string) {
   return (
+    reason === sessionError ||
     reason === "timeout" ||
     reason === "Codex did not complete." ||
     errors.some(([, message]) => reason === message)
   );
 }
 export function codexJson(
-  input: Pick<Input, "model" | "reasoning" | "binary" | "seconds" | "auth">,
+  input: Pick<
+    Input,
+    "model" | "reasoning" | "binary" | "seconds" | "auth" | "session"
+  >,
   storeRoot: string,
   schema: unknown,
   prompt: string,
+  confirm?: (id: string) => void,
 ): unknown {
   if (!input.binary) throw Error("Missing Codex adapter");
   const cwd = scratch();
   try {
     writeFileSync(join(cwd, "schema.json"), JSON.stringify(schema));
+    const { session } = input;
+    if (
+      session &&
+      (!sessionPattern.test(session.key) ||
+        (session.id && !sessionPattern.test(session.id)))
+    )
+      throw new CodexFailure(sessionError);
+    const home =
+      session && input.auth !== "chatgpt"
+        ? join(storeRoot, "session-" + session.key)
+        : undefined;
+    if (home && !session?.id) mkdirSync(home, { mode: 0o700 });
     const args = [
       "exec",
-      "--ephemeral",
+      ...(session ? ["--json"] : ["--ephemeral"]),
       "--ignore-user-config",
       "--skip-git-repo-check",
       "--disable",
@@ -82,11 +100,12 @@ export function codexJson(
       );
     const proc = isolated(
       cwd,
-      [...args, "-"],
+      [...args, ...(session?.id ? ["resume", session.id] : []), "-"],
       prompt,
       input.binary,
       input.seconds * 1000,
       input.auth === "chatgpt" ? { storeRoot } : process.env.CODEX_API_KEY,
+      home,
     );
     if ((proc.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT")
       throw new CodexFailure("timeout");
@@ -95,6 +114,23 @@ export function codexJson(
         errors.find(([pattern]) => pattern.test(proc.stderr || ""))?.[1] ??
           "Codex did not complete.",
       );
+    if (session) {
+      const threads = proc.stdout
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+        .filter((entry) => entry.type === "thread.started");
+      const id = threads[0]?.thread_id;
+      if (
+        threads.length !== 1 ||
+        typeof id !== "string" ||
+        !sessionPattern.test(id) ||
+        (session.id && session.id !== id) ||
+        !confirm
+      )
+        throw new CodexFailure(sessionError);
+      confirm(id);
+    }
     return JSON.parse(readFileSync(join(cwd, "answer.json"), "utf8"));
   } finally {
     rmSync(cwd, { recursive: true, force: true });

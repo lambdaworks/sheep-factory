@@ -1,3 +1,4 @@
+import { branchMap, routeChange, stageRoutes } from "./routes.js";
 import { chooseSkill } from "./factory-navigation.js";
 import { selector } from "./selector.js";
 import { Popover, Button } from "gpui-base";
@@ -49,6 +50,7 @@ const slug = (value) => value.trim().toLowerCase().replace(/\s+/g, "-");
 export function workflowPreview(e) {
   const { preview: p } = e;
   if (!p) return;
+  if (p.kind === "routes") return routeChange(p);
   const name = slug(p.name.value());
   const { kind, stage } = p;
   if (kind === "insert")
@@ -282,6 +284,7 @@ export function diagram(v, control, read = null) {
       cx.notify();
     } else showPane(v, cx, pane, i);
   };
+  if (form.branched) return branchMap(v, form, index, choose, locked);
   const tile = (i, name, detail, kind, preview = false) => {
     const selected =
       preview ||
@@ -845,7 +848,51 @@ export function stagePane(v, body, control, fileLink, modelSettings) {
             .child(model.w(208)),
     );
   }
-  if (!file || /\.(md|markdown)$/i.test(file))
+  if (stage.offPath)
+    body.child(
+      note(
+        "Off path · No route from Start reaches this stage. Its definition is preserved.",
+      ),
+    );
+  if (form.branched || form.stages.length > 3)
+    body.child(
+      note(
+        stage.mode === "inline"
+          ? "Inline · Continues the enclosing " +
+              display(stage.worker) +
+              " session."
+          : "Child · Uses a separate " + display(stage.worker) + " session.",
+      ),
+    );
+  if (stage.parent)
+    body.child(
+      button(
+        "open-parent",
+        "← " + display(stage.parent),
+        (cx) =>
+          showPane(
+            v,
+            cx,
+            null,
+            form.stages.findIndex((s) => s.name === stage.parent),
+          ),
+        "link",
+      ),
+    );
+  if (stage.start) {
+    body.child(title("Inside " + name, 15));
+    for (const [j, s] of form.stages.entries())
+      if (s.parent === stage.name)
+        body.child(
+          button(
+            "child-stage-" + j,
+            stageTitle(form.stages, j) + "  ·  " + s.mode,
+            (cx) => showPane(v, cx, null, j),
+            "",
+            locked,
+          ).w_full(),
+        );
+  } else if (!file || /\.(md|markdown)$/i.test(file))
     body.child(
       field(
         "Stage prompt",
@@ -856,11 +903,12 @@ export function stagePane(v, body, control, fileLink, modelSettings) {
     );
   else body.child(label("Edit " + file + " in the source directory."));
   if (configured) {
-    body
-      .child(field("Expected output", inputs[index + ".outputs"], true, 64))
-      .child(
-        stack().gap(6).child(label("Next stage")).child(nextStage(v, control)),
-      );
+    if (form.branched || stage.inputs)
+      body.child(field("Inputs", inputs[index + ".inputs"], true, 58));
+    body.child(field("Expected output", inputs[index + ".outputs"], true, 64));
+    stageRoutes(v, body, control, showPane);
+    if (!form.branched || stage.kind === "review")
+      body.child(nextStage(v, control));
     const chips = row().gap(7);
     for (const [key, skill] of skills) {
       chips.child(
@@ -910,7 +958,7 @@ export function stagePane(v, body, control, fileLink, modelSettings) {
         note("Worker edits apply to " + workerUsage(form, stage.worker) + "."),
       );
   }
-  if (stage.kind === "analysis")
+  if (stage.kind === "analysis" && !form.branched)
     body.child(
       row().child(
         link(

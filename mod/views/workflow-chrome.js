@@ -53,6 +53,8 @@ function hint(e, d, selected) {
     return "Select a file to edit. Each change is validated and saved in this draft.";
   }
   const { index, form, pane, preview } = e;
+  if (preview?.kind === "routes")
+    return "Apply routes to update the private draft, or cancel to keep the previous order.";
   if (preview?.kind === "insert")
     return "Preview only. Add this stage or cancel to continue.";
   if (preview?.kind === "create")
@@ -82,6 +84,8 @@ function hint(e, d, selected) {
       "Choose who runs " + name + ". The stage prompt stays with " + name + "."
     );
   }
+  if (form.branched)
+    return "Select a stage to edit its routes or use Source to change the graph.";
   return "Select a stage to edit it. Use + between stages to add a step.";
 }
 

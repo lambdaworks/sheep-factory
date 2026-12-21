@@ -1,3 +1,5 @@
+import { routeIssues } from "../factory/route-validation.ts";
+import type { Factory } from "../factory/portable.ts";
 import { automationIssues } from "../factory/automation.ts";
 import { resourceSchema, type SchemaName } from "../factory/resources.ts";
 // Instant schema checks for the Desktop editor. scripts/build-mod-check.mjs
@@ -240,7 +242,16 @@ export function createChecker(validators: Validators, messages: Messages) {
           line: line(locate(doc.contents, segments(issue.field))),
         }));
     }
-    if (validate(data)) return [];
+    if (validate(data)) {
+      if (path !== "factory.yaml") return [];
+      return routeIssues((data as Factory).blueprint)
+        .map((issue) => ({
+          ...issue,
+          line: line(locate(doc.contents, segments(issue.field))),
+        }))
+        .sort((a, b) => a.line - b.line)
+        .slice(0, limit);
+    }
     const seen = new Set<string>();
     const issues: Issue[] = [];
     for (const error of reduce(validate.errors ?? [])) {

@@ -29,7 +29,164 @@ function terminalButton(id, event) {
   }).tooltip(event.terminal);
 }
 
+function pathEvidence(v, body, r) {
+  const view = v.run;
+  const open = (cx, section) => {
+    view.trace = section;
+    cx.notify();
+  };
+  const visits = r.visits ?? [];
+  const routes = (r.routeLog ?? []).filter((event) => event.conditions);
+  const branches = routes.map((event, index) =>
+    record(
+      v,
+      event.from + " → " + (event.to || "No match"),
+      "Attempt " +
+        event.attempt +
+        "  ·  " +
+        event.at.slice(11, 19) +
+        " UTC  ·  " +
+        event.matches.filter(Boolean).length +
+        " matched",
+      button(
+        "inspect-route-" + index,
+        "View route",
+        (cx) => open(cx, index),
+        "link",
+      ),
+    ),
+  );
+  if (view.trace === "sessions") {
+    body.child(
+      row()
+        .justify_between()
+        .child(heading("Sessions"))
+        .child(
+          button("close-trace", "← Timeline", (cx) => open(cx, null), "link"),
+        ),
+    );
+    const sessions = new Map();
+    for (const visit of visits) {
+      if (!sessions.has(visit.session)) sessions.set(visit.session, []);
+      sessions.get(visit.session).push(visit);
+    }
+    for (const [id, turns] of sessions) {
+      const first = turns[0],
+        last = turns.at(-1);
+      const card = section(first.worker + "  ·  Attempt " + first.attempt)
+        .child(fact(v, "Session ID", id))
+        .child(fact(v, "Steps", turns.map((step) => step.name).join(" → ")))
+        .child(
+          note(
+            turns.length > 1
+              ? "Same session across " + turns.length + " calls"
+              : "New session",
+          ),
+        );
+      if (first.parent) card.child(fact(v, "Inside", first.parent));
+      if (last.inputs) card.child(fact(v, "Declared input", last.inputs));
+      if (last.outputs) card.child(fact(v, "Expected result", last.outputs));
+      if (last.summary && !last.parent)
+        card.child(fact(v, "Returned", last.summary));
+      body.child(card);
+    }
+    return true;
+  }
+  const route = routes[view.trace];
+  if (route) {
+    body.child(
+      row()
+        .justify_between()
+        .child(heading("Route evidence"))
+        .child(
+          button("close-trace", "← Timeline", (cx) => open(cx, null), "link"),
+        ),
+    );
+    body.child(heading(route.from + " → " + (route.to || "No match")));
+    body.child(
+      workList(
+        route.conditions.map((edge, j) => {
+          const selected = route.matches.indexOf(true) === j;
+          return record(
+            v,
+            j + 1 + "   " + edge.stage,
+            edge.when,
+            status(
+              selected
+                ? "Selected"
+                : route.matches[j]
+                  ? "Matched · skipped"
+                  : "No match",
+              selected ? "done" : "neutral",
+            ),
+          );
+        }),
+      ),
+    );
+    body.child(
+      section("WORKER EVIDENCE")
+        .child(text(route.reason))
+        .child(
+          note(
+            route.to
+              ? "The coordinator selected the first match."
+              : "No condition matched. The run paused.",
+          ),
+        ),
+    );
+    body.child(
+      note(
+        "Attempt " +
+          route.attempt +
+          "  ·  " +
+          route.at +
+          "  ·  " +
+          short(r.revision),
+      ),
+    );
+    return true;
+  }
+  if (visits.length) {
+    body.child(
+      row()
+        .justify_between()
+        .child(heading("Execution path"))
+        .child(
+          button(
+            "inspect-sessions",
+            "Sessions",
+            (cx) => open(cx, "sessions"),
+            "link",
+          ),
+        ),
+    );
+    let branch = 0;
+    const path = [];
+    for (const visit of visits) {
+      if (visit.mode === "route") {
+        if (branches[branch]) path.push(branches[branch++]);
+        continue;
+      }
+      if (visit.parent) continue;
+      path.push(
+        record(
+          v,
+          visit.at.slice(11, 19) + "   " + visit.name,
+          [visit.worker, visit.mode, "Attempt " + visit.attempt, visit.summary]
+            .filter(Boolean)
+            .join("  ·  "),
+        ),
+      );
+    }
+    path.push(...branches.slice(branch));
+    if (path.length) body.child(workList(path));
+  } else if (branches.length)
+    body.child(section("ORDERED ROUTES").child(workList(branches)));
+  return false;
+}
 function timeline(v, body, r) {
+  if (r.replaces) body.child(fact(v, "Replaces", r.replaces));
+  if (pathEvidence(v, body, r)) return;
   body
     .child(fact(v, "Factory revision", short(r.revision)))
     .child(fact(v, "Base commit", short(r.base)));
@@ -144,6 +301,37 @@ function history(v, body, r) {
 }
 
 function inspection(v, body, r) {
+  if (r.routeBlocked) {
+    body
+      .child(notice(r.reason, "warning"))
+      .child(
+        note(
+          "Cancel this run to release the project. The recorded route and evidence remain in Timeline & details.",
+        ),
+      );
+    return;
+  }
+  if (!r.hasJob && r.cursor && r.routeLog?.length && !r.routePending) {
+    body.child(heading("Continue at " + r.cursor));
+    body.child(notice(r.reason || "The last transition is saved.", "warning"));
+    body.child(
+      note(
+        "No worker is claimed. Resume uses the saved inputs and leaves completed calls intact.",
+      ),
+    );
+    const last = r.visits?.at(-1);
+    if (last)
+      body.child(
+        fact(
+          v,
+          "Last call",
+          last.name + "  ·  " + last.at.slice(11, 19) + " UTC",
+        ),
+      );
+    body.child(fact(v, "Next stage", r.cursor));
+    routeLink(v, body, r);
+    return;
+  }
   const open = terminalButton("live-terminal", r.terminal);
   body
     .child(
@@ -217,6 +405,14 @@ function progress(v, body, r, results) {
     ],
     ["owner", "Owner decision", false, "You decide what stays on this Mac."],
   ];
+  if (r.stage === "route") {
+    const next = !r.scope ? "scope" : r.candidate ? "review" : "build";
+    stages.splice(
+      stages.findIndex(([id]) => id === next),
+      0,
+      ["route", "Assess routes", false, "Checking conditions in order"],
+    );
+  }
   const entries = stages.map(([stage, name, complete, info], index) => {
     const current = stage === r.stage && !complete;
     const result = results.find((item) => item.key === stage);
@@ -257,7 +453,49 @@ function progress(v, body, r, results) {
     );
 }
 
+function routeLink(v, body, r) {
+  const routes = r.routeLog?.filter((step) => step.conditions);
+  if (!routes?.length) return;
+  const step = routes.at(-1);
+  body.child(
+    row().child(
+      button(
+        "last-route",
+        "View route  ·  " + step.from + " → " + (step.to || "No match"),
+        (cx) => {
+          v.run.tab = "timeline";
+          v.run.trace = routes.length - 1;
+          cx.notify();
+        },
+        "link",
+      ),
+    ),
+  );
+}
+
 function checks(v, body, r) {
+  const prior = r.quality?.gates.findLast(
+    (g) => g.action && g.attempt < r.attempt,
+  );
+  if (prior && !v.run.action)
+    body.child(
+      row()
+        .justify_between()
+        .child(heading("Attempt " + r.attempt))
+        .child(
+          button(
+            "prior-attempt",
+            "View attempt " + prior.attempt,
+            (cx) => {
+              v.state.expanded = prior.gateId;
+              v.run.tab = "history";
+              cx.notify();
+            },
+            "link",
+          ),
+        ),
+    );
+  routeLink(v, body, r);
   const t = theme(),
     entries = [],
     logs = [];
@@ -315,9 +553,12 @@ function checks(v, body, r) {
   body.child(workList(entries));
   for (const report of r.reports ?? [])
     body.child(
-      section(report.name.toUpperCase() + " · READ ONLY").child(
-        text(report.summary),
-      ),
+      section(
+        report.name.toUpperCase() +
+          (report.beforeBuild && r.attempt > 1
+            ? " · REUSED FROM ATTEMPT 1"
+            : " · READ ONLY"),
+      ).child(text(report.summary)),
     );
   if (canDecide(r, "accept") && !v.run.action)
     body.child(
@@ -476,6 +717,7 @@ export function detail(v, body, r) {
         title,
         (cx) => {
           view.tab = key;
+          view.trace = null;
           view.reading = !!view.action;
           cx.notify();
         },
@@ -490,9 +732,29 @@ export function detail(v, body, r) {
   if (r.state === "exhausted")
     body.child(
       notice(
-        "No attempts remain. Discard this delivery to free the project.",
+        "Rework limit reached. All attempts are retained in Decisions. Discard this delivery before starting a replacement.",
         "warning",
       ),
+    );
+  if (r.state === "exhausted" || (r.exhausted && r.state === "discarded"))
+    body.child(
+      row()
+        .child(
+          button(
+            "prepare-replacement",
+            "Prepare replacement",
+            (cx) => v.replacement(cx, r),
+            "",
+            v.state.pending || !!v.draft,
+          ),
+        )
+        .child(
+          note(
+            v.draft
+              ? "A draft is already open."
+              : "Review the new task before launch.",
+          ),
+        ),
     );
   if (r.state === "accepting")
     body.child(notice("Finishing local acceptance… " + (r.branch || "")));
@@ -723,11 +985,17 @@ export function runActions(v, r) {
       ["resume", "Resume", ["inspection", "running", "canceling", "accepting"]],
       ["cancel", "Cancel run", ["running", "inspection"]],
     ])
-      if (states.includes(r.state))
+      if (states.includes(r.state) && !(command === "resume" && r.routeBlocked))
         ops.child(
           button(
             command,
-            title,
+            command === "resume" &&
+              r.cursor &&
+              !r.hasJob &&
+              !r.routePending &&
+              r.state === "inspection"
+              ? "Resume at " + r.cursor
+              : title,
             (cx) =>
               v.submit(cx, {
                 command,

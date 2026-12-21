@@ -620,6 +620,23 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   await click("visual-tab-0");
   await click("next-stage-popover");
   await click("move-next-report");
+  await click("visual-tab-0");
+  await click("edit-routes");
+  await click("add-route");
+  const routes = editor().preview.rows;
+  routes[0].when.set_value("A report is needed.");
+  routes[1].when.set_value("The fix is clear.");
+  await click("route-1--1");
+  await click("apply-routes");
+  assert.equal(editor().form.stages[0].to[0].when, "The fix is clear.");
+  render();
+  assert.ok(
+    labels.has("First match wins. No match pauses the run for inspection."),
+  );
+  await click("edit-routes");
+  await click("route-0-0");
+  editor().preview.rows[0].when.set_value("");
+  await click("apply-routes");
   assert.equal(editor().form.stages[1].name, "report");
   await click("visual-tab-1");
   await click("remove-stage");

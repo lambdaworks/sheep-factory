@@ -89,6 +89,10 @@ Select **Start run**. The foreman identifies the relevant files after launch. Co
 
 Open **Factory → Workflow**. Select a stage to edit its prompt and expected output. Use the **Worker** field to change who runs it. Select the model or **Edit worker** to change settings for every stage using that worker. Select a skill to open the instructions that worker receives.
 
+Choose **Edit routes** on a stage to add a condition, choose a destination or change the order. The first match wins. A single route with an empty condition always runs. Use **Source** to define nested scopes and change the structure of a branched workflow. A child returns its summary to the enclosing worker. Off-path stages remain editable. **Timeline & details** shows the recorded route, evidence and worker sessions. A missing match or repeated loop pauses delivery for inspection.
+
+The original Scope → Build → Review example keeps its existing revision. Reimport an older extended workflow to enable session tracking. Run `node src/cli.ts delivery probe` to check `sessionSupport`. Codex can make additional calls to assess conditions and summarize children. In the reminders demo, every condition matches unless it begins with the word `Never`. This deterministic rule lets the fixture exercise route order.
+
 In **Factory → Workers**, search by name, role or stage. Selecting a worker keeps its assignments intact. **Create worker** adds an unassigned worker. To remove one, open **… → Delete worker**. Choose a replacement for any assigned stages, then confirm which files to remove. The foreman is required.
 
 Use **Next stage** to move an existing reporting stage or **+** between stages to preview a read-only step such as Verify. Select **Add stage** to update the draft or press Escape to cancel. **View source changes** shows the generated diff with **Undo** and **Edit file**. Each added stage makes another worker call and can add cost. Reports before Build help plan the patch. Reports after Build use the independent checks and reach Review. Rework repeats the steps after Build.

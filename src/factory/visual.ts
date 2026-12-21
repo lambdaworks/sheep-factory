@@ -59,17 +59,21 @@ function project(resolved: Prepared) {
     stringKeys: true,
     lineCounter,
   });
-  const mappings = root.getIn(["blueprint", "stages"], true);
+  const paths = new Map<string, string[]>();
   const stageLines = new Map<string, number>();
-  if (isMap(mappings)) {
-    for (const { key } of mappings.items) {
-      if (isScalar(key) && key.range)
-        stageLines.set(
-          String(key.value),
-          lineCounter.linePos(key.range[0]).line,
-        );
+  function visit(path: string[]) {
+    const map = root.getIn(path, true);
+    if (!isMap(map)) return;
+    for (const { key } of map.items) {
+      if (!isScalar(key)) continue;
+      const name = String(key.value);
+      paths.set(name, [...path, name]);
+      if (key.range)
+        stageLines.set(name, lineCounter.linePos(key.range[0]).line);
+      visit([...path, name, "stages"]);
     }
   }
+  visit(["blueprint", "stages"]);
   const values: Values = {
     ...modelFields(root, true),
     name: manifest.name,
@@ -83,13 +87,9 @@ function project(resolved: Prepared) {
     const worker = manifest.workers[stage.worker]!;
     const { doc } = documentFor(worker.file, source.read(worker.file));
     const config = modelFields(doc, false);
-    const file = root.getIn([
-      "blueprint",
-      "stages",
-      stage.name,
-      "prompt",
-      "file",
-    ]);
+    const path = paths.get(stage.name)!;
+    const file = root.getIn([...path, "prompt", "file"]);
+    values[index + ".inputs"] = stage.inputs ?? "";
     values[index + ".model"] = config.model;
     values[index + ".fallback"] =
       doc.getIn(["harness", "model"]) === "" ? "codex" : "inherit";
@@ -99,15 +99,23 @@ function project(resolved: Prepared) {
     values[index + ".outputs"] = stage.outputs ?? "";
     return {
       name: stage.name,
+      path,
+      parent: stage.parent,
+      start: stage.start?.to,
+      to: stage.to,
+      offPath: stage.offPath,
       yamlLine: stageLines.get(stage.name),
-      kind:
-        index === 0
-          ? "scope"
-          : index === build
-            ? "build"
-            : index === blueprint.stages.length - 1
-              ? "review"
-              : "analysis",
+      kind: (
+        Array.isArray(blueprint.start)
+          ? blueprint.start.some((e) => e.stage === stage.name)
+          : stage.name === blueprint.start
+      )
+        ? "scope"
+        : index === build
+          ? "build"
+          : index === blueprint.stages.length - 1
+            ? "review"
+            : "analysis",
       inputs: stage.inputs,
       outputs: stage.outputs,
       mode: stage.mode,
@@ -140,6 +148,13 @@ function project(resolved: Prepared) {
   return {
     values,
     stages,
+    start: blueprint.start,
+    branched:
+      Array.isArray(blueprint.start) ||
+      stages.some(
+        (s) =>
+          s.start || s.offPath || (s.kind !== "review" && Array.isArray(s.to)),
+      ),
     automations: manifest.automations ?? [],
     repositories: [manifest.repository],
     workerRepositories: Object.fromEntries(
@@ -258,10 +273,7 @@ function updateWorkflow(
         "Choose a replacement worker.",
       );
       for (const stage of used)
-        doc.setIn(
-          ["blueprint", "stages", stage.name, "worker"],
-          replacement.name,
-        );
+        doc.setIn([...stage.path, "worker"], replacement.name);
     }
     put(target.file, null);
     for (const skill of form.skills.filter((s) => s.worker === name))
@@ -273,6 +285,31 @@ function updateWorkflow(
   }
   const standalone = kind === "newWorker";
   requireState(current || standalone, "Select an existing stage.");
+  if (kind === "routes" && current) {
+    const to = (operation as Record<string, unknown>).to;
+    requireState(
+      current.kind !== "review" &&
+        (typeof to === "string" ||
+          (Array.isArray(to) &&
+            to.length &&
+            to.every(
+              (e) =>
+                e &&
+                typeof e.stage === "string" &&
+                typeof e.when === "string" &&
+                e.when.trim() &&
+                Object.keys(e).every((k) => k === "when" || k === "stage"),
+            ))),
+      "Choose a stage and provide a condition for each route.",
+    );
+    doc.setIn([...current.path, "to"], doc.createNode(to));
+    return;
+  }
+  if (form.branched)
+    requireState(
+      !["insert", "remove", "moveAfter"].includes(String(kind)),
+      "Edit the routes or use Source to restructure this graph.",
+    );
   const path = ["blueprint", "stages"];
   const setTarget = (from: string, to: string) =>
     doc.setIn([...path, from, "to"], to);
@@ -311,7 +348,7 @@ function updateWorkflow(
       "Select an existing worker.",
     );
     if (kind === "assign") {
-      doc.setIn([...path, current.name, "worker"], worker);
+      doc.setIn([...current.path, "worker"], worker);
       return;
     }
     const next = form.stages[index + 1];
@@ -386,8 +423,7 @@ function updateWorkflow(
     "workers/" + name + "/worker.md",
     "---\n" + workerDoc.toString() + "---\n" + instructions.trim() + "\n",
   );
-  if (!standalone && current)
-    doc.setIn([...path, current.name, "worker"], name);
+  if (!standalone && current) doc.setIn([...current.path, "worker"], name);
 }
 
 function changeFiles(
@@ -495,14 +531,16 @@ function changeFiles(
   }
   for (const [index, stage] of form.stages.entries()) {
     const prefix = index + ".";
-    if (changed(prefix + "outputs")) {
-      const path = ["blueprint", "stages", stage.name, "outputs"];
-      const value = val(prefix + "outputs").trim();
-      if (value) doc.setIn(path, value);
-      else doc.deleteIn(path);
-      dirty = true;
-    }
+    for (const field of ["inputs", "outputs"])
+      if (changed(prefix + field)) {
+        const path = [...stage.path, field];
+        const value = val(prefix + field).trim();
+        if (value) doc.setIn(path, value);
+        else doc.deleteIn(path);
+        dirty = true;
+      }
     if (changed(prefix + "prompt")) {
+      requireState(!stage.start, "Edit prompts inside the nested scope.");
       const prompt = val(prefix + "prompt");
       requireState(prompt.trim(), "Enter a stage prompt.");
       if (stage.promptFile) {
@@ -512,7 +550,7 @@ function changeFiles(
         );
         put(stage.promptFile, prompt);
       } else {
-        doc.setIn(["blueprint", "stages", stage.name, "prompt"], prompt);
+        doc.setIn([...stage.path, "prompt"], prompt);
         dirty = true;
       }
     }

@@ -19,7 +19,11 @@ import {
 import { localCore } from "../support/core.ts";
 import { Store } from "../../src/storage/store.ts";
 import { panelCommand } from "../../src/panel/bridge.ts";
-import { seed } from "../../src/delivery/demo.ts";
+import { seed, demoTask } from "../../src/delivery/demo.ts";
+import { create } from "../../src/delivery/engine.ts";
+import { importFactory } from "../../src/factory/revisions.ts";
+import { resolveFactory } from "../../src/factory/resolve.ts";
+import { branchFixture } from "../support/blueprint.ts";
 
 test("Desktop finds standalone Codex with no override or shell PATH and respects an explicit selection", (t) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "hf-adapter-")));
@@ -88,3 +92,94 @@ test("missing Core credential is distinct from an absent executable and cannot q
     0,
   );
 });
+
+test(
+  "Codex selects an exact isolated session and verifies the returned thread ID",
+  { skip: process.platform !== "darwin" },
+  async (t) => {
+    const { execFileSync } = await import("node:child_process");
+    const { codexJson } = await import("../../src/delivery/codex-json.ts");
+    const { sessionSupport } = await import("../../src/delivery/isolation.ts");
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "hf-session-")));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const binary = join(dir, "codex");
+    const key = "1472e87e-4fb7-4c9e-a496-158597ca6632";
+    const thread = "afa6d03c-404e-4918-857a-32fe2ab384cc";
+    execFileSync("/usr/bin/cc", ["-x", "c", "-", "-o", binary], {
+      input: `
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+ int main(int argc,char **argv){
+   if(!strcmp(argv[argc-1],"--version")){puts("codex-cli 1");return 0;}
+   if(!strcmp(argv[argc-1],"--help")){puts("SESSION_ID --json --output-schema");return 0;}
+   int json=0;
+   for(int i=1;i<argc;i++){
+     if(!strcmp(argv[i],"--ephemeral")||!strcmp(argv[i],"--last"))return 1;
+     if(!strcmp(argv[i],"--json"))json=1;
+   }
+   if(!json)return 2;
+   char path[4096];snprintf(path,sizeof(path),"%s/history",getenv("CODEX_HOME"));
+   int resume=!strcmp(argv[argc-3],"resume");
+   if(resume&&(!fopen(path,"r")||strcmp(argv[argc-2],"${thread}")))return 3;
+   if(!resume&&fopen(path,"r"))return 4;
+   FILE *f=fopen(path,"w");if(!f)return 5;fclose(f);
+   FILE *out=fopen("answer.json","w");fputs(resume?"2":"1",out);fclose(out);
+   puts(getchar()=='!'?"{\\"type\\":\\"thread.started\\",\\"thread_id\\":\\"${key}\\"}":"{\\"type\\":\\"thread.started\\",\\"thread_id\\":\\"${thread}\\"}");
+   return 0;
+ }`,
+    });
+    assert.equal(sessionSupport(binary), true);
+    assert.equal(sessionSupport(process.execPath), false);
+    // An older executable may run ephemeral calls but lack session support.
+    const legacy = join(dir, "old-cli");
+    execFileSync("/usr/bin/cc", ["-x", "c", "-", "-o", legacy], {
+      input:
+        '#include <stdio.h>\nint main(void){puts("codex-cli 0");return 0;}',
+    });
+    const project = join(dir, "project");
+    seed(project, { factory: true });
+    const { factory } = branchFixture(project);
+    const store = new Store(join(dir, "state"), Date.now, project);
+    t.after(() => store.close());
+    importFactory(store, resolveFactory(factory), true);
+    assert.throws(
+      () =>
+        create(store, "unavailable", demoTask, {
+          binary: legacy,
+          auth: "api-key",
+        }),
+      /cannot confirm and resume/,
+    );
+    assert.equal(
+      store.db.prepare("SELECT count(*) AS n FROM deliveries").get()?.n,
+      0,
+    );
+    const previous = process.env.CODEX_API_KEY;
+    process.env.CODEX_API_KEY = "fixture";
+    t.after(() => {
+      if (previous === undefined) delete process.env.CODEX_API_KEY;
+      else process.env.CODEX_API_KEY = previous;
+    });
+    let actual = "";
+    const turn = (prompt: string, id?: string) =>
+      codexJson(
+        {
+          binary,
+          model: "",
+          reasoning: null,
+          seconds: 5,
+          auth: "api-key",
+          session: { key, id },
+        },
+        dir,
+        {},
+        prompt,
+        (value) => (actual = value),
+      );
+    assert.equal(turn("scope"), 1);
+    assert.equal(actual, thread);
+    assert.equal(turn("plan", actual), 2);
+    assert.throws(() => turn("!", actual), /expected session/);
+  },
+);

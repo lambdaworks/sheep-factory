@@ -2,7 +2,7 @@ import { Ajv } from "ajv";
 import type { Edit } from "./git.ts";
 
 export type Stage =
-  "scope" | "analysis" | "build" | "regression" | "check" | "review";
+  "scope" | "route" | "analysis" | "build" | "regression" | "check" | "review";
 export type Task = {
   bugId?: string;
   task: string;
@@ -20,6 +20,7 @@ export type Results = {
       { to: string; reason: string }
     >;
   };
+  route: { matches: boolean[]; reason: string };
   analysis: { summary: string };
   build: { edits: Edit[]; summary: string };
   regression: Check;
@@ -37,6 +38,7 @@ export type Check = {
 export type Input = {
   executionId: string;
   stage: Stage;
+  session?: { key: string; id?: string };
   attempt: number;
   adapter: "demo" | "codex";
   seconds: number;
@@ -73,6 +75,10 @@ export const schemas = {
     files: array(string),
     routes: object({ rework: route, accept: route, discard: route }),
   }),
+  route: object({
+    matches: array({ type: "boolean" }),
+    reason: { ...string, maxLength: 1024 },
+  }),
   analysis: object({ summary: { ...string, maxLength: 4096 } }),
   build: object({
     edits: array(
@@ -96,18 +102,24 @@ export const schemas = {
   regression: check,
   check,
 };
+export const sessionPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ajv = new Ajv({ ownProperties: true });
 export function result<S extends Stage>(
   stage: S,
   executionId: string,
   inputDigest: string,
   value: unknown,
+  session = false,
 ): Results[S] {
   const schema = object({
     executionId: { const: executionId },
     inputDigest: { const: inputDigest },
     stage: { const: stage },
     payload: schemas[stage],
+    ...(session
+      ? { session: { type: "string", pattern: sessionPattern.source } }
+      : {}),
   });
   const validate = ajv.compile<{ payload: Results[S] }>(schema);
   if (!validate(value)) throw Error("Invalid stage output");

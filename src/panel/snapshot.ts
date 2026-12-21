@@ -37,15 +37,21 @@ function promptSources(store: Store, manifest: Manifest) {
 export function promptPaths(yaml: string) {
   const { blueprint } = mapping(rootFile, yaml) as {
     blueprint: {
-      stages: Record<string, { prompt: string | { file: string } }>;
+      stages: Record<string, import("../factory/portable.ts").Stage>;
     };
   };
-  return new Map(
-    Object.entries(blueprint.stages).map(([name, { prompt }]) => [
-      name,
-      typeof prompt === "string" ? rootFile : prompt.file,
-    ]),
-  );
+  const paths = new Map<string, string>();
+  function walk(stages: typeof blueprint.stages) {
+    for (const [name, s] of Object.entries(stages)) {
+      paths.set(
+        name,
+        typeof s.prompt === "string" || !s.prompt ? rootFile : s.prompt.file,
+      );
+      if (s.stages) walk(s.stages);
+    }
+  }
+  walk(blueprint.stages);
+  return paths;
 }
 
 function blueprint(store: Store, revision: string, inspecting: boolean) {
@@ -77,6 +83,9 @@ function blueprint(store: Store, revision: string, inspecting: boolean) {
       prompt: stage.prompt,
       mode: stage.mode,
       to: stage.to,
+      start: stage.start?.to,
+      parent: stage.parent,
+      offPath: stage.offPath,
       gates: stage.gates,
       model: role.harness.model,
       role: role.role,
@@ -89,6 +98,13 @@ function blueprint(store: Store, revision: string, inspecting: boolean) {
     source: revisionSource(store, revision),
     revision,
     settings,
+    needsSessions: !!blueprint.plan,
+    start: blueprint.start,
+    branched:
+      Array.isArray(blueprint.start) ||
+      stages.some(
+        (s) => s.start || s.offPath || (!s.gates && Array.isArray(s.to)),
+      ),
     automations: manifest.automations?.map(
       ({ name, displayName, enabled }) => ({ name, displayName, enabled }),
     ),
@@ -121,13 +137,23 @@ function detail(store: Store, id: string) {
   const { candidate, gate, review, regression, check } = run;
   return {
     runId: id,
+    hasJob: !!run.job,
+    replaces: run.replaces,
+    exhausted: run.exhausted,
     version: run.version,
     state: run.state,
     task: run.task,
     taskType: run.taskType,
     revision: run.revision,
     stage: run.stage,
-    reports: run.reports,
+    reports: run.reports?.filter((report) => !report.parent),
+    cursor: run.cursor,
+    routeBlocked: run.routeBlocked,
+    routePending: !!run.routing,
+    routeLog: run.routeLog,
+    visits: run.visits?.map((visit) =>
+      visit.parent ? { ...visit, summary: undefined } : visit,
+    ),
     analysisName:
       run.analysisIndex !== undefined && ready(store, run.revision)
         ? showFactory(store, run.revision).manifest.blueprint.stages[

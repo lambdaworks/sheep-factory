@@ -1,3 +1,4 @@
+import { graph } from "./blueprint.ts";
 import { suites } from "../benchmark/suite.ts";
 import {
   checkRegistry,
@@ -28,7 +29,6 @@ import {
   type Permissions,
   capabilityIssues,
   type Harness,
-  type Stage,
   type Scorer,
 } from "./portable.ts";
 type Controls = {
@@ -181,76 +181,6 @@ function workers(tree: ResolvedFactory) {
   return Object.fromEntries(resolved);
 }
 
-function graph(tree: ResolvedFactory, staff: ReturnType<typeof workers>) {
-  const { factory: f, prompts } = tree;
-  const b = f.blueprint;
-  const at = "/blueprint";
-  if (!b || b.extends)
-    unsupported(rootFile, at, "Use an explicit local blueprint.");
-  const stages = b.stages,
-    keys = Object.keys(stages);
-  for (const [name, s] of Object.entries(stages))
-    if (s.extends || s.stages)
-      unsupported(
-        rootFile,
-        at + "/stages/" + name,
-        "Use a flat graph of local stages.",
-      );
-  const message =
-    "Use a linear workflow from foreman scope through Build to independent review with one unconditional disposition gate. Rework must return to Build.";
-  if (keys.length < 3 || typeof b.start.to !== "string")
-    unsupported(rootFile, at, message);
-  const order = new Set<string>();
-  let cursor = b.start.to;
-  while (true) {
-    if (cursor === "end" || order.has(cursor))
-      unsupported(rootFile, at, message);
-    order.add(cursor);
-    const current: Stage = stages[cursor]!;
-    if (Array.isArray(current.to)) break;
-    if (current.gates) unsupported(rootFile, at, message);
-    cursor = current.to;
-  }
-  const review = stages[cursor]!;
-  if (
-    order.size !== keys.length ||
-    stages[b.start.to]!.worker !== b.worker ||
-    !Array.isArray(review.to) ||
-    review.to.length !== 2
-  )
-    unsupported(rootFile, at, message);
-  const buildName = review.to[0]!.stage;
-  if (!order.has(buildName) || buildName === cursor || buildName === b.start.to)
-    unsupported(rootFile, at, message);
-  const build = stages[buildName]!;
-  const role = (name: string, workerRole: string, custom: string) =>
-    staff[name]!.role === workerRole ||
-    (staff[name]!.role === "custom" && name === custom);
-  if (
-    !role(build.worker, "implement", "builder") ||
-    !role(review.worker, "review", "reviewer") ||
-    !review.gates?.disposition ||
-    Object.keys(review.gates).length !== 1 ||
-    review.gates.disposition.when !== undefined ||
-    review.to[1]?.stage !== "end" ||
-    review.to.some((e) => !e.when.trim())
-  )
-    unsupported(rootFile, at, message);
-  return {
-    worker: b.worker,
-    start: b.start.to,
-    stages: [...order].map((name) => {
-      const stage = stages[name]!;
-      return {
-        name,
-        ...stage,
-        prompt: prompts.get(name)!,
-        mode: stage.worker === b.worker ? "inline" : "child",
-      };
-    }),
-  };
-}
-
 function taskScorer(tree: ResolvedFactory) {
   const defaults = tree.factory.scorerDefaults;
   const scorers = [...tree.documents.values()].filter(
@@ -327,7 +257,7 @@ function executionPlan(tree: ResolvedFactory) {
 
   const manifest = {
     ...identity(source),
-    adapters: workflowAdapters(blueprint.stages.length),
+    adapters: workflowAdapters(blueprint.stages.length, !!blueprint.plan),
     ...(tree.diagnostics.length ? { diagnostics: tree.diagnostics } : {}),
     name: f.name,
     repository,

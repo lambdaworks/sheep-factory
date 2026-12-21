@@ -72,7 +72,12 @@ export function submit(
 ) {
   if (data.command !== "start")
     throw new CommandError("unsupported", "Expected a start request.");
-  return withReceipt(store, data, fields, () => start(store, core, data));
+  return withReceipt(
+    store,
+    data,
+    Object.hasOwn(data, "replaces") ? [...fields, "replaces"] : fields,
+    () => start(store, core, data),
+  );
 }
 
 // A definitive rejection must survive a lost reply, just like a start receipt.
@@ -104,7 +109,14 @@ function start(store: Store, core: Core, data: Record<string, unknown>) {
     runId,
     task,
     adapter === "codex" ? requireCodex(store, core) : undefined,
-    { base, revision, taskType },
+    {
+      base,
+      revision,
+      taskType,
+      ...(Object.hasOwn(data, "replaces")
+        ? { replaces: id(data.replaces) }
+        : {}),
+    },
   );
   register(store, runId);
   return { runId, state: r.state, version: r.version };

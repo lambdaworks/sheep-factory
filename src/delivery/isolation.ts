@@ -154,6 +154,7 @@ export function isolated(
   timeout = 30000,
   credential: string | { storeRoot: string } | undefined = process.env
     .CODEX_API_KEY,
+  sessionHome?: string,
 ) {
   cwd = realpathSync(cwd);
   requireIsolation(!!apiBinary);
@@ -181,6 +182,14 @@ export function isolated(
       if (!profile) throw Error("Factory Codex sign-in is unavailable.");
     }
     env.SSL_CERT_FILE = "/private/etc/ssl/cert.pem";
+    if (sessionHome && !profile) {
+      if (
+        !lstatSync(sessionHome).isDirectory() ||
+        realpathSync(sessionHome) !== sessionHome
+      )
+        throw Error("Invalid session directory.");
+      profile = sessionHome;
+    }
     env.CODEX_HOME = profile ?? cwd;
   }
   return spawnSync(
@@ -195,6 +204,40 @@ export function isolated(
 
 export function scratch() {
   return realpathSync(mkdtempSync(join(tmpdir(), "hf-isolate-")));
+}
+
+export function sessionSupport(binary: string) {
+  const dir = scratch();
+  try {
+    const help = isolated(
+      dir,
+      [
+        "exec",
+        "--json",
+        "--ignore-user-config",
+        "--sandbox",
+        "read-only",
+        "--output-schema",
+        "schema.json",
+        "resume",
+        "--help",
+      ],
+      "",
+      binary,
+      5000,
+      "probe",
+    );
+    return (
+      help.status === 0 &&
+      help.stdout.includes("SESSION_ID") &&
+      help.stdout.includes("--json") &&
+      help.stdout.includes("--output-schema")
+    );
+  } catch {
+    return false;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 export function probe(binary?: string) {

@@ -15,6 +15,8 @@ export type Run = {
   runId: string;
   logicalTask?: string;
   retryOf?: string;
+  replaces?: string;
+  exhausted?: boolean;
   priorBuilds?: number;
   version: number;
   revision: string;
@@ -57,11 +59,40 @@ export type Run = {
   };
   scope?: Results["scope"];
   analysisIndex?: number;
+  cursor?: string;
+  routing?: { from: string; entry: boolean };
+  routeBlocked?: boolean;
+  routeLog?: {
+    from: string;
+    to: string;
+    attempt: number;
+    matches?: boolean[];
+    conditions?: { stage: string; when: string }[];
+    reason?: string;
+    at: string;
+  }[];
+  visits?: {
+    name: string;
+    worker: string;
+    session: string;
+    attempt: number;
+    parent?: string;
+    mode: string;
+    at: string;
+    inputs?: string;
+    outputs?: string;
+    summary?: string;
+  }[];
+  sessions?: Record<string, { key: string; id: string }>;
+  frames?: { name: string; offset: number }[];
+  claimedSession?: { key: string; id?: string; slot: string; worker: string };
   reports?: {
     index: number;
     name: string;
     summary: string;
     beforeBuild: boolean;
+    evidenceKey?: string;
+    parent?: string;
   }[];
   summary?: string;
   candidate?: ReturnType<typeof freeze>;
@@ -157,8 +188,9 @@ export function openGate(r: Run) {
 export function verifyEvidence(store: Store, r: Run) {
   const keys = ["scope", "build", "check", "review", "patch"];
   if (r.candidate?.tests.length || r.task.files) keys.push("regression");
-  for (const report of r.reports ?? []) keys.push("analysis-" + report.index);
-  for (const key of keys) {
+  for (const report of r.reports ?? [])
+    keys.push(report.evidenceKey ?? "analysis-" + report.index);
+  for (const key of new Set([...keys, ...Object.keys(r.evidence)])) {
     const digest = r.evidence[key];
     if (!digest)
       throw new CommandError("conflict", "Incomplete review evidence");

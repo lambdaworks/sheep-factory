@@ -1224,6 +1224,22 @@ export default class Factory extends View {
       cx.notify();
     }
   }
+  replacement(cx, r) {
+    if (this.draft || this.sync(cx)) return;
+    this.navigate(cx, "New run");
+    if (this.state.page !== "New run") return;
+    this.newDraft(r.adapter);
+    this.draft.replaces = r.runId;
+    for (const [key, value] of Object.entries({
+      type: r.taskType,
+      task: r.task.task,
+      acceptance: r.task.acceptance,
+      seconds: r.task.seconds,
+      bugId: r.task.bugId,
+    }))
+      this.draft[key].set_value(String(value ?? ""));
+    cx.notify();
+  }
   newDraft(adapter = this.state.data?.demo ? "demo" : "codex") {
     this.draft = {
       adapter,
@@ -1400,7 +1416,11 @@ export default class Factory extends View {
       return this.submit(
         cx,
         runner === undefined
-          ? { command: "start", ...start }
+          ? {
+              command: "start",
+              ...start,
+              ...(this.draft.replaces ? { replaces: this.draft.replaces } : {}),
+            }
           : { command: "remoteStart", choice: runner, ...start },
       );
     if (!s.preview) {

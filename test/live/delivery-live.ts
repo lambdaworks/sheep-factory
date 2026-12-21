@@ -6,13 +6,18 @@ import { execFileSync, spawn } from "node:child_process";
 import { writeFileSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { branchFixture } from "../support/blueprint.ts";
+import { seed } from "../../src/delivery/demo.ts";
+import { resolveFactory } from "../../src/factory/resolve.ts";
+import { importFactory } from "../../src/factory/revisions.ts";
+import { Store } from "../../src/storage/store.ts";
 import { git } from "../../src/delivery/git.ts";
 
 test("real Core delivers the reviewed tree through the CLI", async (t) => {
   const root = realpathSync(
     mkdtempSync(join(tmpdir(), "factory-live-delivery-")),
   );
-  const project = join(root, "project");
+  let project = join(root, "project");
   const env = { ...process.env, SHEEP_FACTORY_HOME: join(root, "store") };
   const path = join(process.cwd(), "src/cli.ts");
   function cli(...args: string[]) {
@@ -26,21 +31,24 @@ test("real Core delivers the reviewed tree through the CLI", async (t) => {
     );
   }
   const { base } = cli("demo", project);
+  const originalProject = project;
   t.after(() => {
-    const history = cli("list").flatMap((row: { runId: string }) =>
-      cli("history", row.runId),
-    );
-    for (const address of new Set<string>(
-      history.map((e: { terminal: string }) => e.terminal).filter(Boolean),
-    )) {
-      const terminal = JSON.parse(
-        execFileSync("hc", ["get", "--json", address], { encoding: "utf8" }),
+    for (project of new Set([originalProject, project])) {
+      const history = cli("list").flatMap((row: { runId: string }) =>
+        cli("history", row.runId),
       );
-      if (
-        terminal.state === "finished" &&
-        terminal.cwd.startsWith(env.SHEEP_FACTORY_HOME + "/stage-")
-      )
-        execFileSync("hc", ["rm", "--json", address]);
+      for (const address of new Set<string>(
+        history.map((e: { terminal: string }) => e.terminal).filter(Boolean),
+      )) {
+        const terminal = JSON.parse(
+          execFileSync("hc", ["get", "--json", address], { encoding: "utf8" }),
+        );
+        if (
+          terminal.state === "finished" &&
+          terminal.cwd.startsWith(env.SHEEP_FACTORY_HOME + "/stage-")
+        )
+          execFileSync("hc", ["rm", "--json", address]);
+      }
     }
     rmSync(root, { recursive: true, force: true });
   });
@@ -106,4 +114,36 @@ test("real Core delivers the reviewed tree through the CLI", async (t) => {
   assert.equal(git(project, "rev-parse", "HEAD"), original);
   assert.equal(git(project, "status", "--porcelain"), "");
   assert.equal(cli("cleanup", "interrupt").cleaned, true);
+  const branched = join(root, "branched");
+  seed(branched, { factory: true });
+  const { factory } = branchFixture(branched);
+  const store = new Store(env.SHEEP_FACTORY_HOME, Date.now, branched);
+  try {
+    importFactory(store, resolveFactory(factory), true);
+  } finally {
+    store.close();
+  }
+  project = branched;
+  const branch = cli("start", "branches", "--demo");
+  assert.equal(branch.state, "await_owner", branch.reason);
+  const visits = new Map<string, string>(
+    branch.visits.map((v: { name: string; session: string }) => [
+      v.name,
+      v.session,
+    ]),
+  );
+  assert.ok(visits.get("scope") && visits.get("trace"));
+  assert.equal(visits.get("scope"), visits.get("plan"));
+  assert.equal(visits.get("trace"), visits.get("isolate"));
+  assert.notEqual(visits.get("scope"), visits.get("trace"));
+  assert.equal(
+    branch.routeLog.find((e: { matches?: boolean[] }) => e.matches).to,
+    "diagnose",
+  );
+  assert.equal(
+    cli("discard", "branches", branch.gate.gateId, "End of branch fixture")
+      .state,
+    "discarded",
+  );
+  assert.equal(cli("cleanup", "branches").cleaned, true);
 });

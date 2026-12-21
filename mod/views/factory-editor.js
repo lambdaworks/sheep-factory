@@ -359,7 +359,7 @@ function visualReply(v, cx, request, result) {
       ? { form: d.visual.form, index, edits: request.edits, changes, skills }
       : null;
   if (op) {
-    if (["insert", "create", "assign", "moveAfter"].includes(op.kind))
+    if (["insert", "create", "assign", "moveAfter", "routes"].includes(op.kind))
       index = result.form.stages.findIndex(
         (stage) => stage.name === (op.kind === "insert" ? op.name : op.stage),
       );

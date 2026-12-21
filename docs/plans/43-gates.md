@@ -10,6 +10,12 @@ Pause for named decisions and start work at an eligible worker or stage.
 
 Which worker and stage entry points are safe for automated work? Make missing prerequisites and unavailable execution capabilities visible before launch.
 
+## Proposed Desktop flow
+
+See page 12 of [Pencil](../design.pen). G01–G03 configure ordered gates and routes. G04–G09 follow a decision from Inbox through restart, stale answers and final patch review. G10–G12 compare the default Foreman, an explicit worker and an off-path stage.
+
+G13–G15 propose limiting direct automated starts to read-only targets with verified local inputs. The example binds access to a completed run selected by the owner. This policy is still open for review.
+
 ## Scope
 
 Evaluate gates in declaration order, including conditional gates. Store answers separately from worker output. Bind each answer to the pending gate, scope, attempt, revision and relevant evidence. Show the prompt and requested output in Work.

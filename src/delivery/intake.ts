@@ -9,7 +9,7 @@ import { transaction } from "../storage/database.ts";
 import { canonical } from "../factory/profile.ts";
 import { ready, showFactory } from "../factory/revisions.ts";
 import { git, requireState } from "./git.ts";
-import { probe } from "./isolation.ts";
+import { probe, sessionSupport } from "./isolation.ts";
 import { demoTask } from "./demo.ts";
 import { load, save, type Run } from "./records.ts";
 import type { CodexAdapter } from "./codex.ts";
@@ -92,6 +92,17 @@ export function checkPlan(store: Store) {
   return factory;
 }
 
+export function checkSessions(
+  manifest: ReturnType<typeof checkPlan>["manifest"],
+  binary?: string,
+) {
+  if (binary && manifest.blueprint.plan)
+    requireState(
+      sessionSupport(binary),
+      "This Codex adapter cannot confirm and resume worker sessions. Update Codex or choose a compatible machine. No work started.",
+    );
+}
+
 export function checkSlot(store: Store, runId: string) {
   const deliveries = store.db.prepare(
     "SELECT run_id FROM deliveries WHERE project_id=? AND (run_id=? OR state NOT IN ('accepted','discarded','failed','canceled')) ORDER BY (run_id=?) DESC LIMIT 1",
@@ -118,6 +129,7 @@ export function create(
     revision: string;
     taskType: string;
     retryOf?: string;
+    replaces?: string;
   },
 ) {
   id(runId);
@@ -146,6 +158,7 @@ export function create(
   );
   return transaction(store.db, () => {
     const { revision, manifest, generation } = checkPlan(store);
+    checkSessions(manifest, binary);
     if (
       submission &&
       (submission.base !== base ||
@@ -157,6 +170,13 @@ export function create(
         "The base commit or active revision changed. Review the launch settings again.",
       );
     checkSlot(store, runId);
+    if (submission?.replaces) {
+      const prior = load(store, submission.replaces);
+      requireState(
+        prior.state === "discarded" && prior.exhausted,
+        "Discard the exhausted run before starting its replacement.",
+      );
+    }
     let retry;
     if (submission?.retryOf) {
       const previous = load(store, submission.retryOf);
@@ -191,6 +211,7 @@ export function create(
       runId,
       version: 0,
       ...retry,
+      ...(submission?.replaces ? { replaces: submission.replaces } : {}),
       root,
       base,
       work,
@@ -205,7 +226,10 @@ export function create(
       },
       taskType: submission?.taskType ?? "Bug fix",
       limit: manifest.settings.maxAttempts,
-      stage: "scope",
+      stage: typeof manifest.blueprint.start === "string" ? "scope" : "route",
+      ...(typeof manifest.blueprint.start === "string"
+        ? {}
+        : { routing: { from: "start", entry: true } }),
       attempt: 1,
       adapter: binary ? "codex" : "demo",
       binary,

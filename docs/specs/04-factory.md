@@ -37,7 +37,7 @@ The [resource matcher](../../src/factory/resources.ts) selects the single-file s
 | Resource | Read and preserve | Edit | Execute |
 | --- | --- | --- | --- |
 | `factory.yaml` and `x-herdr` | Versioned YAML and extension fields | Source and Visual | One non-deferred checkout, trusted checks and local controls |
-| Blueprint and `stages/*.md` | Ordered edges, nested scopes, gates and prompt files | Source, plus Visual for local stages | Flat scope, optional read-only stages, Build and independent Review with a disposition gate |
+| Blueprint and `stages/*.md` | Ordered edges, nested scopes, gates and prompt files | Source, plus Visual for local stages | Ordered routes, nested read-only scopes, one Build and an independent Review with a disposition gate |
 | `workers/*/worker.md` | Worker roles, defaults, instructions and overrides | Source and Visual | Local Codex workers with one foreman |
 | Shared and worker-local skills | Preserve files including auxiliary bytes | Source for YAML and Markdown, Visual for standalone skills | Standalone skills with local precedence |
 | `automations/*/automation.md` | Frontmatter, trigger declarations, target references and prompt | Source and Visual | UTC schedules require a separate machine grant |
@@ -84,7 +84,7 @@ The [task scorer](../../examples/reminders/scorers/delivery/scorer.md) uses `sco
 
 The check and Codex adapter versions identify the local configuration profile. Validation checks supported settings without contacting a model provider or running a check. Delivery must verify the executable, model access and isolation at launch.
 
-The first delivery profile uses one builder stage and one gated review stage. Require the topology shown below. Accept equivalent names only if role bindings remain unambiguous. Report unsupported graphs separately from invalid upstream graphs.
+The local delivery profile uses one builder stage and one gated review stage. The minimal example below can be extended with [ordered routes and nested scopes](#branching-and-scope-boundaries). Accept equivalent names only if role bindings remain unambiguous. Report unsupported graphs separately from invalid upstream graphs.
 
 ## CFG-2 Validation order
 
@@ -132,6 +132,12 @@ blueprint:
 ```
 
 Same-worker stages use the enclosing session. A different worker receives a child run with explicit inputs and returns validated outputs. Keep gate answers separate from worker text. The [delivery rules](05-delivery.md) constrain edge selection.
+
+### Branching and scope boundaries
+
+`start.to` and stage `to` accept one sibling name or an ordered list of `{stage, when}` entries. An unconditional destination uses a string. Stage names are globally unique. Each entry must reach the end of its own scope. A nested stage has `start` and `stages` in place of a leaf prompt. Its worker cannot be an ancestor. Naming the same worker on a leaf runs that stage inline.
+
+The local profile starts with Foreman scope. A root route may branch before or after Build. Every path to disposition passes through the sole writer and independent checks. A nested `end` returns to the parent. An off-path stage remains in the revision, without a direct launch action. See [the routing decision](../adr/0046-blueprint-routing.md).
 
 ## Snapshot contents
 

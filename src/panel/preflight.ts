@@ -2,7 +2,12 @@ import { active, showFactory } from "../factory/revisions.ts";
 import { CommandError } from "../contract.ts";
 import { requireCodex } from "../delivery/codex.ts";
 import { requireState } from "../delivery/git.ts";
-import { checkDescription, checkPlan, checkSlot } from "../delivery/intake.ts";
+import {
+  checkDescription,
+  checkPlan,
+  checkSessions,
+  checkSlot,
+} from "../delivery/intake.ts";
 import { probe } from "../delivery/isolation.ts";
 import { checkCore, startDetails } from "../delivery/submit.ts";
 import { previewDelivery } from "../machine/schedules.ts";
@@ -71,5 +76,6 @@ export function preflight(
     probe(worker?.binary),
     "Worker isolation or Codex startup failed. Check delivery probe before starting.",
   );
+  checkSessions(manifest, worker?.binary);
   return { ...summary, auth: worker?.auth ?? "demo" };
 }

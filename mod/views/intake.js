@@ -125,7 +125,15 @@ function launchSettings(v, body, base, revision) {
         "Revision " +
           short(revision) +
           "  ·  " +
-          plan.stages.map((st) => st.worker).join(" → "),
+          (plan.branched
+            ? [
+                ...new Set(
+                  plan.stages
+                    .filter((st) => !st.offPath)
+                    .map((st) => st.worker),
+                ),
+              ].join(", ")
+            : plan.stages.map((st) => st.worker).join(" → ")),
       ),
     )
     .child(text(plan.settings.checks.map((c) => c.argv.join(" ")).join(", ")));
@@ -212,13 +220,13 @@ export function intake(v, body) {
           "Daily schedule",
           (cx) => toggle(v, cx, "daily", true),
           f.daily,
-          s.pending,
+          s.pending || !!f.replaces,
         ),
       ),
   );
   body.child(options);
   const runners = startRunners(d);
-  if (!f.daily && (runners.length || f.runner !== undefined)) {
+  if (!f.replaces && !f.daily && (runners.length || f.runner !== undefined)) {
     const targets = [
       { key: undefined, label: "This Mac" },
       ...(runners.length
@@ -247,6 +255,47 @@ export function intake(v, body) {
         { field: true, disabled: s.pending },
       ),
     );
+  }
+  if (f.replaces)
+    body.child(
+      note(
+        "Replacement for " +
+          f.replaces +
+          " · Review the task before starting a new local run.",
+      ),
+    );
+  if (
+    !demo &&
+    !f.daily &&
+    f.runner === undefined &&
+    d.sessionSupport === false
+  ) {
+    body.child(
+      notice(
+        "This Mac can’t resume the required Codex sessions. Update Codex or choose another machine.",
+        "warning",
+      ),
+    );
+    const requirements = section("WORKFLOW REQUIREMENTS");
+    for (const stage of b.stages.filter(
+      (s) => !s.offPath && s.mode === "inline",
+    ))
+      requirements.child(
+        fact(v, stage.name, "Continue " + stage.worker + " session"),
+      );
+    body
+      .child(requirements)
+      .child(
+        row().child(
+          button(
+            "recheck-sessions",
+            "Check again",
+            (cx) => v.refresh(cx),
+            "",
+            s.pending,
+          ),
+        ),
+      );
   }
   const busy = d.runs.find(active);
   if (busy && !f.daily && f.runner === undefined)
@@ -382,15 +431,21 @@ export function intakeActions(v) {
   const busy = !f.daily && f.runner === undefined && d.runs.some(active);
   const unavailable =
     !f.daily && f.runner === undefined && f.adapter === "codex" && !d.codex;
-  const issue = invalidRunner
-    ? "Choose an available runner or This Mac."
-    : refreshing
-      ? "Runner refresh in progress."
-      : unavailable
-        ? "Codex unavailable"
-        : busy
-          ? "Project busy"
-          : draftIssue(launchInput(f, d));
+  const issue =
+    !f.daily &&
+    f.runner === undefined &&
+    f.adapter === "codex" &&
+    d.sessionSupport === false
+      ? "Session support unavailable"
+      : invalidRunner
+        ? "Choose an available runner or This Mac."
+        : refreshing
+          ? "Runner refresh in progress."
+          : unavailable
+            ? "Codex unavailable"
+            : busy
+              ? "Project busy"
+              : draftIssue(launchInput(f, d));
   const blocked =
     !controls(v) ||
     s.loading ||

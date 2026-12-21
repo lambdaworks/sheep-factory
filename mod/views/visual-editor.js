@@ -1,3 +1,4 @@
+import { routeEditor } from "./routes.js";
 import { workerView, skillView, removeWorkerView } from "./worker.js";
 import { sectionOf, factoryDestination } from "./factory-navigation.js";
 import {
@@ -36,7 +37,7 @@ import {
 } from "./workflow.js";
 
 const multi = (key) =>
-  /instructions$|outputs$|prompt$|^gate$|^rubric$/.test(key);
+  /inputs$|instructions$|outputs$|prompt$|^gate$|^rubric$/.test(key);
 
 function changed(v, cx) {
   const d = v.factoryEdit;
@@ -416,6 +417,8 @@ export function visualEditor(v, body) {
     if (section === "Skills") return skillView(v, body, addSkill, changed);
     if (section === "Settings") return workflowPane(v, body);
   }
+  if (editor.preview?.kind === "routes")
+    return routeEditor(v, body, control, showPane);
   const nav = diagram(v, control);
   const pane = stack()
     .flex_1()

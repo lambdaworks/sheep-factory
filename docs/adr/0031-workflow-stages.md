@@ -21,3 +21,5 @@ Keep assignments in the stage YAML and shared worker instructions in one worker 
 Each additional stage incurs another worker invocation. Reuse changes the reach of an edit, so the editor lists all stages using the worker. Additional writers, arbitrary branches and extra approval gates remain outside this execution profile.
 
 [Iteration 28](../plans/28-workflow.md) · [Factory specification](../specs/04-factory.md#cfg-5-visual-editing)
+
+[ADR 0046](0046-blueprint-routing.md) supersedes linear traversal for Phase 42 and specifies session continuity.

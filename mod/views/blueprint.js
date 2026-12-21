@@ -146,7 +146,25 @@ function stageView(v, body, b, index) {
         ),
     )
     .child(note("Stage · " + stage.name + "   ·   " + stage.mode))
-    .child(text(stage.prompt));
+    .child(text(stage.start ? "Nested scope" : stage.prompt));
+  const openStage = (name, caption) =>
+    button(
+      "open-stage-" + name,
+      caption,
+      (cx) => {
+        v.state.stageIndex = b.stages.findIndex((s) => s.name === name);
+        cx.notify();
+      },
+      "link",
+    );
+  if (stage.parent) card.child(openStage(stage.parent, "← " + stage.parent));
+  if (stage.start)
+    for (const child of b.stages.filter((s) => s.parent === stage.name))
+      card.child(openStage(child.name, child.name + " · " + child.mode));
+  if (stage.offPath) card.child(note("Off path · Skipped on runs from Start."));
+  if (!stage.gates && Array.isArray(stage.to))
+    for (const [i, edge] of stage.to.entries())
+      card.child(note(i + 1 + ". " + edge.when + " → " + edge.stage));
   if (stage.inputs) card.child(note("Input · " + stage.inputs));
   if (stage.outputs) card.child(note("Output · " + stage.outputs));
   if (stage.promptSource)
