@@ -334,7 +334,7 @@ test("destination rejects changed identities, recovers a lost reply once and nev
     /identity/,
   );
   remote(local, core, ["remove", "lab"]);
-  enroll(grantStart.identity!);
+  assert.deepEqual(enroll(grantStart.identity!).runner?.adapters, ["demo"]);
   assert.equal(destinations(local)[0]?.linked, false);
   assert.throws(
     () => mutate(local, core, { ...link, requestId: "stale-link" }),

@@ -19,6 +19,7 @@ import { withReceipt } from "../storage/receipts.ts";
 import { finishAcceptance, passesReview } from "../delivery/decision.ts";
 import { assertCheckout } from "../projects/identity.ts";
 import { probe } from "../delivery/isolation.ts";
+import { requireCodex } from "../delivery/codex.ts";
 import { checkLinuxRunnerDirectories } from "../delivery/intake.ts";
 
 type Message = {
@@ -282,11 +283,7 @@ export function serve(
         runner: {
           path: store.projectRoot,
           platform: process.platform,
-          adapters: probe()
-            ? process.platform === "darwin"
-              ? ["demo", "codex"]
-              : ["demo"]
-            : [],
+          adapters: [] as string[],
           ...capacity(store),
           busy: runs.some(
             (run) =>
@@ -309,6 +306,17 @@ export function serve(
         finishAcceptance(store, load(store, result.receipt.runId)),
       );
     dispatch(store, result.receipt.runId);
+  }
+  if ("runner" in result && result.runner && probe()) {
+    result.runner.adapters.push("demo");
+    if (process.platform === "darwin") {
+      try {
+        const { binary } = requireCodex(store, core);
+        if (probe(binary)) result.runner.adapters.push("codex");
+      } catch {
+        // Keep demo available when the Codex executable or login is missing.
+      }
+    }
   }
   return result;
 }
