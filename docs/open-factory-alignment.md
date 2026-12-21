@@ -28,7 +28,7 @@ Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Facto
 | Capability | Current coverage | Proposed treatment |
 | --- | --- | --- |
 | Configuration and workers | One local repository, Codex, worker defaults and worker overrides | Check the declared schema and resolved references independently of machine support. Preserve namespaced extensions. |
-| Automations | Visual and Source editing, review, activation and authorized UTC Foreman schedules | Add local events in phase 41. |
+| Automations | Visual and Source editing, review, activation and authorized UTC Foreman schedules | Local custom events are available. Decide webhook transport and authentication. |
 | Skills and prompts | Shared and worker-local standalone skills, inline and file prompts | Preserve precedence, files and relative references through edits. Report unsupported auxiliary resources. |
 | Runners and governance | Local isolation, explicit rejection of custom runners and unsupported controls | Preserve declarations. Block affected execution if hooks, network policy or permissions cannot be enforced. |
 | Scorers and benchmarks | One task scorer, paired offline comparisons with local controls | Add scoped scoring and named variants while retaining reproducible local experiments. |

@@ -433,6 +433,41 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   const filter = automation().panel.filters[0];
   filter.key.set_value("environment");
   filter.value.set_value("production");
+  Object.assign(view.state.data, {
+    eventTriggers: [
+      {
+        automation: "staging",
+        label: "Staging",
+        trigger: {
+          provider: "custom",
+          event: "deployment.failed",
+          filter: { environment: "staging" },
+        },
+      },
+    ],
+  });
+  render();
+  assert.ok(actions.has("copy-event"));
+  const beforeTest = saveKey(draft);
+  await click("event-test");
+  const sample = automation().panel.test.editor;
+  sample.set_value("{bad data");
+  render();
+  assert.ok(disabled.has("event-preview"));
+  await click("event-reset");
+  await click("event-preview");
+  render();
+  assert.ok(labels.has("1 of 2 automations matched"));
+  assert.ok(labels.has('Expected "staging", received "production"'));
+  assert.ok(!actions.has("event-review-0"));
+  await click("event-edit-payload");
+  sample.set_value('{"environment":"staging"}');
+  await click("event-preview");
+  render();
+  assert.ok(labels.has('Expected "production", received "staging"'));
+  await click("event-done");
+  assert.equal(saveKey(draft), beforeTest);
+  assert.equal(automation().panel.test, null);
   await click("automation-apply");
   await click("section-YAML");
   const autoSource = () => Reflect.get(draft, "file").editor.value();

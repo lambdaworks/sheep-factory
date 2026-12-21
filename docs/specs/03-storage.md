@@ -150,6 +150,8 @@ Schema 9 adds checkout identities and opt-in counts, machine capacity, schedules
 | `rebind` | `value` set to the previous project ID in a moved checkout |
 | `schedule` | `key`, `operation`, `spec`, `revision` and `generation`. Use a null spec to pause or enable an existing schedule. |
 
+Schema 20 adds private event grants, project delivery IDs and an attempt log. Read `panel events` for the Runs snapshot, active custom triggers and the last 50 attempts per trigger. The `eventAccess` mutation takes `key`, `operation` (authorize or pause) and the exact `review` digest. The `copyEvent` command copies a dry-run example generated from the event name and filter definition. It creates no receipt. See [ADR 0045](../adr/0045-local-events.md).
+
 Use `panel schedules` for a single checkout's schedule list. Return `projectId`, `root`, `activeRevision`, `generation`, `refreshed` and `schedules`. Each row contains `id`, `enabled`, `spec`, upcoming UTC times in `next` and the five newest occurrences in `recent`. Read the binding and schedule rows in the same SQLite transaction. Full occurrence history remains available through `schedule history`.
 
 Panel snapshots expose the current checkout’s local preference as the boolean `showProjectCounts`. Read `panel projects` for local project metadata, shared count summaries, the current project's schedules and cached destinations. [Operations](../operations.md) covers enrollment, installation and recovery.

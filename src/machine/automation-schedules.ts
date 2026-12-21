@@ -94,22 +94,13 @@ function hasAutomationFiles(store: Store, revision: string) {
     .get(store.projectId, revision);
 }
 
-// A preview never creates a grant. The stable key deliberately excludes the
-// revision so a reauthorization keeps history and cannot replay an instant.
-export function automationSchedules(store: Store) {
-  const rows: {
-    id: string;
-    spec: CronSpec;
-    next: string[];
-    issue?: string;
-    review: string;
-  }[] = [];
+export function* automationPlans(store: Store) {
   const binding = active(store);
   if (
     !binding.activeRevision ||
     !hasAutomationFiles(store, binding.activeRevision)
   )
-    return rows;
+    return;
   const { manifest, revision, generation } = showFactory(store);
   for (const a of manifest.automations ?? []) {
     const file = manifest.files.find((f) => f.path === a.file)!;
@@ -123,9 +114,9 @@ export function automationSchedules(store: Store) {
       : !("worker" in a) ||
           !a.worker ||
           manifest.workers[a.worker]?.role !== "foreman"
-        ? "Only Foreman schedules can run on this Mac."
+        ? "Only Foreman automations can run on this Mac."
         : runOverrides.some((key) => key in meta)
-          ? "Remove per-run overrides to use scheduled Foreman delivery."
+          ? "Remove per-run overrides to use Foreman delivery."
           : !a.prompt
             ? "Add a run prompt in Automations."
             : Buffer.byteLength(JSON.stringify(job.task)) >= 65536
@@ -133,6 +124,23 @@ export function automationSchedules(store: Store) {
               : "issue" in job
                 ? job.issue
                 : undefined;
+    yield { a, job, problem, revision, generation };
+  }
+}
+
+// A preview never creates a grant. The stable key deliberately excludes the
+// revision so a reauthorization keeps history and cannot replay an instant.
+export function automationSchedules(store: Store) {
+  const rows: {
+    id: string;
+    spec: CronSpec;
+    next: string[];
+    issue?: string;
+    review: string;
+  }[] = [];
+  for (const { a, job, problem, revision, generation } of automationPlans(
+    store,
+  )) {
     for (const t of a.triggers) {
       if (t.provider !== "schedule" || t.event !== "cron_fired" || !t.schedule)
         continue;

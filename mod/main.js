@@ -1,3 +1,4 @@
+import { eventExample } from "./check.js";
 import { hasConflict, showingConflict } from "./views/factory-model.js";
 import { automationSection } from "./views/automation-model.js";
 import { factoryDestination, sectionOf } from "./views/factory-navigation.js";
@@ -92,6 +93,8 @@ export default class Factory extends View {
   }
   reset(current) {
     const old = this.state;
+    if (this.factoryEdit?.automation?.panel)
+      this.factoryEdit.automation.panel.test = null;
     if (old?.data) {
       const key = projectKey(old.data);
       this.visited.set(key, bookmark(old, this.run, this.filter));
@@ -174,6 +177,14 @@ export default class Factory extends View {
             const result = await send(cwd, mutation);
             if (!current() || this.sync(cx)) return;
             if (editorReply(this, cx, mutation, result)) return;
+            if (mutation.command === "copyEvent") {
+              const panel = this.factoryEdit?.automation?.panel;
+              if (panel)
+                panel.copied = eventExample(mutation.event, mutation.filter);
+              return;
+            }
+            if (mutation.command === "eventAccess")
+              s.eventPage = { id: mutation.key };
             if (mutation.command === "previewDestination") {
               const owner = s.editing ? this.factoryEdit : this.starter;
               if (owner) owner.destination = result.directory;
@@ -530,7 +541,10 @@ export default class Factory extends View {
       this.factoryEdit.automation?.panel
     ) {
       cx.stop_propagation();
-      this.factoryEdit.automation.panel = null;
+      const panel = this.factoryEdit.automation.panel;
+      if (panel.test?.payload) panel.test.payload = null;
+      else if (panel.test) panel.test = null;
+      else this.factoryEdit.automation.panel = null;
       return cx.notify();
     }
     if (key === "cmd-/") {
@@ -666,6 +680,9 @@ export default class Factory extends View {
       s.picker = null;
       this.pickerFocus.focus();
       this.refresh(cx);
+    } else if (s.eventPage) {
+      s.eventPage = s.eventPage.review ? { id: s.eventPage.id } : null;
+      cx.notify();
     } else if (s.factoryReview) {
       s.factoryReview = null;
       cx.notify();
@@ -814,6 +831,10 @@ export default class Factory extends View {
     if (s.pending || this.sync(cx)) return;
     s.remoteDetail = null;
     s.scheduleReview = null;
+    s.eventPage = null;
+    s.eventPath = null;
+    if (this.factoryEdit?.automation?.panel)
+      this.factoryEdit.automation.panel.test = null;
     flushDraft(this, cx);
     if (this.factoryEdit) this.factoryEdit.after = null;
     s.modelPicker = null;

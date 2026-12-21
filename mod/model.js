@@ -46,6 +46,7 @@ export function canGoBack(s) {
   return !!(
     s.picker ||
     s.remoteDetail ||
+    s.eventPage ||
     s.editing ||
     s.factoryReview ||
     s.previous ||

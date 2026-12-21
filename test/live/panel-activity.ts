@@ -20,6 +20,7 @@ for (const [section, prefix, count] of [
   ["Improve", "I", 9],
   ["Factory", "F", 40],
   ["Automations", "T", 11],
+  ["Events", "E", 5],
 ] as const)
   test(
     section + " renders distinct native frames without submitting work",
@@ -27,7 +28,12 @@ for (const [section, prefix, count] of [
       const { home, prepare, open, call, store, project } = privateDesktop(t);
       const path = prepare();
       let draft;
-      if (prefix === "F" || prefix === "N" || prefix === "T") {
+      if (
+        prefix === "F" ||
+        prefix === "N" ||
+        prefix === "T" ||
+        prefix === "E"
+      ) {
         const db = new Store(store, Date.now, project);
         try {
           const folder = join(project, ".factory");

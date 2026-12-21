@@ -394,7 +394,9 @@ test("a schema 18 checkout keeps the first bound factory across activations and 
   const other = join(root, "other");
   cpSync(dir, other, { recursive: true });
   send("import", { directory: other });
-  store.db.exec("DROP TABLE factory_checkout; PRAGMA user_version=18");
+  store.db.exec(
+    "DROP TABLE event_deliveries; DROP TABLE event_intake; DROP TABLE event_grants; DROP TABLE factory_checkout; PRAGMA user_version=18",
+  );
   const status = factoryCommand(store.root, ["status"]);
   assert.ok(status && "repository" in status);
   assert.equal(status.repository?.directory, dir);

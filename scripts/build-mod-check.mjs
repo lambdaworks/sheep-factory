@@ -81,6 +81,7 @@ import { createChecker } from "./src/panel/schema-check.ts";
 export {blueprintOffset} from "./src/panel/schema-check.ts";
 export {automationData,updateAutomation,runOverrides} from "./src/panel/automation.ts";
 export {cronPreview} from "./src/machine/cron.ts";
+export {eventExample, eventIssue, matchEvent, payloadObject} from "./src/machine/event-match.ts";
 export {completeYaml} from "./src/panel/completion.ts";
 export const checkFile = createChecker(validators, ${JSON.stringify(factoryMessages)});
 `;

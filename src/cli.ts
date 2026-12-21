@@ -90,6 +90,10 @@ async function main() {
       const { remote } = await import("./machine/remote.ts");
       return remote(store, core, process.argv.slice(3));
     }
+    if (action === "event") {
+      const { eventCommand } = await import("./machine/events.ts");
+      return await eventCommand(store, core, process.argv.slice(3));
+    }
     if (action === "schedule") {
       const { scheduleCommand } = await import("./machine/schedules.ts");
       return await scheduleCommand(store, core, process.argv.slice(3));

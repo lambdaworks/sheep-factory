@@ -1,3 +1,4 @@
+import { startTest, testView, testFooter } from "./event-test.js";
 import { theme } from "herdr";
 import {
   button,
@@ -36,7 +37,8 @@ const open =
     prepareAutomation(v);
     cx.notify();
   };
-const warning = (item) => item.events.some((t) => t.provider !== "schedule");
+const warning = (item) =>
+  item.events.some((t) => t.provider !== "schedule" && t.provider !== "custom");
 const state = (item) =>
   item.issues.length
     ? "Invalid"
@@ -344,6 +346,7 @@ export function automationView(v, b, toolbar, select) {
   }
   if (a.panel) {
     const p = a.panel;
+    if (p.test) return testView(v, b, h, item, p);
     h.child(
       button(
         "automation-back",
@@ -446,7 +449,7 @@ export function automationView(v, b, toolbar, select) {
   if (warning(item))
     b.child(
       notice(
-        "This Mac can’t run these event triggers yet. You can still edit and save their provider, event and filters.",
+        "Some providers cannot run on this Mac. You can still edit and save their provider, event and filters.",
         "warning",
       ),
     );
@@ -458,48 +461,57 @@ export function automationFooter(v) {
   const a = v.factoryEdit.automation,
     p = a.panel,
     action = p.action;
-  return row()
-    .px(16)
-    .py(12)
-    .min_h(58)
-    .bg(theme().chrome)
-    .justify_end()
-    .child(
-      button(
-        "automation-cancel",
-        "Cancel",
-        (cx) => {
-          a.panel = null;
-          cx.notify();
-        },
-        "link",
-      ),
-    )
-    .child(
-      button(
-        "automation-apply",
-        action.label,
-        (cx) => {
-          try {
-            action.apply();
-            a.panel = null;
-            a.prompt = null;
-            prepareAutomation(v);
-            v.factoryAction(cx, "save");
-          } catch (error) {
-            p.error = error.message;
-          }
-          cx.notify();
-        },
-        action.danger ? "danger" : "primary",
-        !!action.disabled || !controls(v),
+  if (p.test) return testFooter(v, p);
+  const bar = row().px(16).py(12).min_h(58).bg(theme().chrome).justify_end();
+  if (action.test && !v.narrow) bar.child(note("Private draft").flex_1());
+  bar.child(
+    button(
+      "automation-cancel",
+      "Cancel",
+      (cx) => {
+        a.panel = null;
+        cx.notify();
+      },
+      "link",
+    ),
+  );
+  if (action.test)
+    bar.child(
+      button("event-test", "Test trigger", (cx) =>
+        startTest(p, action.test, cx),
       ),
     );
+  return bar.child(
+    button(
+      "automation-apply",
+      action.label,
+      (cx) => {
+        try {
+          action.apply();
+          a.panel = null;
+          a.prompt = null;
+          prepareAutomation(v);
+          v.factoryAction(cx, "save");
+        } catch (error) {
+          p.error = error.message;
+        }
+        cx.notify();
+      },
+      action.danger ? "danger" : "primary",
+      !!action.disabled || !controls(v),
+    ),
+  );
 }
 
 export function prepareAutomation(v) {
   const d = v.factoryEdit,
     a = (d.automation ??= {});
+  if (v.state.eventPath) {
+    a.path = v.state.eventPath;
+    v.state.eventPath = null;
+    const item = definitions(d).find((i) => i.file.path === a.path);
+    if (!item?.editable) a.path = null;
+  }
   a.search ??= input("", "Search automations");
   a.filter ??= "All states";
   const item = definitions(d).find((i) => i.file.path === a.path);

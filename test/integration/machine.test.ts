@@ -2,7 +2,7 @@ import { workspace } from "../support/checkout.ts";
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { promisify } from "node:util";
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { automationSchedules } from "../../src/machine/automation-schedules.ts";
 import { fixtureCatalog } from "../support/catalog.ts";
 import { openDraft } from "../../src/factory/editor.ts";
@@ -792,4 +792,161 @@ test("daily conversion reviews a private draft, preserves intent, then retires t
   assert.throws(() => configure(store, "daily", "enable"));
   assert.equal(schedules(store).filter((r) => r.enabled).length, 1);
   assert.ok(schedules(store).some((r) => r.id === "wall"));
+});
+
+test("custom event previews, grants and receipts stay local through retries and changed generations", async (t) => {
+  const { tmp, open } = fixture(t);
+  const cli = resolve("src/cli.ts");
+  const setup = (name: string) => {
+    const repo = join(tmp, name);
+    seed(repo, { factory: true });
+    const factory = join(repo, ".factory");
+    const dir = join(factory, "automations", "triage");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "automation.md"),
+      "---\ntriggers:\n  - provider: custom\n    event: deployment.failed\n    filter: {service: reminders}\n  - provider: custom\n    event: deployment.failed\n    filter: {environment: production}\n  - provider: github\n    event: deployment.failed\n---\nReview the deployment.\n",
+    );
+    const store = open(repo);
+    importFactory(store, resolveFactory(factory), true);
+    return store;
+  };
+  const other = setup("other-events"),
+    store = setup("events");
+  const {
+    eventTriggers,
+    eventAccess,
+    eventHistory,
+    emitEvent,
+    tickEvents,
+    intakeState,
+  } = await import("../../src/machine/events.ts");
+  const [first, second] = eventTriggers(store);
+  assert.ok(first && second);
+  const event = "deployment.failed",
+    payload = {
+      service: "reminders",
+      environment: "production",
+      token: "private-value",
+    };
+  const runCli = (value: string, ...args: string[]) =>
+    spawnSync(
+      process.execPath,
+      [cli, "event", "emit", event, "--id", "sample", ...args],
+      {
+        cwd: store.projectRoot,
+        env: { ...process.env, SHEEP_FACTORY_HOME: store.root },
+        encoding: "utf8",
+        input: value,
+      },
+    );
+  const preview = runCli(JSON.stringify(payload), "--dry-run");
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.ok(!preview.stdout.includes(payload.token));
+  assert.equal(JSON.parse(preview.stdout).results.length, 2);
+  assert.equal(eventHistory(store, first.id).length, 0);
+  for (const bad of [
+    '["private-value"]',
+    '{"private-value":',
+    " ".repeat(65537),
+  ]) {
+    const result = runCli(bad);
+    assert.equal(result.status, 1);
+    assert.ok(!result.stderr.includes(payload.token));
+  }
+  assert.equal(runCli(JSON.stringify(payload)).status, 1);
+  const access = {
+    command: "eventAccess",
+    version: 1,
+    projectId: store.projectId,
+    requestId: "approve",
+    key: first.id,
+    operation: "authorize",
+    review: first.review,
+  };
+  assert.throws(() => mutate(other, core, access), /Project changed/);
+  assert.throws(() => eventAccess(other, first.id, "authorize", first.review));
+  mutate(store, core, access);
+  assert.equal(eventTriggers(other)[0]?.enabled, false);
+  const intake = intakeState(store);
+  eventAccess(store, first.id, "pause", first.review);
+  eventAccess(store, first.id, "authorize", first.review);
+  const stale = emitEvent(
+    store,
+    core,
+    event,
+    "stale",
+    payload,
+    false,
+    () => assert.fail("lost authorization"),
+    intake,
+  );
+  assert.ok(!stale.dryRun);
+  assert.equal(
+    stale.results[0]?.detail,
+    "Factory or access changed during intake.",
+  );
+  const prior = process.env.SHEEP_FACTORY_CODEX;
+  t.after(() => {
+    if (prior === undefined) delete process.env.SHEEP_FACTORY_CODEX;
+    else process.env.SHEEP_FACTORY_CODEX = prior;
+  });
+  process.env.SHEEP_FACTORY_CODEX = fixtureCatalog(tmp);
+  const offline = { ...core, codexCredential: () => "configured" as const };
+  const dispatches: string[] = [];
+  const observe = (_: Store, run: string) => {
+    assert.ok(!store.db.isTransaction);
+    dispatches.push(run);
+  };
+  const send = (key: string, data: object = payload, s = store) => {
+    const result = emitEvent(
+      s,
+      offline,
+      event,
+      key,
+      { ...data },
+      false,
+      observe,
+    );
+    assert.ok(!result.dryRun);
+    return result;
+  };
+  assert.equal(send("sample").duplicate, true);
+  assert.equal(dispatches.length, 0);
+  assert.equal(send("skip", { service: "other" }).results.length, 0);
+  assert.equal(send("skip").results.length, 0);
+  assert.equal(send("same", payload, other).results[0]?.status, "rejected");
+  eventAccess(store, second.id, "authorize", second.review);
+  assert.equal(send("same").results.length, 1);
+  const runId = dispatches[0]!;
+  assert.ok(runId);
+  assert.equal(load(store, runId).task.task, "Review the deployment.");
+  assert.equal(send("same", payload, open(store.projectRoot)).duplicate, true);
+  assert.deepEqual(dispatches, [runId, runId]);
+  assert.equal(eventHistory(store, first.id)[0]?.status, "duplicate");
+  assert.equal(eventHistory(store, first.id)[0]?.runId, runId);
+  assert.equal(send("busy").results[0]?.status, "pending");
+  eventAccess(store, first.id, "pause", first.review);
+  mutate(store, core, access);
+  assert.equal(eventTriggers(store)[0]?.enabled, false);
+  assert.equal(eventHistory(store, first.id)[0]?.status, "rejected");
+  assert.equal(send("pending").results[0]?.status, "pending");
+  store.db
+    .prepare(
+      "UPDATE factory_bindings SET generation=generation+1 WHERE project_id=?",
+    )
+    .run(store.projectId);
+  tickEvents(store, offline, observe);
+  assert.equal(eventHistory(store, second.id)[0]?.status, "rejected");
+  assert.throws(() =>
+    eventAccess(store, second.id, "authorize", second.review),
+  );
+  assert.equal(send("changed").results[0]?.status, "rejected");
+  const history = panelCommand(store.root, core, "events").result.eventRows;
+  assert.equal(history[0].enabled, false);
+  assert.ok(!JSON.stringify(history).includes(payload.token));
+  assert.equal(
+    store.db.prepare("SELECT count(*) AS n FROM deliveries").get()!.n,
+    1,
+  );
 });

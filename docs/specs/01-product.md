@@ -221,6 +221,8 @@ Keep the current comparison selected when returning from Quality. Show approval 
 
 **Automations** lists the repository definitions. Search by name or folder, filter by state and open a definition in Visual or Source. A new draft collects a display name, folder and enabled flag. Add a UTC schedule, provider event or custom event. A custom event takes a name such as `deployment.failed` and optional filter pairs. Choose a worker or stage and write the run prompt. The overflow menu offers rename and delete. Review the exact Markdown before saving. See [automation definitions](04-factory.md#automation-definitions) and F38–F57 in [Factory](../design.pen).
 
+F58–F60 add **Copy command**, a local JSON editor and a match preview with per-field results. Keep the editable sample out of the draft and bridge. Offer **Review access** only for matching active triggers. Under **Work → Runs**, W22 reviews the checkout, generation, task and cost before authorization. W23 filters recent delivery attempts and links duplicates to their original runs. See [local custom events](../operations.md#local-custom-events).
+
 Open the [Workflow editor](../images/factory-workflow.png) directly on the active factory or during first setup. Resume the checkout’s private draft automatically. A later import opens as a preview. History retains read-only access to the exact pinned files.
 
 ```mermaid

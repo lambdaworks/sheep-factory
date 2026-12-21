@@ -35,6 +35,7 @@ const migrations = [
   new URL("../factory/roots.sql", import.meta.url),
   new URL("../factory/drop-roots.sql", import.meta.url),
   new URL("../factory/checkout.sql", import.meta.url),
+  new URL("../machine/events.sql", import.meta.url),
 ];
 
 export function transaction<T>(db: DatabaseSync, work: () => T): T {
@@ -198,6 +199,10 @@ export function restore(source: string, target: string) {
       verify(db);
       copyObjects(db, source, staging);
       db.exec("UPDATE leases SET expires=0");
+      if (version(db) >= 20)
+        db.exec(
+          "DELETE FROM event_grants; UPDATE event_deliveries SET status='rejected',detail='Restored backup.' WHERE status='pending'",
+        );
     } finally {
       db.close();
     }

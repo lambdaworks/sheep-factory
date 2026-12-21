@@ -21,6 +21,7 @@ import { runBenchmark } from "../benchmark/project.ts";
 import { prepare } from "../benchmark/plan.ts";
 
 import { cronTimes } from "./cron.ts";
+import { tickEvents } from "./events.ts";
 import { automationSchedules, type CronSpec } from "./automation-schedules.ts";
 import {
   draftInfo,
@@ -238,6 +239,7 @@ function clearPending(store: Store, key: string) {
 }
 
 export async function tick(store: Store, core: Core, dispatch = wake) {
+  tickEvents(store, core, dispatch);
   const p = store.projectId,
     db = store.db;
   // Reuse a verified immutable plan for all triggers in this tick. Check the

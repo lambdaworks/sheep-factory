@@ -1,3 +1,4 @@
+import { eventPage } from "./views/event-deliveries.js";
 import { showingConflict } from "./views/factory-model.js";
 import { setupStep, setupProgress, inset } from "./views/workflow-ui.js";
 import { ready } from "./views/setup.js";
@@ -330,6 +331,11 @@ export function renderPanel(v, cx) {
     if (s.selected) {
       if (d.detail?.runId === s.selected) detail(v, body, d.detail);
       else body.child(note("Loading run…"));
+    } else if (s.page === "Runs" && s.eventPage) {
+      const footer = eventPage(v, body);
+      panel.child(body);
+      if (footer) panel.child(footer);
+      return finish();
     } else if (s.page === "Schedules") scheduleList(v, body);
     else if (s.page === "Revisions") {
       if (s.revision) revisionFiles(v, body);

@@ -136,6 +136,8 @@ export function manage(store: Store, action: string, value: string) {
         "tasks",
         "receipts",
         "schedules",
+        "event_grants",
+        "event_intake",
         "remote_permissions",
         "runner_queue",
       ])
@@ -160,6 +162,10 @@ export function manage(store: Store, action: string, value: string) {
       );
       db.prepare(
         "UPDATE occurrences SET status='disabled' WHERE project_id=? AND status='pending'",
+      ).run(previous);
+      db.prepare("DELETE FROM event_grants WHERE project_id=?").run(previous);
+      db.prepare(
+        "UPDATE event_deliveries SET status='rejected',detail='Checkout moved.' WHERE project_id=? AND status='pending'",
       ).run(previous);
       db.prepare("DELETE FROM remote_permissions WHERE project_id=?").run(
         previous,

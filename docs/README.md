@@ -59,7 +59,7 @@ Iteration 05 delivers a usable local factory. Iteration 07 shows the first evide
 
 ## Open Factory alignment · 36–47
 
-Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–40 are implemented. Phases 41–47 remain open.
+Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–40 and local custom events in Phase 41 are implemented. Authenticated webhooks and Phases 42–47 remain open.
 
 | Plan | Observable result |
 | --- | --- |
@@ -141,6 +141,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0042 Save reviewed factory files in the bound checkout](adr/0042-repository-saves.md)
 - [0043 Keep automation definitions separate from dispatch](adr/0043-automation-definitions.md)
 - [0044 Authorize UTC schedules per checkout](adr/0044-utc-schedules.md)
+- [0045 Authorize custom events per checkout](adr/0045-local-events.md)
 
 ## Integration checks
 

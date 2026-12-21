@@ -346,6 +346,27 @@ export function toolbar(v) {
     )
       .px(2)
       .accessibility_label("Back");
+  if (s.page === "Runs" && !s.selected && s.eventPage) {
+    header
+      .child(back())
+      .child(
+        title(
+          s.eventPage.review ? "Review event access" : "Event deliveries",
+          19,
+        ).flex_1(),
+      );
+    if (!s.eventPage.review)
+      header.child(
+        button(
+          "refresh-events",
+          "Refresh",
+          (cx) => v.refresh(cx),
+          "link",
+          s.pending || s.loading,
+        ),
+      );
+    return header;
+  }
   if (showingConflict(v))
     return header
       .child(

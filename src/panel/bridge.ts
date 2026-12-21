@@ -6,6 +6,13 @@ import { saveDraft, discardDraft, draftInfo } from "../factory/editor.ts";
 import { preflight } from "./preflight.ts";
 import { submit } from "../delivery/submit.ts";
 import { validateRequest, withReceipt } from "../storage/receipts.ts";
+import { execFileSync } from "node:child_process";
+import { eventAccess, eventRows, eventTriggers } from "../machine/events.ts";
+import {
+  eventExample,
+  eventIssue,
+  payloadObject,
+} from "../machine/event-match.ts";
 import { configure } from "../machine/schedules.ts";
 import { scheduleCounts } from "../machine/automation-schedules.ts";
 import { scheduleRows } from "../machine/schedule-list.ts";
@@ -86,6 +93,7 @@ const fields = {
   draft: ["pattern", "protocol"],
   compare: ["proposal"],
   reject: ["proposal", "reason"],
+  eventAccess: ["key", "operation", "review"],
   schedule: ["key", "operation", "spec", "revision", "generation"],
   counts: ["value"],
   linkMachine: ["name", "project", "identity"],
@@ -162,6 +170,27 @@ export function mutate(
       checks: manifest.settings.checks.map((check) => check.argv.join(" ")),
     };
   }
+  if (data.command === "copyEvent") {
+    const event = data.event;
+    requireState(
+      typeof event === "string" &&
+        payloadObject(data.filter) &&
+        !eventIssue({ provider: "custom", event, filter: data.filter }),
+      "Check the custom event and filters.",
+    );
+    try {
+      execFileSync("/usr/bin/pbcopy", [], {
+        input: eventExample(event, data.filter),
+        timeout: 3000,
+      });
+    } catch {
+      throw new CommandError(
+        "conflict",
+        "Could not copy the command. Select the example manually.",
+      );
+    }
+    return { copied: true };
+  }
   if (data.command === "visualFactory") return visualFactory(store, data);
   if (data.command === "openFactoryDraft") return openEditor(store, data);
   if (data.command === "reviewFactory") return reviewFactory(store, data);
@@ -227,6 +256,8 @@ export function mutate(
     if (command === "discardFactoryDraft")
       return discardDraft(store, data.token);
     let result;
+    if (command === "eventAccess")
+      return eventAccess(store, id(data.key), id(data.operation), data.review);
     if (command === "schedule") {
       const binding = active(store);
       requireState(
@@ -383,6 +414,7 @@ export function panelCommand(
           "revisions",
           "quality",
           "snapshot",
+          "events",
           "blueprint",
         ].includes(command ?? "")
       )
@@ -412,6 +444,16 @@ export function panelCommand(
         factoryDraft: draftInfo(store),
         changes,
         scheduleCounts: scheduleCounts(store),
+        ...(command === "events" && { eventRows: eventRows(store) }),
+        ...(command === "blueprint" &&
+          !option && {
+            eventTriggers: eventTriggers(store).map(
+              ({
+                spec: { automation, label, trigger, generation },
+                ...row
+              }) => ({ ...row, automation, label, trigger, generation }),
+            ),
+          }),
         ...(command === "projects" && {
           directory: {
             ...projects(store),

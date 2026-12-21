@@ -36,6 +36,10 @@ Use a unique schedule ID and scheduled UTC instant as the receipt key. Skip miss
 
 List each schedule from the active immutable factory, including disabled definitions. An explicit grant pins this checkout, factory generation, automation folder and trigger name. The same numeric UTC evaluator drives the editor, schedule previews and scheduler. The schedule ID derives from the folder and trigger name, including an empty name for the unnamed trigger. Authorization starts after the current minute. A generation change pauses grants and invalidates pending work. Preserve submitted deliveries and occurrence history. See [supported expressions and conversion](../operations.md#repository-schedules).
 
+### Local event intake
+
+Accept a custom event from the local owner CLI. Bind a grant to the checkout, active generation, automation, trigger and reviewed Foreman task. Treat the payload only as untrusted matching data. Commit the original delivery decision once per project and delivery ID, with at most one run per matching automation. A rejected or unmatched delivery cannot be replayed under a later grant. Queue eligible work when busy and verify the grant again before submission. Preserve the original run link for retries. See [ADR 0045](../adr/0045-local-events.md) and [commands](../operations.md#local-custom-events).
+
 ## EXT-3 Remote execution
 
 Require explicit enrollment, authenticated machine identity, compatible bridge version, capabilities and an existing remote project binding. Send structured commands over the trusted machine connection. Keep raw artifacts, secrets, jobs and approval records on that machine. Display machine identity on every decision. Authorize the owner at the destination.

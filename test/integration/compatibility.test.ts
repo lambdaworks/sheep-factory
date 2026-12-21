@@ -399,8 +399,7 @@ test("automation target, overrides, filters and schedule identity are resolved w
   assert.equal(a.harness?.reasoningLevel, "medium");
   assert.equal(a.prompt, "Review recent changes.");
   assert.deepEqual(a.triggers[1]?.filter, { team: "infra", count: 2 });
-  assert.equal(manifest.diagnostics?.[0]?.severity, "warning");
-  assert.equal(manifest.diagnostics?.[0]?.field, "/triggers/1/provider");
+  assert.equal(manifest.diagnostics?.length ?? 0, 0);
   const repo = "requiredRepos: [{owner: example, name: reminders}]";
 
   put(

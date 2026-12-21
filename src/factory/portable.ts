@@ -571,7 +571,7 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
             }),
       });
       for (const [i, t] of data.triggers.entries()) {
-        if (t.provider !== "schedule")
+        if (t.provider !== "schedule" && t.provider !== "custom")
           report(
             file,
             "/triggers/" + i + "/provider",

@@ -1,3 +1,4 @@
+import { example } from "./event-test.js";
 import { InputState, TextareaState } from "gpui-base";
 import { theme } from "herdr";
 import {
@@ -246,12 +247,7 @@ function trigger(v, b, item, p) {
     if (!cron) issue = "Enter a UTC cron expression.";
   } else {
     delete next.schedule;
-    if (custom)
-      b.child(field("Event name", p.custom, false, 40)).child(
-        note(
-          "Use the exact event name from your script. Local event delivery is not available yet.",
-        ),
-      );
+    if (custom) b.child(field("Event name", p.custom, false, 40));
     else
       b.child(
         row()
@@ -284,7 +280,17 @@ function trigger(v, b, item, p) {
   }
   if (!schedule || p.filters.length) {
     b.child(rule())
-      .child(title("Filters", 15))
+      .child(
+        row()
+          .justify_between()
+          .child(title("Filters", 15))
+          .child(
+            button("add-filter", "+ Add filter", (cx) => {
+              p.filters.push(predicate());
+              cx.notify();
+            }),
+          ),
+      )
       .child(note("Every filter must match. Omitted fields match any value."));
     const entries = new Map();
     for (const [i, f] of p.filters.entries()) {
@@ -324,12 +330,6 @@ function trigger(v, b, item, p) {
       }
       entries.set(key, value);
     }
-    b.child(
-      button("add-filter", "+ Add filter", (cx) => {
-        p.filters.push(predicate());
-        cx.notify();
-      }),
-    );
     if (entries.size) next.filter = Object.fromEntries(entries);
     else delete next.filter;
   }
@@ -347,7 +347,8 @@ function trigger(v, b, item, p) {
       .child(note("Also triggered by"))
       .child(text(others.map(triggerText).join("  ·  ")));
   return {
-    label: old ? "Apply trigger" : "Add trigger",
+    test: custom && !issue && example(v, b, next) ? next : null,
+    label: old ? "Update trigger" : "Add trigger",
     disabled: !!issue,
     apply: () => editDefinition(v.factoryEdit, item, { triggers }),
   };

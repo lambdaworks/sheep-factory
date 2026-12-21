@@ -1,3 +1,4 @@
+import { eventList } from "./event-deliveries.js";
 import { ready } from "./setup.js";
 import { theme } from "herdr";
 import { active, elapsed, label } from "../model.js";
@@ -173,6 +174,7 @@ export function listing(v, body, work) {
     d = s.data;
   if (s.page === "Work" && remoteRuns(v, body)) return;
   if (s.page === "Runs") {
+    eventList(v, body);
     if (!d.runs.length)
       body.child(note("Your first delivery will appear here."));
     else

@@ -16,6 +16,32 @@ Counts start private. In each participating project, open **Factory → Settings
 
 Before moving a checkout, finish active work, clean the delivery worktrees and unload its launch agent. Open the moved checkout and select **Project switcher → Rebind history to this checkout** before importing anything. The CLI equivalent is `node "$cli" projects rebind OLD_PROJECT_ID`. A move must preserve the Git marker on the same volume. Review paused schedules, regenerate the launch agent and renew remote grants afterward.
 
+## Local custom events
+
+1. Open **Factory → Automations**, choose **Custom event** and enter the exact name, for example `deployment.failed`. Each filter compares one top-level JSON field. A string such as `"2"` differs from the number `2`. Use Source for typed values. Leave filters empty to accept any object for that name.
+2. Choose **Test trigger** and edit the sample. **Preview matches** checks the draft trigger and other active automations on this checkout. No sample is saved, delivery ID reserved or worker started. **Copy command** gives you a shell example for the active revision.
+3. For real delivery, enable the automation, use Foreman without run overrides, supply a prompt, and save and activate. Open **Work → Runs → Event deliveries → Review access**. Check the folder, generation, filters, prompt and task budget before choosing **Authorize on this Mac**. A matched event can incur Codex charges.
+4. From the target checkout, use the CLI path set at the [top of this guide](#operating-sheep-factory). Preview first.
+
+```sh
+printf '%s\n' '{"environment":"production","service":"reminders"}' |
+  node "$cli" event emit deployment.failed --id deploy-1842 --dry-run
+```
+
+Remove `--dry-run` to deliver. Send a UTF-8 JSON object of at most 64 KiB on stdin. Use a unique ID of 1–64 letters, digits, dashes or underscores for each project occurrence and reuse it only for retries. A retry returns the original results even if authorization or the payload changed. A rejection exits with status 1. An empty results list means no match. Payloads stay out of history and worker prompts.
+
+**History** shows the 50 latest attempts per trigger. Open the corresponding run for a dispatched event or its duplicate. **Pause delivery** revokes access and rejects pending events. Existing runs continue. A new generation or checkout requires separate approval.
+
+For CLI management, read the trigger `id` and `review` from `event list` and inspect the corresponding spec. Use `event tick` when a delivery slot becomes free. The optional [checkout timer](#a-daily-task) also checks pending events.
+
+```sh
+node "$cli" event list
+node "$cli" event authorize "$id" "$review"
+node "$cli" event history "$id"
+node "$cli" event tick
+node "$cli" event pause "$id" "$review"
+```
+
 ## Repository schedules
 
 Choose **Factory → Automations**, add a schedule and a run prompt, keep **Foreman** as the target and choose **Save & activate**. An enabled file makes the schedule eligible for review. Under **Work → Schedules**, open **Review access** for the intended trigger. Verify the generation, prompt, acceptance criteria, costs and next three UTC times before choosing **Authorize on this Mac**. Every clone and every new generation needs separate permission.
