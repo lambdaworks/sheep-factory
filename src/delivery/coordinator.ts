@@ -4,7 +4,7 @@ import { Store } from "../storage/store.ts";
 import { transaction } from "../storage/database.ts";
 import { herdrCore } from "../runtime/core.ts";
 import { drive } from "./engine.ts";
-import { load } from "./records.ts";
+import { load, type Run } from "./records.ts";
 
 function owner(store: Store, runId: string) {
   const row = store.db
@@ -50,8 +50,16 @@ export function wake(store: Store, runId: string) {
   child.unref();
 }
 
-function observe(store: Store, runId: string) {
+// One process drives a run at a time. While another live process owns the
+// run, `busy` answers instead, so two drivers never race between claim and launch.
+export function exclusive(
+  store: Store,
+  runId: string,
+  work: () => Run,
+  busy: () => Run = () => load(store, runId),
+) {
   const args = [store.projectId, runId];
+  register(store, runId);
   const claimed = transaction(store.db, () => {
     if (owner(store, runId)) return false;
     return store.db
@@ -60,11 +68,9 @@ function observe(store: Store, runId: string) {
       )
       .run(process.pid, ...args).changes;
   });
-  if (!claimed) return;
+  if (!claimed) return busy();
   try {
-    const current = load(store, runId);
-    if (["running", "canceling", "accepting"].includes(current.state))
-      drive(store, herdrCore(), runId);
+    return work();
   } finally {
     store.db
       .prepare(
@@ -72,6 +78,15 @@ function observe(store: Store, runId: string) {
       )
       .run(...args, process.pid);
   }
+}
+
+function observe(store: Store, runId: string) {
+  exclusive(store, runId, () => {
+    const current = load(store, runId);
+    return ["running", "canceling", "accepting"].includes(current.state)
+      ? drive(store, herdrCore(), runId)
+      : current;
+  });
 }
 
 if (import.meta.main) {

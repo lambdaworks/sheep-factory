@@ -4,6 +4,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readFileSync,
   realpathSync,
   unlinkSync,
   writeFileSync,
@@ -114,6 +115,42 @@ export function apply(root: string, edits: Edit[], allow: string[]) {
       chmodSync(path, e.executable ? 0o755 : 0o644);
     }
   }
+}
+
+// Return a factory-owned worktree to the recorded commit.
+export function restoreWork(work: string, head: string) {
+  git(work, "reset", "-q", "--hard", head);
+  git(work, "clean", "-qfdx");
+}
+
+// After a crash between applying a build and committing it, the worktree holds
+// either exactly these edits or someone else's changes. Only the first is ours.
+export function onlyEdits(work: string, head: string, edits: Edit[]) {
+  git(work, "add", "-f", "-A", "--", ".");
+  const changed = git(
+    work,
+    "diff",
+    "--cached",
+    "--no-renames",
+    "--name-only",
+    "-z",
+    head,
+  )
+    .split("\0")
+    .filter(Boolean);
+  git(work, "reset", "-q");
+  const byPath = new Map(edits.map((e) => [e.path, e]));
+  return changed.every((path) => {
+    const e = byPath.get(path);
+    if (!e) return false;
+    try {
+      const file = pathFor(work, path);
+      if (e.content === null) return !existsSync(file);
+      return existsSync(file) && readFileSync(file, "utf8") === e.content;
+    } catch {
+      return false;
+    }
+  });
 }
 
 export function verifyWorktree(root: string, work: string, storeRoot: string) {

@@ -16,6 +16,7 @@ export function reviewKey(r) {
 }
 
 export function canDecide(r, action) {
+  if (action === "close") return ["inspection", "canceling"].includes(r?.state);
   if (
     !r?.gate?.gateId ||
     !r.gate.candidateDigest ||

@@ -1,3 +1,4 @@
+import { machineName } from "../projects/machine.ts";
 import { id, CommandError } from "../contract.ts";
 import { projectRoot, registerProject } from "../projects/identity.ts";
 import { active, ready } from "../factory/revisions.ts";
@@ -343,6 +344,7 @@ export class Store {
           command === "create",
           this.projectRoot,
           this.directoryAtOpen,
+          machineName(this.db),
         );
         dispatch = initial.dispatch;
         const job = initial.job;
@@ -374,8 +376,8 @@ export class Store {
         return { result: this.saveReceipt(requestId, this.view(s)), wake };
       }
       if (s.unclaimed) {
-        s.unclaimed = false;
         if (command === "cancel") {
+          s.unclaimed = false;
           s.outcome = { state: "canceled" };
           this.append(s, "canceled_before_dispatch", requestId);
           return { result: this.saveReceipt(requestId, this.view(s)) };
@@ -401,6 +403,8 @@ export class Store {
         this.append(s, "dispatch_blocked", requestId);
         return { result: this.saveReceipt(requestId, this.view(s)) };
       }
+      // Nothing launched until here, so a blocked dispatch stays cancelable.
+      s.unclaimed = false;
       const owner = randomUUID();
       s.generation++;
       const event = dispatch

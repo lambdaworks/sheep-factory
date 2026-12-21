@@ -1,0 +1,4 @@
+CREATE TABLE machine_identity(
+ id INTEGER PRIMARY KEY CHECK(id=1),
+ name TEXT NOT NULL
+) STRICT;

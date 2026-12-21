@@ -17,7 +17,7 @@ import { wake } from "../delivery/coordinator.ts";
 import type { Core } from "../runtime/core.ts";
 import { capacity } from "../projects/registry.ts";
 import { calendar, minute, preview } from "./calendar.ts";
-import { runBenchmark } from "../benchmark/project.ts";
+import { cancelBenchmark, runBenchmark } from "../benchmark/project.ts";
 import { prepare } from "../benchmark/plan.ts";
 
 import { cronTimes } from "./cron.ts";
@@ -238,6 +238,15 @@ function clearPending(store: Store, key: string) {
     .run(store.projectId, key);
 }
 
+function alive(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
 export async function tick(store: Store, core: Core, dispatch = wake) {
   tickEvents(store, core, dispatch);
   const p = store.projectId,
@@ -252,6 +261,37 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
       }
     | undefined;
   const batch = 2048;
+  // A benchmark claim names the process running it. Close claims whose process
+  // is gone, so a killed tick neither stays claimed nor blocks a rebind.
+  for (const row of db
+    .prepare(
+      "SELECT id,instant,detail,run_id FROM occurrences WHERE project_id=? AND status='claimed'",
+    )
+    .all(p)) {
+    const pid = Number(/process (\d+)/.exec(String(row.detail))?.[1]);
+    if (pid && alive(pid)) continue;
+    let status = "failed",
+      detail = "Interrupted before the benchmark finished.";
+    try {
+      // A benchmark that finished before the crash keeps its own result.
+      const { report } = cancelBenchmark(store, String(row.run_id));
+      if (report.state !== "canceled") {
+        status = report.state === "complete" ? "completed" : report.state;
+        detail = report.verdict;
+      }
+    } catch {
+      /* The tick stopped before the benchmark recorded a plan. */
+    }
+    db.prepare(
+      "UPDATE occurrences SET status=?,detail=? WHERE project_id=? AND id=? AND instant=? AND status='claimed'",
+    ).run(status, detail, p, String(row.id), Number(row.instant));
+  }
+  // Claim every schedule at this tick's time before a benchmark runs, so a
+  // long benchmark cannot turn later slots into missed ones.
+  const benchmarks: {
+    spec: Extract<Spec | CronSpec, { adapter: "benchmark" }>;
+    runId: string;
+  }[] = [];
   for (const entry of db
     .prepare(
       "SELECT id FROM schedules WHERE project_id=? AND enabled=1 ORDER BY id",
@@ -268,7 +308,13 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
       const spec: Spec | CronSpec = JSON.parse(String(row.spec)),
         now = minute(store.now()),
         cursor = Number(row.cursor);
-      if (now < cursor) return;
+      if (now < cursor) {
+        // The clock moved back. Occurrence keys stop a slot running twice.
+        db.prepare(
+          "UPDATE schedules SET cursor=? WHERE project_id=? AND id=?",
+        ).run(now, p, key);
+        return;
+      }
       if ("automation" in spec) {
         const { activeRevision: revision, generation } = active(store);
         if (
@@ -354,7 +400,7 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
         return;
       }
       if (spec.adapter === "benchmark") {
-        record("claimed", "", runId);
+        record("claimed", "Benchmark running in process " + process.pid, runId);
         return { spec, runId };
       }
       try {
@@ -379,28 +425,7 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
         );
       }
     });
-    if (launch) {
-      const { spec, runId } = launch;
-      let status = "completed",
-        detail = "";
-      try {
-        const result = await runBenchmark(
-          store,
-          runId,
-          spec.suite,
-          spec.candidate,
-          spec.revision,
-        );
-        detail = result.report.verdict;
-        if (result.report.state !== "complete") status = result.report.state;
-      } catch (e) {
-        status = "failed";
-        detail = e instanceof CommandError ? e.message : "Benchmark failed.";
-      }
-      db.prepare(
-        "UPDATE occurrences SET status=?,detail=? WHERE project_id=? AND run_id=?",
-      ).run(status, detail, p, runId);
-    }
+    if (launch) benchmarks.push(launch);
   }
   // Recover the commit-to-wake window without issuing a second start.
   for (const row of db
@@ -409,6 +434,27 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
     )
     .all(p))
     dispatch(store, String(row.run_id));
+  for (const { spec, runId } of benchmarks) {
+    let status = "completed",
+      detail = "";
+    try {
+      const result = await runBenchmark(
+        store,
+        runId,
+        spec.suite,
+        spec.candidate,
+        spec.revision,
+      );
+      detail = result.report.verdict;
+      if (result.report.state !== "complete") status = result.report.state;
+    } catch (e) {
+      status = "failed";
+      detail = e instanceof CommandError ? e.message : "Benchmark failed.";
+    }
+    db.prepare(
+      "UPDATE occurrences SET status=?,detail=? WHERE project_id=? AND run_id=?",
+    ).run(status, detail, p, runId);
+  }
   return schedules(store);
 }
 

@@ -17,6 +17,7 @@ import {
   initial,
   newId,
   applySnapshot,
+  readFailed,
   active,
   canGoBack,
   currentChange,
@@ -473,8 +474,7 @@ export default class Factory extends View {
         if (restore) (this.rowFocus.get(restore) || this.rootFocus).focus();
       } catch (e) {
         if (!current()) return;
-        s.online = false;
-        s.error = e.message || "Factory bridge unavailable.";
+        readFailed(s, e.message);
       } finally {
         if (current()) {
           s.pending = false;
@@ -1108,7 +1108,7 @@ export default class Factory extends View {
       !s.data
     )
       return;
-    const { next, ...input } = action;
+    const { next, fromPreview, ...input } = action;
     const request = {
       version: 1,
       requestId: newId(),
@@ -1123,7 +1123,7 @@ export default class Factory extends View {
       try {
         const result = await send(cwd, request);
         if (!live() || this.sync(cx)) return;
-        editorReply(this, cx, { ...request, next }, result);
+        editorReply(this, cx, { ...request, next, fromPreview }, result);
       } catch (e) {
         if (!live()) return;
         if (!e.code || e.code === "unavailable") {
@@ -1132,7 +1132,11 @@ export default class Factory extends View {
         } else s.notice = e.message;
       } finally {
         d.validating = false;
-        if (live()) {
+        const reopen = d.reopen;
+        d.reopen = null;
+        if (reopen && s === this.state && d === this.factoryEdit && !s.editing)
+          openEditor(this, cx, ...reopen);
+        else if (live()) {
           cx.notify();
           if (s.nextEditorAction && !s.pending) {
             const after = s.nextEditorAction;
@@ -1512,6 +1516,13 @@ export default class Factory extends View {
       this.reason.focus();
       return;
     }
+    if (action === "close")
+      return this.submit(cx, {
+        command: "close",
+        runId: r.runId,
+        expectedVersion: r.version,
+        reason,
+      });
     this.submit(cx, {
       ...decision(r, action, reason),
       ...(action === "accept" ? {} : { reasonKind: this.reasonKind }),

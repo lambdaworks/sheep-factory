@@ -1,6 +1,7 @@
 import { safeFailure } from "./codex-json.ts";
 import { predict } from "../quality/events.ts";
 import { readFileSync } from "node:fs";
+import { userInfo } from "node:os";
 import { requireIsolation } from "./isolation.ts";
 import { join } from "node:path";
 import { CommandError } from "../contract.ts";
@@ -192,6 +193,51 @@ export function cancel(store: Store, core: Core, runId: string) {
   if (r.state === "canceled") return r;
   if (r.state !== "canceling") requestCancel(store, r);
   return r.state === "canceling" ? drive(store, core, runId) : r;
+}
+
+// RUN-2: the owner closes an unresolved attempt once Core shows no live worker.
+export function close(
+  store: Store,
+  core: Core,
+  runId: string,
+  expectedVersion: unknown,
+  reason: string,
+) {
+  const r = load(store, runId);
+  if (expectedVersion !== r.version)
+    throw new CommandError(
+      "stale",
+      "Run advanced. Review its current stage and try again.",
+    );
+  requireState(
+    ["inspection", "canceling"].includes(r.state),
+    "Close only a delivery that waits for inspection or cancellation.",
+  );
+  requireState(
+    reason.trim().length > 0 && reason.length <= 8192,
+    "Supply a reason.",
+  );
+  if (r.job) {
+    let list;
+    try {
+      list = core.find(r.job);
+    } catch {
+      throw new CommandError(
+        "unavailable",
+        "Core is unavailable. Confirm the worker stopped before closing.",
+      );
+    }
+    requireState(
+      list.every((t) => t.state === "finished"),
+      "The worker is still running. Cancel it and wait for it to exit.",
+    );
+  }
+  r.closed = {
+    actor: userInfo().username,
+    reason,
+    at: new Date().toISOString(),
+  };
+  return stop(store, r, "canceled", "Closed by the owner. " + reason);
 }
 
 export function control(

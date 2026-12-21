@@ -1,5 +1,5 @@
+import { machineName } from "./machine.ts";
 import { policy } from "../improve/policy.ts";
-import { hostname } from "node:os";
 import { existsSync } from "node:fs";
 import { fingerprint } from "./identity.ts";
 import { transaction } from "../storage/database.ts";
@@ -22,7 +22,7 @@ function sharedPatterns(store: Store) {
  ), recent AS (SELECT *,row_number() OVER(PARTITION BY project_id ORDER BY seq DESC) AS pos FROM first_choice WHERE attempt=1)
  SELECT project_id,reason FROM recent WHERE pos<=100 AND kind='defect' AND reason IS NOT NULL`,
     )
-    .all(hostname());
+    .all(machineName(store.db));
   const groups = new Map<string, Map<string, number>>();
   for (const row of rows) {
     const { kind } = policy(String(row.reason));
@@ -40,7 +40,7 @@ function sharedPatterns(store: Store) {
   });
 }
 export function capacity(store: Store) {
-  const machine = hostname();
+  const machine = machineName(store.db);
   const limit = Number(
     store.db
       .prepare("SELECT capacity FROM machine_limits WHERE machine=?")
@@ -65,7 +65,7 @@ export function projects(store: Store) {
  FROM projects p LEFT JOIN project_settings s USING(project_id) LEFT JOIN factory_bindings b USING(project_id)
  WHERE machine=? AND (b.revision IS NOT NULL OR p.project_id=?) ORDER BY p.root`,
     )
-    .all(hostname(), store.projectId);
+    .all(machineName(store.db), store.projectId);
   return {
     ...capacity(store),
     shared: sharedPatterns(store),
@@ -98,7 +98,7 @@ export function manage(store: Store, action: string, value: string) {
       );
     else if (action === "limit" && /^([1-9]|[12][0-9]|3[0-2])$/.test(value))
       db.prepare("INSERT OR REPLACE INTO machine_limits VALUES(?,?)").run(
-        hostname(),
+        machineName(store.db),
         Number(value),
       );
     else if (action === "rebind") {
@@ -109,7 +109,7 @@ export function manage(store: Store, action: string, value: string) {
         .prepare(
           "SELECT root,identity FROM projects JOIN project_settings USING(project_id) WHERE project_id=? AND machine=?",
         )
-        .get(previous, hostname());
+        .get(previous, machineName(store.db));
       if (
         !prior ||
         existsSync(String(prior.root)) ||

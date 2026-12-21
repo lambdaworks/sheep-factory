@@ -2,7 +2,7 @@
 
 Start with [project setup](../README.md#set-up-an-unbound-checkout) or the [local revision walkthrough](../README.md#approve-and-undo-a-local-change). See the [operating guide](operations.md) for local projects, daily schedules, generated experiments and remote access over SSH.
 
-For code changes, use the [task map](../AGENTS.md), [architecture guide](architecture.md) and [verification commands](../README.md#verify).
+For code changes, use the [task map](../AGENTS.md), [architecture guide](architecture.md), [state machines](state-machines.md) and [verification commands](../README.md#verify).
 
 ## How to use each iteration
 

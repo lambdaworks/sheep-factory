@@ -764,6 +764,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   let setupMode = false,
     saved = false;
   let pendingRequest: Record<string, unknown> = {};
+  let release: ((result: object) => void) | null = null;
   const saves: Record<string, unknown>[] = [];
   const sends: string[] = [];
   const requests: string[] = [];
@@ -848,6 +849,16 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
                 content: "fixed instructions",
               };
       if (action === "prepare") result = { path: "request", token: "test" };
+      if (action === "send" && pendingRequest.command === "visualFactory") {
+        const { requestId } = pendingRequest;
+        return new Promise((resolve) => {
+          release = (result: object) =>
+            resolve({
+              code: 0,
+              stdout: JSON.stringify({ ok: true, requestId, result }),
+            });
+        });
+      }
       if (action === "send" && pendingRequest.command === "autosaveFactory") {
         saves.push(pendingRequest);
         return {
@@ -1596,6 +1607,40 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.equal(view.state.page, "Work");
   assert.equal(view.state.editing, false);
 
+  view.navigate(cx, "Blueprint");
+  await settle();
+  const editable = () =>
+    Object.assign(view.state.data.graph, {
+      stages: [{ name: "build", promptSource: "worker.md" }],
+    });
+  editable();
+  view.editFactory(cx, null, 0);
+  assert.equal(view.state.editing, true);
+  view.validate(cx, {
+    command: "visualFactory",
+    next: "visual",
+    edits: [],
+    changes: {},
+    skills: [],
+  });
+  const held = jobs.pop();
+  view.navigate(cx, "Work");
+  await settle();
+  view.navigate(cx, "Blueprint");
+  await settle();
+  editable();
+  view.editFactory(cx, null, 0);
+  assert.equal(draft.validating, true);
+  release!({ form: opened.form, edits: [] });
+  await held;
+  await settle();
+  assert.equal(draft.validating, false);
+  assert.equal(
+    view.state.editing,
+    true,
+    "Opening the editor during a validation is kept",
+  );
+
   const { chooseModel } = await import(
     new URL("../../mod/views/model-picker.js", import.meta.url).href
   );
@@ -1746,4 +1791,23 @@ test("setup requires a destination and writes the editable starter only after co
   assert.equal(snapshot().activeRevision, revision);
   assert.equal(resolveFactory(destination).revision, revision);
   assert.equal(git(project, "diff", "--cached", "--name-only"), "");
+});
+
+test("a review changed after an offline gap is reported even when it was first shown from cache", () => {
+  const detail = (version: number) => ({
+    runId: "fix",
+    version,
+    state: version === 1 ? "await_owner" : "discarded",
+    gate: { gateId: "g" },
+  });
+  const state = model.initial();
+  state.data = { detail: { ...detail(1), cached: true } };
+  model.readFailed(state, "offline");
+  assert.equal(state.online, false);
+  model.applySnapshot(state, { detail: detail(2) });
+  assert.match(state.notice, /review changed/);
+  const fresh = model.initial();
+  fresh.data = { detail: { ...detail(1), cached: true } };
+  model.applySnapshot(fresh, { detail: detail(2) });
+  assert.equal(fresh.notice, "", "A cache refresh alone stays quiet");
 });

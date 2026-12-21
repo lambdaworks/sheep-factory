@@ -92,7 +92,7 @@ The foreman receives up to 300 eligible names ranked by task terms from the pinn
 
 When the candidate adds new `.test.js`, `.test.mjs` or `.test.cjs` files, run them on the base for comparison. Skip this stage otherwise. Always run the candidate Node suite on a disposable copy and record the command, version, duration, exit and bounded log. A successful empty TAP suite is labeled **No tests found** and can reach owner approval. A failing suite blocks acceptance. Infrastructure errors stop execution. Require evidence for every performed stage. For deliveries created under the old contract, preserve their original path restrictions and reproduction gate.
 
-The [JSON decision request](03-storage.md#data-2-commands-and-consistency) uses the version and gate fields from `delivery show ID`. Identical retries return the saved response. Continue a queued JSON rework with `delivery resume ID`. The interactive rework command continues immediately. The initial profile relies on the local OS user for owner identity.
+The [JSON decision request](03-storage.md#data-2-commands-and-consistency) uses the version and gate fields from `delivery show ID`. Identical retries return the saved response. Continue a queued JSON rework with `delivery resume ID`. Close an attempt whose worker stopped without a result with `delivery close ID REASON`. The interactive rework command continues immediately. The initial profile relies on the local OS user for owner identity.
 
 ## Acceptance
 

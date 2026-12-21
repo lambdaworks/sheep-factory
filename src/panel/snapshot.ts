@@ -1,10 +1,10 @@
+import { machineName } from "../projects/machine.ts";
 import { discoverFactories } from "../factory/destination.ts";
 import { recoverSave } from "../factory/save.ts";
 import { repositoryStatus } from "../factory/repository.ts";
 import { recoverPublication } from "../factory/publication.ts";
 import { passesReview } from "../delivery/decision.ts";
 import { qualityDetail } from "../quality/report.ts";
-import { hostname } from "node:os";
 import { type Store } from "../storage/store.ts";
 import { git } from "../delivery/git.ts";
 import { findCodex } from "../delivery/codex.ts";
@@ -207,7 +207,7 @@ export function snapshot(
   return {
     root,
     projectId: store.projectId,
-    machine: hostname(),
+    machine: machineName(store.db),
     base,
     dirty: status.some((line) => line && !line.startsWith("#")),
     revisions,

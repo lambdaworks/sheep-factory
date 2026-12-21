@@ -174,3 +174,5 @@ Schema 14 records whether a runner assignment is pending transmission, on its fi
 Schema 15 records when the owner has stopped retries for an unresolved runner start. The queue keeps its request, transmission state and assigned runner. It accepts a receipt returned by a send that was already in flight. A stopped request cannot claim another send.
 
 Schema 11 stores one saved draft per project with its immutable source, token and edited text. It extends revision events with manual changes and restorations. The migration preserves event order, digests, append-only triggers and generation uniqueness. Draft contents stay in SQLite. The source and activation objects use the existing revision backup rules.
+
+Schema 21 stores the machine name the store first used. macOS can rename the host when the network changes, so project keys, capacity, remote replies and job records use the stored name instead of the current host name. An existing store adopts the machine name its projects already use.

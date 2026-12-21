@@ -1,4 +1,4 @@
-import { hostname } from "node:os";
+import { machineName } from "../projects/machine.ts";
 import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 import { CommandError, id } from "../contract.ts";
@@ -181,7 +181,7 @@ export function configureRunner(
         `SELECT l.name FROM project_destinations l JOIN destinations d USING(machine,name)
        WHERE l.project_id=? AND l.machine=? AND l.name=? AND d.project=? AND d.identity=?`,
       )
-      .get(store.projectId, hostname(), name, projectId, identity);
+      .get(store.projectId, machineName(store.db), name, projectId, identity);
     if (!link) linkDestination(store, name, projectId, identity);
     store.db
       .prepare(
@@ -192,7 +192,7 @@ export function configureRunner(
         profile.target,
         checkout,
         store.projectId,
-        hostname(),
+        machineName(store.db),
         name,
       );
     return { linked: name };
@@ -227,7 +227,7 @@ function requireLink(
       )
       .get(
         store.projectId,
-        hostname(),
+        machineName(store.db),
         assignment.name,
         assignment.projectId,
         assignment.identity,
@@ -471,7 +471,12 @@ function fresh(
       .prepare(
         "UPDATE destinations SET cached=json_set(cached,'$.checked',?) WHERE machine=? AND name=? AND identity=?",
       )
-      .run(Date.now(), hostname(), entry.name, entry.snapshot.identity);
+      .run(
+        Date.now(),
+        machineName(store.db),
+        entry.name,
+        entry.snapshot.identity,
+      );
     offline.push(entry.name);
   }
   return { snapshots, offline, unchecked };

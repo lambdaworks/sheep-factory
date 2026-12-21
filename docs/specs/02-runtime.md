@@ -76,7 +76,7 @@ Persist a unique execution ID for each launch, including coordinator startup. Cl
 | Confirmed exit with missing, mismatched or invalid output | Mark the attempt failed and preserve evidence |
 | Cancel requested | Stop only the bound job and confirm exit before releasing the writer |
 
-A user can reconcile again or close an unresolved attempt after verifying that the worker stopped. Record who confirmed it and why. A new attempt gets a new ID. Never infer cancellation from a disconnected client.
+A user can reconcile again or close an unresolved attempt after verifying that the worker stopped. Record who confirmed it and why. Closing applies to inspection and canceling, is refused while Core lists a live terminal for the attempt or is unreachable, and ends the run as canceled. Use `delivery close ID REASON` or **Close attempt** in the panel. A new attempt gets a new ID. Never infer cancellation from a disconnected client.
 
 ## RUN-3 Results
 

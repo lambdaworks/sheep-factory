@@ -7,7 +7,7 @@ import { hash } from "../digest.ts";
 import { ready } from "../factory/revisions.ts";
 import { verifyWorktree, git, publish, requireState, tree } from "./git.ts";
 import { load, save, verifyEvidence, type Run } from "./records.ts";
-import { current, update } from "./transitions.ts";
+import { current, stop, update } from "./transitions.ts";
 
 export function passesReview(r: Run) {
   return (
@@ -20,7 +20,24 @@ export function passesReview(r: Run) {
 
 export function finishAcceptance(store: Store, r: Run) {
   current(store, r);
-  publish(r.root, r.branch!, r.candidate!.commit);
+  if (r.state === "accepted") return r;
+  requireState(r.state === "accepting", "This delivery is not accepting.");
+  try {
+    publish(r.root, r.branch!, r.candidate!.commit);
+  } catch (error) {
+    // Keep the gate so the owner can clear the branch and accept again, or discard.
+    return stop(
+      store,
+      r,
+      "await_owner",
+      (error instanceof CommandError
+        ? error.message
+        : "Could not create the acceptance branch.") +
+        " Remove " +
+        r.branch +
+        " and accept again, or discard.",
+    );
+  }
   update(store, r, () => {
     r.state = "accepted";
     save(store, r, "branch_retained");
@@ -138,6 +155,17 @@ export function decide(
           "Candidate commit mismatch.",
         );
         r.branch = "herdr/" + r.runId;
+        requireState(
+          !git(
+            r.root,
+            "for-each-ref",
+            "--format=%(refname)",
+            "refs/heads/herdr",
+          )
+            .split("\n")
+            .includes("refs/heads/herdr"),
+          "A branch named herdr blocks the acceptance branch. Rename it and accept again.",
+        );
         requireState(
           !git(
             r.root,

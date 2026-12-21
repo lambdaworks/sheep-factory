@@ -7,7 +7,12 @@ import { seal } from "../../src/quality/events.ts";
 import { fileURLToPath } from "node:url";
 import { requireCodex } from "../../src/delivery/codex.ts";
 import { panelCommand } from "../../src/panel/bridge.ts";
-import { backup, restore, cleanup } from "../../src/storage/database.ts";
+import {
+  backup,
+  restore,
+  cleanup,
+  transaction,
+} from "../../src/storage/database.ts";
 import { envelope } from "../../src/commands.ts";
 import { result } from "../../src/delivery/protocol.ts";
 import { test, type TestContext } from "node:test";
@@ -35,8 +40,11 @@ import {
   decide,
   cancel,
   clean,
+  close,
 } from "../../src/delivery/engine.ts";
 import { prepare, consume } from "../../src/delivery/stages.ts";
+import { finishAcceptance } from "../../src/delivery/decision.ts";
+import { exclusive, register } from "../../src/delivery/coordinator.ts";
 import {
   load,
   history,
@@ -863,4 +871,191 @@ test("read-only stages pass evidence to Build and Review and rework repeats only
         "defect",
       );
   }
+});
+
+test("resume after a foreman route conflict reruns scope instead of failing on retained evidence", (t) => {
+  const { store, core } = setup(t);
+  const launch = core.launch;
+  let conflict = true;
+  core.launch = (job) => {
+    const address = launch(job);
+    if (job.stage === "scope" && conflict) {
+      conflict = false;
+      const path = join(job.directory, "result.json");
+      const value = JSON.parse(readFileSync(path, "utf8"));
+      const routes = (value.payload ?? value.result ?? value).routes;
+      routes.rework.to = "bogus";
+      writeFileSync(path, JSON.stringify(value));
+    }
+    return address;
+  };
+  create(store, "routes");
+  const paused = drive(store, core, "routes");
+  assert.equal(paused.state, "inspection");
+  assert.match(paused.reason!, /routes conflict/);
+  const resumed = drive(store, core, "routes");
+  assert.equal(resumed.state, "await_owner", resumed.reason);
+});
+
+test("an existing herdr branch blocks acceptance before the run enters accepting", (t) => {
+  const { store, core, root } = setup(t);
+  create(store, "prefix");
+  const run = drive(store, core, "prefix");
+  git(root, "branch", "herdr");
+  assert.throws(
+    () => decide(store, "prefix", run.gate!, "accept", ""),
+    /herdr/,
+  );
+  assert.equal(load(store, "prefix").state, "await_owner");
+});
+
+test("an owner can close an attempt whose terminal Core never recorded", (t) => {
+  const { store, core } = setup(t);
+  core.launch = () => {
+    throw Error("launch rejected");
+  };
+  create(store, "ghost");
+  assert.equal(drive(store, core, "ghost").state, "inspection");
+  assert.equal(cancel(store, core, "ghost").state, "canceling");
+  assert.equal(drive(store, core, "ghost").state, "canceling");
+  const r = load(store, "ghost");
+  const { token, path } = panelCommand(store.root, core, "prepare").result;
+  writeFileSync(
+    path,
+    JSON.stringify({
+      version: 1,
+      requestId: "close-ghost",
+      projectId: store.projectId,
+      command: "close",
+      runId: "ghost",
+      expectedVersion: r.version,
+      reason: "Worker never started",
+    }),
+  );
+  const sent = panelCommand(store.root, core, "send", token);
+  assert.ok(sent.ok, JSON.stringify(sent.error));
+  assert.equal(sent.result.state, "canceled");
+  const closed = load(store, "ghost");
+  assert.equal(closed.state, "canceled");
+  assert.equal(closed.closed?.reason, "Worker never started");
+  assert.ok(closed.closed?.actor);
+  assert.doesNotThrow(() => create(store, "next"));
+});
+
+test("close refuses an attempt whose terminal is still live", (t) => {
+  const { store, core, terminals } = setup(t);
+  const launch = core.launch;
+  core.launch = (job) => {
+    const address = launch(job);
+    Object.assign(terminals.get(job.executionId)!, { state: "live" });
+    return address;
+  };
+  core.wait = () => {
+    throw Error("timeout");
+  };
+  create(store, "live");
+  const r = drive(store, core, "live");
+  assert.equal(r.state, "inspection");
+  assert.throws(
+    () => close(store, core, "live", r.version, "Looks stuck"),
+    /still running/,
+  );
+  assert.equal(load(store, "live").state, "inspection");
+});
+
+test("a conflicting acceptance branch returns the run to the owner instead of blocking the project", (t) => {
+  const { store, core, root } = setup(t);
+  create(store, "race");
+  const run = drive(store, core, "race");
+  const accepting = transaction(store.db, () =>
+    decide(store, "race", run.gate!, "accept", ""),
+  );
+  assert.equal(accepting.state, "accepting");
+  git(root, "branch", "herdr/race", run.base);
+  const back = drive(store, core, "race");
+  assert.equal(back.state, "await_owner");
+  assert.match(back.reason!, /herdr\/race/);
+  git(root, "branch", "-D", "herdr/race");
+  const fresh = load(store, "race");
+  const accepted = decide(store, "race", fresh.gate!, "accept", "");
+  assert.equal(accepted.state, "accepted");
+  const events = history(store, "race").length;
+  assert.equal(finishAcceptance(store, load(store, "race")).state, "accepted");
+  assert.equal(history(store, "race").length, events, "No second retention");
+});
+
+test("a crash after applying a build but before commit resumes from the recorded worktree", (t) => {
+  const { store, core } = setup(t);
+  const find = core.find;
+  core.find = (job) => (job.stage === "build" ? [] : find(job));
+  create(store, "crash");
+  const paused = drive(store, core, "crash");
+  assert.equal(paused.state, "inspection");
+  assert.equal(paused.stage, "build");
+  assert.throws(
+    () =>
+      transaction(store.db, () => {
+        consume(store, paused, paused.job!);
+        throw Error("crash before commit");
+      }),
+    /crash before commit/,
+  );
+  const r = load(store, "crash");
+  assert.equal(r.stage, "build");
+  assert.notEqual(git(r.work, "rev-parse", "HEAD"), r.workHead);
+  core.find = find;
+  assert.equal(drive(store, core, "crash").state, "await_owner");
+});
+
+test("a build that fails partway leaves a clean worktree that cleanup can remove", (t) => {
+  const { store, core } = setup(t);
+  const launch = core.launch;
+  core.launch = (job) => {
+    const address = launch(job);
+    if (job.stage === "build") {
+      const path = join(job.directory, "result.json");
+      const value = JSON.parse(readFileSync(path, "utf8"));
+      const body = value.payload ?? value.result ?? value;
+      body.edits = [
+        ...body.edits,
+        { path: "outside-scope.md", content: "stray", executable: false },
+      ];
+      writeFileSync(path, JSON.stringify(value));
+    }
+    return address;
+  };
+  create(store, "empty");
+  const r = drive(store, core, "empty");
+  assert.equal(r.state, "failed");
+  assert.match(r.reason!, /outside the work scope/);
+  assert.equal(git(r.work, "status", "--porcelain", "--ignored"), "");
+  assert.equal(clean(store, "empty").cleaned, true);
+});
+
+test("a second driver leaves a run to its live coordinator instead of recording a false inspection", (t) => {
+  const { store, core } = setup(t);
+  const find = core.find;
+  core.find = () => [];
+  create(store, "owned");
+  register(store, "owned");
+  // Another live process holds the run between claim and launch.
+  store.db
+    .prepare("UPDATE delivery_coordinators SET pid=? WHERE run_id=?")
+    .run(process.ppid, "owned");
+  const busy = exclusive(store, "owned", () => drive(store, core, "owned"));
+  assert.equal(busy.state, "running");
+  store.db
+    .prepare("UPDATE delivery_coordinators SET pid=NULL WHERE run_id=?")
+    .run("owned");
+  core.find = find;
+  assert.equal(
+    exclusive(store, "owned", () => drive(store, core, "owned")).state,
+    "await_owner",
+  );
+  assert.equal(
+    store.db
+      .prepare("SELECT pid FROM delivery_coordinators WHERE run_id=?")
+      .get("owned")?.pid,
+    null,
+  );
 });

@@ -5,8 +5,10 @@ import { Store } from "../storage/store.ts";
 import { importFactory } from "../factory/revisions.ts";
 import { resolveFactory } from "../factory/resolve.ts";
 import type { Core } from "../runtime/core.ts";
-import { create, drive, cancel, decide, clean } from "./engine.ts";
+import { create, drive, cancel, close, decide, clean } from "./engine.ts";
 import { history, load, listDeliveries } from "./records.ts";
+import { exclusive } from "./coordinator.ts";
+import { requestCancel } from "./transitions.ts";
 import { seed } from "./demo.ts";
 import { findCodex, requireCodex, login, factoryLogin } from "./codex.ts";
 import { probe } from "./isolation.ts";
@@ -57,12 +59,29 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
           retryOf: runId,
         },
       );
-      return drive(store, core, replacement);
+      return exclusive(store, replacement, () =>
+        drive(store, core, replacement),
+      );
     }
     if (command === "show") return load(store, runId);
     if (command === "history") return history(store, runId);
-    if (command === "resume") return drive(store, core, runId);
-    if (command === "cancel") return cancel(store, core, runId);
+    const run = () => exclusive(store, runId, () => drive(store, core, runId));
+    if (command === "resume") return run();
+    if (command === "cancel")
+      return exclusive(
+        store,
+        runId,
+        () => cancel(store, core, runId),
+        () => {
+          // The owning coordinator stops the worker when it next checks the run.
+          const r = load(store, runId);
+          if (["running", "inspection"].includes(r.state))
+            requestCancel(store, r);
+          return load(store, runId);
+        },
+      );
+    if (command === "close" && option && args.length === 3)
+      return close(store, core, runId, load(store, runId).version, option);
     if (command === "cleanup") return clean(store, runId);
     if (command === "start" && args.length === 3) {
       if (!Object.values(core.capabilities().commands).every(Boolean))
@@ -76,7 +95,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
         const input = JSON.parse(readFileSync(0, "utf8"));
         create(store, runId, input, adapter);
       } else throw new CommandError("invalid", "Choose --demo or --codex.");
-      return drive(store, core, runId);
+      return run();
     }
     if (
       command &&
@@ -96,11 +115,11 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
         undefined,
         extra[0],
       );
-      return after.state === "running" ? drive(store, core, runId) : after;
+      return after.state === "running" ? run() : after;
     }
     throw new CommandError(
       "invalid",
-      "Use delivery demo, login, probe, start, retry, list, show, resume, cancel, rework, accept, discard, history or cleanup.",
+      "Use delivery demo, login, probe, start, retry, list, show, resume, cancel, close, rework, accept, discard, history or cleanup.",
     );
   } finally {
     store.close();

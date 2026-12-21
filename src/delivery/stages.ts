@@ -1,3 +1,4 @@
+import { machineName } from "../projects/machine.ts";
 import { buildIndex } from "../factory/profile.ts";
 import { inventory, validateScope } from "./scope.ts";
 import { randomUUID } from "node:crypto";
@@ -10,7 +11,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { hostname } from "node:os";
 import { fileURLToPath } from "node:url";
 import { hash } from "../digest.ts";
 import { type Job } from "../runtime/jobs.ts";
@@ -24,7 +24,9 @@ import {
   freeze,
   materialize,
   pathFor,
+  onlyEdits,
   requireState,
+  restoreWork,
 } from "./git.ts";
 import { save, retain, openGate, type Run } from "./records.ts";
 import { result, type Input } from "./protocol.ts";
@@ -136,7 +138,7 @@ export function prepare(store: Store, r: Run) {
     executionId,
     stage,
     attempt,
-    machine: hostname(),
+    machine: machineName(store.db),
     project: r.root,
     directory: dir,
     inputDigest: hash(bytes),
@@ -219,13 +221,22 @@ export function consume(store: Store, r: Run, job: Job) {
     const build = output(stage);
     r.summary = build.summary;
     verifyWorktree(r.root, r.work, store.root);
-    requireState(
+    const clean = () =>
       git(r.work, "rev-parse", "HEAD") === r.workHead &&
-        !git(r.work, "status", "--porcelain", "--ignored"),
+      !git(r.work, "status", "--porcelain", "--ignored");
+    if (!clean() && onlyEdits(r.work, r.workHead, build.edits))
+      restoreWork(r.work, r.workHead);
+    requireState(
+      clean(),
       "Unexpected worktree edits. Preserve them for inspection.",
     );
-    apply(r.work, build.edits, r.scope!.files);
-    r.candidate = freeze(r.work, r.base, r.attempt, r.scope!.files);
+    try {
+      apply(r.work, build.edits, r.scope!.files);
+      r.candidate = freeze(r.work, r.base, r.attempt, r.scope!.files);
+    } catch (error) {
+      restoreWork(r.work, r.workHead);
+      throw error;
+    }
     r.workHead = r.candidate.commit;
     retain(store, r, "patch", Buffer.from(r.candidate.diff));
     if (r.task.files)

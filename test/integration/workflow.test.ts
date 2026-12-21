@@ -147,6 +147,8 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   );
   const jobs: Promise<void>[] = [];
   let validations = 0;
+  let hold = false;
+  let held: (() => void) | null = null;
   let pollCursor: (context: object) => void;
   const cx = {
     timer: {
@@ -224,10 +226,16 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
     },
     validate(_: object, action: Record<string, unknown>) {
       validations++;
-      const { next, ...request } = action;
+      const { next, fromPreview, ...request } = action;
       const result = visualFactory(store, request);
       assert.ok(result.form, result.diagnostic?.message);
-      editorReply(this, cx, { ...request, next }, result);
+      if (hold) {
+        hold = false;
+        held = () =>
+          editorReply(this, cx, { ...request, next, fromPreview }, result);
+        return;
+      }
+      editorReply(this, cx, { ...request, next, fromPreview }, result);
       if (!request.workflow) return;
       assert.equal(this.state.nextEditorAction, "save");
       this.state.nextEditorAction = "";
@@ -325,6 +333,21 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   assert.ok(labels.has("Stage name is required."));
   await click("cancel-preview");
   assert.deepEqual(visualChanges(editor()), { changes: {}, skills: [] });
+  await click("add-stage-1");
+  editor().preview.name.set_value("Verify");
+  editor().preview.body.set_value("Report missing tests.");
+  const stages = editor().form.stages.length;
+  hold = true;
+  await click("apply-preview");
+  await click("cancel-preview");
+  held!();
+  assert.equal(
+    editor().form.stages.length,
+    stages,
+    "A cancelled preview stays unapplied",
+  );
+  assert.equal(view.state.nextEditorAction, "");
+  assert.equal(draft.token, null);
   await click("add-stage-1");
   render();
   assert.ok(!labels.has(required) && !labels.has("Stage name is required."));

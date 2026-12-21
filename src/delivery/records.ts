@@ -72,6 +72,7 @@ export type Run = {
   gate?: { gateId: string; candidateDigest: string; evidenceDigest: string };
   branch?: string;
   cleaned?: boolean;
+  closed?: { actor: string; reason: string; at: string };
 };
 
 export function load(store: Store, runId: string): Run {
@@ -131,7 +132,9 @@ export function retain(store: Store, r: Run, key: string, bytes: Buffer) {
   const digest = hash(bytes);
   writeObject(store.root, bytes, digest);
   store.db
-    .prepare("INSERT INTO delivery_evidence VALUES (?,?,?,?,?)")
+    .prepare(
+      "INSERT INTO delivery_evidence VALUES (?,?,?,?,?) ON CONFLICT(project_id,run_id,attempt,stage) DO UPDATE SET digest=excluded.digest",
+    )
     .run(store.projectId, r.runId, r.attempt, key, digest);
   r.evidence[key] = digest;
 }

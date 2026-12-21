@@ -133,6 +133,14 @@ export function initial() {
     epoch: 0,
   };
 }
+// A failed read leaves the shown data in place. A cached run detail the owner
+// keeps reading is no longer a placeholder, so later changes to it are reported.
+export function readFailed(state, message) {
+  state.online = false;
+  state.error = message || "Factory bridge unavailable.";
+  if (state.data?.detail?.cached)
+    state.data.detail = { ...state.data.detail, cached: false };
+}
 export function applySnapshot(state, value) {
   const before = state.data;
   if (value.interruptedSave)

@@ -70,7 +70,7 @@ import {
   showSnapshot,
   importFactory,
 } from "../factory/revisions.ts";
-import { control } from "../delivery/engine.ts";
+import { close, control } from "../delivery/engine.ts";
 import { requireState } from "../delivery/git.ts";
 import { register, wake } from "../delivery/coordinator.ts";
 import { snapshot, promptPaths } from "./snapshot.ts";
@@ -110,6 +110,7 @@ const fields = {
   bind: ["revision"],
   cancel: ["runId", "expectedVersion"],
   resume: ["runId", "expectedVersion"],
+  close: ["runId", "expectedVersion", "reason"],
 };
 export function mutate(
   store: Store,
@@ -293,7 +294,10 @@ export function mutate(
       result = bindFactory(store, id(data.revision));
     } else {
       const runId = id(data.runId);
-      const r = control(store, runId, command, data.expectedVersion);
+      const r =
+        command === "close"
+          ? close(store, core, runId, data.expectedVersion, String(data.reason))
+          : control(store, runId, command, data.expectedVersion);
       register(store, runId);
       result = { runId, state: r.state, version: r.version };
     }

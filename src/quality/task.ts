@@ -1,5 +1,5 @@
+import { machineName } from "../projects/machine.ts";
 import { randomUUID } from "node:crypto";
-import { hostname } from "node:os";
 import { fileURLToPath } from "node:url";
 import { herdrCore } from "../runtime/core.ts";
 import { Store } from "../storage/store.ts";
@@ -33,7 +33,7 @@ export function scoreTask(store: Store, runId: string, dispatch: boolean) {
       requestId: runId,
       executionId: randomUUID(),
       project: run.root,
-      machine: hostname(),
+      machine: machineName(store.db),
       directory: run.root,
       stage: "quality",
       inputDigest: hash(String(request.payload)),

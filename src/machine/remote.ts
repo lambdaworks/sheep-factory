@@ -1,7 +1,7 @@
+import { machineName } from "../projects/machine.ts";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readSync } from "node:fs";
-import { hostname } from "node:os";
 import type { Core } from "../runtime/core.ts";
 import { CommandError, id } from "../contract.ts";
 import { Store } from "../storage/store.ts";
@@ -161,7 +161,7 @@ export function grant(store: Store, access: string) {
       access === "manage" ? "start" : access,
       Number(access === "manage"),
     );
-  return { machine: hostname(), projectId, identity, access };
+  return { machine: machineName(store.db), projectId, identity, access };
 }
 
 function summary(run: ReturnType<typeof load>) {
@@ -208,7 +208,11 @@ function reviewDetail(store: Store, runId: string) {
 
 // A refused invocation cannot prove what happened to an earlier transmission.
 // Reject expired or invalid bindings without reading or writing their receipts.
-function placementRefusal(message: Message, error: CommandError) {
+function placementRefusal(
+  message: Message,
+  error: CommandError,
+  machine: string,
+) {
   if (
     message?.placement !== true ||
     message.version !== 1 ||
@@ -222,7 +226,7 @@ function placementRefusal(message: Message, error: CommandError) {
     version: 1,
     projectId: id(message.projectId),
     identity: id(message.identity),
-    machine: hostname(),
+    machine,
     requestId: id(message.request.requestId),
     refused: error.message,
   };
@@ -256,7 +260,7 @@ export function serve(
       if (process.platform === "linux") checkLinuxRunnerDirectories(store);
     } catch (error) {
       if (error instanceof CommandError)
-        return placementRefusal(message, error);
+        return placementRefusal(message, error, machineName(store.db));
       throw error;
     }
     const start = permission?.access === "start";
@@ -268,7 +272,7 @@ export function serve(
         version: 1,
         projectId: p,
         identity: message.identity,
-        machine: hostname(),
+        machine: machineName(store.db),
       };
       if (action === "detail") {
         requireState(!message.request, "Unexpected detail request data.");
@@ -311,6 +315,7 @@ export function serve(
         return placementRefusal(
           message,
           new CommandError("forbidden", "Start permission required."),
+          machineName(store.db),
         );
       requireState(
         data?.command === "start" && data.projectId === p && data.version === 1,
@@ -324,7 +329,7 @@ export function serve(
           version: 1,
           projectId: p,
           identity: message.identity,
-          machine: hostname(),
+          machine: machineName(store.db),
           busy: true,
           noStart: result.noStart,
           requestId: data.requestId,
@@ -345,7 +350,7 @@ export function serve(
       version: 1,
       projectId: p,
       identity: message.identity,
-      machine: hostname(),
+      machine: machineName(store.db),
       capabilities: manage
         ? ["status", "start", ...manageActions]
         : start
@@ -406,7 +411,7 @@ function serveRequest(store: Store, core: Core, message: Message) {
         version: 1,
         projectId: store.projectId,
         identity: message.identity,
-        machine: hostname(),
+        machine: machineName(store.db),
         busy: true,
       };
     throw error;
@@ -419,14 +424,15 @@ export function serveMachine(home: string, core: Core) {
   const identity = id(message?.identity);
   requireState(message.version === 1, "Unsupported remote protocol.");
   const db = openDatabase(home);
-  let root;
+  let root, machine;
   try {
+    machine = machineName(db);
     root = db
       .prepare(
         `SELECT p.root FROM projects p JOIN remote_permissions r USING(project_id)
        WHERE p.project_id=? AND p.machine=? AND r.identity=?`,
       )
-      .get(projectId, hostname(), identity)?.root;
+      .get(projectId, machine, identity)?.root;
   } finally {
     db.close();
   }
@@ -437,13 +443,14 @@ export function serveMachine(home: string, core: Core) {
         "forbidden",
         "Invalid bridge identity, protocol or project.",
       ),
+      machine,
     );
   let store: Store;
   try {
     store = new Store(home, Date.now, root);
   } catch (error) {
     if (error instanceof CommandError && error.code === "stale")
-      return placementRefusal(message, error);
+      return placementRefusal(message, error, machine);
     throw error;
   }
   try {
@@ -451,6 +458,7 @@ export function serveMachine(home: string, core: Core) {
       return placementRefusal(
         message,
         new CommandError("stale", "Enrolled checkout changed."),
+        machine,
       );
     return serveRequest(store, core, message);
   } finally {
@@ -471,7 +479,7 @@ export function linkDestination(
      WHERE machine=? AND name=? AND project=? AND identity=?
      ON CONFLICT DO NOTHING`,
     )
-    .run(store.projectId, hostname(), name, project, identity);
+    .run(store.projectId, machineName(store.db), name, project, identity);
   requireState(
     result.changes === 1,
     "Enrollment changed or already linked. Refresh Machines.",
@@ -487,7 +495,7 @@ export function destinations(store: Store) {
        ON l.machine=d.machine AND l.name=d.name AND l.project_id=?
        WHERE d.machine=? ORDER BY d.name`,
     )
-    .all(store.projectId, hostname())
+    .all(store.projectId, machineName(store.db))
     .map((r) => ({
       name: String(r.name),
       target: String(r.target),
@@ -518,7 +526,7 @@ export function remote(
     return serveRequest(store, core, read());
   if (!action || action === "list") return destinations(store);
   const name = id(key),
-    machine = hostname();
+    machine = machineName(store.db);
   if (action === "grant" && args.length === 2) return grant(store, name);
   if (action === "remove" && args.length === 2)
     return {

@@ -70,10 +70,10 @@ export function prepareJob(
   create: boolean,
   project: string,
   directoryAtOpen: string,
+  machine = hostname(),
 ) {
   const delayMs = 3000;
   const path = join(base, hash(requestId) + ".json");
-  const machine = hostname();
   const existing = readRecord<Job>(path);
   if (existing) {
     if (

@@ -164,7 +164,7 @@ function inspection(v, body, r) {
     .child(heading("Check the existing attempt"))
     .child(
       text(
-        "The project stays reserved until the coordinator confirms the worker has exited. Resume checks the recorded execution before launching more work.",
+        "The project stays reserved until the coordinator confirms the worker has exited. Resume checks the recorded execution before launching more work. If the worker stopped without a result, close the attempt.",
         theme().muted,
       ),
     );
@@ -516,13 +516,15 @@ export function detail(v, body, r) {
 }
 
 function actionTitle(r, action) {
-  return action === "discard"
-    ? "Discard patch"
-    : action === "accept"
-      ? "Accept locally"
-      : r.attempt >= r.limit
-        ? "Mark exhausted"
-        : "Request rework";
+  return action === "close"
+    ? "Close attempt"
+    : action === "discard"
+      ? "Discard patch"
+      : action === "accept"
+        ? "Accept locally"
+        : r.attempt >= r.limit
+          ? "Mark exhausted"
+          : "Request rework";
 }
 function reasonForm(v, body, r) {
   const action = v.run.action,
@@ -533,7 +535,7 @@ function reasonForm(v, body, r) {
       .child(heading(actionTitle(r, action)))
       .child(note("Attempt " + r.attempt + " of " + r.limit)),
   );
-  if (action !== "accept") {
+  if (action !== "accept" && action !== "close") {
     const choices = row().gap(5);
     for (const [id, name] of [
       ["defect", "Confirmed defect"],
@@ -561,8 +563,17 @@ function reasonForm(v, body, r) {
         : "What needs to change?"
       : action === "discard"
         ? "Why discard this patch?"
-        : "Optional note for the review history";
+        : action === "close"
+          ? "Why close this attempt?"
+          : "Optional note for the review history";
   body.child(field(question, v.reason, true, 110));
+  if (action === "close")
+    body.child(
+      notice(
+        "Check in Herdr that the worker stopped. Closing cancels the run and frees the project. It is refused while Core shows the worker running.",
+        "warning",
+      ),
+    );
   if (action === "discard")
     body.child(
       notice(
@@ -594,11 +605,13 @@ function confirmation(v, r) {
       ? "Limit the reason to 8,192 characters."
       : !valid
         ? "Reason required"
-        : action === "discard"
-          ? "No branch will be created"
-          : action === "accept"
-            ? "Local branch only"
-            : left + (left === 1 ? " attempt left" : " attempts left");
+        : action === "close"
+          ? "The run will be canceled"
+          : action === "discard"
+            ? "No branch will be created"
+            : action === "accept"
+              ? "Local branch only"
+              : left + (left === 1 ? " attempt left" : " attempts left");
   return workFooter(
     v,
     note(hint),
@@ -617,7 +630,7 @@ function confirmation(v, r) {
           "confirm-" + action,
           action === "discard" ? "Discard" : actionTitle(r, action),
           (cx) => v.decide(cx, r, action),
-          action === "discard" ? "danger" : "primary",
+          action === "discard" || action === "close" ? "danger" : "primary",
           !controls(v) || !canDecide(r, action) || !valid,
         ),
       ),
@@ -725,6 +738,16 @@ export function runActions(v, r) {
             locked,
           ),
         );
+    if (canDecide(r, "close"))
+      ops.child(
+        button(
+          "close",
+          "Close attempt",
+          (cx) => v.beginDecision(cx, r, "close"),
+          "danger",
+          locked,
+        ),
+      );
   }
   if (
     !status &&

@@ -1,3 +1,5 @@
+import os from "node:os";
+import { syncBuiltinESMExports } from "node:module";
 import { workspace } from "../support/checkout.ts";
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
@@ -23,7 +25,7 @@ import { load } from "../../src/delivery/records.ts";
 import { benchmarkDemo } from "../../src/benchmark/demo.ts";
 import { active, importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
-import { projects, manage } from "../../src/projects/registry.ts";
+import { projects, manage, capacity } from "../../src/projects/registry.ts";
 import { calendar } from "../../src/machine/calendar.ts";
 import {
   configure,
@@ -307,9 +309,21 @@ test("generate one scoped edit from discovery and judge on frozen holdouts witho
   });
   assert.throws(() => configure(store, "compare", "convert"));
   configure(store, "compare", "enable");
+  configure(store, "later", "add", {
+    time: "12:01",
+    zone: "UTC",
+    adapter: "benchmark",
+    suite: "records",
+    candidate: result.draft.candidate,
+  });
+  configure(store, "later", "enable");
   advance(1);
-  await tick(store, core);
+  // A benchmark that outlasts the minute must not turn later slots into misses.
+  const ticking = tick(store, core, () => {});
+  advance(5);
+  await ticking;
   assert.equal(history(store, "compare")[0]?.status, "completed");
+  assert.notEqual(history(store, "later")[0]?.status, "missed");
   assert.equal(active(store).activeRevision, revision);
 });
 test("destination rejects changed identities, recovers a lost reply once and never falls back", (t) => {
@@ -949,4 +963,77 @@ test("custom event previews, grants and receipts stay local through retries and 
     store.db.prepare("SELECT count(*) AS n FROM deliveries").get()!.n,
     1,
   );
+});
+
+test("a schedule recovers when the clock moves back after a jump ahead", async (t) => {
+  const { project, advance } = fixture(t);
+  const { store } = project("clock");
+  const tickNow = () => tick(store, core, () => {});
+  configure(store, "daily", "add", {
+    zone: "UTC",
+    time: "12:01",
+    adapter: "demo",
+  });
+  configure(store, "daily", "enable");
+  // A tick ran while the clock was a year ahead, then the clock was corrected.
+  store.db
+    .prepare("UPDATE schedules SET cursor=cursor+? WHERE project_id=?")
+    .run(365 * 24 * 60 * 60000, store.projectId);
+  await tickNow();
+  advance(1);
+  await tickNow();
+  assert.equal(history(store, "daily")[0]?.status, "submitted");
+});
+
+test("a benchmark claim left by a killed scheduler is closed on the next tick", async (t) => {
+  const { project, advance } = fixture(t);
+  const { store } = project("killed");
+  configure(store, "nightly", "add", {
+    zone: "UTC",
+    time: "12:01",
+    adapter: "demo",
+  });
+  const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+  const claim = (instant: number, pid: number) =>
+    store.db
+      .prepare("INSERT INTO occurrences VALUES(?,?,?,?,?,?)")
+      .run(
+        store.projectId,
+        "nightly",
+        instant,
+        "claimed",
+        "Benchmark running in process " + pid,
+        "experiment-" + instant,
+      );
+  claim(1, gone);
+  claim(2, process.pid);
+  advance(1);
+  await tick(store, core, () => {});
+  const rows = history(store, "nightly");
+  assert.deepEqual(
+    rows.map((r) => [r.status, r.detail]),
+    [
+      ["claimed", "Benchmark running in process " + process.pid],
+      ["failed", "Interrupted before the benchmark finished."],
+    ],
+  );
+});
+
+test("a host rename keeps the project and its delivery capacity on one machine", (t) => {
+  const { project, open } = fixture(t);
+  const { store, repo } = project("rename");
+  create(store, "busy");
+  const before = capacity(store);
+  assert.equal(before.used, 1);
+  const original = store.projectId;
+  t.mock.method(os, "hostname", () => "dhcp-renamed.local");
+  syncBuiltinESMExports();
+  t.after(() => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  });
+  assert.equal(os.hostname(), "dhcp-renamed.local");
+  const reopened = open(repo);
+  assert.equal(reopened.projectId, original);
+  assert.deepEqual(capacity(reopened), before);
 });

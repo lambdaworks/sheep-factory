@@ -369,9 +369,29 @@ test("restoring queued work never authorizes a second launch from the original d
   });
   assert.equal(response.state, "needs_inspection");
   assert.deepEqual(counts(), [0, 0]);
+  assert.equal(
+    execute(copy, core, {
+      command: "reconcile",
+      requestId: "again",
+      runId: "demo",
+    }).state,
+    "needs_inspection",
+  );
+  assert.deepEqual(counts(), [0, 0], "A blocked dispatch never launches");
   assert.equal(copy.validate("demo").valid, true);
   const digest = response.artifacts[0]!.digest;
   rmSync(join(copy.root, "objects", digest));
   assert.equal(copy.validate("demo").valid, false);
   assert.deepEqual(copy.validate("demo").missing, [digest]);
+  const canceled = execute(copy, core, {
+    command: "cancel",
+    requestId: "close",
+    runId: "demo",
+  });
+  assert.equal(
+    canceled.state,
+    "canceled",
+    "Nothing launched, so cancel closes it",
+  );
+  assert.deepEqual(counts(), [0, 0]);
 });

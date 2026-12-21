@@ -290,6 +290,7 @@ function applyVisual(v, cx, action, workflow) {
   v.validate(cx, {
     command: "visualFactory",
     next: action,
+    fromPreview: !!(workflow && d.visual?.preview),
     ...draftInput(d),
     ...patch,
     ...(workflow ? { workflow } : {}),
@@ -324,7 +325,8 @@ function openVisual(v, cx, index) {
 function visualReply(v, cx, request, result) {
   const s = v.state,
     d = v.factoryEdit;
-  const { next } = request;
+  const { next, fromPreview } = request;
+  if (fromPreview && !d.visual?.preview) return;
   if (result.diagnostic) {
     s.workerIntent = null;
     if (d.visual) s.fullSource = false;
@@ -456,14 +458,12 @@ export function enterFactory(v, cx, draft) {
 
 export function openEditor(v, cx, file, index, draft) {
   const s = v.state;
-  if (
-    s.pending ||
-    s.picker ||
-    !s.data?.graph ||
-    v.factoryEdit?.validating ||
-    v.sync(cx)
-  )
+  if (s.pending || s.picker || !s.data?.graph || v.sync(cx)) return;
+  if (v.factoryEdit?.validating) {
+    // validate() opens the editor once the reply settles.
+    v.factoryEdit.reopen = [file, index];
     return;
+  }
   if (!editableGraph(s) || (s.editing && v.factoryEdit?.visual?.preview))
     return;
   if (v.factoryEdit?.saving) {
