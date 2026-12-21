@@ -307,7 +307,7 @@ test("opening a phase 2 store backs it up before migrating", (t) => {
   db.close();
   const store = new Store(home);
   t.after(() => store.close());
-  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 13);
+  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 14);
   assert.equal(active(store).activeRevision, null);
   const dir = readdirSync(home).find((name) =>
     name.startsWith("pre-migration-"),

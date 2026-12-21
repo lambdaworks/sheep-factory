@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { demoTask, seed } from "../../src/delivery/demo.ts";
 import { cancel, clean, create } from "../../src/delivery/engine.ts";
 import { git } from "../../src/delivery/git.ts";
+import { canonical } from "../../src/factory/profile.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import {
+  destinations,
   grant,
   linkDestination,
   remote,
@@ -69,7 +72,7 @@ function setup(t: TestContext) {
     );
     return runner;
   }
-  return { core, store, request, enroll, runner, base, revision };
+  return { core, store, request, enroll, runner, base, revision, cwd };
 }
 
 test("a lost capacity rejection stays pinned until reconciled, then relocates safely", (t) => {
@@ -131,6 +134,174 @@ test("an explicitly selected run can be canceled after a definitive no-start", (
   const canceled = cancelQueuedRunner(store, cancelRequest);
   assert.equal(canceled.state, "canceled");
   assert.deepEqual(cancelQueuedRunner(store, cancelRequest), canceled);
+});
+
+test("a stale base rejection is durable even when its reply is lost and the base is restored", (t) => {
+  const { core, store, request, runner, base } = setup(t);
+  const alpha = runner("alpha");
+  const beta = runner("beta");
+  let rejected = false;
+  const send: Transport = (name, message) => {
+    const first = message.action === "start" && !rejected;
+    if (first)
+      git(alpha.projectRoot, "commit", "--allow-empty", "-m", "Move the base");
+    const reply = serve(
+      name === "alpha" ? alpha : beta,
+      core,
+      message,
+      () => {},
+    );
+    if (first) {
+      assert.match(
+        "noStart" in reply ? String(reply.noStart) : "",
+        /Base commit/,
+      );
+      rejected = true;
+      return null;
+    }
+    return reply;
+  };
+  const queued = queueRunner(store, core, request("stale-base"), send);
+  assert.equal(queued.assignment?.name, "alpha");
+  assert.equal(queued.canCancel, false);
+  git(alpha.projectRoot, "checkout", "--detach", base);
+  const [placed] = refreshRunners(store, core, send).queue;
+  assert.equal(placed?.assignment?.name, "beta");
+  assert.equal(placed?.receipt?.state, "running");
+  assert.equal(alpha.db.prepare("SELECT 1 FROM deliveries").get(), undefined);
+});
+
+test("a revoked grant releases a first start but leaves a prior ambiguous start pinned", (t) => {
+  const { core, store, request, runner, cwd } = setup(t);
+  const alpha = runner("alpha");
+  const beta = runner("beta");
+  const gamma = runner("gamma");
+  let lost = false;
+  const send: Transport = (name, message) => {
+    const destination =
+      name === "alpha" ? alpha : name === "beta" ? beta : gamma;
+    if (message.action !== "start" || name === "gamma")
+      return serve(destination, core, message, () => {});
+    if (name === "beta" && !lost) {
+      const result = serve(beta, core, message, () => {});
+      assert.equal("receipt" in result && result.receipt?.state, "running");
+      lost = true;
+      return null;
+    }
+    grant(destination, "off");
+    return JSON.parse(
+      execFileSync(
+        process.execPath,
+        [join(cwd, "src/cli.ts"), "remote", "serve-machine"],
+        {
+          cwd: destination.projectRoot,
+          env: { ...process.env, SHEEP_FACTORY_HOME: destination.root },
+          encoding: "utf8",
+          input: JSON.stringify(message),
+          timeout: 10000,
+        },
+      ),
+    );
+  };
+  const first = queueRunner(
+    store,
+    core,
+    request("first-refused", "alpha"),
+    send,
+  );
+  assert.equal(first.assignment, null);
+  assert.equal(first.canCancel, true);
+  assert.equal(alpha.db.prepare("SELECT 1 FROM receipts").get(), undefined);
+  const ambiguous = queueRunner(store, core, request("reply-lost"), send);
+  assert.equal(ambiguous.assignment?.name, "beta");
+  assert.equal(ambiguous.receipt, null);
+  const stillPinned = refreshRunners(store, core, send).queue.find(
+    ({ runId }) => runId === "reply-lost",
+  );
+  assert.equal(stillPinned?.assignment?.name, "beta");
+  assert.equal(stillPinned?.canCancel, false);
+  assert.equal(gamma.db.prepare("SELECT 1 FROM deliveries").get(), undefined);
+});
+
+test("a first-send refusal cannot clear the assignment after another transmission", (t) => {
+  const { core, store, request, runner } = setup(t);
+  const alpha = runner("alpha");
+  const other = new Store(store.root, Date.now, store.projectRoot);
+  t.after(() => other.close());
+  const start = request("overlap");
+  const accept: Transport = (_, message) =>
+    serve(alpha, core, message, () => {});
+  const first = queueRunner(store, core, start, (target, message) => {
+    if (message.action !== "start") return accept(target, message);
+    const refused = accept(target, { ...message, checkout: "/changed" });
+    assert.ok(refused.refused);
+    const retry = queueRunner(other, core, start, (name, duplicate) => {
+      const accepted = accept(name, duplicate);
+      assert.equal(accepted.receipt?.state, "running");
+      return null;
+    });
+    assert.equal(retry.receipt, null);
+    return refused;
+  });
+  assert.equal(first.assignment?.name, "alpha");
+  assert.equal(first.canCancel, false);
+  const [reconciled] = refreshRunners(store, core, accept).queue;
+  assert.equal(reconciled?.receipt?.state, "running");
+  assert.equal(
+    alpha.db.prepare("SELECT count(*) AS count FROM deliveries").get()?.count,
+    1,
+  );
+});
+
+test("recovery can release or cancel an unsent assignment after an enrollment disappears", (t) => {
+  const { core, store, request, runner } = setup(t);
+  const alpha = runner("alpha");
+  create(alpha, "local-delivery");
+  const alphaTransport: Transport = (_, message) =>
+    serve(alpha, core, message, () => {});
+  const enrollment = destinations(store)[0]!;
+  for (const [runId, phase] of [
+    ["move", "pending"],
+    ["cancel", "pending"],
+    ["old-assignment", null],
+  ] as const) {
+    queueRunner(store, core, request(runId), alphaTransport);
+    store.db
+      .prepare(
+        "UPDATE runner_queue SET assignment=?,transmission=? WHERE project_id=? AND request_id=?",
+      )
+      .run(
+        canonical({
+          name: enrollment.name,
+          projectId: enrollment.projectId,
+          identity: enrollment.snapshot.identity,
+          attemptId: runId,
+        }),
+        phase,
+        store.projectId,
+        runId,
+      );
+  }
+  remote(store, core, ["remove", "alpha"]);
+  assert.equal(
+    cancelQueuedRunner(store, {
+      ...request("owner-cancel"),
+      queuedRequestId: "cancel",
+    }).state,
+    "canceled",
+  );
+  const beta = runner("beta");
+  const { queue } = refreshRunners(store, core, (target, message) => {
+    assert.equal(target, "beta");
+    return serve(beta, core, message, () => {});
+  });
+  assert.equal(
+    queue.find(({ runId }) => runId === "move")?.receipt?.state,
+    "running",
+  );
+  const legacy = queue.find(({ runId }) => runId === "old-assignment");
+  assert.equal(legacy?.assignment?.name, "alpha");
+  assert.equal(legacy?.canCancel, false);
 });
 
 test("slow status checks leave unchecked runners for the next refresh", (t) => {

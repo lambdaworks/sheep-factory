@@ -92,22 +92,20 @@ export function checkPlan(store: Store) {
   return factory;
 }
 
-export class DeliveryBusy extends CommandError {
-  constructor(message: string) {
-    super("busy", message);
-  }
-}
-
 export function checkSlot(store: Store, runId: string) {
   const deliveries = store.db.prepare(
     "SELECT run_id FROM deliveries WHERE project_id=? AND (run_id=? OR state NOT IN ('accepted','discarded','failed','canceled')) ORDER BY (run_id=?) DESC LIMIT 1",
   );
   const existing = deliveries.get(store.projectId, runId, runId);
   requireState(existing?.run_id !== runId, "Delivery ID taken.");
-  if (existing) throw new DeliveryBusy("Another delivery owns this project.");
+  if (existing)
+    throw new CommandError("busy", "Another delivery owns this project.");
   const { used, limit } = capacity(store);
   if (used >= limit)
-    throw new DeliveryBusy("This machine has reached its delivery limit.");
+    throw new CommandError(
+      "busy",
+      "This machine has reached its delivery limit.",
+    );
 }
 
 export function create(

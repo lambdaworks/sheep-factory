@@ -46,6 +46,8 @@ function projected(row: ReturnType<typeof rows>[number]) {
     requestId: String(row.request_id),
     runId: String(row.run_id),
     choice: row.choice as string | null,
+    canCancel:
+      !row.receipt && (!row.assignment || row.transmission === "pending"),
     assignment: row.assignment
       ? (JSON.parse(String(row.assignment)) as Assignment)
       : null,
@@ -72,13 +74,13 @@ export function cancelQueuedRunner(store: Store, input: Request) {
     if (queued.receipt?.state === "canceled")
       return { runId: queued.runId, ...queued.receipt };
     requireState(
-      !queued.assignment && !queued.receipt,
+      queued.canCancel,
       "The runner may have started this delivery. Reconcile it before canceling.",
     );
     const result = { runId: String(row.run_id), state: "canceled", version: 0 };
     store.db
       .prepare(
-        "UPDATE runner_queue SET receipt=?,updated=? WHERE project_id=? AND request_id=?",
+        "UPDATE runner_queue SET assignment=NULL,transmission=NULL,receipt=?,updated=? WHERE project_id=? AND request_id=?",
       )
       .run(canonical(result), store.now(), store.projectId, requestId);
     return result;
@@ -273,10 +275,9 @@ function dispatch(
           identity,
           attemptId: randomUUID(),
         };
-        requireLink(store, assignment, machines);
         store.db
           .prepare(
-            "UPDATE runner_queue SET assignment=?,updated=? WHERE project_id=? AND request_id=? AND assignment IS NULL AND receipt IS NULL",
+            "UPDATE runner_queue SET assignment=?,transmission='pending',updated=? WHERE project_id=? AND request_id=? AND assignment IS NULL AND receipt IS NULL",
           )
           .run(canonical(assignment), store.now(), store.projectId, requestId);
         return projected(queueRow(store, requestId)!);
@@ -285,14 +286,29 @@ function dispatch(
     }
     const { assignment } = queued;
     requireState(assignment, "Runner assignment was not recorded.");
-    const linked = requireLink(store, assignment, machines);
     const encoded = canonical(assignment);
+    let transmission: "first" | "retry" | undefined;
     try {
+      const linked = requireLink(store, assignment, machines);
       const result = remote(
         store,
         core,
         ["start", assignment.name],
-        transport,
+        (target, message) => {
+          // Commit before entering transport. An older row with no marker or
+          // any second send must assume an earlier request reached the runner.
+          const claimed = store.db
+            .prepare(
+              `UPDATE runner_queue SET
+                transmission=CASE WHEN transmission='pending' THEN 'first' ELSE 'retry' END,
+                updated=? WHERE project_id=? AND request_id=? AND assignment=? AND receipt IS NULL
+                RETURNING transmission`,
+            )
+            .get(store.now(), store.projectId, requestId, encoded);
+          requireState(claimed, "Runner assignment changed before sending.");
+          transmission = claimed.transmission as "first" | "retry";
+          return (transport ?? ssh)(target, message);
+        },
         () => ({
           ...request,
           requestId: assignment.attemptId ?? requestId,
@@ -314,19 +330,36 @@ function dispatch(
       snapshots.set(assignment.name, result);
       return projected(queueRow(store, requestId)!);
     } catch (error) {
-      if (error instanceof CommandError && error.code === "no_start") {
+      const durableRejection =
+        error instanceof CommandError && error.code === "no_start";
+      const canRelease =
+        error instanceof CommandError &&
+        (durableRejection ||
+          !transmission ||
+          (transmission === "first" && error.code === "start_refused"));
+      if (canRelease) {
         // A late duplicate may encounter a newer assignment or a receipt.
         const released = store.db
           .prepare(
-            "UPDATE runner_queue SET assignment=NULL,updated=? WHERE project_id=? AND request_id=? AND assignment=? AND receipt IS NULL RETURNING *",
+            `UPDATE runner_queue SET assignment=NULL,transmission=NULL,updated=?
+             WHERE project_id=? AND request_id=? AND assignment=? AND receipt IS NULL
+             AND (? OR transmission=?) RETURNING *`,
           )
-          .get(store.now(), store.projectId, requestId, encoded);
+          .get(
+            store.now(),
+            store.projectId,
+            requestId,
+            encoded,
+            Number(durableRejection),
+            transmission ?? "pending",
+          );
         const snapshot = snapshots.get(assignment.name);
         if (snapshot?.runner) snapshot.runner.busy = true;
-        if (!released) return projected(queueRow(store, requestId)!);
-        queued = projected(released);
-        rejection = error.message;
-        continue;
+        if (released) {
+          queued = projected(released);
+          rejection = error.message;
+          continue;
+        }
       }
       store.db
         .prepare(

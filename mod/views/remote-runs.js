@@ -178,7 +178,7 @@ export function remoteRuns(v, body) {
             ),
           )
           .child(
-            queued.assignment
+            queued.assignment && !queued.canCancel
               ? note("")
               : button(
                   "cancel-queue-" + item.requestId,

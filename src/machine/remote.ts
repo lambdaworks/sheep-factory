@@ -181,6 +181,28 @@ function reviewDetail(store: Store, runId: string) {
   return detail;
 }
 
+// A refused invocation cannot prove what happened to an earlier transmission.
+// Reject expired or invalid bindings without reading or writing their receipts.
+function placementRefusal(message: Message, error: CommandError) {
+  if (
+    message?.placement !== true ||
+    message.version !== 1 ||
+    message.action !== "start" ||
+    message.request?.command !== "start" ||
+    message.request.version !== 1 ||
+    message.request.projectId !== message.projectId
+  )
+    throw error;
+  return {
+    version: 1,
+    projectId: id(message.projectId),
+    identity: id(message.identity),
+    machine: hostname(),
+    requestId: id(message.request.requestId),
+    refused: error.message,
+  };
+}
+
 export function serve(
   store: Store,
   core: Core,
@@ -188,26 +210,32 @@ export function serve(
   dispatch = wake,
 ) {
   const result = transaction(store.db, () => {
-    assertCheckout(store);
     const p = store.projectId;
     const permission = store.db
       .prepare(
         "SELECT identity,access,manage FROM remote_permissions WHERE project_id=?",
       )
       .get(p);
-    requireState(
-      permission &&
-        message?.version === 1 &&
-        message.projectId === p &&
-        message.identity === permission.identity &&
-        (message.checkout === undefined ||
-          message.checkout === store.projectRoot) &&
-        active(store).activeRevision,
-      "Invalid bridge identity, protocol or project.",
-    );
-    if (process.platform === "linux") checkLinuxRunnerDirectories(store);
-    const start = permission.access === "start";
-    const manage = permission.manage === 1;
+    try {
+      requireState(
+        permission &&
+          message?.version === 1 &&
+          message.projectId === p &&
+          message.identity === permission.identity &&
+          (message.checkout === undefined ||
+            message.checkout === store.projectRoot) &&
+          active(store).activeRevision,
+        "Invalid bridge identity, protocol or project.",
+      );
+      assertCheckout(store);
+      if (process.platform === "linux") checkLinuxRunnerDirectories(store);
+    } catch (error) {
+      if (error instanceof CommandError)
+        return placementRefusal(message, error);
+      throw error;
+    }
+    const start = permission?.access === "start";
+    const manage = permission?.manage === 1;
     if (manageActions.includes(message.action)) {
       requireState(manage, "Remote management permission required.");
       const action = message.action;
@@ -254,11 +282,13 @@ export function serve(
     let receipt;
     if (message.action === "start") {
       const data = message.request;
+      if (!start)
+        return placementRefusal(
+          message,
+          new CommandError("forbidden", "Start permission required."),
+        );
       requireState(
-        start &&
-          data?.command === "start" &&
-          data.projectId === p &&
-          data.version === 1,
+        data?.command === "start" && data.projectId === p && data.version === 1,
         "Start permission required.",
       );
       const result = message.placement
@@ -375,13 +405,28 @@ export function serveMachine(home: string, core: Core) {
   } finally {
     db.close();
   }
-  requireState(
-    typeof root === "string",
-    "Invalid bridge identity, protocol or project.",
-  );
-  const store = new Store(home, Date.now, root);
+  if (typeof root !== "string")
+    return placementRefusal(
+      message,
+      new CommandError(
+        "forbidden",
+        "Invalid bridge identity, protocol or project.",
+      ),
+    );
+  let store: Store;
   try {
-    requireState(store.projectId === projectId, "Enrolled checkout changed.");
+    store = new Store(home, Date.now, root);
+  } catch (error) {
+    if (error instanceof CommandError && error.code === "stale")
+      return placementRefusal(message, error);
+    throw error;
+  }
+  try {
+    if (store.projectId !== projectId)
+      return placementRefusal(
+        message,
+        new CommandError("stale", "Enrolled checkout changed."),
+      );
     return serveRequest(store, core, message);
   } finally {
     store.close();
@@ -556,6 +601,13 @@ export function remote(
     );
     return payload;
   }
+  if (
+    message.placement &&
+    reply.requestId === message.request?.requestId &&
+    typeof reply.refused === "string" &&
+    reply.refused.length <= 256
+  )
+    throw new CommandError("start_refused", reply.refused);
   if (starting && reply.busy === true) {
     if (
       message.placement &&

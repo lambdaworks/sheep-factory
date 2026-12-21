@@ -3,9 +3,10 @@ import { canonical } from "../factory/profile.ts";
 import { active } from "../factory/revisions.ts";
 import type { Store } from "../storage/store.ts";
 import { withReceipt } from "../storage/receipts.ts";
+import { transaction } from "../storage/database.ts";
 import type { Core } from "../runtime/core.ts";
 import { git, requireState } from "./git.ts";
-import { create, DeliveryBusy } from "./intake.ts";
+import { create } from "./intake.ts";
 import { requireCodex } from "./codex.ts";
 import { demoTask, isDemo } from "./demo.ts";
 import type { Task } from "./protocol.ts";
@@ -83,9 +84,10 @@ export function submitRemote(
 ) {
   return withReceipt(store, data, fields, () => {
     try {
-      return start(store, core, data);
+      return transaction(store.db, () => start(store, core, data));
     } catch (error) {
-      if (error instanceof DeliveryBusy) return { noStart: error.message };
+      if (error instanceof CommandError)
+        return { noStart: error.message.slice(0, 256) };
       throw error;
     }
   });
