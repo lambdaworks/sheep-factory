@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [ADR 0003](../adr/0003-open-factory.md) · [ADR 0005](../adr/0005-trust.md) · [ADR 0006](../adr/0006-gates.md)
 
-The importer uses [Open Factory 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md). The [pin](../../vendor/open-factory/0.2.0/pin.json) records the upstream commit and file checksums. The [MIT license](../../vendor/open-factory/0.2.0/LICENSE) accompanies the schemas. The importer verifies the local bundle before compiling the factory, worker, scorer, suite and task validators.
+The importer uses [Open Factory 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/131a6e04ef01c287967a0470a55a9cf48b05b907/SPEC.md). The [pin](../../vendor/open-factory/0.2.0/pin.json) records the upstream commit and file checksums. The [MIT license](../../vendor/open-factory/0.2.0/LICENSE) accompanies the schemas. The runtime and Desktop build verify the same twelve schemas and license before compiling validators. See [ADR 0039](../adr/0039-factory-compatibility.md).
 
 ```mermaid
 flowchart TD
@@ -12,28 +12,47 @@ flowchart TD
     Resolve --> Graph[Validate graph and authority]
     Graph --> Local{Supported on this machine?}
     Local -->|Yes| Pin[Snapshot resolved inputs]
-    Local -->|No| Stop[Explain unsupported field]
-    Pin --> Run[Start run]
+    Local -->|No| Stop[Keep source and explain blockers]
+    Pin --> Review[Owner review and machine preflight]
 ```
 
 ## Local starter
 
 The [starter generator](../../src/factory/starter.ts) writes six files under a private `starter-*` folder in Factory storage. They define the factory, three workers, a builder prompt and a local task scorer. The repository metadata uses owner `local` and the checkout folder name. The panel defaults to that name, model `gpt-6.2-sol`, medium thinking, three attempts and a shadow threshold of 8.8.
 
+New Desktop starters keep a private working copy until confirmation. The [destination check](../../src/factory/destination.ts) accepts the default `.factory/` or an empty folder within the verified project. Creation resolves the written tree and compares its digest to the reviewed candidate before binding. See [ADR 0040](../adr/0040-starter-destination.md).
+
 The blueprint routes scope to implementation and independent review, with an owner gate for acceptance, rework or discard. It uses `node-test` and `herdr-checks-v1`. The [setup command](03-storage.md#panel-bridge) validates the generated files through the same profile as an imported directory. It returns the directory and revision digest. A repeated request with the same identity and payload returns the original receipt. A fresh creation request after binding fails as stale.
 
 ## CFG-1 Supported profile
 
-| Declaration | First supported behavior |
-| --- | --- |
-| `factory.yaml` | Version 0.2.0, name, one declared repository, worker defaults and an explicit flat blueprint |
-| `workers/<name>/worker.md` | Exactly one foreman, named builder and reviewer, local frontmatter and nonempty instructions |
-| `stages/<name>.md` | Inline prompt or a file contained in the factory root |
-| `skills/<name>/SKILL.md` | Snapshot shared skills and worker-local overrides before launch |
-| `scorers/<slug>/scorer.md` | One optional task scorer with separate scorer defaults |
-| `benchmarks/<suite>/suite.yaml` | [Paired offline suites](#offline-benchmark-suites) with pinned task files and one frozen builder |
-| `x-herdr` | Versioned local metadata for attempt limits, trusted check IDs and shadow threshold |
-| Automations, webhooks, imported scopes, shared components, custom runners and hooks | Report unsupported until a dedicated adapter enforces their semantics |
+The [resource matcher](../../src/factory/resources.ts) selects the single-file schema. Source edits stay private. Visual controls are available only for a locally executable workflow. The last column describes the current execution profile.
+
+| Resource | Read and preserve | Edit | Execute |
+| --- | --- | --- | --- |
+| `factory.yaml` and `x-herdr` | Versioned YAML and extension fields | Source and Visual | One non-deferred checkout, trusted checks and local controls |
+| Blueprint and `stages/*.md` | Ordered edges, nested scopes, gates and prompt files | Source, plus Visual for local stages | Flat scope, optional read-only stages, Build and independent Review with a disposition gate |
+| `workers/*/worker.md` | Worker roles, defaults, instructions and overrides | Source and Visual | Local Codex workers with one foreman |
+| Shared and worker-local skills | Preserve files including auxiliary bytes | Source for YAML and Markdown, Visual for standalone skills | Standalone skills with local precedence |
+| `automations/*/automation.md` | Frontmatter, trigger declarations, target references and prompt | Source | Blocked, including disabled definitions |
+| `webhooks/*.yaml` and `runners/*.yaml` | Ingress and platform definitions | Source | Blocked pending adapters |
+| Hooks, network and credential requirements | Preserve declarations and check local references | Source | Blocked if effective requirements cannot be enforced |
+| `imports/*.{yaml,yml}` and shared components | Preserve selectors, overrides, settings and export manifests | Source | Shared references remain unresolved offline |
+| `scorers/*/scorer.md` | Names, targets, labels and rubrics | Source, plus Visual for local scoring | One optional task scorer with independent defaults |
+| Benchmark suites and tasks | Validate target, task inventory and named configurations | Source for YAML | [Paired offline suites](#offline-benchmark-suites) with a frozen builder and local controls |
+
+### Reading a compatibility result
+
+`factory validate DIR` returns a digest and manifest for readable trees. The `valid` flag covers the declared schema and local semantic checks. The `executable` flag means the current profile can produce an execution plan. Machine permissions, credentials and capacity still require preflight.
+
+| Diagnostic | Meaning | Next action |
+| --- | --- | --- |
+| `invalid` | Syntax, schema or cross-file failure | Correct the file or reference |
+| `unresolved` | Required dependency unavailable offline | Preserve the reference and wait for a resolver or provide local definitions |
+| `unsupported` | Runtime limitation or unsupported schema version | Inspect the source. A version with no validator cannot be declared valid. |
+| `warning` | Advisory such as the deprecated `agentDefaults` alias | Review before editing. Execution can proceed if no blocker remains. |
+
+An inspection manifest contains the sorted file hashes, source digest, pin and diagnostics. It cannot be bound or dispatched. The CLI accepts valid source-only imports without `--bind`. Desktop can also retain malformed or unresolved definitions for correction in Source. A structural read failure such as a symlink or oversized tree stops discovery. Inspecting and saving a draft do not update the checkout or activate a revision.
 
 The [example factory](../../examples/reminders/factory.yaml) uses the local profile. Its versioned `x-herdr` mapping has these fields. The [factory controls schema](../../schemas/sheep-factory.schema.json) defines them.
 
@@ -55,7 +74,7 @@ The first delivery profile uses one builder stage and one gated review stage. Re
 
 1. Parse YAML as data. Reject duplicate keys, path escapes, symlink escapes and ambiguous resource identities.
 2. Select schemas by declared version. Resolve references locally. Validate `x-herdr` with the [local schemas](#editor-schemas). Report file, field path, severity and corrective action for each failure.
-3. Resolve worker defaults independently of scorer defaults. Require exactly one of `model` or `harness` in worker defaults. Apply upstream replacement, inheritance and null rules before checking local capabilities.
+3. Resolve worker defaults independently of scorer defaults. Allow at most one of `model` or `harness` in defaults. If neither is present, each worker needs its own setting or a resolved inheritance source. Apply upstream replacement, inheritance and null rules before checking local capabilities.
 4. Resolve all worker, repository, skill, prompt and scorer references. Require the root worker to be the foreman. Reject `spawnableBy` with a blueprint.
 5. Check reserved names, sibling edges and reachability of `end`. Preserve conditional edge order. Reject any route that bypasses the owner gate.
 6. Validate effective permissions, supported execution options and trusted check bindings. Reject unknown `x-herdr` controls. Preserve unrelated extension metadata without granting capabilities.
@@ -102,7 +121,7 @@ Same-worker stages use the enclosing session. A different worker receives a chil
 
 The manifest includes the raw file digests, resolved stage prompts, workers, effective skill paths, check identities, profile versions and schema pin. Paths are relative and sorted. Input bytes contribute to the digest even when parsed settings are identical. Absolute source paths and import times stay outside the digest.
 
-The importer reads `factory.yaml`, local worker definitions, shared and worker-local `SKILL.md` files and referenced prompt files. It ignores unrelated project files. A skill's frontmatter name must match its directory. Use standalone skills without auxiliary files. The importer rejects symlinks on resource paths, YAML aliases, duplicate keys and unsupported controls. Use UTF-8 files of at most 1 MiB each and 8 MiB in total.
+Discovery captures each recognized resource in CFG-1, including unreferenced stage Markdown and auxiliary skill files. It ignores unrelated project files. A skill's frontmatter name must match its directory. Use standalone skills without auxiliary files. The importer rejects symlinks on resource paths, YAML aliases, duplicate keys and unsupported controls. Use UTF-8 definitions of at most 1 MiB each and 8 MiB in total. Discovery limits traversal to 4,096 resource entries and 32 directory levels.
 
 Use [the CLI](../../README.md) to compare the latest imported paths with the active revision. Editing the source alone leaves both stored versions unchanged. A fixture checks its pinned manifest, adapter versions, trusted check definitions and referenced objects before dispatch.
 
@@ -146,7 +165,7 @@ x-herdr:
 
 The local schemas in [`schemas/`](../../schemas) add the `x-herdr` controls to the pinned upstream schemas for factories, benchmark suites and benchmark tasks. The importer and editors use the same definitions. A key outside the profile, a missing `version` or an unregistered value is `unsupported`. Any other schema failure is `invalid`.
 
-`factory schemas DIR` copies the verified upstream schemas, their license and the local schemas into `DIR/.schemas/open-factory-0.2.0/`. It adds this first line to `factory.yaml`, each `benchmarks/<suite>/suite.yaml` and each task, with a path relative to the file:
+`factory schemas DIR` copies the verified upstream schemas, their license and the local schemas into `DIR/.schemas/open-factory-0.2.0/`. It adds this first line to `factory.yaml`, top-level YAML definitions under imports, runners, webhooks and settings, each benchmark suite and each task. Paths are relative to the annotated document.
 
 ```yaml
 # yaml-language-server: $schema=.schemas/open-factory-0.2.0/sheep-factory.schema.json
@@ -170,9 +189,9 @@ flowchart LR
 
 In editable `factory.yaml` views, type a key or value prefix or press Ctrl+Space to request suggestions. Missing required fields come first. Resolve worker names and prompt files from the draft, stage names from the current YAML, and model and reasoning choices from the local Codex catalog. Use ↑ and ↓ to select, Enter or Tab to insert, and Esc to dismiss. With no match, Enter and Tab keep their normal editing behavior. Insertion replaces only the current token in one undo step. Preserve indentation, comments and sections outside the current view. Suggestions never authorize or apply a change to a running workflow.
 
-Before each save, the panel checks the selected file locally. It finds every schema problem in `factory.yaml` and in worker and scorer frontmatter, or the first YAML syntax problem. The Source header counts the issues. The editor marks the affected rows and the scrollbar maps their locations. See [ADR 0037](../adr/0037-source-diagnostics.md). The local check runs when a file opens and 250 ms after the last edit. It never blocks saving. The saved resolve remains authoritative. See [ADR 0030](../adr/0030-local-schema-check.md).
+Before each save, the panel checks the selected file locally. It finds every schema problem in `factory.yaml` and in recognized YAML files and worker, automation and scorer frontmatter, or the first YAML syntax problem. The Source header counts the issues. The editor marks the affected rows and the scrollbar maps their locations. See [ADR 0037](../adr/0037-source-diagnostics.md). The local check runs when a file opens and 250 ms after the last edit. It never blocks saving. The saved resolve remains authoritative. See [ADR 0030](../adr/0030-local-schema-check.md).
 
-Resolve all references within the private copy. Discard the copy on success or failure. Resolve inherited errors against the default setting when possible. If a broken reference names an unavailable prompt file, point to the declaration in the workflow. Reject edits to a file that the new configuration no longer references. Show removed references in the diff. Only the owner can activate a reviewed snapshot. See [ADR 0022](../adr/0022-factory-editor.md).
+Resolve all references within the private copy. Discard the copy on success or failure. Resolve inherited errors against the default setting when possible. If a broken reference names an unavailable prompt file, point to the declaration in the workflow. Reject edits to files that no longer belong to the discovered tree. Show removed references in the diff. Only the owner can activate a reviewed snapshot. See [ADR 0022](../adr/0022-factory-editor.md).
 
 ## CFG-5 Visual editing
 

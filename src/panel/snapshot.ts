@@ -14,6 +14,7 @@ import {
 import {
   active,
   showFactory,
+  showSnapshot,
   ready,
   listRevisions,
   revisionSource,
@@ -44,7 +45,18 @@ export function promptPaths(yaml: string) {
 }
 
 function blueprint(store: Store, revision: string, inspecting: boolean) {
-  const { manifest } = showFactory(store, revision);
+  const { manifest } = showSnapshot(store, revision);
+  if ("inspection" in manifest)
+    return {
+      revision,
+      name: manifest.name,
+      source: revisionSource(store, revision),
+      ready: false,
+      inspection: true,
+      diagnostics: manifest.diagnostics,
+      stages: [],
+      sources: manifest.files.map((f) => f.path),
+    };
   const { settings, workers, blueprint } = manifest;
   const prompts = inspecting ? promptSources(store, manifest) : null;
   const stages = blueprint.stages.map((stage) => {
@@ -69,6 +81,7 @@ function blueprint(store: Store, revision: string, inspecting: boolean) {
   });
   return {
     name: manifest.name,
+    diagnostics: manifest.diagnostics,
     source: revisionSource(store, revision),
     revision,
     settings,
@@ -164,7 +177,10 @@ export function snapshot(
   if (revision) {
     try {
       graph = blueprint(store, String(revision), inspect !== undefined);
-      if (!graph.ready)
+      if (graph.inspection) {
+        const issue = graph.diagnostics.find((d) => d.severity === "error")!;
+        diagnostic = issue.file + " " + issue.field + " · " + issue.message;
+      } else if (!graph.ready)
         diagnostic = "The pinned adapter or check plan is unavailable.";
     } catch {
       diagnostic =

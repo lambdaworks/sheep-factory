@@ -2,7 +2,12 @@ import { readObject, writeObject, validDigest } from "../storage/artifacts.ts";
 import { transaction } from "../storage/database.ts";
 import { hash } from "../digest.ts";
 import type { Store } from "../storage/store.ts";
-import type { Manifest, resolveFactory } from "./resolve.ts";
+import {
+  compatibility,
+  type SnapshotManifest,
+  type Inspection,
+} from "./resolve.ts";
+import { blocking, fail } from "./portable.ts";
 import { workflowAdapters, canonical, checkRegistry } from "./profile.ts";
 
 export class RevisionError extends Error {}
@@ -30,7 +35,7 @@ function record(store: Store, revision: string) {
   )
     throw new RevisionError("Select an imported revision in this project.");
   try {
-    const manifest: Manifest = JSON.parse(
+    const manifest: SnapshotManifest = JSON.parse(
       readObject(store.root, revision).toString("utf8"),
     );
     for (const file of manifest.files) readObject(store.root, file.digest);
@@ -45,6 +50,7 @@ function record(store: Store, revision: string) {
 export function ready(store: Store, revision: string) {
   try {
     const manifest = record(store, revision);
+    if ("inspection" in manifest) return false;
     return (
       canonical(manifest.adapters) ===
         canonical(workflowAdapters(manifest.blueprint.stages.length)) &&
@@ -63,6 +69,8 @@ function select(store: Store, revision: string) {
     throw new RevisionError(
       "This project is already bound. Import the candidate without switching the active revision.",
     );
+  const manifest = record(store, revision);
+  if ("inspection" in manifest) fail(blocking(manifest.diagnostics)!);
   if (!ready(store, revision))
     throw new RevisionError(
       "Verify the imported revision and local check identities before binding.",
@@ -79,11 +87,7 @@ export function bindFactory(store: Store, revision: string) {
 }
 
 // The caller holds the writer lock. Generated revisions have no external import path.
-export function registerRevision(
-  store: Store,
-  input: ReturnType<typeof resolveFactory>,
-  now: string,
-) {
+export function registerRevision(store: Store, input: Inspection, now: string) {
   if (!store.db.isTransaction)
     throw new RevisionError("Register a revision inside a transaction.");
   const { manifest, revision, source } = input,
@@ -110,10 +114,12 @@ export function registerRevision(
 
 export function importFactory(
   store: Store,
-  input: ReturnType<typeof resolveFactory>,
+  input: Inspection,
   bind = false,
+  starterDestination: string | null = null,
 ) {
   const { manifest, revision, source } = input;
+  if (bind && "inspection" in manifest) fail(blocking(manifest.diagnostics)!);
   return transaction(store.db, () => {
     const p = store.projectId,
       now = new Date().toISOString();
@@ -124,19 +130,22 @@ export function importFactory(
       );
     registerRevision(store, input, now);
     store.db
-      .prepare("INSERT INTO factory_imports VALUES (?,?,?,?)")
-      .run(p, revision, source.root, now);
+      .prepare(
+        "INSERT INTO factory_imports (project_id,revision,source,imported,starter_destination) VALUES (?,?,?,?,?)",
+      )
+      .run(p, revision, source.root, now, starterDestination);
     if (bind) select(store, revision);
     return {
       revision,
       source: source.root,
+      ...compatibility(manifest),
       sourceDigest: manifest.sourceDigest,
       ...active(store),
     };
   });
 }
 
-export function showFactory(store: Store, digest?: string) {
+export function showSnapshot(store: Store, digest?: string) {
   const binding = active(store);
   const revision = digest ?? binding.activeRevision;
   if (!revision)
@@ -144,6 +153,13 @@ export function showFactory(store: Store, digest?: string) {
       "No active revision. Bind a validated import or supply its digest.",
     );
   return { revision, ...binding, manifest: record(store, revision) };
+}
+
+export function showFactory(store: Store, digest?: string) {
+  const snapshot = showSnapshot(store, digest);
+  const { manifest } = snapshot;
+  if ("inspection" in manifest) fail(blocking(manifest.diagnostics)!);
+  return { ...snapshot, manifest };
 }
 
 export function factoryStatus(store: Store) {

@@ -103,7 +103,7 @@ export function diagnostics(v, file, problems, select) {
     const destination = v.factoryEdit.files.find((f) => f.path === p.file);
     if (!destination || v.state.pending) return;
     if (p.outside || p.file !== file.path)
-      v.state.fullSource = !!v.state.data.activeRevision;
+      v.state.fullSource = v.state.fullSource || !!v.state.data.activeRevision;
     select(v, cx, destination, p.line);
     destination.problemIndex = problems.indexOf(p);
     destination.showIssue = p.line;

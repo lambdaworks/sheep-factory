@@ -1,5 +1,10 @@
 import { CommandError } from "../contract.ts";
 import { requireState } from "../delivery/git.ts";
+import {
+  createReviewedFactory,
+  destination,
+  starterDestination,
+} from "../factory/destination.ts";
 import { hash } from "../digest.ts";
 import { discardDraft, prepareDraft } from "../factory/editor.ts";
 import { canonical } from "../factory/profile.ts";
@@ -40,6 +45,14 @@ function prepare(store: Store, input: Record<string, unknown>) {
   const { changes, resolved } = result;
   const candidate = resolved.revision;
   const kind = mode === "revision" && previous ? "restore" : "manual";
+  let target;
+  if (Object.hasOwn(input, "destination")) {
+    requireState(
+      !base && mode === "edit" && starterDestination(store, source),
+      "Only a new project starter can create files.",
+    );
+    target = destination(store, input.destination);
+  }
   const comparison = hash(
     canonical({
       project: store.projectId,
@@ -51,10 +64,12 @@ function prepare(store: Store, input: Record<string, unknown>) {
       candidate,
       changes,
       token: input.token,
+      ...(target ? { target } : {}),
     }),
   );
   return {
     resolved,
+    target,
     review: {
       base,
       generation,
@@ -73,6 +88,12 @@ export function reviewFactory(store: Store, input: Record<string, unknown>) {
   const { blueprint, workers, scorer } = result.resolved.manifest;
   return {
     ...result.review,
+    ...(result.target
+      ? {
+          destination: result.target.directory,
+          files: result.resolved.manifest.files.map((f) => f.path),
+        }
+      : {}),
     modelPlan: {
       stages: blueprint.stages.map(({ worker, name }) => {
         const { model, reasoningLevel } = workers[worker]!.harness;
@@ -90,9 +111,13 @@ export function reviewFactory(store: Store, input: Record<string, unknown>) {
 
 // Called inside the panel receipt transaction. Rebuild from the frozen source
 // and the submitted edits so a review cannot authorize different bytes.
-export function activateFactory(store: Store, input: Record<string, unknown>) {
+export function activateFactory(
+  store: Store,
+  input: Record<string, unknown>,
+  onRollback: (remove: () => void) => void,
+) {
   requireState(store.db.isTransaction, "Activation requires a transaction.");
-  const { resolved, review } = prepare(store, input);
+  const { resolved, review, target } = prepare(store, input);
   if (
     !resolved ||
     !review ||
@@ -105,6 +130,10 @@ export function activateFactory(store: Store, input: Record<string, unknown>) {
     );
   const { base, generation, candidate, source, comparison, kind, changes } =
     review;
+  if (target) {
+    discardDraft(store, input.token);
+    return createReviewedFactory(store, target, resolved, onRollback);
+  }
   requireState(
     changes.length && candidate !== base,
     "No factory changes to activate.",

@@ -172,6 +172,11 @@ export default class Factory extends View {
             const result = await send(cwd, mutation);
             if (!current() || this.sync(cx)) return;
             if (editorReply(this, cx, mutation, result)) return;
+            if (mutation.command === "previewDestination") {
+              const owner = s.editing ? this.factoryEdit : this.starter;
+              if (owner) owner.destination = result.directory;
+              return;
+            }
             if (mutation.command === "previewImport") {
               s.importPreview = { ...result, directory: mutation.directory };
               return;
@@ -278,6 +283,8 @@ export default class Factory extends View {
               s.revision = result.revision;
               s.stageIndex = 0;
               s.setup = null;
+              s.lastImport =
+                mutation.command === "import" ? s.importPreview : null;
               s.importPreview = null;
               this.starter = null;
             } else if (!s.picker) {
@@ -459,7 +466,9 @@ export default class Factory extends View {
     if (
       key === "escape" &&
       (s.menu ||
-        (!s.picker && (s.drawer || (!s.factoryReview && s.fullSource))))
+        (!s.picker &&
+          (s.drawer ||
+            (!s.factoryReview && s.fullSource && s.data?.activeRevision))))
     ) {
       cx.stop_propagation();
       if (s.menu) return dismissMenu(this, cx);
@@ -933,6 +942,7 @@ export default class Factory extends View {
     }
     this.submit(cx, {
       command: "createFactory",
+      destination: f.destination ?? this.state.data.root + "/.factory",
       name: f.name.value().trim(),
       model: f.model.value().trim(),
       reasoning: f.reasoning.value(),
@@ -940,14 +950,24 @@ export default class Factory extends View {
       shadowThreshold: Number(f.threshold.value()),
     });
   }
-  chooseFactory(cx) {
+  backToImport(cx) {
+    const s = this.state;
+    if (s.pending || !s.lastImport || this.sync(cx)) return;
+    this.setup(cx, "import");
+    s.importPreview = s.lastImport;
+    cx.notify();
+  }
+  chooseFactory(cx, destination = false) {
     const s = this.state;
     if (!s.online || s.pending || this.sync(cx)) return;
     const page = s.page;
+    const owner = s.editing ? this.factoryEdit : this.starter;
     cx.spawn(async (cx) => {
       try {
         const directory = await pickFolder({
-          prompt: "Choose the directory containing factory.yaml",
+          prompt: destination
+            ? "Choose an empty folder inside this project"
+            : "Choose the directory containing factory.yaml",
         });
         if (
           directory &&
@@ -956,6 +976,15 @@ export default class Factory extends View {
           !s.picker &&
           !s.pending
         ) {
+          if (destination) {
+            if (
+              owner &&
+              owner === (s.editing ? this.factoryEdit : this.starter) &&
+              !s.factoryReview
+            )
+              this.submit(cx, { command: "previewDestination", directory });
+            return;
+          }
           if (page === "Setup") {
             this.setup(cx, "import");
             if (s !== this.state || s.setup !== "import") return;
@@ -975,6 +1004,8 @@ export default class Factory extends View {
   }
   bindBlueprint(cx, revision) {
     const s = this.state;
+    if (s.factoryReview?.destination && revision === s.factoryReview.candidate)
+      return this.factoryAction(cx, "activate");
     if (
       s.page !== "Blueprint" ||
       (s.editing &&

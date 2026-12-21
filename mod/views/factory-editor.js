@@ -15,7 +15,7 @@ import { scopeFor } from "./source-scope.js";
 import { stageTitle, invalidAttempts } from "../model.js";
 import { basics } from "./setup.js";
 import { editorHeading, setupSummary, yamlChanges } from "./workflow-chrome.js";
-import { action as primary, link, inset, rule } from "./workflow-ui.js";
+import { action as primary, link, inset, rule, icon } from "./workflow-ui.js";
 import {
   sectionOf,
   displayName,
@@ -158,7 +158,8 @@ function select(v, cx, file, line) {
       file.reveal = editor.selected_range().end;
       if (file.path === "factory.yaml") queueCompletion(v, file, cx);
       draft.status = "";
-      draft.diagnostic = null;
+      if (!["unsupported", "unresolved"].includes(draft.diagnostic?.code))
+        draft.diagnostic = null;
       draft.confirm = false;
       v.state.notice = "";
       file.pendingCheck?.cancel();
@@ -395,10 +396,12 @@ export function editableGraph(s) {
   return (
     s.page === "Blueprint" &&
     !s.source &&
-    b?.ready &&
-    b.stages?.[0]?.promptSource &&
+    ((b?.ready && b.stages?.[0]?.promptSource) ||
+      (b?.inspection &&
+        (!s.data.factoryDraft || s.data.factoryDraft.source === b.revision))) &&
     (!s.revision || s.revision === b.revision) &&
-    (!s.data.activeRevision ||
+    (b.inspection ||
+      !s.data.activeRevision ||
       (!s.revision && s.data.activeRevision === b.revision))
   );
 }
@@ -415,12 +418,18 @@ export function enterFactory(v, cx) {
     (d.source !== s.data.graph.revision || s.data.factoryDraft)
   )
     v.factoryEdit = null;
-  const yaml = s.openYaml;
+  const inspection = s.data.graph.inspection;
+  if (inspection) s.fullSource = true;
+  const yaml = inspection || s.openYaml;
   s.openYaml = false;
   openEditor(
     v,
     cx,
-    yaml ? "factory.yaml" : null,
+    yaml
+      ? ((inspection
+          ? s.data.graph.diagnostics.find((i) => i.severity === "error")?.file
+          : null) ?? "factory.yaml")
+      : null,
     yaml ? undefined : (s.stageIndex ?? 0),
   );
 }
@@ -616,6 +625,9 @@ export function editorAction(v, cx, action, revision) {
     mode: "edit",
     base: s.data.activeRevision,
     generation: s.data.generation,
+    ...(!s.data.activeRevision && draft.destination
+      ? { destination: draft.destination }
+      : {}),
     ...input,
   });
 }
@@ -635,6 +647,7 @@ export function editorReply(v, cx, request, result) {
     v.factoryEdit = {
       source: result.source,
       token: result.token,
+      destination: !s.data.activeRevision && result.destination,
       files,
       form: result.form,
     };
@@ -644,6 +657,12 @@ export function editorReply(v, cx, request, result) {
       ? { source: result.source, token: result.token }
       : null;
     s.editing = true;
+    if (
+      !result.form &&
+      result.diagnostic &&
+      result.source !== s.data.activeRevision
+    )
+      s.fullSource = true;
     rawView(v, cx);
     const d = v.factoryEdit;
     const pending = result.unfinished;
@@ -707,7 +726,15 @@ export function editorReply(v, cx, request, result) {
   }
   s.factoryReview = {
     ...result,
-    input: { mode, source, base, generation, token, edits },
+    input: {
+      mode,
+      source,
+      base,
+      generation,
+      token,
+      edits,
+      ...(request.destination ? { destination: request.destination } : {}),
+    },
   };
   return true;
 }
@@ -719,7 +746,8 @@ function sourceProblems(d, file) {
   const issues =
     file.current !== null && file.issues?.length
       ? file.issues.map((p) => ({ ...p, file: file.path }))
-      : d.diagnostic
+      : d.diagnostic &&
+          !["unsupported", "unresolved"].includes(d.diagnostic.code)
         ? [{ ...d.diagnostic, line: d.diagnostic.line ?? 1 }]
         : [];
   if (!file.scope || !issues.length) return issues;
@@ -734,9 +762,17 @@ function sourceProblems(d, file) {
   });
 }
 
-function fileHeading(file, controls) {
+function fileHeading(file, controls, full) {
   const line = row().gap(12).flex_nowrap().flex_1();
-  const name = text(file.path, theme().muted, 12)
+  if (full)
+    line.child(
+      icon(file.path.endsWith(".md") ? "file" : "yaml", theme().accent, 16),
+    );
+  const name = text(
+    file.path,
+    full ? theme().foreground : theme().muted,
+    full ? 13 : 12,
+  )
     .font_family("Menlo")
     .truncate()
     .tooltip(file.path);
@@ -843,7 +879,7 @@ export function factoryEditor(v, body, toolbar) {
   const stages = d.form?.stages ?? [];
   const index = stages.findIndex((stage) => stage.promptFile === file.path);
   const actions = row();
-  if (index >= 0)
+  if (index >= 0 && !s.fullSource)
     actions.child(
       link(
         "return-to-stage",
@@ -867,7 +903,7 @@ export function factoryEditor(v, body, toolbar) {
             d.files.find((f) => f.path === "factory.yaml"),
           );
         d.status = "";
-        d.diagnostic = null;
+        d.diagnostic = d.savedDiagnostic;
         cx.notify();
       },
       "link",
@@ -885,7 +921,7 @@ export function factoryEditor(v, body, toolbar) {
         .min_h(32)
         .flex_none()
         .justify_between()
-        .child(fileHeading(file, toolbar && info.controls))
+        .child(fileHeading(file, toolbar && info.controls, s.fullSource))
         .child(actions),
     )
     .child(rule());
@@ -979,14 +1015,17 @@ export function editorFooter(v) {
       .child(
         primary(
           "use-factory",
-          "Use this factory",
+          r.destination ? "Create and use factory" : "Use this factory",
           (cx) => {
-            if (r.changes.length) return v.factoryAction(cx, "activate");
+            if (r.destination || r.changes.length)
+              return v.factoryAction(cx, "activate");
             v.bindBlueprint(cx, r.candidate);
           },
           locked ||
             s.loading ||
-            (!r.changes.length && (!!d.token || d.source !== r.candidate)),
+            (!r.destination &&
+              !r.changes.length &&
+              (!!d.token || d.source !== r.candidate)),
         ),
       );
     return wrap();
@@ -1053,7 +1092,9 @@ export function editorFooter(v) {
             ? "Draft saved"
             : s.data.activeRevision
               ? "No changes"
-              : "Ready to bind";
+              : d.diagnostic
+                ? "Source only"
+                : "Ready to bind";
   // Both setup controls are disabled while the preview owns the actions.
   if (setup && d.visual?.preview && (v.compactWorkflow || v.panelHeight < 680))
     return null;
@@ -1070,9 +1111,14 @@ export function editorFooter(v) {
     footer.child(
       link(
         "back-basics",
-        "←  Back to basics",
+        s.lastImport && s.data.graph?.inspection
+          ? "←  Back to import"
+          : "←  Back to basics",
         (cx) => {
+          if (s.lastImport && s.data.graph?.inspection)
+            return v.backToImport(cx);
           if (!d.visual) {
+            if (s.data.graph?.inspection) return v.setup(cx, null);
             s.openBasics = true;
             v.editFactory(cx, null, s.stageIndex ?? 0);
             return;
@@ -1125,7 +1171,7 @@ export function editorFooter(v) {
         (!d.visual && !!d.file?.issues?.length && d.file.current !== null) ||
         (!setup && !hasEdits) ||
         !!d.failure ||
-        (!dirty && !!d.diagnostic),
+        ((!dirty || s.fullSource) && !!d.diagnostic),
     ).h(setup ? 38 : 34),
   );
   footer.child(actions);

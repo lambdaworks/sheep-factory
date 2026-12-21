@@ -6,6 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, posix, resolve } from "node:path";
+import { resourceSchema } from "./resources.ts";
 import { invalid, rootFile, schemaFiles, upstream } from "./source.ts";
 
 // Editors that use yaml-language-server (VS Code, Zed, Neovim and others)
@@ -26,6 +27,16 @@ function documents(root: string) {
   const found: [string, string][] = [];
   if (file(join(root, rootFile)))
     found.push([rootFile, "sheep-factory.schema.json"]);
+  for (const dir of ["imports", "runners", "webhooks", "settings"]) {
+    const base = join(root, dir);
+    if (!directory(base)) continue;
+    for (const name of readdirSync(base).sort()) {
+      const path = dir + "/" + name,
+        schema = resourceSchema(path);
+      if (schema && file(join(root, path)))
+        found.push([path, schema + ".schema.json"]);
+    }
+  }
   const benchmarks = join(root, "benchmarks");
   if (!directory(benchmarks)) return found;
   for (const suite of readdirSync(benchmarks).sort()) {

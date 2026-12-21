@@ -160,7 +160,7 @@ const negative = [
     builder,
     "workerRole: implement",
     "workerRole: implement\nrunner: linux",
-    "unsupported",
+    "invalid",
   ],
   ["unknown harness", root, "type: codex", "type: different", "unsupported"],
   [
@@ -197,15 +197,18 @@ for (const [title, file, before, after, code = "invalid"] of negative)
     );
   });
 
-test("reject symlinks, hosted resources and auxiliary skill programs", (t) => {
+test("reject symlinks and auxiliary skill programs but allow empty resource directories", (t) => {
   const { tree, dir } = setup(t);
   const path = join(tree, "stages");
   rmSync(path, { recursive: true });
   symlinkSync(dir, path);
   assert.throws(() => resolveFactory(tree), /symbolic link/);
+  rmSync(path);
+  mkdirSync(path);
+  cpSync(join(example, "stages"), path, { recursive: true });
   for (const name of ["automations", "runners", "webhooks"]) {
     mkdirSync(join(tree, name));
-    assert.throws(() => resolveFactory(tree), /later adapter/);
+    assert.doesNotThrow(() => resolveFactory(tree));
     rmSync(join(tree, name), { recursive: true });
   }
   writeFileSync(join(tree, "skills/retry/example.sh"), "");
@@ -296,6 +299,39 @@ test("CLI validation and import never execute hc, invalid import leaves binding 
   assert.equal(cli("show").revision, saved.revision);
 });
 
+test("onboarding databases gain runner support without replaying factory migrations", (t) => {
+  const { home } = setup(t);
+  const original = new Store(home);
+  const { revision } = importFactory(original, resolveFactory(example));
+  original.db.exec(`
+    DROP TABLE IF EXISTS factory_checkout;
+    DROP TABLE runner_queue;
+    ALTER TABLE remote_permissions DROP COLUMN manage;
+    ALTER TABLE project_destinations DROP COLUMN herdr_id;
+    ALTER TABLE project_destinations DROP COLUMN herdr_target;
+    ALTER TABLE project_destinations DROP COLUMN checkout;
+    UPDATE factory_imports SET starter_destination = 'example';
+    PRAGMA user_version=13;
+  `);
+  original.close();
+  const updated = new Store(home);
+  t.after(() => updated.close());
+  assert.equal(
+    updated.db
+      .prepare(
+        "SELECT starter_destination FROM factory_imports WHERE revision=?",
+      )
+      .get(revision)?.starter_destination,
+    "example",
+  );
+  assert.deepEqual(
+    updated.db
+      .prepare("SELECT transmission, abandoned FROM runner_queue")
+      .all(),
+    [],
+  );
+});
+
 test("opening a phase 2 store backs it up before migrating", (t) => {
   const { home } = setup(t);
   mkdirSync(home);
@@ -307,7 +343,7 @@ test("opening a phase 2 store backs it up before migrating", (t) => {
   db.close();
   const store = new Store(home);
   t.after(() => store.close());
-  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 15);
+  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 16);
   assert.equal(active(store).activeRevision, null);
   const dir = readdirSync(home).find((name) =>
     name.startsWith("pre-migration-"),
@@ -366,7 +402,8 @@ test("require local workers, supported credentials, valid settings and nonempty 
       () => resolveFactory(tree),
       (error: unknown) =>
         error instanceof FactoryError &&
-        error.diagnostic.code === "unsupported",
+        error.diagnostic.code ===
+          (declaration.startsWith("extends:") ? "unresolved" : "unsupported"),
     );
   }
   writeFileSync(file, "---\n---\n ");

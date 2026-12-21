@@ -718,6 +718,12 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   });
   render();
   assert.ok(labels.has("Ready for your first run"));
+  Object.assign(view.state, { justBound: false });
+  render();
+  assert.ok(
+    labels.has("Ready for your first run") && actions.has("edit-workflow"),
+  );
+  Object.assign(view.state, { justBound: true });
   assert.ok(actions.has("first-run") && actions.has("section-Schedules"));
   await click("toggle-sidebar");
   render();
@@ -907,6 +913,63 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   await click("exit-full-source");
   assert.match(selected().editor.value(), /^blueprint:/);
   assert.equal(await menu(), 2);
+
+  {
+    // A source-only import has no blueprint, worker form or execution controls.
+    const path = "automations/nightly/automation.md";
+    const diagnostic = {
+      file: path,
+      field: "/",
+      code: "unsupported",
+      message: "Automation execution is unavailable.",
+    };
+    Object.assign(view.state, {
+      fullSource: true,
+      requestedFile: path,
+      visualIndex: undefined,
+      revision: "offline",
+    });
+    Object.assign(view.state.data, {
+      activeRevision: null,
+      factoryDraft: null,
+      graph: {
+        revision: "offline",
+        stages: [],
+        ready: false,
+        inspection: true,
+        diagnostics: [diagnostic],
+      },
+    });
+    editorReply(
+      view,
+      cx,
+      { command: "openFactoryDraft" },
+      {
+        source: "offline",
+        projectId: store.projectId,
+        token: null,
+        files: [
+          { path: "factory.yaml", content: "schemaVersion: 0.2.0" },
+          {
+            path,
+            content:
+              "---\ntriggers: [{provider: test, event: ping}]\n---\nTest.",
+          },
+        ],
+        edits: [],
+        diagnostic,
+      },
+    );
+    render();
+    assert.equal(selected().path, path);
+    assert.ok([...labels].some((text) => text.includes("Source only")));
+    assert.ok(disabled.has("draft-review"));
+    assert.ok(disabled.has("section-Blueprint") && labels.has("Edit workflow"));
+    assert.ok(labels.has("Switch file") && !actions.has("jump-to-error"));
+    assert.equal(await menu(), 2);
+    await click("draft-file-0");
+    assert.equal(selected().path, "factory.yaml");
+  }
 });
 
 test("reverting either YAML section keeps pending edits in the other", async () => {

@@ -31,6 +31,7 @@ const migrations = [
   new URL("../machine/runner-queue.sql", import.meta.url),
   new URL("../machine/runner-transmission.sql", import.meta.url),
   new URL("../machine/runner-abandon.sql", import.meta.url),
+  new URL("../factory/destination.sql", import.meta.url),
 ];
 
 export function transaction<T>(db: DatabaseSync, work: () => T): T {
@@ -53,6 +54,33 @@ function version(db: DatabaseSync) {
   if (value > migrations.length)
     throw Error("Database requires a newer factory");
   return value;
+}
+
+function pendingMigrations(db: DatabaseSync) {
+  const current = version(db);
+  // The onboarding branch numbered its factory migrations from 13 before
+  // runner migrations 13–15 landed. Preserve the factory steps already applied.
+  if (
+    current >= 13 &&
+    current <= 16 &&
+    !db
+      .prepare(
+        "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='runner_queue'",
+      )
+      .get() &&
+    db
+      .prepare(
+        "SELECT 1 FROM pragma_table_info('factory_imports') WHERE name='starter_destination'",
+      )
+      .get()
+  ) {
+    const runners = migrations.slice(12, 15);
+    const combined = current + runners.length;
+    if (combined > migrations.length)
+      throw Error("Database requires a newer factory");
+    return [...runners, ...migrations.slice(combined)];
+  }
+  return migrations.slice(current);
 }
 
 function verify(db: DatabaseSync) {
@@ -119,16 +147,15 @@ export function openDatabase(root: string) {
   const db = new DatabaseSync(path, { timeout: 5000 });
   try {
     db.exec("PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL");
-    if (version(db) < migrations.length)
+    if (pendingMigrations(db).length)
       transaction(db, () => {
-        const current = version(db);
-        if (current === migrations.length) return;
-        if (current > 0)
+        const pending = pendingMigrations(db);
+        if (!pending.length) return;
+        if (version(db) > 0)
           snapshot(root, mkdtempSync(join(root, "pre-migration-")));
-        for (let i = current; i < migrations.length; i++) {
-          db.exec(readFileSync(migrations[i]!, "utf8"));
-          db.exec("PRAGMA user_version=" + (i + 1));
-        }
+        for (const migration of pending)
+          db.exec(readFileSync(migration, "utf8"));
+        db.exec("PRAGMA user_version=" + migrations.length);
         verify(db);
       });
     return db;

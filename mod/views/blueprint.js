@@ -305,6 +305,24 @@ export function blueprint(v, body) {
   if (s.revision && b && s.revision !== b.revision)
     return body.child(note("Loading revision…"));
   if (d.diagnostic) body.child(text(d.diagnostic, theme().blocked));
+  if (b?.inspection) {
+    body.child(
+      note(
+        "Source only. Finish the current draft before editing another factory.",
+      ),
+    );
+    for (const [index, file] of b.sources.entries())
+      body.child(
+        button(
+          "inspect-file-" + index,
+          file,
+          (cx) => v.inspectSource(cx, b.revision, index),
+          "link",
+          locked,
+        ),
+      );
+    return;
+  }
   if (!b || !b.stages[0]?.promptSource) {
     if (!d.diagnostic) body.child(note("Loading stages…"));
     return;

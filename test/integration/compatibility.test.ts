@@ -1,0 +1,374 @@
+import assert from "node:assert/strict";
+import { test, type TestContext } from "node:test";
+import {
+  mkdirSync,
+  cpSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  symlinkSync,
+  rmSync,
+} from "node:fs";
+import { join, dirname } from "node:path";
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { workspace } from "../support/checkout.ts";
+import { localCore } from "../support/core.ts";
+import { seed } from "../../src/delivery/demo.ts";
+import {
+  compatibility,
+  inspectFactory,
+  resolveFactory,
+} from "../../src/factory/resolve.ts";
+import {
+  active,
+  bindFactory,
+  importFactory,
+  ready,
+  showFactory,
+  showSnapshot,
+} from "../../src/factory/revisions.ts";
+import {
+  FactoryError,
+  schemaFiles,
+  upstream,
+} from "../../src/factory/source.ts";
+import { openEditor, autosave } from "../../src/factory/autosave.ts";
+import { reviewFactory } from "../../src/activation/manual.ts";
+import { mutate } from "../../src/panel/bridge.ts";
+import { snapshot } from "../../src/panel/snapshot.ts";
+import { preflight } from "../../src/panel/preflight.ts";
+import { hash } from "../../src/digest.ts";
+import { canonical } from "../../src/factory/profile.ts";
+import { Store } from "../../src/storage/store.ts";
+
+const automation = "automations/daily/automation.md";
+const cron =
+  "---\nenabled: false\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule: {cron: '0 2 * * 1-5'}\n---\nReview recent changes.\n";
+function fixture(t: TestContext) {
+  const { root, open } = workspace(t);
+  const tree = join(root, "tree"),
+    project = join(root, "project");
+  cpSync("examples/reminders", tree, { recursive: true });
+  function put(file: string, text: string) {
+    mkdirSync(dirname(join(tree, file)), { recursive: true });
+    writeFileSync(join(tree, file), text);
+  }
+  const read = (file: string) => readFileSync(join(tree, file), "utf8");
+  const inspect = () => inspectFactory(tree);
+  const check = () => compatibility(inspect().manifest);
+  return { tree, root, put, read, inspect, check, project, open };
+}
+
+test("the selected bundle covers every vendored schema and leaves the previous snapshot readable", (t) => {
+  const { tree, root } = fixture(t);
+  const files = schemaFiles();
+  for (const file of readdirSync("vendor/open-factory/0.2.0/schemas"))
+    assert.ok(files.has(file));
+  assert.equal(upstream.commit, "131a6e04ef01c287967a0470a55a9cf48b05b907");
+  const current = resolveFactory(tree);
+  const manifest = {
+    ...current.manifest,
+    upstream: {
+      version: "0.2.0",
+      commit: "b1eb020dfc8de1c475c6bfdc8d2a9b6274370785",
+      bundle:
+        "60f6189f2daa5dcf75b06da497ef6437e039bce89afd5e33091d93f285863ba2",
+    },
+  };
+  const revision = hash(canonical(manifest));
+  // Recorded with the old binary. This assertion detects any change to its bytes.
+  assert.equal(
+    revision,
+    "8dfac6d86c81f32c52f27f18496effd1e7fe7a8404722d5cd947e0bb69a0799c",
+  );
+  const home = join(root, "state");
+  const store = new Store(home);
+  importFactory(store, { ...current, manifest, revision }, true);
+  store.close();
+  const again = new Store(home);
+  t.after(() => again.close());
+  importFactory(again, current);
+  assert.notEqual(revision, current.revision);
+  assert.equal(
+    showFactory(again).manifest.upstream.commit,
+    manifest.upstream.commit,
+  );
+  assert.equal(ready(again, revision), true);
+  assert.equal(active(again).generation, 1);
+});
+
+test("resource discovery preserves original bytes without admitting a partial execution plan", (t) => {
+  const { root, put, inspect, tree } = fixture(t);
+  const original = inspect();
+  const resources = {
+    "warp-factory-component-exports.yaml": "schemaVersion: 0.2.0\n",
+    "settings/local.yaml": "workerDefaults: {model: custom}\n",
+    [automation]: cron.replaceAll("\n", "\r\n"),
+    "runners/linux.yaml": "platform: {linux: {dockerImage: ubuntu}}\n",
+    "webhooks/alerts.yaml": "secretName: ALERT\n",
+    "stages/spare.md": "Unused prompt.\n",
+    "skills/retry/notes.md": "Extra instructions.\n",
+    "benchmarks/smoke/suite.yaml":
+      "name: Smoke\nscopeMode: task\ntasks: [small]\n",
+    "benchmarks/smoke/tasks/small.yaml":
+      "title: Small\nprompt: Fix\nsuccessCriteria: Pass\n",
+  };
+  for (const [path, content] of Object.entries(resources)) put(path, content);
+  put("personal.txt", "outside factory");
+  const result = inspect(),
+    status = compatibility(result.manifest);
+  assert.ok(status.valid);
+  assert.equal(status.executable, false);
+  assert.ok(status.diagnostics.every((d) => d.code === "unsupported"));
+  assert.ok(!("adapters" in result.manifest));
+  assert.notEqual(original.revision, result.revision);
+  for (const [path, content] of Object.entries(resources))
+    assert.equal(
+      result.manifest.files.find((f) => f.path === path)?.digest,
+      hash(Buffer.from(content)),
+    );
+  assert.ok(!result.source.files.has("personal.txt"));
+  const store = new Store(join(root, "state"));
+  t.after(() => store.close());
+  const { revision } = importFactory(store, result);
+  assert.equal(ready(store, revision), false);
+  assert.throws(() => bindFactory(store, revision), FactoryError);
+  assert.throws(() => showFactory(store, revision), FactoryError);
+  assert.throws(() => importFactory(store, result, true), FactoryError);
+  assert.equal(active(store).activeRevision, null);
+  assert.equal(
+    showSnapshot(store, revision).manifest.sourceDigest,
+    result.manifest.sourceDigest,
+  );
+  rmSync(tree, { recursive: true });
+  const draft = openEditor(store, { source: revision });
+  assert.equal(
+    draft.files.find((f: { path: string }) => f.path === automation)?.content,
+    resources[automation],
+  );
+  const edit = {
+    source: revision,
+    token: null,
+    edits: [{ path: automation, content: cron + "More detail.\n" }],
+  };
+  const saved = autosave(store, { ...edit, visual: null });
+  assert.ok(saved.token);
+  assert.equal(
+    openEditor(store, { source: revision }).edits[0].content,
+    edit.edits[0]!.content,
+  );
+  const reviewed = reviewFactory(store, {
+    ...edit,
+    token: saved.token,
+    mode: "edit",
+    generation: 0,
+    base: null,
+  });
+  assert.equal(reviewed.diagnostic?.code, "unsupported");
+  assert.equal(active(store).activeRevision, null);
+});
+
+test("unresolved selections have their own identity and fail validation offline", (t) => {
+  const { tree, inspect, put, root } = fixture(t);
+  const before = inspect();
+  const path = "imports/shared.yml";
+  put(
+    path,
+    "source: acme/components@stable\nautomations: {include: [nightly]}\n",
+  );
+  const next = inspect();
+  assert.notEqual(next.manifest.sourceDigest, before.manifest.sourceDigest);
+  const status = compatibility(next.manifest);
+  assert.equal(status.valid, false);
+  assert.equal(status.diagnostics[0]?.file, path);
+  assert.equal(status.diagnostics[0]?.code, "unresolved");
+  assert.throws(() => resolveFactory(tree), /Shared components/);
+  const run = spawnSync(
+    process.execPath,
+    ["src/cli.ts", "factory", "validate", tree],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: "",
+        SHEEP_FACTORY_HOME: join(root, "state"),
+      },
+    },
+  );
+  assert.equal(run.status, 1);
+  assert.deepEqual(JSON.parse(run.stdout).diagnostics, status.diagnostics);
+  put("imports/shared.yaml", "source: example/another\n");
+  assert.equal(
+    compatibility(inspect().manifest).diagnostics[0]?.code,
+    "invalid",
+  );
+});
+
+test("schema, semantic and compatibility checks precede execution", (t) => {
+  const { put, read, check } = fixture(t);
+  const yaml = read("factory.yaml");
+  put(automation, cron);
+  assert.deepEqual(
+    check().diagnostics.map((d) => [d.file, d.code]),
+    [[automation, "unsupported"]],
+  );
+  put(
+    automation,
+    cron.replace("enabled: false", "enabled: false\nenabled: true"),
+  );
+  assert.equal(check().diagnostics[0]?.code, "invalid");
+  put(automation, cron.replace("enabled: false", "stage: missing"));
+  assert.equal(check().diagnostics[0]?.field, "/stage");
+  put(automation, cron.replace("enabled: false", "worker: missing"));
+  assert.equal(check().diagnostics[0]?.field, "/worker");
+  put(automation, cron);
+  put("factory.yaml", yaml.replace("to: review", "to: absent"));
+  assert.equal(check().diagnostics[0]?.code, "invalid");
+  put("factory.yaml", yaml.replace("0.2.0", "9.0.0"));
+  assert.equal(check().valid, false);
+  assert.equal(check().diagnostics[0]?.field, "/schemaVersion");
+});
+
+test("new worker defaults inherit per worker and warn on the deprecated alias", (t) => {
+  const { tree, read, put, check } = fixture(t);
+  const yaml = read("factory.yaml");
+  put("factory.yaml", yaml.replace("workerDefaults:", "agentDefaults:"));
+  assert.equal(check().diagnostics[0]?.code, "warning");
+  assert.equal(
+    resolveFactory(tree).manifest.workers.builder?.harness.model,
+    "gpt-5",
+  );
+  put(
+    "factory.yaml",
+    yaml.replace(
+      /workerDefaults:[\s\S]+?x-herdr:/,
+      "workerDefaults: {}\nx-herdr:",
+    ),
+  );
+  assert.equal(check().valid, false);
+  for (const name of ["builder", "foreman", "reviewer"]) {
+    const file = "workers/" + name + "/worker.md";
+    put(
+      file,
+      "---\nworkerRole: " +
+        ({ builder: "implement", reviewer: "review" }[name] ?? "foreman") +
+        "\nmodel: custom\n---\nAct.\n",
+    );
+  }
+  assert.equal(
+    resolveFactory(tree).manifest.workers.reviewer?.harness.model,
+    "custom",
+  );
+});
+
+test("the same unsupported automation reaches preview, Source, preflight and CLI without a launch", (t) => {
+  const { tree, root, project, open, put } = fixture(t);
+  put(automation, cron);
+  const cli = (...args: string[]) =>
+    spawnSync(process.execPath, ["src/cli.ts", "factory", ...args], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: "", SHEEP_FACTORY_HOME: join(root, "cli") },
+    });
+  const validation = cli("validate", tree);
+  assert.equal(validation.status, 0);
+  const result = JSON.parse(validation.stdout);
+  assert.ok(result.valid && !result.executable);
+  const snapshotOnly = cli("import", tree);
+  assert.equal(snapshotOnly.status, 0);
+  assert.equal(JSON.parse(snapshotOnly.stdout).revision, result.revision);
+  assert.equal(cli("import", tree, "--bind").status, 1);
+  assert.equal(JSON.parse(cli("status").stdout).activeRevision, null);
+  seed(project);
+  const store = open(project),
+    { core } = localCore();
+  const send = (command: string, extra: object = {}) =>
+    mutate(store, core, {
+      version: 1,
+      command,
+      projectId: store.projectId,
+      requestId: randomUUID(),
+      directory: tree,
+      ...extra,
+    });
+  const preview = send("previewImport");
+  assert.ok(preview && "diagnostics" in preview);
+  assert.deepEqual(preview.diagnostics, result.diagnostics);
+  send("import", { revision: result.revision });
+  const view = snapshot(store, undefined, result.revision, false);
+  assert.equal(view.graph?.ready, false);
+  assert.ok(view.graph?.sources.includes(automation));
+  assert.match(view.diagnostic, /automations\/daily/);
+  assert.throws(
+    () => preflight(store, core, { revision: result.revision }),
+    (e) => e instanceof FactoryError && e.diagnostic.file === automation,
+  );
+  assert.equal(view.runs.length, 0);
+});
+
+test("discovery refuses nested links in definitions and auxiliary resources", (t) => {
+  const { tree, inspect, put } = fixture(t);
+  put(automation, cron);
+  symlinkSync(
+    join(tree, "factory.yaml"),
+    join(tree, "automations/daily/alias.md"),
+  );
+  assert.throws(inspect, /symbolic link/);
+});
+
+test("missing local references are invalid even when the resource has no adapter", (t) => {
+  const { read, put, check } = fixture(t);
+  const file = "workers/builder/worker.md";
+  put(
+    file,
+    read(file).replace(
+      "workerRole: implement",
+      "workerRole: implement\nrunner: local",
+    ),
+  );
+  assert.equal(check().diagnostics[0]?.code, "invalid");
+  put("runners/local.yaml", "platform: {os: macos}");
+  assert.deepEqual(
+    check().diagnostics.map((d) => [d.file, d.code]),
+    [["runners/local.yaml", "unsupported"]],
+  );
+  put(
+    "webhooks/sample.yaml",
+    "secretName: KEY\ndeliveryIdHeader: Authorization",
+  );
+  assert.equal(check().diagnostics[0]?.field, "/deliveryIdHeader");
+});
+
+test("the portable graph and scorer rules apply before the local delivery profile", (t) => {
+  const { put, read, check } = fixture(t);
+  const yaml = read("factory.yaml");
+  put(
+    "factory.yaml",
+    yaml.replace(
+      "to: review",
+      "to: [{stage: review, when: ready}, {stage: end, when: skipped}]",
+    ),
+  );
+  assert.equal(check().valid, true);
+  assert.equal(check().executable, false);
+  const second = read("scorers/delivery/scorer.md").replace(
+    "scopeMode: task",
+    "stages: [review]",
+  );
+  put("scorers/second/scorer.md", second);
+  assert.equal(check().diagnostics[0]?.field, "/name");
+  put(
+    "scorers/second/scorer.md",
+    second
+      .replace("Delivery efficiency", "Other")
+      .replace("[review]", "[missing]"),
+  );
+  assert.equal(check().diagnostics[0]?.field, "/stages/0");
+  put("factory.yaml", yaml);
+  put(
+    "scorers/second/scorer.md",
+    second.replace("Delivery efficiency", "Other"),
+  );
+  assert.equal(check().valid, true);
+  assert.equal(check().diagnostics[0]?.code, "unsupported");
+});

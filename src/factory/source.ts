@@ -1,3 +1,5 @@
+import type { Diagnostic } from "./portable.ts";
+import type { SchemaName } from "./resources.ts";
 import { canonical } from "./profile.ts";
 import {
   Ajv2020,
@@ -31,8 +33,13 @@ const pin: { commit: string; version: string; sha256: Record<string, string> } =
   JSON.parse(readFileSync(new URL("pin.json", vendor), "utf8"));
 
 export class FactoryError extends Error {
-  diagnostic;
-  constructor(file: string, field: string, message: string, code = "invalid") {
+  diagnostic: Diagnostic;
+  constructor(
+    file: string,
+    field: string,
+    message: string,
+    code: Diagnostic["code"] = "invalid",
+  ) {
     super(message);
     this.diagnostic = { file, field, code, severity: "error", message };
   }
@@ -63,22 +70,10 @@ function validators() {
     ownProperties: true,
     verbose: true,
   });
-  for (const [path, digest] of Object.entries(pin.sha256)) {
-    const bytes = readFileSync(new URL(path, vendor));
-    if (hash(bytes) !== digest)
-      invalid(
-        path,
-        "/",
-        "Restore the pinned schema bundle. A checksum differs.",
-      );
-    if (path.startsWith("schemas/"))
-      ajv.addSchema(JSON.parse(bytes.toString("utf8")), path.slice(8));
+  for (const [name, bytes] of schemaFiles()) {
+    if (name.endsWith(".json"))
+      ajv.addSchema(JSON.parse(bytes.toString("utf8")), name);
   }
-  for (const name of localSchemaNames)
-    ajv.addSchema(
-      JSON.parse(readFileSync(new URL(name, localSchemas), "utf8")),
-      name,
-    );
   schemas = ajv;
   return ajv;
 }
@@ -146,7 +141,7 @@ export function controlIssue(
 
 export function validateSchema<T>(
   file: string,
-  name: "worker" | "factory" | "scorer" | "benchmark-suite" | "benchmark-task",
+  name: SchemaName,
   data: unknown,
 ): T {
   const check = validators().getSchema<T>(name + ".schema.json")!;
@@ -217,7 +212,7 @@ export function mapping(
   }
 }
 
-export function markdown(file: string, text: string) {
+export function markdown(file: string, text: string, allowEmpty = false) {
   const match = /^---[ \t]*\n([\s\S]*?)^---[ \t]*\n([\s\S]*)$/m.exec(text);
   if (!match || match.index !== 0)
     invalid(
@@ -226,7 +221,8 @@ export function markdown(file: string, text: string) {
       "Start the file with YAML frontmatter between two --- lines.",
     );
   const body = match[2]!.trim();
-  if (!body) invalid(file, "/body", "Provide nonempty Markdown instructions.");
+  if (!body && !allowEmpty)
+    invalid(file, "/body", "Provide nonempty Markdown instructions.");
   return { meta: mapping(file, match[1]!, true), body };
 }
 
@@ -286,7 +282,14 @@ export class Source {
     return names;
   }
 
-  read(file: string) {
+  directory(file: string) {
+    return (
+      lstatSync(this.path(file), { throwIfNoEntry: false })?.isDirectory() ??
+      false
+    );
+  }
+
+  capture(file: string) {
     let bytes = this.files.get(file);
     if (!bytes) {
       const path = this.path(file);
@@ -322,6 +325,11 @@ export class Source {
         closeSync(fd);
       }
     }
+    return bytes;
+  }
+
+  read(file: string) {
+    const bytes = this.capture(file);
     try {
       return new TextDecoder("utf-8", { fatal: true })
         .decode(bytes)

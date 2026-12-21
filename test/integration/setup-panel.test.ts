@@ -64,6 +64,51 @@ test("Setup imports the reviewed revision and links only the selected enrollment
     directory: "/example",
     revision: "one",
   });
+  Object.assign(preview, {
+    executable: false,
+    files: ["factory.yaml", "runners/mac.yaml"],
+    diagnostics: [
+      { file: "runners/mac.yaml", field: "/", message: "Runner unavailable." },
+    ],
+  });
+  assert.match(render(), /Source only.*runners\/mac.yaml.*Runner unavailable/);
+  actions.get("import-and-review")!();
+  assert.deepEqual(requests.pop(), {
+    command: "import",
+    directory: "/example",
+    revision: "one",
+  });
+  Object.assign(preview, {
+    diagnostics: [
+      {
+        file: "imports/shared.yml",
+        code: "unresolved",
+        message: "Unavailable offline.",
+      },
+    ],
+    files: ["imports/shared.yml"],
+  });
+  assert.match(render(), /Unresolved import.*imports\/shared.yml.*Open source/);
+  Object.assign(preview, {
+    executable: true,
+    diagnostics: [
+      { file: "factory.yaml", code: "warning", message: "Use workerDefaults." },
+    ],
+  });
+  assert.match(render(), /Warning.*Use workerDefaults.*Edit workflow/);
+  const starter = { destination: "" };
+  Object.assign(view, {
+    starter,
+    setup: () => {
+      state.setup = "create";
+    },
+  });
+  Object.assign(preview, { empty: true, directory: "/reminders/empty" });
+  assert.match(render(), /This folder is empty.*Use this folder/);
+  actions.get("import-and-review")!();
+  assert.equal(starter.destination, "/reminders/empty");
+  assert.equal(state.setup, "create");
+  assert.deepEqual(requests, []);
   state.setup = "machines";
   render();
   actions.get("link-machine")!();

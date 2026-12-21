@@ -8,7 +8,7 @@ import { CommandError } from "../contract.ts";
 import { requireState } from "../delivery/git.ts";
 import { readObject } from "../storage/artifacts.ts";
 import type { Store } from "../storage/store.ts";
-import { showFactory } from "./revisions.ts";
+import { showSnapshot } from "./revisions.ts";
 import { FactoryError, mapping, rootFile } from "./source.ts";
 import { resolveFactory } from "./resolve.ts";
 
@@ -18,7 +18,7 @@ type Files = Map<string, Buffer>;
 
 function pinned(store: Store, revision: unknown) {
   requireState(typeof revision === "string", "Choose a stored factory.");
-  const { manifest } = showFactory(store, revision);
+  const { manifest } = showSnapshot(store, revision);
   return new Map(
     manifest.files.map((f) => [f.path, readObject(store.root, f.digest)]),
   );

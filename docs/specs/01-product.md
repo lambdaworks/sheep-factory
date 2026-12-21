@@ -34,7 +34,7 @@ flowchart LR
 
 Resolve the focused local terminal in the active tab, then the focused pane, then the space folder. Use the enclosing Git root and project ID returned by the CLI. A remote space or an empty location cannot select a local project. Opening a checkout requires no confirmation. Switching spaces never redirects an existing request.
 
-An unconfigured checkout opens [initial setup](../adr/0011-setup.md) directly. Hide the navigation for configured projects during setup. Keep saved offline benchmarks accessible. A saved but unbound revision opens in Factory for review. The Basics, Workflow and Review steps share one draft. During setup, place the assigned worker, model and thinking level above the stage prompt and worker instructions. Share the same inputs with the worker inspector. **Use this factory** enables the first run. See [ADR 0032](../adr/0032-setup-workflow.md). Preserve form inputs on validation errors and clear drafts across checkout changes. See [ADR 0020](../adr/0020-context.md).
+An unconfigured checkout opens [initial setup](../adr/0011-setup.md) directly. Hide the navigation for configured projects during setup. Keep saved offline benchmarks accessible. A saved but unbound revision opens in Factory for review. The Basics, Workflow and Review steps share one draft. During setup, place the assigned worker, model and thinking level above the stage prompt and worker instructions. Share the same inputs with the worker inspector. **Create and use factory** writes the reviewed starter files. **Use this factory** binds an existing import. Both open the same first-run Inbox. See [ADR 0032](../adr/0032-setup-workflow.md). Preserve form inputs on validation errors and clear drafts across checkout changes. See [ADR 0020](../adr/0020-context.md).
 
 ```mermaid
 flowchart TD
@@ -44,8 +44,11 @@ flowchart TD
     Setup -->|Set up workflow| Starter[Create Node starter]
     Setup -->|Import| Folder[Select factory folder]
     Starter --> Validate[Validate and save revision]
+    Folder -->|Empty project folder| Setup
     Folder --> Preview[Preview validated files and checks]
     Preview -->|Edit workflow| Validate
+    Preview -->|Open source| Source[Edit private draft in Source]
+    Source -->|Executable| Review
     Preview -->|Back to setup| Setup
     Validate --> Review
     Review -->|Back to basics| Basics[Edit draft defaults]
@@ -53,9 +56,10 @@ flowchart TD
     Review -->|Review setup| Confirm[Inspect workflow, settings and changes]
     Confirm -->|Back to workflow| Review
     Confirm -->|Use this factory| Bound[Enable New run and production discovery]
+    Confirm -->|Create and use factory| Write[Create reviewed files] --> Bound
 ```
 
-Basics shows the factory name, default model and thinking level. Validate those values, the positive attempt count and the 0–10 threshold before saving. Show the selected folder, worker count, number of distinct stage prompt files and independent checks before importing. Changing folders repeats validation. Returning from import preserves the Basics inputs. Synthetic replays are available in Improve after binding. The owner must still inspect and bind the saved revision.
+Basics shows the factory name, default model, thinking level and starter destination. Choose the default `.factory/` or an empty folder in this checkout. Review shows the destination and file list before creation. See [ADR 0040](../adr/0040-starter-destination.md). Validate those values, the positive attempt count and the 0–10 threshold before saving. Show the selected folder, worker count, number of distinct stage prompt files and independent checks before importing. Allow warnings to continue. Distinguish invalid files, unresolved imports and unsupported capabilities. **Open source** uses the workflow editor with searchable **Switch file**. Keep Visual visible and locked along with review while blocked. Reserve inline error highlights for invalid files. Preserve the source folder and any existing private draft. Changing folders repeats validation. Returning from import preserves the Basics inputs. Synthetic replays are available in Improve after binding. The owner must still inspect and bind the saved revision.
 
 [**New run**](../images/27-start-run.png) asks what should change and how to verify it. **Start run** submits those answers immediately with the active factory revision and Git base. Keep task type, optional bug ID, stage budget and launch settings under **Advanced settings**. The demo uses fixed task text.
 

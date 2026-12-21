@@ -65,13 +65,15 @@ The panel retries automatically after a disconnect. Use Esc to close a feedback 
 
 Open Sheep Factory in a local Git checkout with at least one commit. A new checkout opens **Basics** directly.
 
-1. Check the factory name, Codex model and thinking level. **Advanced settings** controls attempts and the shadow threshold. **Import factory…** checks the folder and previews workers, prompt files and test commands. Returning to setup preserves your inputs.
+1. Check the factory name, Codex model and thinking level. Keep the default `.factory/` or choose an empty folder in this checkout. If **Import factory…** finds an empty folder, choose **Use this folder** to start there. **Advanced settings** controls attempts and the shadow threshold. **Import factory…** checks the folder and previews workers, prompt files and test commands. Returning to setup preserves your inputs.
 2. Choose **Set up workflow** to save the starter or the previewed factory privately. Select a stage to edit its prompt, worker, model, thinking level and instructions. Worker changes affect every stage using that worker. **Back to basics** edits the same draft. Setup runs locally without calling a model.
-3. Choose **Review setup**. Check the workflow, settings and any file changes. **Use this factory** enables **New run**.
+3. Choose **Review setup**. For a new starter, check the destination and file list. **Create and use factory** writes the reviewed files and activates the factory. Git staging and commits are up to you. Existing imports use **Use this factory** and leave the original folder unchanged.
+
+For an unsupported capability or unresolved import, select **Open source**. The workflow editor opens the affected file. Use **Switch file** to search the draft. Visual and review stay locked until the draft can run. Warnings allow setup to continue. Review the [compatibility matrix](docs/specs/04-factory.md#cfg-1-supported-profile) for execution limits. Unsupported resources stay in the snapshot and prevent binding.
 
 A saved, unbound workflow reopens for editing. To find saved revisions or start again, use **Back to basics**.
 
-Find the starter's editable folder under **Factory → History → Files & details** for the imported revision. It lives under `$SHEEP_FACTORY_HOME`, which defaults to `~/.local/state/sheep-factory/fixtures`. To preview edits, choose **Import factory…** in History and select that folder again. Later imports leave the active revision intact.
+Find the original folder under **Factory → History → Files & details** for the imported revision. Older private starters live under `$SHEEP_FACTORY_HOME`. Subsequent Desktop edits are still private. To preview edits, choose **Import factory…** in History and select that folder again. Later imports leave the active revision intact.
 
 The deterministic adapter is available only for the reminders example. For model runs, set up [Codex sign-in](#optional-codex-adapter) once for Factory. In [**New run**](docs/images/27-start-run.png), describe the change and how to check it.
 
@@ -334,9 +336,9 @@ Run this demo in a subshell to keep the example binding separate from your usual
 
 | Factory command | Behavior |
 | --- | --- |
-| `validate DIR` | Check the tree offline. Return the revision and resolved manifest, or the first diagnostic. Leave the store untouched. |
-| `schemas DIR` | Write the schema bundle to `DIR/.schemas/` and add a schema comment to each factory and benchmark YAML file so editors can complete and check fields. See [editor schemas](docs/specs/04-factory.md#editor-schemas). |
-| `import DIR` | Save an immutable revision without changing the active one. Add `--bind` to select the initial revision. |
+| `validate DIR` | Check the tree offline. Read `valid`, `executable` and `diagnostics` separately. Invalid or unresolved trees exit with 1. A valid tree that needs another adapter exits with 0 and `executable: false`. Leave the store untouched. |
+| `schemas DIR` | Write the schema bundle to `DIR/.schemas/` and add a schema comment to supported factory, import, runner, webhook, settings and benchmark YAML files so editors can complete and check fields. See [editor schemas](docs/specs/04-factory.md#editor-schemas). |
+| `import DIR` | Save a valid tree, including a source-only snapshot. Use `--bind` only for an executable initial revision. |
 | `bind DIGEST` | Bind a previously imported revision to the current project. Repeating the same binding is safe. |
 | `show [DIGEST]` | Read the saved manifest for the selected or active revision. |
 | `graph [DIGEST]` | Print the resolved stages, prompt text, gates and ordered transitions. |

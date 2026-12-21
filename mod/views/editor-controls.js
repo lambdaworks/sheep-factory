@@ -116,7 +116,7 @@ export function sourceSelector(v) {
     {
       width: 382,
       right: s.fullSource,
-      search: s.fullSource ? "Find file…" : null,
+      search: s.fullSource ? "Find a file…" : null,
     },
   );
 }

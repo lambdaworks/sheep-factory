@@ -79,10 +79,19 @@ function newSchedule(v) {
     s.pending || !s.online || !s.data.activeRevision,
   );
 }
+function firstRun(s) {
+  return (
+    s.page === "Work" &&
+    !s.selected &&
+    s.data?.activeRevision &&
+    !s.data.runs.length &&
+    !s.data.scheduleCounts?.total
+  );
+}
 function newRun(v, id, rail = false) {
   const s = v.state,
     ready = s.data.activeRevision;
-  const secondary = s.justBound && s.page === "Work";
+  const secondary = firstRun(s);
   const ink = secondary ? theme().foreground : theme().solid_foreground;
   const caption = ready ? "New run" : "Set up factory";
   const label = row()
@@ -509,7 +518,7 @@ export function toolbar(v) {
     );
   } else if (!s.selected && s.page === "Schedules")
     header.child(newSchedule(v));
-  else if (s.justBound) header.child(text("✓  Factory active", t.ansi2));
+  else if (firstRun(s)) header.child(text("✓  Factory active", t.ansi2));
   else if (s.page === "Work" && !s.selected && !s.review && d.runs.length)
     header.child(note("Most recent first"));
   else if (s.page === "Runs" && !s.selected) header.child(note("Newest first"));

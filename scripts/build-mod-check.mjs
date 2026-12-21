@@ -5,12 +5,13 @@
 import { Ajv2020 } from "ajv/dist/2020.js";
 import standalone from "ajv/dist/standalone/index.js";
 import { build } from "esbuild";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { schemaFiles } from "../src/factory/source.ts";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const output = root + "mod/check.js";
-const upstream = root + "vendor/open-factory/0.2.0/schemas/";
+
 const local = root + "schemas/";
 
 const ajv = new Ajv2020({
@@ -19,16 +20,24 @@ const ajv = new Ajv2020({
   allErrors: true,
   code: { source: true, esm: true },
 });
-for (const name of readdirSync(upstream).sort())
-  ajv.addSchema(JSON.parse(readFileSync(upstream + name, "utf8")), name);
-for (const name of readdirSync(local).sort())
-  ajv.addSchema(JSON.parse(readFileSync(local + name, "utf8")), name);
+for (const [name, bytes] of schemaFiles()) {
+  if (name.endsWith(".json"))
+    ajv.addSchema(JSON.parse(bytes.toString("utf8")), name);
+}
 
 // Desktop has no require(): import the two ajv runtime helpers instead.
 const validators = (standalone.default ?? standalone)(ajv, {
   factory: "sheep-factory.schema.json",
   worker: "worker.schema.json",
   scorer: "scorer.schema.json",
+  automation: "automation.schema.json",
+  runner: "runner.schema.json",
+  webhook: "webhook.schema.json",
+  imports: "import.schema.json",
+  suite: "benchmark-suite.schema.json",
+  task: "benchmark-task.schema.json",
+  settings: "settings.schema.json",
+  exportsManifest: "component-exports.schema.json",
 }).replace(
   /require\("ajv\/dist\/runtime\/(\w+)"\)/g,
   (_, name) => "runtime_" + name,

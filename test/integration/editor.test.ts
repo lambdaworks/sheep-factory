@@ -253,7 +253,7 @@ test("upgrading from schema 10 preserves existing decision history and append-on
   const { store, revision, checkout } = fixture(t);
   const db = store.db;
   db.exec(
-    "DROP TABLE runner_queue; ALTER TABLE remote_permissions DROP COLUMN manage; DROP TABLE project_destinations; DROP TABLE factory_drafts; DROP TABLE revision_events;",
+    "DROP TABLE runner_queue; ALTER TABLE remote_permissions DROP COLUMN manage; ALTER TABLE factory_imports DROP COLUMN starter_destination; DROP TABLE project_destinations; DROP TABLE factory_drafts; DROP TABLE revision_events;",
   );
   db.exec(
     readFileSync(
@@ -275,7 +275,7 @@ test("upgrading from schema 10 preserves existing decision history and append-on
   t.after(() => updated.close());
   assert.equal(
     updated.db.prepare("PRAGMA user_version").get()?.user_version,
-    15,
+    16,
   );
   assert.equal(revisionHistory(updated).history[0]?.digest, prior.digest);
   assert.throws(

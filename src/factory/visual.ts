@@ -32,7 +32,9 @@ function documentFor(path: string, text: string) {
 }
 
 function modelFields(doc: ReturnType<typeof parseDocument>, defaults: boolean) {
-  const prefix = defaults ? ["workerDefaults"] : [];
+  const prefix = defaults
+    ? [doc.has("agentDefaults") ? "agentDefaults" : "workerDefaults"]
+    : [];
   const h = [...prefix, "harness"];
   const model = doc.getIn([...prefix, "model"]);
   const reasoning = doc.getIn([...h, "reasoningLevel"]);
@@ -410,7 +412,12 @@ function changeFiles(
     dirty = true;
   }
   if (changed("model") || changed("reasoning")) {
-    updateModel(doc, ["workerDefaults"], val("model"), val("reasoning"));
+    updateModel(
+      doc,
+      [doc.has("agentDefaults") ? "agentDefaults" : "workerDefaults"],
+      val("model"),
+      val("reasoning"),
+    );
     dirty = true;
   }
   for (const [key, prop] of [

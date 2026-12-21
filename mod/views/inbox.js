@@ -1,57 +1,11 @@
+import { ready } from "./setup.js";
 import { theme } from "herdr";
 import { active, elapsed, label } from "../model.js";
-import {
-  short,
-  stack,
-  row,
-  text,
-  note,
-  button,
-  badge,
-  icon,
-  section,
-} from "./shared.js";
+import { stack, row, text, note, button, badge, icon } from "./shared.js";
 
-import { workList, record, runTime, fact, status } from "./work-ui.js";
+import { workList, record, runTime, status } from "./work-ui.js";
 import { rule, title } from "./workflow-ui.js";
 import { remoteRuns } from "./remote-runs.js";
-
-function firstTask(v, body) {
-  const d = v.state.data;
-  const stages = d.graph?.stages.map((st) => label(st.name)) ?? [];
-  const card = section("READY FOR THE FIRST RUN")
-    .gap(12)
-    .child(
-      text("Start a local delivery", theme().foreground, 16).font_semibold(),
-    )
-    .child(
-      note(
-        "Describe what should change. Review the patch before keeping it on a separate local branch.",
-      ),
-    )
-    .child(fact(v, "Project", d.root.split("/").pop() + "  ·  This Mac"));
-  if (stages.length)
-    card.child(fact(v, "Workflow", [...stages, "Owner"].join(" → ")));
-  card.child(fact(v, "Active revision", short(d.activeRevision))).child(
-    row()
-      .mt(6)
-      .child(
-        button(
-          "first-run",
-          "+ New run",
-          (cx) => v.navigate(cx, "New run"),
-          "primary",
-          v.state.pending || !v.state.online,
-        ).h(36),
-      ),
-  );
-  body.child(
-    stack()
-      .mx(v.narrow ? 0 : 18)
-      .mt(v.narrow ? 12 : 76)
-      .child(card),
-  );
-}
 
 function liveRow(v, r, action) {
   const t = theme(),
@@ -235,7 +189,7 @@ export function listing(v, body, work) {
     work.count === 0 &&
     !d.scheduleCounts?.total
   )
-    return firstTask(v, body);
+    return ready(v, body);
   body
     .gap(0)
     .py(16)

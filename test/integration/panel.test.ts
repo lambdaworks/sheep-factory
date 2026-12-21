@@ -669,6 +669,9 @@ test("panel binds an imported revision only in the selected project and preserve
   });
   assert.deepEqual(checked.result, {
     revision: source.revision,
+    valid: true,
+    executable: true,
+    diagnostics: [],
     workers: 3,
     prompts: 1,
     checks: ["node --test"],

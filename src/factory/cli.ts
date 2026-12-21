@@ -1,12 +1,13 @@
 import { CommandError } from "../contract.ts";
 import { Store } from "../storage/store.ts";
 import { FactoryError } from "./source.ts";
-import { resolveFactory } from "./resolve.ts";
+import { inspectFactory, compatibility } from "./resolve.ts";
 import { writeSchemas } from "./schemas.ts";
 import {
   bindFactory,
   importFactory,
   showFactory,
+  showSnapshot,
   factoryStatus,
   RevisionError,
 } from "./revisions.ts";
@@ -15,8 +16,10 @@ export function factoryCommand(root: string, args: string[]) {
   const [command, target, flag] = args;
   try {
     if (command === "validate" && target && args.length === 2) {
-      const { revision, manifest } = resolveFactory(target);
-      return { valid: true, revision, manifest };
+      const { revision, manifest } = inspectFactory(target);
+      const status = compatibility(manifest);
+      if (!status.valid) process.exitCode = 1;
+      return { ...status, revision, manifest };
     }
     if (command === "schemas" && target && args.length === 2)
       return writeSchemas(target);
@@ -24,20 +27,29 @@ export function factoryCommand(root: string, args: string[]) {
       command === "import" &&
       target &&
       (args.length === 2 || (args.length === 3 && flag === "--bind"))
-        ? resolveFactory(target)
+        ? inspectFactory(target)
         : undefined;
     const store = new Store(root);
     try {
-      if (input) return importFactory(store, input, flag === "--bind");
+      if (input) {
+        const status = compatibility(input.manifest);
+        if (!status.valid || (flag === "--bind" && !status.executable)) {
+          process.exitCode = 1;
+          return status;
+        }
+        return importFactory(store, input, flag === "--bind");
+      }
       if (command === "bind" && target && args.length === 2)
         return bindFactory(store, target);
       if (command === "status" && args.length === 1)
         return factoryStatus(store);
       if ((command === "show" || command === "graph") && args.length <= 2) {
-        const result = showFactory(store, target);
-        return command === "graph"
-          ? { revision: result.revision, ...result.manifest.blueprint }
-          : result;
+        if (command === "graph") {
+          const result = showFactory(store, target);
+          return { revision: result.revision, ...result.manifest.blueprint };
+        }
+        const result = showSnapshot(store, target);
+        return { ...result, ...compatibility(result.manifest) };
       }
       throw new CommandError(
         "invalid",
@@ -49,7 +61,14 @@ export function factoryCommand(root: string, args: string[]) {
   } catch (error) {
     if (error instanceof FactoryError) {
       process.exitCode = 1;
-      return { valid: false, diagnostics: [error.diagnostic] };
+      return {
+        valid:
+          error.diagnostic.code === "unsupported" &&
+          error.diagnostic.field !== "/schemaVersion" &&
+          (command === "bind" || command === "graph"),
+        executable: false,
+        diagnostics: [error.diagnostic],
+      };
     }
     if (error instanceof RevisionError)
       throw new CommandError("conflict", error.message);

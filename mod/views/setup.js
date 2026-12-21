@@ -34,9 +34,12 @@ export function basics(v, body, locked) {
     editor = s.editing ? v.factoryEdit.visual : null;
   const f = editor?.inputs ?? v.starter;
   if (!f) return body.child(note("Loading project…"));
+  const folder = editor
+    ? v.factoryEdit.destination
+    : (f.destination ?? s.data.root + "/.factory");
   const issues = editor ? {} : starterIssues(f);
   const invalid = invalidAttempts(f.attempts) || Object.keys(issues).length > 0;
-  const card = stack().gap(16);
+  const card = stack().gap(s.moreSetup && folder ? 9 : 16);
   const pair = () => (v.narrow ? stack().gap(12) : row().items_start().gap(16));
   const model = modelField(
     v,
@@ -57,7 +60,9 @@ export function basics(v, body, locked) {
         .child(title("Set up your factory", 28))
         .child(
           text(
-            "This factory runs Node.js tests. You can edit the workflow in the next step.",
+            folder
+              ? "Choose where to save your factory. You can edit the workflow next."
+              : "You can edit the workflow in the next step.",
             theme().muted,
             15,
           ),
@@ -65,42 +70,57 @@ export function basics(v, body, locked) {
     )
     .child(
       pair()
-        .mt(7)
+        .mt(s.moreSetup ? 0 : 7)
         .child(
           field("Factory name", f.name, false, 40, {
             error: issues.name,
           }).flex_1(),
         )
         .child(v.narrow ? model : model.w(222)),
-    )
-    .child(
-      row()
+    );
+  if (folder) {
+    const selected = editor || f.destination;
+    card.child(
+      stack()
+        .child(label("Factory folder"))
+        .child(folderField(v, folder, locked, true))
         .child(
-          link(
-            "setup-advanced",
-            (s.moreSetup ? "⌄   " : "›   ") + "Advanced settings",
-            (cx) => {
-              s.moreSetup = !s.moreSetup;
-              cx.notify();
-            },
-            null,
-            locked,
-            theme().foreground,
-          ),
-        )
-        .child(
-          label(
-            s.moreSetup
-              ? ""
-              : "·   " +
-                  f.attempts.value() +
-                  " attempts per task   ·   " +
-                  (f.threshold.value()
-                    ? "Threshold " + f.threshold.value()
-                    : "Scoring off"),
-          ),
+          selected && folder !== s.data.root + "/.factory"
+            ? success("Folder is empty  ·  Ready for a new factory")
+            : label(
+                "Use the default or choose an empty folder in this project.",
+              ),
         ),
     );
+  }
+  card.child(
+    row()
+      .child(
+        link(
+          "setup-advanced",
+          (s.moreSetup ? "⌄   " : "›   ") + "Advanced settings",
+          (cx) => {
+            s.moreSetup = !s.moreSetup;
+            cx.notify();
+          },
+          null,
+          locked,
+          theme().foreground,
+        ),
+      )
+      .child(
+        label(
+          s.moreSetup
+            ? ""
+            : "·   " +
+                f.attempts.value() +
+                " attempts per task   ·   " +
+                (f.threshold.value()
+                  ? "Threshold " + f.threshold.value()
+                  : "Scoring off"),
+        ),
+      ),
+  );
   if (s.moreSetup)
     card
       .child(
@@ -162,10 +182,14 @@ export function basics(v, body, locked) {
   card
     .child(
       row()
-        .mt(s.moreSetup ? 6 : 42)
+        .mt(s.moreSetup || folder ? 6 : 42)
         .child(icon("lock"))
         .child(
-          label("Setup is local. No model calls or project file changes."),
+          label(
+            folder
+              ? "You’ll review the files before anything is written to this folder."
+              : "The source folder stays unchanged.",
+          ),
         ),
     )
     .child(rule())
@@ -260,76 +284,208 @@ function setupCard(heading, description) {
         .child(text(description, theme().muted, 15)),
     );
 }
+function folderField(v, directory, locked, destination = false) {
+  const t = theme();
+  return row()
+    .mt(destination ? 0 : 7)
+    .px(14)
+    .h(56)
+    .flex_nowrap()
+    .border_1()
+    .border_color(t.border)
+    .rounded(7)
+    .child(icon("folder"))
+    .child(
+      text(
+        directory
+          ? directory.replace(/^\/Users\/[^/]+/, "~")
+          : v.state.pending
+            ? "Checking files…"
+            : "Choose a factory folder",
+      )
+        .font_family("Menlo")
+        .flex_1()
+        .truncate()
+        .tooltip(directory || "factory.yaml"),
+    )
+    .child(
+      button(
+        "change-folder",
+        directory ? "Change…" : "Choose…",
+        (cx) => v.chooseFactory(cx, destination),
+        "",
+        locked,
+      ),
+    );
+}
+function success(message) {
+  const t = theme();
+  return row()
+    .flex_nowrap()
+    .child(icon("check", t.ansi2, 14))
+    .child(text(message, t.ansi2).flex_1());
+}
+export function compatibilityNotice(issue, editing = false) {
+  const t = theme();
+  const advisory = issue.code === "warning",
+    unresolved = issue.code === "unresolved",
+    invalid = issue.code === "invalid";
+  const heading = invalid
+    ? "Invalid definition"
+    : unresolved
+      ? "Unresolved import"
+      : advisory
+        ? "Warning"
+        : "Source only";
+  const color = invalid
+    ? t.ansi1
+    : unresolved || advisory
+      ? t.ansi3
+      : t.foreground;
+  const header = row()
+    .flex_nowrap()
+    .child(
+      icon(
+        invalid ? "error" : unresolved || advisory ? "warning" : "info",
+        color,
+        16,
+      ),
+    )
+    .child(text(heading, color, 14).font_semibold().flex_none());
+  if (issue.file)
+    header.child(
+      row()
+        .flex_1()
+        .justify_end()
+        .child(
+          text(issue.file, t.muted, 12)
+            .font_family("Menlo")
+            .truncate()
+            .tooltip(issue.file),
+        ),
+    );
+  let message = issue.message;
+  if (advisory) message += " You can continue setup without changing it.";
+  else if (unresolved)
+    message = editing
+      ? "Resolve the shared dependency in this file to unlock Visual and review."
+      : "Sheep Factory can’t load shared components offline. Resolve this import before review.";
+  else if (
+    issue.code === "unsupported" &&
+    issue.file.startsWith("automations/")
+  )
+    message = editing
+      ? "You can edit this draft. Visual and review are unavailable while the factory includes an automation."
+      : "Even a disabled automation prevents Sheep Factory from running this factory. You can still edit a private draft.";
+  else if (invalid && issue.field && issue.field !== "/")
+    message = issue.field + " · " + message;
+  return stack()
+    .gap(6)
+    .px(15)
+    .py(13)
+    .rounded(7)
+    .bg(invalid || advisory || unresolved ? color.slice(0, 7) + "19" : t.raised)
+    .child(header)
+    .child(text(message, t.foreground, 14));
+}
 function importCard(v, locked) {
   const s = v.state,
     p = s.importPreview,
-    t = theme();
-  const card = setupCard(
-    "Import an existing factory",
-    "Choose a folder containing factory.yaml. Sheep Factory checks the files before you review the workflow.",
-  );
-  const directory = p?.directory;
-  card.child(
-    row()
-      .mt(7)
-      .px(14)
-      .h(56)
-      .flex_nowrap()
-      .border_1()
-      .border_color(t.border)
-      .rounded(7)
-      .child(icon("folder"))
-      .child(
-        text(
-          directory
-            ? directory.replace(/^\/Users\/[^/]+/, "~")
-            : s.pending
-              ? "Checking files…"
-              : "Choose a factory folder",
-        )
-          .font_family("Menlo")
-          .flex_1()
-          .truncate()
-          .tooltip(directory || "factory.yaml"),
+    t = theme(),
+    directory = p?.directory;
+  const card = p?.empty
+    ? setupCard(
+        "This folder is empty",
+        "There’s no factory.yaml to import. Use this folder for a new factory or choose a different folder to import.",
       )
-      .child(
-        button(
-          "change-folder",
-          p ? "Change…" : "Choose…",
-          (cx) => v.chooseFactory(cx),
-          "",
-          locked,
-        ),
-      ),
-  );
-  if (p) {
-    const count = (n, what) => n + " " + what + (n === 1 ? "" : "s");
-    const result = (message) =>
-      row()
-        .flex_nowrap()
-        .child(icon("check", t.ansi2, 14))
-        .child(text(message, t.ansi2).flex_1());
-    card
-      .child(result("Valid factory.yaml"))
-      .child(
-        result(
-          count(p.workers, "worker") +
-            " and " +
-            count(p.prompts, "stage prompt") +
-            " found",
-        ),
+    : setupCard(
+        "Import an existing factory",
+        "Choose a folder containing factory.yaml. Sheep Factory checks which files it can use before you continue.",
       );
-    for (const check of p.checks)
-      card.child(result("Independent check configured  ·  " + check));
-    if (!p.checks.length)
-      card.child(label("No independent checks configured."));
+  card.child(folderField(v, directory, locked));
+  if (p?.empty) {
+    card.child(
+      stack()
+        .gap(6)
+        .px(15)
+        .py(13)
+        .rounded(7)
+        .bg(t.raised)
+        .child(
+          row()
+            .child(icon("info"))
+            .child(text("New factory", t.foreground, 14).font_semibold()),
+        )
+        .child(
+          text(
+            "Start with three workers and a Node.js test step. You can edit the workflow before creating any files.",
+            t.foreground,
+            14,
+          ),
+        ),
+    );
+  } else if (p) {
+    const count = (n, what) => n + " " + what + (n === 1 ? "" : "s");
+    const issues = p.diagnostics ?? [];
+    if (p.executable === false) {
+      const workers = p.files.filter((path) =>
+        path.endsWith("/worker.md"),
+      ).length;
+      const automations = p.files.filter((path) =>
+        path.endsWith("/automation.md"),
+      ).length;
+      const imports = p.files.filter((path) =>
+        path.startsWith("imports/"),
+      ).length;
+      if (p.valid)
+        card.child(
+          success(
+            "Valid factory  ·  " +
+              (automations
+                ? count(workers, "worker") +
+                  " and " +
+                  count(automations, "automation")
+                : count(p.files.length, "file")) +
+              " found",
+          ),
+        );
+      else if (imports && issues.some((i) => i.code === "unresolved"))
+        card.child(
+          success("Found factory.yaml and " + count(imports, "shared import")),
+        );
+    } else {
+      const summary =
+        count(p.workers, "worker") +
+        " and " +
+        count(p.prompts, "stage prompt") +
+        " found";
+      if (issues.length)
+        card.child(success("Valid factory.yaml  ·  " + summary));
+      else {
+        card.child(success("Valid factory.yaml")).child(success(summary));
+        for (const check of p.checks)
+          card.child(success("Independent check configured  ·  " + check));
+        if (!p.checks.length)
+          card.child(label("No independent checks configured."));
+      }
+    }
+    for (const issue of issues
+      .filter((i) => p.executable !== false || i.code !== "warning")
+      .slice(0, 3))
+      card.child(compatibilityNotice(issue));
   }
   return card
     .child(
       row()
         .mt(v.narrow ? 8 : 58)
         .child(icon("lock"))
-        .child(label("The source folder stays unchanged.")),
+        .child(
+          label(
+            p?.empty
+              ? "This folder stays empty until you confirm at the review step."
+              : "The source folder stays unchanged.",
+          ),
+        ),
     )
     .child(rule())
     .child(
@@ -348,13 +504,22 @@ function importCard(v, locked) {
         .child(
           action(
             "import-and-review",
-            "Edit workflow   →",
-            (cx) =>
-              v.submit(cx, {
+            p?.empty
+              ? "Use this folder  →"
+              : p?.executable === false
+                ? "Open source   →"
+                : "Edit workflow   →",
+            (cx) => {
+              if (p.empty) {
+                v.starter.destination = directory;
+                return v.setup(cx, null);
+              }
+              return v.submit(cx, {
                 command: "import",
                 directory,
                 revision: p.revision,
-              }),
+              });
+            },
             locked || !p,
           ).w(166),
         ),

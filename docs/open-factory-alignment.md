@@ -1,10 +1,10 @@
 # Open Factory alignment review
 
-**Proposed phases 36–47 · Awaiting review · 2026-12-21**
+**Phase 36 implemented · Phase 37 in progress · Phases 38–47 proposed · 2026-12-21**
 
 The goal is for a teammate to clone a repository, inspect the same factory, edit its definitions and review the changes in Git. Executing that factory still requires approval on the machine that will run it.
 
-This proposal follows [phase 35](plans/35-visual-verification.md). Review the decisions below before starting [phase 36](plans/36-compatibility.md). Take one phase at a time. The [current compatibility contract](specs/04-factory.md) and accepted decisions remain in effect until the corresponding work lands.
+This proposal follows [phase 35](plans/35-visual-verification.md). The findings below record the original baseline. See [phase 36](plans/36-compatibility.md) for the updated pin and inspection behavior. Take one phase at a time. The [current compatibility contract](specs/04-factory.md) and accepted decisions remain in effect until the corresponding work lands.
 
 ## What we verified
 
@@ -46,7 +46,7 @@ Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Facto
 
 ## Proposed sequence
 
-The first five phases address the two reported problems. Each plan has its own review question, scope, acceptance checks and verification steps. All phases are pending.
+The first five phases address the two reported problems. Each plan has its own review question, scope, acceptance checks and verification steps. [Phase 37](plans/37-factory-root.md) now supports reviewed creation. Discovery and migration remain open.
 
 | Phase | Priority | Outcome |
 | --- | --- | --- |

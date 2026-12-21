@@ -22,6 +22,17 @@ function journey(v) {
     editor().preview.name.set_value(name);
     editor().preview.body.set_value(body);
   };
+  const previewFolder = (cx, folder) => {
+    v.setup(cx, "import");
+    v.submit(cx, {
+      command: "previewImport",
+      directory: appHome() + "/" + folder,
+    });
+  };
+  const openImport = (cx) => {
+    const { directory, revision } = state.importPreview;
+    v.submit(cx, { command: "import", directory, revision });
+  };
   // Each action runs only after Herdr has saved the named screen.
   return {
     A01: () => {
@@ -37,7 +48,20 @@ function journey(v) {
     },
     C02: (cx) => {
       if (!state.importPreview) throw Error("Missing import preview");
+      previewFolder(cx, "warning");
+    },
+    C02a: (cx) => previewFolder(cx, "unsupported"),
+    C02b: openImport,
+    A02f: (cx) => previewFolder(cx, "unresolved"),
+    C02c: openImport,
+    A02g: (cx) => previewFolder(cx, "reminders/ops/factory"),
+    D01a: (cx) => {
+      if (!state.importPreview?.empty)
+        throw Error("Expected an empty directory");
+      v.starter.destination = state.importPreview.directory;
       v.setup(cx, null);
+    },
+    D02: (cx) => {
       v.createFactory(cx);
     },
     A02: (cx) => showPane(v, cx, "rework", editor().form.stages.length),
@@ -241,7 +265,15 @@ export default class Capture extends Factory {
               throw Error(
                 "Missing stage prompt error " + draft?.diagnostic?.field,
               );
-          } else if (draft?.diagnostic) throw Error(draft.diagnostic.message);
+          } else if (name === "A02f" || name === "A02g") {
+            if (
+              draft?.diagnostic?.code !==
+                (name === "A02f" ? "unsupported" : "unresolved") ||
+              !s.fullSource
+            )
+              throw Error("Expected a blocked import in workflow Source");
+          } else if (s.editing && draft?.diagnostic)
+            throw Error(draft.diagnostic.message);
           if (failure) throw Error(failure);
           if (
             !s.data ||

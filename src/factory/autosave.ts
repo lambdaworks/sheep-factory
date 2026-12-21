@@ -2,6 +2,7 @@ import { CommandError } from "../contract.ts";
 import { requireState } from "../delivery/git.ts";
 import type { Store } from "../storage/store.ts";
 import { discardDraft, openDraft, prepareDraft, saveDraft } from "./editor.ts";
+import { starterDestination } from "./destination.ts";
 import { visualFactory } from "./visual.ts";
 
 type Input = Record<string, unknown>;
@@ -15,7 +16,11 @@ export function openEditor(store: Store, input: Input) {
     changes: {},
     skills: [],
   });
-  return { ...draft, ...result };
+  return {
+    ...draft,
+    ...result,
+    destination: starterDestination(store, draft.source),
+  };
 }
 
 // Only incomplete form input needs an overlay. Converted fields use the

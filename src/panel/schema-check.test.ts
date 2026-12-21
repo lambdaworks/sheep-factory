@@ -181,3 +181,41 @@ test("section editing splits only at a final top-level blueprint", () => {
   assert.equal(blueprintOffset("name: |\n  blueprint: x\n"), null);
   assert.equal(blueprintOffset("name: [\nblueprint: {}"), null);
 });
+
+test("Desktop checks each resource against the pinned upstream schemas", () => {
+  for (const [file, valid, invalid] of [
+    ["imports/ops.yml", "source: acme/components", "source: 42"],
+    [
+      "workers/@ops/Review code/worker.md",
+      "---\nworkerRole: review\n---\nReview.",
+      "---\nunknown: true\n---\nReview.",
+    ],
+    [
+      "automations/daily/automation.md",
+      "---\ntriggers: [{provider: git, event: push}]\n---\nReview.",
+      "---\ntriggers: []\n---\nReview.",
+    ],
+    ["runners/mac.yaml", "platform: {os: macos}", "platform: {os: linux}"],
+    ["webhooks/issues.yaml", "secretName: ALERT", "authMode: signature"],
+    [
+      "benchmarks/demo/suite.yaml",
+      "name: Sample\nscopeMode: task",
+      "name: Sample",
+    ],
+    [
+      "benchmarks/demo/tasks/one.yaml",
+      "title: One\nprompt: Act\nsuccessCriteria: Pass",
+      "title: One",
+    ],
+  ] as const) {
+    assert.deepEqual(checkFile(file, valid), [], file);
+    assert.ok(checkFile(file, invalid).length, file);
+  }
+  assert.deepEqual(
+    checkFile(
+      "factory.yaml",
+      factory.replace("workerDefaults:", "agentDefaults:"),
+    ),
+    [],
+  );
+});

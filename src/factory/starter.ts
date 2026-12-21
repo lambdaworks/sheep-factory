@@ -5,6 +5,7 @@ import { transaction } from "../storage/database.ts";
 import { CommandError } from "../contract.ts";
 import { type Store } from "../storage/store.ts";
 import { active, importFactory } from "./revisions.ts";
+import { destination } from "./destination.ts";
 import { resolveFactory } from "./resolve.ts";
 
 const files = {
@@ -147,6 +148,9 @@ export function createStarter(store: Store, input: Record<string, unknown>) {
         "stale",
         "This project already has an active factory. Refresh the panel.",
       );
+    const target = Object.hasOwn(input, "destination")
+      ? destination(store, input.destination).directory
+      : null;
     const directory = mkdtempSync(join(store.root, "starter-"));
     try {
       for (const [file, body] of Object.entries({
@@ -157,7 +161,12 @@ export function createStarter(store: Store, input: Record<string, unknown>) {
         mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
         writeFileSync(path, body, { flag: "wx", mode: 0o600 });
       }
-      const { revision } = importFactory(store, resolveFactory(directory));
+      const { revision } = importFactory(
+        store,
+        resolveFactory(directory),
+        false,
+        target,
+      );
       return { revision, directory };
     } catch (error) {
       rmSync(directory, { recursive: true, force: true });

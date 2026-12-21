@@ -23,6 +23,7 @@ import {
 import { herdrMachines } from "../machine/herdr-machines.ts";
 import { suggestions } from "../improve/generate.ts";
 import { projects, manage } from "../projects/registry.ts";
+import { destination } from "../factory/destination.ts";
 import { createStarter } from "../factory/starter.ts";
 import {
   review,
@@ -51,12 +52,12 @@ import { type Core } from "../runtime/core.ts";
 import { envelope } from "../commands.ts";
 import { readObject } from "../storage/artifacts.ts";
 import { FactoryError } from "../factory/source.ts";
-import { resolveFactory } from "../factory/resolve.ts";
+import { inspectFactory, compatibility } from "../factory/resolve.ts";
 import {
   active,
   bindFactory,
   RevisionError,
-  showFactory,
+  showSnapshot,
   importFactory,
 } from "../factory/revisions.ts";
 import { control } from "../delivery/engine.ts";
@@ -118,18 +119,38 @@ export function mutate(
   if (data.command === "remoteAction") return runnerAction(store, core, data);
   if (data.command === "configureRunner")
     return configureRunner(store, core, data);
+  if (data.command === "previewDestination") {
+    const { directory } = destination(store, data.directory);
+    return { directory };
+  }
   if (data.command === "previewImport") {
     requireState(
       typeof data.directory === "string" && data.directory.startsWith("/"),
       "Select a local factory folder.",
     );
-    const { source, manifest, revision } = resolveFactory(data.directory);
+    if (
+      lstatSync(data.directory, { throwIfNoEntry: false })?.isDirectory() &&
+      !readdirSync(data.directory).length
+    ) {
+      return {
+        empty: true,
+        directory: destination(store, data.directory).directory,
+      };
+    }
+    const { source, manifest, revision } = inspectFactory(data.directory);
+    if ("inspection" in manifest)
+      return {
+        revision,
+        ...compatibility(manifest),
+        files: manifest.files.map((f) => f.path),
+      };
     const prompts = new Set(
       promptPaths(source.files.get("factory.yaml")!.toString("utf8")).values(),
     );
     prompts.delete("factory.yaml");
     return {
       revision,
+      ...compatibility(manifest),
       workers: Object.keys(manifest.workers).length,
       prompts: prompts.size,
       checks: manifest.settings.checks.map((check) => check.argv.join(" ")),
@@ -168,7 +189,26 @@ export function mutate(
       : command === "import" && Object.hasOwn(data, "revision")
         ? ["directory", "revision"]
         : fields[command];
-  const result = withReceipt(store, data, expected, () => {
+  const requestFields =
+    (command === "createFactory" || command === "activateFactory") &&
+    Object.hasOwn(data, "destination")
+      ? [...expected, "destination"]
+      : expected;
+  if (command === "activateFactory") {
+    // The receipt insert and SQLite commit can still fail after creating files.
+    let rollback: (() => void) | undefined;
+    try {
+      return withReceipt(store, data, requestFields, () =>
+        activateFactory(store, data, (remove) => {
+          rollback = remove;
+        }),
+      );
+    } catch (error) {
+      rollback?.();
+      throw error;
+    }
+  }
+  const result = withReceipt(store, data, requestFields, () => {
     if (command === "linkMachine")
       return linkDestination(
         store,
@@ -180,7 +220,6 @@ export function mutate(
     if (command === "saveFactoryDraft") return saveDraft(store, data);
     if (command === "discardFactoryDraft")
       return discardDraft(store, data.token);
-    if (command === "activateFactory") return activateFactory(store, data);
     let result;
     if (command === "schedule") {
       const binding = active(store);
@@ -205,14 +244,14 @@ export function mutate(
         typeof data.directory === "string" && data.directory.startsWith("/"),
         "Select a local factory folder.",
       );
-      const input = resolveFactory(data.directory);
+      const input = inspectFactory(data.directory);
       if (Object.hasOwn(data, "revision"))
         requireState(
           data.revision === input.revision,
           "The selected factory changed. Choose the folder again to review its current files.",
         );
       const { revision } = importFactory(store, input);
-      result = { revision };
+      result = { revision, ...compatibility(input.manifest) };
     } else if (command === "bind") {
       result = bindFactory(store, id(data.revision));
     } else {
@@ -314,7 +353,7 @@ export function panelCommand(
       if (command === "source") {
         const match = /^([a-f0-9]{64})-([0-9]+)$/.exec(option ?? "");
         requireState(match, "Select an imported file.");
-        const file = showFactory(store, match[1]).manifest.files[
+        const file = showSnapshot(store, match[1]).manifest.files[
           Number(match[2])
         ];
         requireState(file, "Missing source file.");
@@ -402,7 +441,11 @@ export function panelCommand(
       return {
         ok: false,
         requestId,
-        error: { code, message: file + "  " + field + "  " + message },
+        error: {
+          code,
+          message: file + "  " + field + "  " + message,
+          diagnostic: error.diagnostic,
+        },
       };
     }
     const detail =

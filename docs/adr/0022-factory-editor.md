@@ -12,6 +12,8 @@ Start a draft from the immutable snapshot displayed for the active factory, or f
 
 Resolve a private temporary copy of the complete snapshot for **Validate** and **Review changes**. Only existing source paths are editable. Use the pinned Open Factory validator and local adapter rules. Show the first diagnostic with a link to the relevant line. Preserve each editor's changes while navigating within the panel.
 
+[ADR 0039](0039-factory-compatibility.md) extends private editing to source-only imports.
+
 ## Consequences
 
 A saved draft survives reopening. Another panel must reload after a conflicting save. The original import directory stays untouched. New resources still require a directory import. Configuration checks run locally without a provider call, so model availability remains unknown. Saved text is part of local database backups. Keep credentials out of prompts.

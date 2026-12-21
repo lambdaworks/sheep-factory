@@ -71,7 +71,7 @@ The [Desktop bridge](../../src/panel/bridge.ts) uses the same version 1 identity
 
 `node src/cli.ts panel models` reads the [bundled model catalog](04-factory.md#cfg-6-model-discovery-and-compatibility). Return `projectId`, `source` (bundled, missing or unavailable) and `models`. Expose up to 100 unique visible IDs in catalog order. Each entry has `id`, `levels` (strings or null for unknown) and `api` (boolean or null). A failed lookup returns an empty list. Desktop loads it once per checkout session, outside snapshot polling. Ignore responses from a previous checkout. No receipt or stored revision contains the catalog.
 
-A successful `reviewFactory` response includes `modelPlan` for the resolved candidate. It contains ordered stages with worker, model and reasoning, and the optional scorer model. The file comparison and activation request remain unchanged.
+A successful `reviewFactory` response includes `modelPlan` for the resolved candidate. It contains ordered stages with worker, model and reasoning, and the optional scorer model. For a new Desktop starter the response also lists `destination` and `files`. Bind the review digest to the folder path and identity as well as the candidate.
 
 Run detail includes the current terminal address and execution ID when assigned. No worker arguments or credentials are needed for the link. Historical links use the addresses and identities recorded on their events.
 
@@ -84,11 +84,12 @@ The mod allocates a private request file with `panel prepare`, writes the JSON w
 | `visualFactory` | Source digest, draft token or null, current edits, sparse string fields in `changes` and an array of `skills`. Pass empty changes and skills to open the form. |
 | `saveFactoryDraft` | Source digest, previous token or null, and an array of edits with path and content |
 | `discardFactoryDraft` | Expected draft token |
-| `reviewFactory` | Source, base digest or null, generation, mode (`edit` or `revision`), token and edits. Revision mode requires a null token and empty edits. |
-| `activateFactory` | Reviewed input plus exact candidate and comparison digests |
-| `createFactory` | `name` (1–120 characters), `model` (Codex ID), optional `reasoning` (defaults to `medium`, `off` uses the Codex default), `maxAttempts` (positive integer), `shadowThreshold` (0–10) |
-| `previewImport` | Read an absolute local `directory`. Return the resolved revision digest, worker count, distinct external stage prompt count and independent check commands without saving a revision or a receipt. |
-| `import` | Absolute local `directory`. Setup includes the previewed `revision` and rejects changed files. History accepts the original directory-only request. |
+| `reviewFactory` | Source, base digest or null, generation, mode (`edit` or `revision`), token and edits. Revision mode requires a null token and empty edits. Only first-time starter edits may supply a project `destination`. |
+| `activateFactory` | Reviewed input plus exact candidate and comparison digests, including the reviewed destination for creation |
+| `createFactory` | `name` (1–120 characters), `model` (Codex ID), optional `reasoning` (defaults to `medium`, `off` uses the Codex default), `maxAttempts` (positive integer), `shadowThreshold` (0–10) and optional absolute `destination`. The starter stays private until confirmation. |
+| `previewDestination` | Validate an absolute `directory` inside this checkout without writing files. |
+| `previewImport` | Read an absolute local `directory`. An empty project subdirectory returns `empty` and `directory` for the starter path. Otherwise return the revision, `valid`, `executable` and `diagnostics` without saving a revision or receipt. Executable previews include worker and prompt counts and check commands. Source-only previews list file paths. |
+| `import` | Absolute local `directory`. Setup includes the previewed `revision` and rejects changed files. History accepts the original directory-only request. A source-only snapshot cannot be bound. Keep its diagnostics and original files available for private edits. |
 | `linkMachine` | Enrollment `name`, destination `project` and `identity`. Check all three against the current machine and save the association with the local project in the receipt transaction. |
 | `bind` | Imported revision digest |
 | `preflight` | Same fields as start plus generation and daily, either null or a schedule key, local time and zone |
@@ -110,7 +111,7 @@ Opening and reviewing a draft are reads. Review returns either a diagnostic or t
 
 [Start](../../src/delivery/submit.ts) takes the task description, acceptance criteria, seconds and optional bug ID. Reject obsolete `task.files` requests so a caller never silently loses a requested restriction. Scope is determined after queueing.
 
-[Preflight](../../src/panel/preflight.ts) is a read through the private request channel. It validates project identity and returns project ID, base, revision, generation and either an authentication mode or the next three UTC occurrences. No receipt, worktree, schedule or delivery is created. Start and schedule require their own requests.
+[Preflight](../../src/panel/preflight.ts) is a read through the private request channel. It validates project identity and returns project ID, base, revision, generation and either an authentication mode or the next three UTC occurrences. An inspection revision returns its blocking diagnostic before contacting Core. No receipt, worktree, schedule or delivery is created. Start and schedule require their own requests.
 
 When discovery is available, `panel improve` includes `improve.monitor` with the active revision, evaluator, threshold, reviewed task count and labeled task count. Count each logical task once using its latest reviewed first candidate for this revision and evaluator. The labeled count requires a known outcome and usable score. This aggregate includes all task types. Discovery still uses the most recent 100 eligible tasks per type. Neither count changes replay eligibility.
 
@@ -153,6 +154,8 @@ Use `panel schedules` for a single checkout's schedule list. Return `projectId`,
 
 Read `panel projects` for local project metadata, shared count summaries, the current project's schedules and cached destinations. [Operations](../operations.md) covers enrollment, installation and recovery.
 
+
+Schema 16 adds nullable `starter_destination` to `factory_imports` for reopening a private starter before first activation. Existing imports remain unchanged. Databases from the onboarding branch already have this column and lack `runner_queue`. The upgrade applies the missing runner migrations and preserves completed factory migrations. See [ADR 0040](../adr/0040-starter-destination.md).
 
 Schema 12 adds `project_destinations`, keyed by local project, machine and enrollment name. Existing enrollments start unlinked. Removing an enrollment removes its links. The directory reports `linked` for the requested checkout. The remote protocol and snapshot contents are unchanged. See [ADR 0038](../adr/0038-project-machines.md).
 

@@ -1,3 +1,4 @@
+import { compatibilityNotice } from "./setup.js";
 import { theme } from "herdr";
 import { stageTitle } from "../model.js";
 import { row, stack, text, note, short } from "./shared.js";
@@ -119,10 +120,11 @@ export function editorHeading(v, info, toolbar) {
       return picker ? head : null;
   } else {
     const top = row().child(title("Edit workflow", v.narrow ? 21 : 26));
-    if (yaml && !stacked) top.child(sourceSelector(v));
+    if (yaml && !stacked && !s.fullSource) top.child(sourceSelector(v));
     head.child(top.child(row().flex_1().justify_end().child(switches)));
-    if (stacked) {
-      const files = row().justify_between().child(sourceSelector(v));
+    if (stacked && (!s.fullSource || errors)) {
+      const files = row().justify_between();
+      if (!s.fullSource) files.child(sourceSelector(v));
       if (errors) files.child(errors);
       head.child(files);
     }
@@ -175,6 +177,12 @@ export function editorHeading(v, info, toolbar) {
       head.child(
         text("Line " + info.active.line + " · " + info.message, t.ansi1, 15),
       );
+    else if (
+      !e &&
+      d.diagnostic &&
+      ["unsupported", "unresolved"].includes(d.diagnostic.code)
+    )
+      head.child(compatibilityNotice(d.diagnostic, true));
     else head.child(text(hint(e, d, s.stageIndex), t.muted, 15));
   }
   return head;
@@ -274,7 +282,13 @@ export function setupSummary(v, body) {
     )
     .child(
       text(
-        "These settings apply to future runs in this checkout.",
+        r.destination
+          ? "Sheep Factory will write " +
+              r.files.length +
+              " files in " +
+              r.destination.replace(/^\/Users\/[^/]+/, "~") +
+              ". Nothing will be committed."
+          : "These settings apply to future runs in this checkout.",
         t.muted,
         15,
       ),
@@ -283,7 +297,7 @@ export function setupSummary(v, body) {
     thinking = inputs.reasoning.value();
   const pane = stack()
     .flex_1()
-    .gap(16)
+    .gap(r.destination ? 12 : 16)
     .child(
       row()
         .justify_between()
@@ -298,14 +312,18 @@ export function setupSummary(v, body) {
           ),
         ),
     );
+  const model = inputs.model.value() || "Codex default";
+  const reasoning =
+    thinking === "off"
+      ? "Codex default"
+      : thinking.charAt(0).toUpperCase() + thinking.slice(1);
   for (const [key, value] of [
-    ["Default model", inputs.model.value() || "Codex default"],
-    [
-      "Thinking",
-      thinking === "off"
-        ? "Codex default"
-        : thinking.charAt(0).toUpperCase() + thinking.slice(1),
-    ],
+    ...(r.destination
+      ? [["Model & thinking", model + "  ·  " + reasoning]]
+      : [
+          ["Default model", model],
+          ["Thinking", reasoning],
+        ]),
     ["Attempts", "Up to " + inputs.attempts.value() + " per task"],
     ["Tests", form.checks.map((c) => c.argv.join(" ")).join(", ")],
   ])
@@ -315,30 +333,62 @@ export function setupSummary(v, body) {
         .child(label(key))
         .child(text(value).font_medium()),
     );
-  pane
-    .child(rule())
-    .child(title("Your approval is required", 16))
-    .child(
-      label(
-        "Review the patch and test results before accepting it locally. Rework returns to Build.",
-      ),
-    )
-    .child(
-      row()
-        .justify_between()
-        .child(
-          link(
-            "inspect-setup",
-            "Inspect files",
-            (cx) => {
-              s.factoryReview = null;
-              v.showYaml(cx);
-            },
-            "file",
-            s.pending,
+  pane.child(rule());
+  if (r.destination) {
+    const path = r.destination.slice(s.data.root.length + 1) + "/";
+    const files = stack()
+      .gap(6)
+      .child(
+        row()
+          .flex_nowrap()
+          .child(icon("folder"))
+          .child(
+            text(path)
+              .font_family("Menlo")
+              .flex_1()
+              .truncate()
+              .tooltip(r.destination),
+          )
+          .child(text(r.files.length + " new files", t.ansi2)),
+      );
+    for (const file of r.files)
+      files.child(
+        row()
+          .flex_nowrap()
+          .child(icon("plus", t.ansi2, 13))
+          .child(
+            text(file, t.foreground, 12)
+              .font_family("Menlo")
+              .flex_1()
+              .truncate()
+              .tooltip(file),
           ),
-        )
-        .child(note("Revision " + short(r.candidate))),
-    );
+      );
+    pane.child(files);
+  } else
+    pane
+      .child(title("Your approval is required", 16))
+      .child(
+        label(
+          "Review the patch and test results before accepting it locally. Rework returns to Build.",
+        ),
+      );
+  pane.child(
+    row()
+      .justify_between()
+      .child(
+        link(
+          "inspect-setup",
+          "Inspect files",
+          (cx) => {
+            s.factoryReview = null;
+            v.showYaml(cx);
+          },
+          "file",
+          s.pending,
+        ),
+      )
+      .child(note("Revision " + short(r.candidate))),
+  );
   body.child(split(v, diagram(v, null, { form, summary: true }), pane).mt(14));
 }

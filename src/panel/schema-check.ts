@@ -1,3 +1,4 @@
+import { resourceSchema, type SchemaName } from "../factory/resources.ts";
 // Instant schema checks for the Desktop editor. scripts/build-mod-check.mjs
 // bundles this module with precompiled validators into mod/check.js, which
 // runs inside Desktop without Node. The complete check still runs on save.
@@ -21,11 +22,17 @@ export type SchemaError = {
 export type Validate = ((data: unknown) => boolean) & {
   errors?: SchemaError[] | null;
 };
-export type Validators = {
-  factory: Validate;
-  worker: Validate;
-  scorer: Validate;
-};
+export type Validators = Record<
+  | Exclude<
+      SchemaName,
+      "import" | "component-exports" | "benchmark-suite" | "benchmark-task"
+    >
+  | "imports"
+  | "exportsManifest"
+  | "suite"
+  | "task",
+  Validate
+>;
 // Corrective text from the local schemas, keyed by field pattern such as
 // /x-herdr/checks/*.
 export type Messages = Record<string, string>;
@@ -35,10 +42,21 @@ const limit = 20;
 const frontmatter = /^---[ \t]*\n([\s\S]*?)^---[ \t]*\n([\s\S]*)$/m;
 
 function validatorFor(path: string, validators: Validators) {
-  if (path === "factory.yaml") return validators.factory;
-  if (/^workers\/[^/]+\/worker\.md$/.test(path)) return validators.worker;
-  if (/^scorers\/[^/]+\/scorer\.md$/.test(path)) return validators.scorer;
-  return null;
+  const schema = resourceSchema(path);
+  switch (schema) {
+    case undefined:
+      return null;
+    case "import":
+      return validators.imports;
+    case "benchmark-task":
+      return validators.task;
+    case "benchmark-suite":
+      return validators.suite;
+    case "component-exports":
+      return validators.exportsManifest;
+    default:
+      return validators[schema];
+  }
 }
 
 function segments(pointer: string) {
@@ -140,7 +158,12 @@ function reduce(errors: SchemaError[]) {
   for (const [path, list] of byPath) {
     const choice = list.some(isChoice);
     const types = list.filter((e) => e.keyword === "type");
-    const other = list.filter((e) => e.keyword !== "type" && !isChoice(e));
+    const other = list.filter(
+      (e) =>
+        e.keyword !== "type" &&
+        !isChoice(e) &&
+        !(types.length && e.keyword === "not"),
+    );
     if (choice && other.length) kept.push(...other);
     else if (types.length) {
       const accepted = [

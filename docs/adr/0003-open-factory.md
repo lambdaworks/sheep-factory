@@ -18,6 +18,8 @@ A private workflow language duplicates upstream work. Pretending to support ever
 
 A valid upstream tree can be ineligible locally. Add capabilities only with conformance fixtures. Review this record before changing the supported version.
 
+[ADR 0039](0039-factory-compatibility.md) extends this profile with source inspection and separate execution checks.
+
 ## Affected specifications
 
 [Factory configuration and compatibility](../specs/04-factory.md)

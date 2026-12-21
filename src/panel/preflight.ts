@@ -1,3 +1,4 @@
+import { active, showFactory } from "../factory/revisions.ts";
 import { CommandError } from "../contract.ts";
 import { requireCodex } from "../delivery/codex.ts";
 import { requireState } from "../delivery/git.ts";
@@ -26,7 +27,15 @@ export function preflight(
   core: Core,
   data: Record<string, unknown>,
 ) {
-  const { revision, generation } = checkPlan(store);
+  // A preview may refer to a source-only import. Surface its blocker before
+  // looking up the active plan or contacting Core.
+  if (
+    typeof data.revision === "string" &&
+    /^[a-f0-9]{64}$/.test(data.revision) &&
+    data.revision !== active(store).activeRevision
+  )
+    showFactory(store, data.revision);
+  const { revision, generation, manifest } = checkPlan(store);
   if (data.generation !== generation)
     throw new CommandError(
       "stale",
@@ -39,6 +48,7 @@ export function preflight(
     revision,
     generation,
     projectId: store.projectId,
+    diagnostics: manifest.diagnostics ?? [],
   };
   if (data.daily !== null) {
     const daily = data.daily as Record<string, unknown>;
