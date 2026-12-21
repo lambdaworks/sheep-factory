@@ -22,6 +22,7 @@ test("Setup keeps sample scenarios local, imports the reviewed revision and link
     machine: "Mac mini",
     identity: "first",
     at: "2026-12-01T08:00:00Z",
+    capabilities: ["status"],
     runs: [],
   };
   const entry = {
