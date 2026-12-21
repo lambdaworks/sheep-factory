@@ -1,8 +1,8 @@
 import { assertCheckout } from "../projects/identity.ts";
 import { capacity } from "../projects/registry.ts";
 import { evaluator } from "../quality/score.ts";
-import { mkdtempSync, realpathSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { lstatSync, mkdtempSync, realpathSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { CommandError, id } from "../contract.ts";
 import { type Store } from "../storage/store.ts";
 import { transaction } from "../storage/database.ts";
@@ -14,6 +14,32 @@ import { demoTask } from "./demo.ts";
 import { load, save, type Run } from "./records.ts";
 import type { CodexAdapter } from "./codex.ts";
 import type { Task } from "./protocol.ts";
+
+export function checkLinuxRunnerDirectories(
+  store: Pick<Store, "projectRoot" | "root">,
+) {
+  const uid = process.getuid?.();
+  for (const [path, forbidden] of [
+    [store.projectRoot, 0o022],
+    [store.root, 0o077],
+  ] as const) {
+    const leaf = lstatSync(path, { throwIfNoEntry: false });
+    requireState(
+      leaf?.isDirectory() && leaf.uid === uid && (leaf.mode & forbidden) === 0,
+      "Use a service-owned checkout and a private Factory state directory.",
+    );
+    for (let parent = dirname(path); ; parent = dirname(parent)) {
+      const entry = lstatSync(parent, { throwIfNoEntry: false });
+      requireState(
+        entry?.isDirectory() &&
+          (entry.uid === uid || entry.uid === 0) &&
+          ((entry.mode & 0o022) === 0 || (entry.mode & 0o1000) !== 0),
+        "Use trusted parent directories for the checkout and Factory state.",
+      );
+      if (dirname(parent) === parent) break;
+    }
+  }
+}
 
 export function checkDescription(store: Store, task: Task) {
   requireState(
@@ -36,13 +62,14 @@ export function checkDescription(store: Store, task: Task) {
     "Use task, acceptance, seconds and an optional bugId within 64 KiB.",
   );
   const root = store.projectRoot;
-  requireState(
-    process.platform === "linux" ||
+  if (process.platform === "linux") checkLinuxRunnerDirectories(store);
+  else
+    requireState(
       [root, store.root].every((path) =>
         /^\/(Users|private|Volumes)\//.test(path),
       ),
-    "Use private macOS project and storage directories covered by the sandbox.",
-  );
+      "Use private macOS project and storage directories covered by the sandbox.",
+    );
   requireState(
     !store.root.startsWith(root + "/") && store.root !== root,
     "Keep factory storage outside the target repository.",

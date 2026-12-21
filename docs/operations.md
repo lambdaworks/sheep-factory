@@ -119,4 +119,4 @@ export SHEEP_FACTORY_HOME=/absolute/path/to/private/factory-state
 exec /absolute/path/to/node /absolute/path/to/sheep-factory/src/cli.ts remote serve-machine
 ```
 
-The macOS runner supports the reminders demo and Codex with the existing worker sandbox. The Linux runner currently supports the offline demo using non-setuid Bubblewrap with user namespaces enabled. Codex requires the macOS model profile. An unsupported or failed isolation profile cannot take a run.
+The macOS runner supports the reminders demo and Codex with the existing worker sandbox. The Linux runner supports the offline demo using non-setuid Bubblewrap with user namespaces enabled. The Linux service account must own the checkout and Factory state. Keep the checkout free of group and other write permissions, restrict Factory state to the service account, and use trusted parent directories. Codex requires the macOS model profile. An unsupported or failed isolation profile cannot take a run.

@@ -19,6 +19,7 @@ import { withReceipt } from "../storage/receipts.ts";
 import { finishAcceptance, passesReview } from "../delivery/decision.ts";
 import { assertCheckout } from "../projects/identity.ts";
 import { probe } from "../delivery/isolation.ts";
+import { checkLinuxRunnerDirectories } from "../delivery/intake.ts";
 
 type Message = {
   version: 1;
@@ -199,6 +200,7 @@ export function serve(
         active(store).activeRevision,
       "Invalid bridge identity, protocol or project.",
     );
+    if (process.platform === "linux") checkLinuxRunnerDirectories(store);
     const start = permission.access === "start";
     const manage = permission.manage === 1;
     if (manageActions.includes(message.action)) {
