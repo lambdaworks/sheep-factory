@@ -96,6 +96,29 @@ test("same-name checkout isolation, aliases, capacity, stale actions and explici
   renameSync(a.repo, moved);
   const next = open(moved);
   assert.throws(() => manage(next, "rebind", b.store.projectId), /original/);
+  next.db
+    .prepare(
+      "INSERT INTO runner_queue (project_id,request_id,run_id,controller,request,assignment,receipt,updated) VALUES (?, 'start', 'remote', ?, '{}', ?, ?, 0)",
+    )
+    .run(
+      next.projectId,
+      next.root,
+      '{"name":"runner"}',
+      '{"state":"running","version":1}',
+    );
+  assert.throws(
+    () => manage(next, "rebind", a.store.projectId),
+    /new project history/,
+  );
+  assert.equal(
+    next.db
+      .prepare("SELECT run_id FROM runner_queue WHERE project_id=?")
+      .get(next.projectId)?.run_id,
+    "remote",
+  );
+  next.db
+    .prepare("DELETE FROM runner_queue WHERE project_id=?")
+    .run(next.projectId);
   manage(next, "rebind", a.store.projectId);
   assert.equal(active(open(moved)).activeRevision, a.revision);
   assert.equal(load(next, "same").state, "canceled");
