@@ -150,9 +150,9 @@ export function projectMark(large = false) {
     .flex_none()
     .rounded(large ? 13 : 8)
     .justify_center()
-    .bg(t.accent.slice(0, 7) + "1c")
+    .bg(t.raised)
     .accessibility_label("Sheep Factory")
-    .child(icon("crown-wave", t.accent, large ? 32 : 20));
+    .child(icon("crown-wave", t.foreground, large ? 32 : 20));
 }
 
 export function badge(state) {

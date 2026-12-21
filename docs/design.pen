@@ -14794,7 +14794,7 @@
                   "name": "Sheep Factory • Project badge",
                   "width": 30,
                   "height": 30,
-                  "fill": "$infoBg",
+                  "fill": "$raised",
                   "cornerRadius": 8,
                   "reusable": true,
                   "justifyContent": "center",
@@ -14811,12 +14811,12 @@
                         "NFZxZ": {
                           "width": 20,
                           "height": 20,
-                          "fill": "$accent"
+                          "fill": "$ink"
                         },
                         "sVH3m": {
                           "width": 20,
                           "height": 20,
-                          "fill": "$accent"
+                          "fill": "$ink"
                         }
                       }
                     }
@@ -14875,7 +14875,7 @@
                   "name": "Sheep Factory • First run",
                   "width": 45,
                   "height": 45,
-                  "fill": "$infoBg",
+                  "fill": "$raised",
                   "cornerRadius": 13,
                   "reusable": true,
                   "justifyContent": "center",
@@ -14892,12 +14892,12 @@
                         "NFZxZ": {
                           "width": 32,
                           "height": 32,
-                          "fill": "$accent"
+                          "fill": "$ink"
                         },
                         "sVH3m": {
                           "width": 32,
                           "height": 32,
-                          "fill": "$accent"
+                          "fill": "$ink"
                         }
                       }
                     }
@@ -27071,44 +27071,6 @@
                                   "content": "Import factory…"
                                 }
                               ]
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "F6dAB",
-                              "name": "Divider",
-                              "width": 1,
-                              "height": 14,
-                              "fill": "$line"
-                            },
-                            {
-                              "type": "frame",
-                              "id": "T1NN6i",
-                              "name": "Try demo",
-                              "gap": 7,
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "icon",
-                                  "id": "q4Dys",
-                                  "name": "play",
-                                  "width": 15,
-                                  "height": 15,
-                                  "library": "lucide",
-                                  "icon": "play",
-                                  "fill": "$muted"
-                                },
-                                {
-                                  "type": "text",
-                                  "id": "y2CoZ",
-                                  "name": "Try demo",
-                                  "fill": "$muted",
-                                  "fontFamily": "$ui",
-                                  "fontSize": 13,
-                                  "fontWeight": "500",
-                                  "lineHeight": 1.4,
-                                  "content": "Try demo"
-                                }
-                              ]
                             }
                           ]
                         },
@@ -27124,7 +27086,7 @@
                           "id": "O5Zcp3",
                           "type": "ref",
                           "ref": "w5aXL",
-                          "name": "Edit workflow",
+                          "name": "Set up workflow",
                           "variant": {
                             "state": "primary"
                           },
@@ -27133,10 +27095,10 @@
                             0,
                             17
                           ],
-                          "width": 166,
+                          "width": "fit_content",
                           "descendants": {
                             "vtvHt": {
-                              "content": "Edit workflow  →"
+                              "content": "Set up workflow  →"
                             }
                           }
                         }
@@ -30627,44 +30589,6 @@
                                   "content": "Import factory…"
                                 }
                               ]
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "Y6FAZ",
-                              "name": "Divider",
-                              "width": 1,
-                              "height": 14,
-                              "fill": "$line"
-                            },
-                            {
-                              "type": "frame",
-                              "id": "g0g0z",
-                              "name": "Try demo",
-                              "gap": 7,
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "icon",
-                                  "id": "tokIo",
-                                  "name": "play",
-                                  "width": 15,
-                                  "height": 15,
-                                  "library": "lucide",
-                                  "icon": "play",
-                                  "fill": "$muted"
-                                },
-                                {
-                                  "type": "text",
-                                  "id": "i1szPw",
-                                  "name": "Try demo",
-                                  "fill": "$muted",
-                                  "fontFamily": "$ui",
-                                  "fontSize": 13,
-                                  "fontWeight": "500",
-                                  "lineHeight": 1.4,
-                                  "content": "Try demo"
-                                }
-                              ]
                             }
                           ]
                         },
@@ -30680,7 +30604,7 @@
                           "id": "E15q0",
                           "type": "ref",
                           "ref": "w5aXL",
-                          "name": "Edit workflow",
+                          "name": "Set up workflow",
                           "variant": {
                             "state": "primary"
                           },
@@ -30689,10 +30613,10 @@
                             0,
                             17
                           ],
-                          "width": 166,
+                          "width": "fit_content",
                           "descendants": {
                             "vtvHt": {
-                              "content": "Edit workflow  →"
+                              "content": "Set up workflow  →"
                             }
                           }
                         }
@@ -31226,670 +31150,6 @@
         },
         {
           "type": "frame",
-          "id": "yjjtj",
-          "x": 1808,
-          "y": 2562,
-          "name": "C03  /  Try a sample review",
-          "width": 820,
-          "height": 700,
-          "stroke": "$line",
-          "strokeWidth": 1,
-          "strokeAlignment": "inner",
-          "fill": "$surface",
-          "cornerRadius": "$panelRadius",
-          "layout": "vertical",
-          "clip": true,
-          "children": [
-            {
-              "type": "frame",
-              "id": "Xiv6f",
-              "name": "Project and context",
-              "width": "fill_container",
-              "height": 72,
-              "stroke": "$line",
-              "strokeWidth": {
-                "bottom": 1
-              },
-              "fill": "$chrome",
-              "gap": 8,
-              "padding": [
-                0,
-                23
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "id": "nbexN",
-                  "type": "ref",
-                  "ref": "oBrq5",
-                  "name": "Current project",
-                  "descendants": {
-                    "eqxGj": {
-                      "enabled": false
-                    }
-                  }
-                },
-                {
-                  "type": "frame",
-                  "id": "xeTeM",
-                  "name": "Flexible space",
-                  "width": "fill_container",
-                  "height": 1,
-                  "layout": "vertical"
-                },
-                {
-                  "type": "frame",
-                  "id": "TldH9",
-                  "name": "Demo  ·  Sample data",
-                  "gap": 7,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "PkjQd",
-                      "name": "flask-conical",
-                      "width": 15,
-                      "height": 15,
-                      "library": "lucide",
-                      "icon": "flask-conical",
-                      "fill": "$accent"
-                    },
-                    {
-                      "type": "text",
-                      "id": "tiy8H",
-                      "name": "Demo  ·  Sample data",
-                      "fill": "$accent",
-                      "fontFamily": "$ui",
-                      "fontSize": 13,
-                      "fontWeight": "500",
-                      "lineHeight": 1.4,
-                      "content": "Demo  ·  Sample data"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "YGLFz",
-              "name": "Centered content",
-              "width": "fill_container",
-              "height": "fill_container",
-              "layout": "vertical",
-              "justifyContent": "center",
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "qARio",
-                  "name": "Focused task",
-                  "width": 556,
-                  "height": 452,
-                  "layout": "vertical",
-                  "gap": 17,
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "t1ypjb",
-                      "name": "Should we raise the threshold?",
-                      "width": "fill_container",
-                      "layout": "vertical",
-                      "gap": 8,
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "hQMGg",
-                          "name": "Should we raise the threshold?",
-                          "fill": "$ink",
-                          "fontFamily": "$ui",
-                          "fontSize": 28,
-                          "fontWeight": "600",
-                          "letterSpacing": -0.6,
-                          "lineHeight": 1.36,
-                          "content": "Should we raise the threshold?"
-                        },
-                        {
-                          "type": "text",
-                          "id": "kb8s1",
-                          "name": "Try two outcomes for the same nine recommendations. ",
-                          "width": "fill_container",
-                          "fill": "$muted",
-                          "fontFamily": "$ui",
-                          "fontSize": 15,
-                          "fontWeight": "400",
-                          "lineHeight": 1.36,
-                          "content": "Try two outcomes for the same nine recommendations. Two patches have defects.",
-                          "textGrowth": "fixed-width"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "DPvOR",
-                      "name": "Sections",
-                      "gap": 5,
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "id": "z971m",
-                          "type": "ref",
-                          "ref": "ZUfHk",
-                          "name": "Defects score lower",
-                          "variant": {
-                            "state": "selected"
-                          },
-                          "descendants": {
-                            "Z7rBg": {
-                              "content": "Defects score lower"
-                            }
-                          }
-                        },
-                        {
-                          "id": "AwVAX",
-                          "type": "ref",
-                          "ref": "ZUfHk",
-                          "name": "Good patches score lower",
-                          "variant": {
-                            "state": "idle"
-                          },
-                          "descendants": {
-                            "bUlPd": {
-                              "content": "Good patches score lower"
-                            }
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "g8QiWS",
-                      "name": "Threshold comparison",
-                      "width": "fill_container",
-                      "layout": "vertical",
-                      "gap": 12,
-                      "children": [
-                        {
-                          "type": "frame",
-                          "id": "A2M7d",
-                          "name": "Pair",
-                          "width": "fill_container",
-                          "gap": 8,
-                          "alignItems": "center",
-                          "children": [
-                            {
-                              "type": "text",
-                              "id": "mIWHw",
-                              "name": "Threshold",
-                              "fill": "$ink",
-                              "fontFamily": "$ui",
-                              "fontSize": 14,
-                              "fontWeight": "500",
-                              "lineHeight": 1.4,
-                              "content": "Threshold"
-                            },
-                            {
-                              "type": "frame",
-                              "id": "FQCjG",
-                              "name": "Flexible space",
-                              "width": "fill_container",
-                              "height": 1,
-                              "layout": "vertical"
-                            },
-                            {
-                              "type": "text",
-                              "id": "jsmEK",
-                              "name": "Defects recommended",
-                              "fill": "$muted",
-                              "fontFamily": "$ui",
-                              "fontSize": 13,
-                              "fontWeight": "450",
-                              "lineHeight": 1.36,
-                              "content": "Defects recommended"
-                            }
-                          ]
-                        },
-                        {
-                          "type": "rectangle",
-                          "id": "wX6Go",
-                          "name": "Separator",
-                          "width": "fill_container",
-                          "height": 1,
-                          "fill": "$line"
-                        },
-                        {
-                          "type": "frame",
-                          "id": "Ytmdq",
-                          "name": "Threshold 8.8",
-                          "width": "fill_container",
-                          "gap": 7,
-                          "alignItems": "center",
-                          "children": [
-                            {
-                              "type": "text",
-                              "id": "z3edrk",
-                              "name": "8.8",
-                              "width": 46,
-                              "fill": "$ink",
-                              "fontFamily": "$mono",
-                              "fontSize": 14,
-                              "fontWeight": "500",
-                              "lineHeight": 1.36,
-                              "content": "8.8",
-                              "textGrowth": "fixed-width"
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "OVw0v",
-                              "name": "Patch 1",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$bad",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "zh4Vl",
-                              "name": "Patch 2",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$bad",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "bCZSu",
-                              "name": "Patch 3",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "JsjD3",
-                              "name": "Patch 4",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "gZfix",
-                              "name": "Patch 5",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "e3vYq",
-                              "name": "Patch 6",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "T3Gigv",
-                              "name": "Patch 7",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "Z0f4e",
-                              "name": "Patch 8",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "oe5zS",
-                              "name": "Patch 9",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "frame",
-                              "id": "vrgNr",
-                              "name": "Flexible space",
-                              "width": "fill_container",
-                              "height": 1,
-                              "layout": "vertical"
-                            },
-                            {
-                              "type": "text",
-                              "id": "n46VO",
-                              "name": "2 of 9",
-                              "fill": "$bad",
-                              "fontFamily": "$ui",
-                              "fontSize": 14,
-                              "fontWeight": "550",
-                              "lineHeight": 1.4,
-                              "content": "2 of 9"
-                            }
-                          ]
-                        },
-                        {
-                          "type": "frame",
-                          "id": "YKntr",
-                          "name": "Threshold 9.1",
-                          "width": "fill_container",
-                          "gap": 7,
-                          "alignItems": "center",
-                          "children": [
-                            {
-                              "type": "text",
-                              "id": "O3rLs",
-                              "name": "9.1",
-                              "width": 46,
-                              "fill": "$ink",
-                              "fontFamily": "$mono",
-                              "fontSize": 14,
-                              "fontWeight": "500",
-                              "lineHeight": 1.36,
-                              "content": "9.1",
-                              "textGrowth": "fixed-width"
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "zSL51",
-                              "name": "Patch 1",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$line",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "VXlVX",
-                              "name": "Patch 2",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$line",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "s1Ad7",
-                              "name": "Patch 3",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "St5rq",
-                              "name": "Patch 4",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "fWlMM",
-                              "name": "Patch 5",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "EP2jF",
-                              "name": "Patch 6",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "Q8HDqs",
-                              "name": "Patch 7",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "unNdm",
-                              "name": "Patch 8",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "kjxjT",
-                              "name": "Patch 9",
-                              "width": 33,
-                              "height": 15,
-                              "fill": "$good",
-                              "cornerRadius": 3
-                            },
-                            {
-                              "type": "frame",
-                              "id": "y6O4o",
-                              "name": "Flexible space",
-                              "width": "fill_container",
-                              "height": 1,
-                              "layout": "vertical"
-                            },
-                            {
-                              "type": "text",
-                              "id": "HAegP",
-                              "name": "0 of 7",
-                              "fill": "$good",
-                              "fontFamily": "$ui",
-                              "fontSize": 14,
-                              "fontWeight": "550",
-                              "lineHeight": 1.4,
-                              "content": "0 of 7"
-                            }
-                          ]
-                        },
-                        {
-                          "type": "frame",
-                          "id": "v403zC",
-                          "name": "Legend",
-                          "width": "fill_container",
-                          "gap": 22,
-                          "alignItems": "center",
-                          "children": [
-                            {
-                              "type": "frame",
-                              "id": "ihtmu",
-                              "name": "Good patch",
-                              "gap": 7,
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "icon",
-                                  "id": "fDjxH",
-                                  "name": "check",
-                                  "width": 15,
-                                  "height": 15,
-                                  "library": "lucide",
-                                  "icon": "check",
-                                  "fill": "$good"
-                                },
-                                {
-                                  "type": "text",
-                                  "id": "Lm6yD",
-                                  "name": "Good patch",
-                                  "fill": "$good",
-                                  "fontFamily": "$ui",
-                                  "fontSize": 13,
-                                  "fontWeight": "500",
-                                  "lineHeight": 1.4,
-                                  "content": "Good patch"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "FGJmK",
-                              "name": "Defect",
-                              "gap": 7,
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "icon",
-                                  "id": "wZlKt",
-                                  "name": "x",
-                                  "width": 15,
-                                  "height": 15,
-                                  "library": "lucide",
-                                  "icon": "x",
-                                  "fill": "$bad"
-                                },
-                                {
-                                  "type": "text",
-                                  "id": "edULf",
-                                  "name": "Defect",
-                                  "fill": "$bad",
-                                  "fontFamily": "$ui",
-                                  "fontSize": 13,
-                                  "fontWeight": "500",
-                                  "lineHeight": 1.4,
-                                  "content": "Defect"
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "B60dL",
-                              "name": "Held",
-                              "gap": 7,
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "icon",
-                                  "id": "vEaUK",
-                                  "name": "pause",
-                                  "width": 15,
-                                  "height": 15,
-                                  "library": "lucide",
-                                  "icon": "pause",
-                                  "fill": "$muted"
-                                },
-                                {
-                                  "type": "text",
-                                  "id": "cchhV",
-                                  "name": "Held",
-                                  "fill": "$muted",
-                                  "fontFamily": "$ui",
-                                  "fontSize": 13,
-                                  "fontWeight": "500",
-                                  "lineHeight": 1.4,
-                                  "content": "Held"
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "type": "text",
-                      "id": "IFlCn",
-                      "name": "At 9.1 both defects are held. Nine cases fall short ",
-                      "width": "fill_container",
-                      "fill": "$muted",
-                      "fontFamily": "$ui",
-                      "fontSize": 13,
-                      "fontWeight": "400",
-                      "lineHeight": 1.36,
-                      "content": "At 9.1 both defects are held. Nine cases fall short of the example minimum of 20.",
-                      "textGrowth": "fixed-width"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "ptbmd",
-                      "name": "Flexible gap",
-                      "width": 1,
-                      "height": "fill_container",
-                      "layout": "vertical"
-                    },
-                    {
-                      "type": "rectangle",
-                      "id": "aJq9C",
-                      "name": "Separator",
-                      "width": "fill_container",
-                      "height": 1,
-                      "fill": "$line"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "fougT",
-                      "name": "Pair",
-                      "width": "fill_container",
-                      "gap": 8,
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "hhRjv",
-                          "name": "No changes or model calls",
-                          "fill": "$muted",
-                          "fontFamily": "$ui",
-                          "fontSize": 13,
-                          "fontWeight": "450",
-                          "lineHeight": 1.36,
-                          "content": "No changes or model calls"
-                        },
-                        {
-                          "type": "frame",
-                          "id": "FlunF",
-                          "name": "Flexible space",
-                          "width": "fill_container",
-                          "height": 1,
-                          "layout": "vertical"
-                        },
-                        {
-                          "id": "fCoO4",
-                          "type": "ref",
-                          "ref": "w5aXL",
-                          "name": "Return to setup",
-                          "variant": {
-                            "state": "primary"
-                          },
-                          "height": 38,
-                          "padding": [
-                            0,
-                            17
-                          ],
-                          "width": 156,
-                          "descendants": {
-                            "vtvHt": {
-                              "content": "Return to setup"
-                            }
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
           "id": "ba3Oc",
           "x": 0,
           "y": -100,
@@ -32030,7 +31290,7 @@
           "x": 0,
           "y": 2462,
           "name": "Section 3 · Optional paths",
-          "width": 2628,
+          "width": 1724,
           "height": 64,
           "fill": "$chrome",
           "cornerRadius": 9,
@@ -32088,7 +31348,7 @@
               "fontSize": 20,
               "fontWeight": "450",
               "lineHeight": 1.36,
-              "content": "Advanced settings     /     Import     /     Demo"
+              "content": "Advanced settings     /     Import"
             }
           ]
         },

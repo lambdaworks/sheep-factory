@@ -115,15 +115,14 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
            if(s.factoryReview.changes.length||s.factoryReview.candidate!==s.data.graph.revision)return mark("failure","Unexpected edits during setup");
            return this.bindBlueprint(cx,s.factoryReview.candidate);
          }
-         if(s.page!=="Setup"||s.data.improve?.examples?.length!==2)return mark("failure","Missing setup choices");
+         if(s.page!=="Setup"||!s.data.improve)return mark("failure","Missing setup data");
          if(!this.setupVisible){
            this.setupVisible=Date.now();
            cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/setup","ready",null));
            return;
          }
          if(Date.now()-this.setupVisible<2500)return;
-         if(!s.setup)return this.setup(cx,"demo");
-         if(s.setup==="demo")return this.setup(cx,"create");
+         if(!s.setup)return this.setup(cx,"create");
          if(this.starter.name.value()!=="reminders")return mark("failure","Wrong starter project");
          return this.createFactory(cx);
        }

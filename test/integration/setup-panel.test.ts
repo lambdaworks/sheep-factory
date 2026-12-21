@@ -1,9 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { panelElements } from "../support/panel-elements.ts";
-import { examples } from "../../src/improve/replay.ts";
 
-test("Setup keeps sample scenarios local, imports the reviewed revision and links only the selected enrollment", async (t) => {
+test("Setup imports the reviewed revision and links only the selected enrollment", async (t) => {
   const { labels, element, actions } = panelElements(t);
   const load = (file: string) =>
     import(new URL("../../mod/views/" + file + ".js", import.meta.url).href);
@@ -42,8 +41,7 @@ test("Setup keeps sample scenarios local, imports the reviewed revision and link
   };
   const state = {
     data: { root: "/reminders" },
-    setup: "demo",
-    scenario: 0,
+    setup: "import",
     online: true,
     picker,
     importPreview: preview,
@@ -56,20 +54,9 @@ test("Setup keeps sample scenarios local, imports the reviewed revision and link
     labels.length = 0;
     actions.clear();
     if (state.setup === "machines") machineDialog(view);
-    else
-      factorySetup(
-        view,
-        element("body"),
-        { examples: examples() },
-        !state.online,
-      );
+    else factorySetup(view, element("body"), !state.online);
     return labels.join(" ");
   }
-  assert.match(render(), /2 of 9.*0 of 7/);
-  actions.get("scenario-1")!();
-  assert.match(render(), /2 of 9.*2 of 7/);
-  assert.deepEqual(requests, []);
-  state.setup = "import";
   assert.match(render(), /3 workers and 1 stage prompt found.*node --test/);
   actions.get("import-and-review")!();
   assert.deepEqual(requests.pop(), {

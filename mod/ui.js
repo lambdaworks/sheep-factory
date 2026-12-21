@@ -62,7 +62,6 @@ export function renderPanel(v, cx) {
     .on_key_down((e, cx) => v.keyboard(cx, e.keystroke));
   const machines = !!s.picker?.machines;
   const switching = !!s.picker && !machines;
-  const demo = s.page === "Setup" && s.setup === "demo" && !switching;
   const offline =
     !s.online &&
     s.error &&
@@ -119,7 +118,7 @@ export function renderPanel(v, cx) {
       .py(step ? 18 : 13)
       .bg(t.chrome)
       .justify_between();
-    if (step || demo) bar.min_h(72).border_b_1().border_color(t.border);
+    if (step) bar.min_h(72).border_b_1().border_color(t.border);
     const logo =
       v.narrow && d
         ? icon("crown-wave", t.foreground, 32)
@@ -155,7 +154,7 @@ export function renderPanel(v, cx) {
             .px(3)
             .track_focus(v.pickerFocus),
         );
-    } else if (d && !s.picker && !demo) {
+    } else if (d && !s.picker) {
       const name = d.root.split("/").pop();
       const max = v.narrow ? 14 : 32;
       const projectName =
@@ -172,12 +171,6 @@ export function renderPanel(v, cx) {
     }
     bar.child(brand);
     if (step) bar.child(setupProgress(v, step));
-    else if (demo)
-      bar.child(
-        row()
-          .child(icon("flask", t.accent, 15))
-          .child(text("Demo  ·  Sample data", t.accent)),
-      );
     else if (s.picker)
       bar.child(
         note(s.picker.remote ? "Cached · Read only" : "Projects and machines"),

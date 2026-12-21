@@ -55,7 +55,7 @@ export const steps = ["Basics", "Workflow", "Review"];
 export function setupStep(v) {
   const s = v.state;
   if (!s.data || s.picker || s.data.activeRevision || s.selected) return 0;
-  if (s.page === "Setup" && s.setup !== "demo") return 1;
+  if (s.page === "Setup") return 1;
   if (!s.editing) return 0;
   if (s.factoryReview) return 3;
   return v.factoryEdit?.visual?.pane === "basics" ? 1 : 2;

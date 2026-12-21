@@ -41,15 +41,13 @@ flowchart TD
     Open[Open unbound checkout] --> Saved{Saved revision?}
     Saved -->|Yes| Review[Edit workflow]
     Saved -->|No| Setup[Basics]
-    Setup -->|Edit workflow| Starter[Create Node starter]
+    Setup -->|Set up workflow| Starter[Create Node starter]
     Setup -->|Import| Folder[Select factory folder]
     Starter --> Validate[Validate and save revision]
     Folder --> Preview[Preview validated files and checks]
     Preview -->|Edit workflow| Validate
     Preview -->|Back to setup| Setup
     Validate --> Review
-    Setup -->|Try demo| Demo[Compare synthetic reviews]
-    Demo -->|Return to setup| Setup
     Review -->|Back to basics| Basics[Edit draft defaults]
     Basics --> Review
     Review -->|Review setup| Confirm[Inspect workflow, settings and changes]
@@ -57,7 +55,7 @@ flowchart TD
     Confirm -->|Use this factory| Bound[Enable New run and production discovery]
 ```
 
-Basics shows the factory name, default model and thinking level. Validate those values, the positive attempt count and the 0–10 threshold before saving. Show the selected folder, worker count, number of distinct stage prompt files and independent checks before importing. Changing folders repeats validation. Back and demo preserve the Basics inputs. Compare both outcomes of the nine-case example without changing the checkout or calling a model. The owner must still inspect and bind the saved revision.
+Basics shows the factory name, default model and thinking level. Validate those values, the positive attempt count and the 0–10 threshold before saving. Show the selected folder, worker count, number of distinct stage prompt files and independent checks before importing. Changing folders repeats validation. Returning from import preserves the Basics inputs. Synthetic replays are available in Improve after binding. The owner must still inspect and bind the saved revision.
 
 [**New run**](../images/27-start-run.png) asks what should change and how to verify it. **Start run** submits those answers immediately with the active factory revision and Git base. Keep task type, optional bug ID, stage budget and launch settings under **Advanced settings**. The demo uses fixed task text.
 

@@ -21,7 +21,6 @@ import {
   link,
   attemptsField,
 } from "./workflow-ui.js";
-import { status, tab } from "./work-ui.js";
 
 export function centered(body, card, width = 556) {
   body
@@ -129,28 +128,16 @@ export function basics(v, body, locked) {
   }
   const alternatives = row().gap(v.narrow ? 9 : 18);
   if (!editor) {
-    alternatives
-      .child(
-        link(
-          "setup-import",
-          "Import factory…",
-          (cx) => v.chooseFactory(cx),
-          "folder",
-          locked,
-          theme().muted,
-        ),
-      )
-      .child(stack().w(1).h(14).bg(theme().border))
-      .child(
-        link(
-          "setup-demo",
-          "Try demo",
-          (cx) => v.setup(cx, "demo"),
-          "play",
-          s.pending,
-          theme().muted,
-        ),
-      );
+    alternatives.child(
+      link(
+        "setup-import",
+        "Import factory…",
+        (cx) => v.chooseFactory(cx),
+        "folder",
+        locked,
+        theme().muted,
+      ),
+    );
   } else {
     alternatives
       .child(
@@ -189,7 +176,7 @@ export function basics(v, body, locked) {
         .child(
           action(
             "create-and-review",
-            "Edit workflow   →",
+            "Set up workflow   →",
             (cx) => {
               if (!editor) return v.createFactory(cx);
               editor.pane = null;
@@ -272,116 +259,6 @@ function setupCard(heading, description) {
         .child(title(heading, 28))
         .child(text(description, theme().muted, 15)),
     );
-}
-function demo(v, reports) {
-  const s = v.state,
-    t = theme(),
-    scenario = s.scenario || 0,
-    report = reports[scenario];
-  const card = setupCard(
-    "Should we raise the threshold?",
-    "Try two outcomes for the same nine recommendations. Two patches have defects.",
-  );
-  const choices = row().gap(4);
-  for (const [i, name] of [
-    "Defects score lower",
-    "Good patches score lower",
-  ].entries())
-    choices.child(
-      tab(
-        "scenario-" + i,
-        name,
-        (cx) => {
-          s.scenario = i;
-          cx.notify();
-        },
-        i === scenario,
-      ),
-    );
-  card
-    .child(choices)
-    .child(
-      row()
-        .justify_between()
-        .child(text("Threshold").font_medium())
-        .child(label("Defects recommended")),
-    )
-    .child(rule());
-  for (const [key, metrics] of [
-    ["before", report.baseline],
-    ["after", report.candidate],
-  ]) {
-    const bars = row()
-      .flex_1()
-      .flex_nowrap()
-      .gap(v.narrow ? 3 : 6);
-    for (const d of report.decisions) {
-      const held = !d[key],
-        good = d.outcome === "good";
-      bars.child(
-        stack()
-          .h(16)
-          .flex_1()
-          .rounded(3)
-          .bg(held ? t.border : good ? t.ansi2 : t.ansi1)
-          .tooltip(
-            d.id +
-              " · " +
-              d.value +
-              " · " +
-              (good ? "Good patch" : "Defect") +
-              (held ? " · Held" : " · Recommended"),
-          ),
-      );
-    }
-    card.child(
-      row()
-        .flex_nowrap()
-        .child(text(metrics.threshold).font_family("Menlo").w(44))
-        .child(bars)
-        .child(
-          row()
-            .w(72)
-            .justify_end()
-            .child(
-              text(
-                metrics.falsePositives + " of " + metrics.recommendations,
-                metrics.falsePositives ? t.ansi1 : t.ansi2,
-              ),
-            ),
-        ),
-    );
-  }
-  card
-    .child(
-      row()
-        .gap(20)
-        .child(status("Good patch", "done"))
-        .child(status("Defect", "failed"))
-        .child(status("Held", "neutral")),
-    )
-    .child(
-      label(
-        scenario === 0
-          ? "At 9.1 both defects are held. Nine cases fall short of the example minimum of 20."
-          : "At 9.1 both defects still pass. Holding two good patches breaks the regression limit.",
-      ),
-    )
-    .child(rule().mt(v.narrow ? 6 : 58))
-    .child(
-      row()
-        .justify_between()
-        .child(label("No changes or model calls"))
-        .child(
-          action(
-            "demo-done",
-            "Return to setup",
-            (cx) => v.setup(cx, null),
-            s.pending,
-          ).w(156),
-        ),
-    );
-  return card;
 }
 function importCard(v, locked) {
   const s = v.state,
@@ -483,8 +360,7 @@ function importCard(v, locked) {
         ),
     );
 }
-export function factorySetup(v, body, data, locked) {
-  if (v.state.setup === "demo") return centered(body, demo(v, data.examples));
+export function factorySetup(v, body, locked) {
   if (v.state.setup === "import") return centered(body, importCard(v, locked));
   basics(v, body, locked);
 }

@@ -840,8 +840,7 @@ export default class Factory extends View {
     }
     s.preview = null;
     s.page = page;
-    if (page === "Setup" && s.data && !this.starter && s.setup !== "demo")
-      this.setup(cx, null);
+    if (page === "Setup" && s.data && !this.starter) this.setup(cx, null);
     s.selected = selected;
     s.revision = revision;
     s.notice = "";
@@ -899,7 +898,7 @@ export default class Factory extends View {
     if (this.sync(cx) || this.state.pending) return;
     const s = this.state;
     if (!s.data || s.data.activeRevision) return;
-    if (screen !== "demo" && !this.starter) {
+    if (!this.starter) {
       const name = s.data.root.split("/").pop();
       this.starter = {
         name: InputState.new({ value: name }),
@@ -919,7 +918,6 @@ export default class Factory extends View {
     }
     s.setup = screen;
     s.importPreview = null;
-    s.scenario = 0;
     s.notice = "";
     if (s.page !== "Setup") this.navigate(cx, "Setup");
     else cx.notify();

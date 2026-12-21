@@ -274,6 +274,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   await click("back-basics");
   render();
   assert.ok(labels.has("Set up your factory"));
+  assert.ok(labels.has("Set up workflow   →"));
   await click("create-and-review");
   await click("workflow-rework");
   render();

@@ -65,8 +65,8 @@ The panel retries automatically after a disconnect. Use Esc to close a feedback 
 
 Open Sheep Factory in a local Git checkout with at least one commit. A new checkout opens **Basics** directly.
 
-1. Check the factory name, Codex model and thinking level. **Advanced settings** controls attempts and the shadow threshold. **Import factory…** checks the folder and previews workers, prompt files and test commands. **Try demo** compares two outcomes for the same nine recommendations. Returning to setup preserves your inputs.
-2. Choose **Edit workflow** to save the starter or the previewed factory privately. Select a stage to edit its prompt, worker, model, thinking level and instructions. Worker changes affect every stage using that worker. **Back to basics** edits the same draft. Setup runs locally without calling a model.
+1. Check the factory name, Codex model and thinking level. **Advanced settings** controls attempts and the shadow threshold. **Import factory…** checks the folder and previews workers, prompt files and test commands. Returning to setup preserves your inputs.
+2. Choose **Set up workflow** to save the starter or the previewed factory privately. Select a stage to edit its prompt, worker, model, thinking level and instructions. Worker changes affect every stage using that worker. **Back to basics** edits the same draft. Setup runs locally without calling a model.
 3. Choose **Review setup**. Check the workflow, settings and any file changes. **Use this factory** enables **New run**.
 
 A saved, unbound workflow reopens for editing. To find saved revisions or start again, use **Back to basics**.
@@ -204,7 +204,7 @@ Set `SHEEP_FACTORY_SCORING=off` in the launching environment to disable scoring 
 
 ### Investigate a threshold change
 
-Open **Improve** and select **Try demo** before binding or **Show two synthetic replays** after binding. From the factory repository, the same examples run without a model, an imported factory or a database.
+After binding, open **Improve** and select **Show two synthetic replays**. From the factory repository, the same examples run without a model, an imported factory or a database.
 
 ```sh
 node src/cli.ts improve examples

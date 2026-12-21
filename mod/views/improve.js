@@ -59,7 +59,7 @@ export function improveView(v, body) {
     return experiments(v, body, all, locked);
   }
   if (s.page === "Setup") {
-    factorySetup(v, body, data, locked);
+    factorySetup(v, body, locked);
     if (!s.setup && data.benchmarks?.length)
       body.child(
         button(
