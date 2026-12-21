@@ -189,6 +189,12 @@ export default class Factory extends View {
             if (mutation.command === "remoteRefresh") {
               this.updateRunnerStatus(s, result);
             }
+            if (mutation.command === "remoteAbandonQueued") {
+              s.confirmAbandon = null;
+              s.remoteQueueResult = (s.remoteQueueResult ?? []).map((item) =>
+                item.requestId === result.requestId ? result : item,
+              );
+            }
             if (mutation.command === "remoteStart") {
               s.page = "Work";
               s.selected = null;

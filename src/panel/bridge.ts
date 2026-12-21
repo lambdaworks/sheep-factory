@@ -13,6 +13,7 @@ import { destinations, linkDestination } from "../machine/remote.ts";
 import {
   configureRunner,
   cancelQueuedRunner,
+  abandonQueuedRunner,
   linkedRunners,
   queueRunner,
   refreshRunners,
@@ -109,6 +110,8 @@ export function mutate(
   if (data.command === "remoteStart") return queueRunner(store, core, data);
   if (data.command === "remoteCancelQueued")
     return cancelQueuedRunner(store, data);
+  if (data.command === "remoteAbandonQueued")
+    return abandonQueuedRunner(store, data);
   if (data.command === "remoteRefresh") return refreshRunners(store, core);
   if (data.command === "remoteAction") return runnerAction(store, core, data);
   if (data.command === "configureRunner")

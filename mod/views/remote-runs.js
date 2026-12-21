@@ -7,6 +7,7 @@ import {
   path,
   row,
   section,
+  stack,
   text,
 } from "./shared.js";
 
@@ -137,6 +138,91 @@ function review(v, body) {
   return body.child(controls);
 }
 
+function queuedRun(v, queued) {
+  const s = v.state;
+  const requestId = queued.requestId;
+  const summary = row()
+    .gap(8)
+    .child(
+      note(
+        [
+          queued.runId,
+          queued.assignment?.name ?? queued.choice,
+          queued.abandoned
+            ? "Retries stopped"
+            : label(queued.state ?? "queued"),
+          queued.abandoned ? null : queued.issue,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ),
+    );
+  if (queued.canCancel)
+    summary.child(
+      button(
+        "cancel-queue-" + requestId,
+        "Cancel queued run",
+        (cx) =>
+          v.submit(cx, {
+            command: "remoteCancelQueued",
+            queuedRequestId: requestId,
+          }),
+        "link",
+        s.pending,
+      ),
+    );
+  if (!queued.canAbandon) return summary;
+  if (s.confirmAbandon !== requestId)
+    return summary.child(
+      button(
+        "stop-retries-" + requestId,
+        "Stop retrying",
+        (cx) => {
+          s.confirmAbandon = requestId;
+          cx.notify();
+        },
+        "link",
+        s.pending,
+      ),
+    );
+  return stack()
+    .child(summary)
+    .child(
+      note(
+        "A delivery may still be running on " + queued.assignment.name + ".",
+      ),
+    )
+    .child(
+      row()
+        .gap(8)
+        .child(
+          button(
+            "keep-retrying-" + requestId,
+            "Keep retrying",
+            (cx) => {
+              s.confirmAbandon = null;
+              cx.notify();
+            },
+            "link",
+            s.pending,
+          ),
+        )
+        .child(
+          button(
+            "confirm-stop-retries-" + requestId,
+            "Stop retries",
+            (cx) =>
+              v.submit(cx, {
+                command: "remoteAbandonQueued",
+                queuedRequestId: requestId,
+              }),
+            "primary",
+            s.pending,
+          ),
+        ),
+    );
+}
+
 export function remoteRuns(v, body) {
   const s = v.state;
   if (s.remoteDetail) {
@@ -160,39 +246,11 @@ export function remoteRuns(v, body) {
     (s.remoteQueueResult ?? []).map((r) => [r.requestId, r]),
   );
   for (const item of s.data.remoteQueue ?? []) {
-    const queued = item.receipt ? item : (results.get(item.requestId) ?? item);
-    if (!queued.receipt)
-      box.child(
-        row()
-          .gap(8)
-          .child(
-            note(
-              [
-                queued.runId,
-                queued.assignment?.name ?? queued.choice,
-                label(queued.state ?? "queued"),
-                queued.issue,
-              ]
-                .filter(Boolean)
-                .join(" · "),
-            ),
-          )
-          .child(
-            queued.assignment && !queued.canCancel
-              ? note("")
-              : button(
-                  "cancel-queue-" + item.requestId,
-                  "Cancel queued run",
-                  (cx) =>
-                    v.submit(cx, {
-                      command: "remoteCancelQueued",
-                      queuedRequestId: item.requestId,
-                    }),
-                  "link",
-                  s.pending,
-                ),
-          ),
-      );
+    const queued =
+      item.receipt || item.abandoned
+        ? item
+        : (results.get(item.requestId) ?? item);
+    if (!queued.receipt) box.child(queuedRun(v, queued));
   }
   for (const entry of runners) {
     const offline = s.remoteOffline?.includes(entry.name);

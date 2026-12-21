@@ -17,10 +17,12 @@ import {
   type Transport,
 } from "../../src/machine/remote.ts";
 import {
+  abandonQueuedRunner,
   cancelQueuedRunner,
   queueRunner,
   refreshRunners,
 } from "../../src/machine/runner-queue.ts";
+import { mutate } from "../../src/panel/bridge.ts";
 import { Store } from "../../src/storage/store.ts";
 import { workspace } from "../support/checkout.ts";
 import { localCore } from "../support/core.ts";
@@ -249,6 +251,74 @@ test("a first-send refusal cannot clear the assignment after another transmissio
   assert.equal(reconciled?.receipt?.state, "running");
   assert.equal(
     alpha.db.prepare("SELECT count(*) AS count FROM deliveries").get()?.count,
+    1,
+  );
+});
+
+test("stopping retries leaves the uncertain runner untouched and survives a restart", (t) => {
+  const { core, store, request, runner } = setup(t);
+  const alpha = runner("alpha");
+  const beta = runner("beta");
+  let starts = 0;
+  const send: Transport = (name, message) => {
+    if (message.action === "start") {
+      starts++;
+      return null;
+    }
+    return serve(name === "alpha" ? alpha : beta, core, message, () => {});
+  };
+  const pending = queueRunner(store, core, request("lost"), send);
+  assert.equal(pending.assignment?.name, "alpha");
+  assert.equal(pending.canAbandon, true);
+  const stop = {
+    version: 1,
+    projectId: store.projectId,
+    requestId: "stop",
+    command: "remoteAbandonQueued",
+    queuedRequestId: "lost",
+  };
+  assert.throws(
+    () => abandonQueuedRunner(store, { ...stop, projectId: "other" }),
+    /Project changed/,
+  );
+  remote(store, core, ["remove", "alpha"]);
+  const abandoned = mutate(store, core, stop);
+  assert.equal(abandoned.abandoned, true);
+  assert.deepEqual(abandoned.assignment, pending.assignment);
+  assert.equal(abandoned.receipt, null);
+  assert.equal(abandoned.canCancel, false);
+  assert.deepEqual(mutate(store, core, stop), abandoned);
+  const reopened = new Store(store.root, Date.now, store.projectRoot);
+  t.after(() => reopened.close());
+  assert.deepEqual(refreshRunners(reopened, core, send).queue, [abandoned]);
+  assert.deepEqual(
+    queueRunner(reopened, core, request("lost"), send),
+    abandoned,
+  );
+  assert.equal(starts, 1);
+});
+
+test("stopping retries during transport retains any receipt that comes back", (t) => {
+  const { core, store, request, runner } = setup(t);
+  const alpha = runner("alpha");
+  const owner = new Store(store.root, Date.now, store.projectRoot);
+  t.after(() => owner.close());
+  const send: Transport = (_, message) => {
+    const reply = serve(alpha, core, message, () => {});
+    if (message.action === "start") {
+      const stopped = abandonQueuedRunner(owner, {
+        ...request("stop"),
+        queuedRequestId: "race",
+      });
+      assert.equal(stopped.receipt, null);
+    }
+    return reply;
+  };
+  const result = queueRunner(store, core, request("race"), send);
+  assert.equal(result.abandoned, true);
+  assert.equal(result.receipt?.state, "running");
+  assert.equal(
+    alpha.db.prepare("SELECT count(*) AS n FROM deliveries").get()?.n,
     1,
   );
 });

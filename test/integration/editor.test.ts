@@ -275,7 +275,7 @@ test("upgrading from schema 10 preserves existing decision history and append-on
   t.after(() => updated.close());
   assert.equal(
     updated.db.prepare("PRAGMA user_version").get()?.user_version,
-    14,
+    15,
   );
   assert.equal(revisionHistory(updated).history[0]?.digest, prior.digest);
   assert.throws(

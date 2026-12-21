@@ -160,4 +160,6 @@ Schema 13 adds optional Herdr profile and checkout bindings to project destinati
 
 Schema 14 records whether a runner assignment is pending transmission, on its first send or on a retry. Existing assignments without a marker may have been sent. Mark the send before contacting a runner. Release an unsent assignment or an attempt with a durable no-start receipt. A refusal before admission can release an assignment only if no other transmission could have started it.
 
+Schema 15 records when the owner has stopped retries for an unresolved runner start. The queue keeps its request, transmission state and assigned runner. It accepts a receipt returned by a send that was already in flight. A stopped request cannot claim another send.
+
 Schema 11 stores one saved draft per project with its immutable source, token and edited text. It extends revision events with manual changes and restorations. The migration preserves event order, digests, append-only triggers and generation uniqueness. Draft contents stay in SQLite. The source and activation objects use the existing revision backup rules.

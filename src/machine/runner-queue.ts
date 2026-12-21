@@ -42,12 +42,21 @@ function rows(store: Store) {
 }
 
 function projected(row: ReturnType<typeof rows>[number]) {
+  const abandoned = row.abandoned === 1;
   return {
     requestId: String(row.request_id),
     runId: String(row.run_id),
     choice: row.choice as string | null,
+    abandoned,
     canCancel:
-      !row.receipt && (!row.assignment || row.transmission === "pending"),
+      !abandoned &&
+      !row.receipt &&
+      (!row.assignment || row.transmission === "pending"),
+    canAbandon:
+      !abandoned &&
+      !row.receipt &&
+      !!row.assignment &&
+      row.transmission !== "pending",
     assignment: row.assignment
       ? (JSON.parse(String(row.assignment)) as Assignment)
       : null,
@@ -84,6 +93,31 @@ export function cancelQueuedRunner(store: Store, input: Request) {
       )
       .run(canonical(result), store.now(), store.projectId, requestId);
     return result;
+  });
+}
+
+export function abandonQueuedRunner(store: Store, input: Request) {
+  validateRequest(store, input);
+  const requestId = id(input.queuedRequestId);
+  return transaction(store.db, () => {
+    const row = queueRow(store, requestId);
+    requireState(
+      row && row.controller === store.root,
+      "Stop retries from the original Factory state.",
+    );
+    const queued = projected(row);
+    if (queued.abandoned) return queued;
+    requireState(
+      queued.canAbandon,
+      "Only an unresolved runner start can stop being retried.",
+    );
+    return projected(
+      store.db
+        .prepare(
+          "UPDATE runner_queue SET abandoned=1,updated=? WHERE project_id=? AND request_id=? RETURNING *",
+        )
+        .get(store.now(), store.projectId, requestId)!,
+    );
   });
 }
 
@@ -240,7 +274,7 @@ function dispatch(
   transport?: Transport,
 ) {
   let queued = projected(row);
-  if (queued.receipt) return queued;
+  if (queued.receipt || queued.abandoned) return queued;
   requireState(
     row.controller === store.root,
     "A restored queue is read-only. Resume dispatch from the original Factory state.",
@@ -277,12 +311,12 @@ function dispatch(
         };
         store.db
           .prepare(
-            "UPDATE runner_queue SET assignment=?,transmission='pending',updated=? WHERE project_id=? AND request_id=? AND assignment IS NULL AND receipt IS NULL",
+            "UPDATE runner_queue SET assignment=?,transmission='pending',updated=? WHERE project_id=? AND request_id=? AND assignment IS NULL AND receipt IS NULL AND abandoned=0",
           )
           .run(canonical(assignment), store.now(), store.projectId, requestId);
         return projected(queueRow(store, requestId)!);
       });
-      if (queued.receipt) return queued;
+      if (queued.receipt || queued.abandoned) return queued;
     }
     const { assignment } = queued;
     requireState(assignment, "Runner assignment was not recorded.");
@@ -301,7 +335,7 @@ function dispatch(
             .prepare(
               `UPDATE runner_queue SET
                 transmission=CASE WHEN transmission='pending' THEN 'first' ELSE 'retry' END,
-                updated=? WHERE project_id=? AND request_id=? AND assignment=? AND receipt IS NULL
+                updated=? WHERE project_id=? AND request_id=? AND assignment=? AND receipt IS NULL AND abandoned=0
                 RETURNING transmission`,
             )
             .get(store.now(), store.projectId, requestId, encoded);
@@ -342,7 +376,7 @@ function dispatch(
         const released = store.db
           .prepare(
             `UPDATE runner_queue SET assignment=NULL,transmission=NULL,updated=?
-             WHERE project_id=? AND request_id=? AND assignment=? AND receipt IS NULL
+             WHERE project_id=? AND request_id=? AND assignment=? AND receipt IS NULL AND abandoned=0
              AND (? OR transmission=?) RETURNING *`,
           )
           .get(
@@ -363,11 +397,13 @@ function dispatch(
       }
       store.db
         .prepare(
-          "UPDATE runner_queue SET updated=? WHERE project_id=? AND request_id=? AND assignment=? AND receipt IS NULL",
+          "UPDATE runner_queue SET updated=? WHERE project_id=? AND request_id=? AND assignment=? AND receipt IS NULL AND abandoned=0",
         )
         .run(store.now(), store.projectId, requestId, encoded);
+      queued = projected(queueRow(store, requestId)!);
+      if (queued.receipt || queued.abandoned) return queued;
       return {
-        ...projected(queueRow(store, requestId)!),
+        ...queued,
         state: "needs_inspection",
         issue:
           error instanceof CommandError
@@ -567,7 +603,7 @@ export function queueRunner(
         store.now(),
       )!;
   });
-  if (row.receipt) return projected(row);
+  if (row.receipt || row.abandoned === 1) return projected(row);
   const deadline = performance.now() + refreshBudget;
   const linked = linkedRunners(store);
   const machines = runnerInventory(linked);
