@@ -46,6 +46,35 @@ const manageActions = ["detail", "decide", "cancel", "resume"];
 const maxRequest = 96 * 1024;
 export const sshTimeout = 45000;
 
+export function bridgeFailure(stdout: string) {
+  if (Buffer.byteLength(stdout) <= 4096) {
+    try {
+      const reply = JSON.parse(stdout);
+      if (
+        reply?.ok === false &&
+        [
+          "busy",
+          "conflict",
+          "forbidden",
+          "invalid",
+          "stale",
+          "unavailable",
+          "unsupported",
+        ].includes(reply.error?.code) &&
+        typeof reply.error.message === "string" &&
+        reply.error.message.trim()
+      )
+        return new CommandError(reply.error.code, reply.error.message);
+    } catch {
+      // Older bridges and SSH failures can produce no structured response.
+    }
+  }
+  return new CommandError(
+    "forbidden",
+    "Destination refused the request. Check access and the project binding.",
+  );
+}
+
 function input() {
   const buffer = Buffer.alloc(maxRequest + 1);
   let size = 0;
@@ -98,11 +127,7 @@ export function ssh(
     },
   );
   if (result.error || result.status === 255 || result.signal) return null;
-  if (result.status !== 0)
-    throw new CommandError(
-      "forbidden",
-      "Destination refused the request. Check access and the project binding.",
-    );
+  if (result.status !== 0) throw bridgeFailure(result.stdout);
   try {
     return JSON.parse(result.stdout);
   } catch {

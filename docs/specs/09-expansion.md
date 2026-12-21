@@ -48,6 +48,8 @@ Link a saved Herdr machine to an explicit remote checkout. A dedicated SSH alias
 
 Work refreshes enabled runners and shows their known status. Each refresh bounds the time spent checking and dispatching runners. Checks that do not fit in one refresh are prioritized on subsequent passes and retain their last observed status. Remote review and run control require a manage grant. Bounded evidence is read from the destination and approvals use its current gate, version and evidence digests. The destination owns the accepted branch and delivery ledger.
 
+Desktop waits for an in-flight background refresh before accepting another refresh or remote launch from the panel. An unavailable remote selection stays selected until the owner chooses a new target. Bridge command errors include a bounded, structured reason. A command error does not serve as a no-start receipt.
+
 ## Deferred scope
 
 Automatic merges, public webhooks, unrestricted external tasks, cross-machine failover and distributed policy updates require new decisions. Additional coding agents must pass the [runtime contract](02-runtime.md) and capability tests before selection.

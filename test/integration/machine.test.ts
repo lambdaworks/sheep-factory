@@ -20,6 +20,7 @@ import {
   schedules,
 } from "../../src/machine/schedules.ts";
 import {
+  bridgeFailure,
   grant,
   remote,
   serve,
@@ -447,7 +448,7 @@ test("schedule preview and launchd arguments pin the project and reject a differ
 });
 
 test("destination CLI on a separate store and process returns only pinned status", async (t) => {
-  const { execFileSync } = await import("node:child_process");
+  const { execFileSync, spawnSync } = await import("node:child_process");
   const cli = resolve("src/cli.ts");
   const { project, tmp } = fixture(t);
   const { store, repo } = project("destination");
@@ -470,6 +471,32 @@ test("destination CLI on a separate store and process returns only pinned status
   );
   assert.equal(result.revision, active(store).activeRevision);
   assert.ok(!JSON.stringify(remote(client, core, ["list"])).includes("secret"));
+  for (const entry of ["serve", "serve-machine"]) {
+    const refused = spawnSync(process.execPath, [cli, "remote", entry], {
+      encoding: "utf8",
+      cwd: repo,
+      input: JSON.stringify({
+        version: 1,
+        identity: listing.identity,
+        projectId: listing.projectId,
+        action: "detail",
+        runId: "one",
+      }),
+      env: { ...process.env, SHEEP_FACTORY_HOME: store.root },
+    });
+    assert.equal(refused.status, 1);
+    assert.equal(
+      bridgeFailure(refused.stdout).message,
+      "Remote management permission required.",
+    );
+  }
+  assert.equal(bridgeFailure("SSH connection closed").code, "forbidden");
+  assert.equal(
+    bridgeFailure(
+      '{"ok":false,"error":{"code":"no_start","message":"unknown"}}',
+    ).code,
+    "forbidden",
+  );
   assert.throws(() =>
     remote(client, core, [
       "enroll",

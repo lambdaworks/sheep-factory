@@ -11,6 +11,8 @@ import { Store } from "./storage/store.ts";
 
 const [action, name, option, ...extra] = process.argv.slice(2);
 const jsonMode = action === "json" || !action;
+const bridgeMode =
+  action === "remote" && ["serve", "serve-machine"].includes(name ?? "");
 async function main() {
   if (process.env.SHEEP_FACTORY_WORKER === "1")
     throw new CommandError("forbidden", "Workers cannot issue owner commands.");
@@ -185,7 +187,8 @@ try {
           message:
             "Operation failed. Check the database version, paths and evidence integrity.",
         };
-  if (jsonMode) print({ ok: false, requestId: null, error: detail });
+  if (jsonMode || bridgeMode)
+    print({ ok: false, requestId: null, error: detail });
   else console.error(JSON.stringify({ error: detail }));
   process.exitCode = 1;
 }
