@@ -156,4 +156,10 @@ Read `panel projects` for local project metadata, shared count summaries, the cu
 
 Schema 12 adds `project_destinations`, keyed by local project, machine and enrollment name. Existing enrollments start unlinked. Removing an enrollment removes its links. The directory reports `linked` for the requested checkout. The remote protocol and snapshot contents are unchanged. See [ADR 0038](../adr/0038-project-machines.md).
 
+Schema 13 adds optional Herdr profile and checkout bindings to project destinations and an explicit remote management grant. The project-scoped runner queue records the original start payload, selected enrollment and destination receipt. It commits the assignment before contacting the runner. Reusing a request ID with different input fails. A missing acknowledgement preserves the assignment for reconciliation using the same request. A moved checkout with runner queue history under its new project ID cannot be rebound to another project ID.
+
+Schema 14 records whether a runner assignment is pending transmission, on its first send or on a retry. Existing assignments without a marker may have been sent. Mark the send before contacting a runner. Release an unsent assignment or an attempt with a durable no-start receipt. A refusal before admission can release an assignment only if no other transmission could have started it.
+
+Schema 15 records when the owner has stopped retries for an unresolved runner start. The queue keeps its request, transmission state and assigned runner. It accepts a receipt returned by a send that was already in flight. A stopped request cannot claim another send.
+
 Schema 11 stores one saved draft per project with its immutable source, token and edited text. It extends revision events with manual changes and restorations. The migration preserves event order, digests, append-only triggers and generation uniqueness. Draft contents stay in SQLite. The source and activation objects use the existing revision backup rules.

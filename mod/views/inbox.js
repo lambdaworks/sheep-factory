@@ -14,6 +14,7 @@ import {
 
 import { workList, record, runTime, fact, status } from "./work-ui.js";
 import { rule, title } from "./workflow-ui.js";
+import { remoteRuns } from "./remote-runs.js";
 
 function firstTask(v, body) {
   const d = v.state.data;
@@ -216,6 +217,7 @@ function runRow(v, r) {
 export function listing(v, body, work) {
   const s = v.state,
     d = s.data;
+  if (s.page === "Work" && remoteRuns(v, body)) return;
   if (s.page === "Runs") {
     if (!d.runs.length)
       body.child(note("Your first delivery will appear here."));

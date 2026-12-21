@@ -45,6 +45,7 @@ export function overview({ runs, changes }) {
 export function canGoBack(s) {
   return !!(
     s.picker ||
+    s.remoteDetail ||
     s.editing ||
     s.factoryReview ||
     s.previous ||
@@ -179,6 +180,17 @@ export function intakeAction(draft, state) {
   if (state.checkingInput) return "Checking…";
   if (state.preview) return state.pending ? "Saving…" : "Save paused schedule";
   return "Review schedule →";
+}
+
+export function startRunners(data) {
+  return (data.remoteRunners ?? []).filter((runner) =>
+    runner.snapshot.capabilities.includes("start"),
+  );
+}
+
+export function executionRunner(choice, runners) {
+  if (choice === null) return runners.length ? null : undefined;
+  return runners.some(({ name }) => name === choice) ? choice : undefined;
 }
 
 export function launchInput(draft, data) {

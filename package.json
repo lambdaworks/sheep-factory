@@ -14,7 +14,7 @@
     "panel:uninstall": "node src/panel/install.ts uninstall",
     "test:unit": "node --test \"src/**/*.test.ts\"",
     "test:integration": "node --test \"test/integration/**/*.test.ts\"",
-    "test:live": "node --test --test-concurrency=1 test/live/core.ts test/live/delivery-live.ts test/live/quality-live.ts test/live/panel-live.ts",
+    "test:live": "node --test --test-concurrency=1 test/live/core.ts test/live/delivery-live.ts test/live/quality-live.ts test/live/panel-live.ts test/live/runner-queue.ts",
     "test:desktop": "node --test --test-concurrency=1 test/live/panel-activity.ts test/live/panel-native.ts test/live/panel-desktop.ts",
     "test:visual": "node scripts/visual.mjs",
     "test:screenshots": "node --test test/live/panel-screenshots.ts",

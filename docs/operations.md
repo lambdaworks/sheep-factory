@@ -101,3 +101,22 @@ node "$cli" remote list
 Check the machine, revision and base. The project switcher shows read-only cached status. A terminal address belongs to the destination. From a shell there, use `hc attach --observe ADDRESS`. A disconnected status request returns the last snapshot with `stale: true` and no available actions. Verify the same runs after reconnecting.
 
 Only for an explicitly authorized start test, grant `start` on the destination. Each grant rotates the identity. Remove the old enrollment and enroll again. From the client, save a [version 1 start request](specs/03-storage.md#panel-bridge) with the destination project, base, revision, unique request and run IDs. Send it with `node "$cli" remote start lab < request.json`. After a lost reply, repeat the exact file. Confirm a single delivery on the destination. Owner decisions remain there. Run `node "$cli" remote grant off` on the destination to revoke and `node "$cli" remote remove lab` on the client to forget it. Neither action stops running work.
+
+### Configure project runners in Desktop
+
+1. Save the machine in Herdr. On the runner, prepare the project's checkout at the desired commit and bind the same factory revision. Install Node, Git and Herdr Core under the runner account.
+2. Give Sheep Factory a dedicated SSH key and pin the runner's host key. On the runner, restrict the public key to the bridge with `restrict,command="/absolute/path/to/sheep-factory-bridge"` in `authorized_keys`. Use an unprivileged runner account. Configure a separate SSH alias on your Mac that selects this key with `IdentityFile` and `IdentitiesOnly yes`. Herdr itself uses its normal SSH login for the registered machine.
+3. In the runner checkout, run `node "$cli" remote grant manage`. In Desktop, open **Machines → Configure a Herdr runner** and enter the dedicated SSH alias, remote checkout path, project ID and enrollment identity. Repeat for each checkout. Existing linked enrollments with a start grant also support dispatch. The manage grant adds remote review and run control.
+4. In **New run**, choose **Automatic remote placement** or a named runner. The project commit and factory revision in the launch request must match the runner. **Work → Remote runs** shows the queue and offers refresh, review and decisions. The panel checks periodically while Work is open. To advance the project queue from a terminal, run `node "$cli" remote tick` in the client checkout.
+
+A machine bridge can serve several enrolled checkouts from one private store. Its entry point needs a fixed environment. For example:
+
+```sh
+#!/bin/sh
+test "${SSH_ORIGINAL_COMMAND:-sheep-factory-bridge}" = sheep-factory-bridge || exit 1
+export PATH=/absolute/path/to/runtime/bin:/usr/bin:/bin
+export SHEEP_FACTORY_HOME=/absolute/path/to/private/factory-state
+exec /absolute/path/to/node /absolute/path/to/sheep-factory/src/cli.ts remote serve-machine
+```
+
+The macOS runner supports the reminders demo and advertises Codex after verifying the executable, model sandbox and a Factory sign-in or Core credential. The Linux runner supports the offline demo using non-setuid Bubblewrap with user namespaces enabled. The Linux service account must own the checkout and Factory state. Keep the checkout free of group and other write permissions, restrict Factory state to the service account, and use trusted parent directories. An unsupported or failed isolation profile cannot take a run.

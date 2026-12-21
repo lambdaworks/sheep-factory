@@ -33,6 +33,8 @@ Selecting a local project opens it until the focused space, tab or folder change
 
 Open **Machines** at the bottom of the sidebar to see local capacity. Choose an [enrolled destination](docs/operations.md#keep-a-remote-project-enrolled) and select **Link machine** to list it for this checkout. **View snapshot** shows cached run IDs, states and update times. Review and approve work on the machine that ran it. The panel automatically rereads the local cache. To contact the destination, run the `remote status` command shown in the snapshot from a local terminal.
 
+To distribute runs, [configure the project's checkout on each Herdr runner](docs/operations.md#configure-project-runners-in-desktop). In **New run**, select a runner or let Sheep Factory select one with the requested commit, factory revision and available capacity. **Work → Remote runs** shows the queue and opens reviews for destinations that granted management access.
+
 Press **⌘/** for shortcuts. Use **⌥⌘1**, **⌥⌘2** and **⌥⌘3** for Work, Factory and Improve. **⇧⌘N** opens New run or setup. The panel updates automatically. **⌘R** checks immediately. **Esc** or **⌥⌘B** goes back one step.
 
 ### Try a patch without model credentials

@@ -137,6 +137,7 @@ export function manage(store: Store, action: string, value: string) {
         "receipts",
         "schedules",
         "remote_permissions",
+        "runner_queue",
       ])
         if (
           db

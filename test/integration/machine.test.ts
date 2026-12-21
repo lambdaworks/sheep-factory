@@ -20,6 +20,7 @@ import {
   schedules,
 } from "../../src/machine/schedules.ts";
 import {
+  bridgeFailure,
   grant,
   remote,
   serve,
@@ -96,6 +97,29 @@ test("same-name checkout isolation, aliases, capacity, stale actions and explici
   renameSync(a.repo, moved);
   const next = open(moved);
   assert.throws(() => manage(next, "rebind", b.store.projectId), /original/);
+  next.db
+    .prepare(
+      "INSERT INTO runner_queue (project_id,request_id,run_id,controller,request,assignment,receipt,updated) VALUES (?, 'start', 'remote', ?, '{}', ?, ?, 0)",
+    )
+    .run(
+      next.projectId,
+      next.root,
+      '{"name":"runner"}',
+      '{"state":"running","version":1}',
+    );
+  assert.throws(
+    () => manage(next, "rebind", a.store.projectId),
+    /new project history/,
+  );
+  assert.equal(
+    next.db
+      .prepare("SELECT run_id FROM runner_queue WHERE project_id=?")
+      .get(next.projectId)?.run_id,
+    "remote",
+  );
+  next.db
+    .prepare("DELETE FROM runner_queue WHERE project_id=?")
+    .run(next.projectId);
   manage(next, "rebind", a.store.projectId);
   assert.equal(active(open(moved)).activeRevision, a.revision);
   assert.equal(load(next, "same").state, "canceled");
@@ -311,7 +335,7 @@ test("destination rejects changed identities, recovers a lost reply once and nev
     /identity/,
   );
   remote(local, core, ["remove", "lab"]);
-  enroll(grantStart.identity!);
+  assert.deepEqual(enroll(grantStart.identity!).runner?.adapters, ["demo"]);
   assert.equal(destinations(local)[0]?.linked, false);
   assert.throws(
     () => mutate(local, core, { ...link, requestId: "stale-link" }),
@@ -424,7 +448,7 @@ test("schedule preview and launchd arguments pin the project and reject a differ
 });
 
 test("destination CLI on a separate store and process returns only pinned status", async (t) => {
-  const { execFileSync } = await import("node:child_process");
+  const { execFileSync, spawnSync } = await import("node:child_process");
   const cli = resolve("src/cli.ts");
   const { project, tmp } = fixture(t);
   const { store, repo } = project("destination");
@@ -447,6 +471,32 @@ test("destination CLI on a separate store and process returns only pinned status
   );
   assert.equal(result.revision, active(store).activeRevision);
   assert.ok(!JSON.stringify(remote(client, core, ["list"])).includes("secret"));
+  for (const entry of ["serve", "serve-machine"]) {
+    const refused = spawnSync(process.execPath, [cli, "remote", entry], {
+      encoding: "utf8",
+      cwd: repo,
+      input: JSON.stringify({
+        version: 1,
+        identity: listing.identity,
+        projectId: listing.projectId,
+        action: "detail",
+        runId: "one",
+      }),
+      env: { ...process.env, SHEEP_FACTORY_HOME: store.root },
+    });
+    assert.equal(refused.status, 1);
+    assert.equal(
+      bridgeFailure(refused.stdout).message,
+      "Remote management permission required.",
+    );
+  }
+  assert.equal(bridgeFailure("SSH connection closed").code, "forbidden");
+  assert.equal(
+    bridgeFailure(
+      '{"ok":false,"error":{"code":"no_start","message":"unknown"}}',
+    ).code,
+    "forbidden",
+  );
   assert.throws(() =>
     remote(client, core, [
       "enroll",

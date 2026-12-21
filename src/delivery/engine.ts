@@ -1,6 +1,7 @@
 import { safeFailure } from "./codex-json.ts";
 import { predict } from "../quality/events.ts";
-import { readFileSync, accessSync, constants } from "node:fs";
+import { readFileSync } from "node:fs";
+import { requireIsolation } from "./isolation.ts";
 import { join } from "node:path";
 import { CommandError } from "../contract.ts";
 import { type Store } from "../storage/store.ts";
@@ -29,7 +30,7 @@ export function drive(store: Store, core: Core, runId: string) {
   while (r.state === "running" || r.state === "canceling") {
     if (!r.job) {
       try {
-        accessSync("/usr/bin/sandbox-exec", constants.X_OK);
+        requireIsolation(r.adapter === "codex");
         requireState(
           ready(store, r.revision),
           "Restore the pinned revision and check adapters before resuming.",

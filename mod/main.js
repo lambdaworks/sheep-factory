@@ -18,8 +18,10 @@ import {
   active,
   canGoBack,
   currentChange,
+  executionRunner,
   launchInput,
   draftIssue,
+  startRunners,
   starterIssue,
   decision,
 } from "./model.js";
@@ -80,6 +82,7 @@ export default class Factory extends View {
         Date.now() - this.lastRead > (s.data?.runs.some(active) ? 2200 : 12000)
       )
         this.refresh(cx);
+      this.pollRunners(cx);
     });
   }
   reset(current) {
@@ -165,6 +168,41 @@ export default class Factory extends View {
             }
             if (mutation.command === "linkMachine" && s.picker)
               s.picker.choice = null;
+            if (mutation.command === "configureRunner" && s.picker) {
+              for (const field of Object.values(s.picker.runnerForm))
+                field.set_value("");
+              s.picker.runnerMachine = null;
+            }
+            if (mutation.command === "remoteAction") {
+              if (mutation.action === "detail") {
+                s.remoteDetail = {
+                  ...s.remoteDetail,
+                  run: result,
+                  stale: false,
+                };
+              } else {
+                s.remoteDetail = null;
+                this.rejection.set_value("");
+              }
+              s.remoteRetry = null;
+            }
+            if (mutation.command === "remoteRefresh") {
+              this.updateRunnerStatus(s, result);
+            }
+            if (mutation.command === "remoteAbandonQueued") {
+              s.confirmAbandon = null;
+              s.remoteQueueResult = (s.remoteQueueResult ?? []).map((item) =>
+                item.requestId === result.requestId ? result : item,
+              );
+            }
+            if (mutation.command === "remoteStart") {
+              s.page = "Work";
+              s.selected = null;
+              s.preview = null;
+              s.origin = null;
+              s.remoteQueueResult = [result];
+              this.draft = null;
+            }
             if (mutation.command === "preflight") {
               const input = launchInput(this.draft, s.data);
               if (result.projectId !== s.data.projectId)
@@ -211,7 +249,7 @@ export default class Factory extends View {
               s.origin = null;
               this.draft = null;
             }
-            if (result.runId) {
+            if (result.runId && !mutation.command.startsWith("remote")) {
               s.selected = result.runId;
               if (mutation.command === "start") {
                 s.page = "Runs";
@@ -250,10 +288,20 @@ export default class Factory extends View {
             s.notice = "";
           } catch (e) {
             if (!current()) return;
-            if (!e.code || e.code === "unavailable") throw e;
-            if (mutation.command === "activateFactory") s.factoryReview = null;
-            if (!s.picker && s.page === "New run") s.preview = null;
-            s.notice = e.message;
+            if (
+              mutation.command.startsWith("remote") ||
+              (mutation.command === "configureRunner" &&
+                e.code === "unavailable")
+            ) {
+              s.notice = e.message;
+              if (s.remoteDetail) s.remoteDetail.stale = true;
+            } else {
+              if (!e.code || e.code === "unavailable") throw e;
+              if (mutation.command === "activateFactory")
+                s.factoryReview = null;
+              if (!s.picker && s.page === "New run") s.preview = null;
+              s.notice = e.message;
+            }
           }
         }
         const data = s.picker
@@ -533,7 +581,11 @@ export default class Factory extends View {
       cx.notify();
       return;
     }
-    if (!s.data && s.previous) {
+    if (s.remoteDetail) {
+      s.remoteDetail = null;
+      this.rejection.set_value("");
+      cx.notify();
+    } else if (!s.data && s.previous) {
       this.reset(s.previous);
       this.refresh(cx);
     } else if (s.picker?.remote) {
@@ -688,6 +740,7 @@ export default class Factory extends View {
   navigate(cx, page, selected = null, revision = null) {
     const s = this.state;
     if (s.pending || this.sync(cx)) return;
+    s.remoteDetail = null;
     flushDraft(this, cx);
     if (this.factoryEdit) this.factoryEdit.after = null;
     s.modelPicker = null;
@@ -700,6 +753,18 @@ export default class Factory extends View {
       this.search.set_value("");
       const machines = page === "Machines";
       s.picker = { machines, focus: !machines, previousNotice: s.notice };
+      if (machines)
+        s.picker.runnerForm = {
+          name: InputState.new({ placeholder: "build-mac" }),
+          bridge: InputState.new({ placeholder: "build-mac-factory" }),
+          checkout: InputState.new({ placeholder: "/Users/runner/project" }),
+          destinationProject: InputState.new({
+            placeholder: "Project ID from remote grant",
+          }),
+          identity: InputState.new({
+            placeholder: "Identity from remote grant",
+          }),
+        };
       if (machines) this.rootFocus.focus();
       s.notice = "";
       this.refresh(cx);
@@ -1025,10 +1090,17 @@ export default class Factory extends View {
   submit(cx, action) {
     const s = this.state;
     if (
+      s.remotePoll &&
+      ["remoteRefresh", "remoteStart"].includes(action.command)
+    )
+      return;
+    if (
       s.picker &&
       (s.picker.remote ||
         (s.picker.machines
-          ? action.command !== "linkMachine"
+          ? !["linkMachine", "configureRunner", "remoteRefresh"].includes(
+              action.command,
+            )
           : !["counts", "rebind"].includes(action.command)))
     )
       return;
@@ -1036,10 +1108,83 @@ export default class Factory extends View {
     s.notice = "";
     this.refresh(cx, {
       version: 1,
-      requestId: newId(),
+      requestId: action.command === "remoteStart" ? action.runId : newId(),
       projectId: s.data.projectId,
       ...action,
     });
+  }
+  remoteRun(cx, entry, runId) {
+    const s = this.state;
+    if (this.sync(cx) || s.pending || !s.online) return;
+    s.remoteDetail = { entry, runId };
+    this.rejection.set_value("");
+    this.remoteAction(cx, "detail", { runId });
+  }
+  updateRunnerStatus(s, result) {
+    const unchecked = new Set(result.unchecked ?? []);
+    s.remoteOffline = [
+      ...result.offline,
+      ...(s.remoteOffline ?? []).filter((name) => unchecked.has(name)),
+    ];
+    s.remoteQueueResult = result.queue;
+  }
+  pollRunners(cx) {
+    const s = this.state;
+    if (
+      s.page !== "Work" ||
+      s.picker ||
+      s.remoteDetail ||
+      s.pending ||
+      !s.online ||
+      s.remotePoll ||
+      Date.now() - (s.remoteChecked ?? 0) < 15000 ||
+      !s.data?.remoteRunners?.some((runner) =>
+        runner.snapshot.capabilities.includes("start"),
+      )
+    )
+      return;
+    s.remoteChecked = Date.now();
+    s.remotePoll = true;
+    cx.notify();
+    const cwd = s.location.cwd;
+    cx.spawn(async (cx) => {
+      try {
+        const result = await send(cwd, {
+          version: 1,
+          command: "remoteRefresh",
+          projectId: s.data.projectId,
+          requestId: newId(),
+        });
+        if (this.state !== s) return;
+        this.updateRunnerStatus(s, result);
+      } catch {
+        // A failed refresh leaves the last observed runner statuses intact.
+      } finally {
+        s.remotePoll = false;
+        if (this.state === s) cx.notify();
+      }
+    });
+  }
+  remoteAction(cx, action, data) {
+    const s = this.state;
+    if (this.sync(cx) || !s.remoteDetail || s.pending || !s.online) return;
+    const { entry } = s.remoteDetail;
+    const request = {
+      command: "remoteAction",
+      version: 1,
+      projectId: s.data.projectId,
+      name: entry.name,
+      destinationProject: entry.projectId,
+      identity: entry.snapshot.identity,
+      action,
+      data,
+    };
+    const key = JSON.stringify(request);
+    const requestId =
+      s.remoteRetry?.key === key ? s.remoteRetry.requestId : newId();
+    s.remoteRetry = { key, requestId };
+    s.notice = "";
+    this.refresh(cx, { ...request, requestId });
   }
   launch(cx) {
     const s = this.state;
@@ -1054,10 +1199,23 @@ export default class Factory extends View {
     )
       return;
     const input = launchInput(this.draft, s.data);
+    const runner = executionRunner(this.draft.runner, startRunners(s.data));
+    if (!input.daily && runner !== this.draft.runner) {
+      s.notice =
+        "The selected runner is unavailable. Choose an available runner or This Mac.";
+      cx.notify();
+      return;
+    }
+    if (!input.daily && runner !== undefined && s.remotePoll) return;
     const issue =
-      !input.daily && input.adapter === "codex" && s.data.codex === false
+      !input.daily &&
+      runner === undefined &&
+      input.adapter === "codex" &&
+      s.data.codex === false
         ? "Codex unavailable"
-        : draftIssue(input);
+        : !input.daily && runner === undefined && s.data.runs.some(active)
+          ? "Project busy"
+          : draftIssue(input);
     if (issue) {
       s.notice = issue;
       cx.notify();
@@ -1065,7 +1223,12 @@ export default class Factory extends View {
     }
     const { daily, generation, ...start } = input;
     if (!daily && !s.preview)
-      return this.submit(cx, { command: "start", ...start });
+      return this.submit(
+        cx,
+        runner === undefined
+          ? { command: "start", ...start }
+          : { command: "remoteStart", choice: runner, ...start },
+      );
     if (!s.preview) {
       s.checkingInput = input;
       return this.submit(cx, { command: "preflight", ...input });

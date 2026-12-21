@@ -1,8 +1,8 @@
 import { assertCheckout } from "../projects/identity.ts";
 import { capacity } from "../projects/registry.ts";
 import { evaluator } from "../quality/score.ts";
-import { mkdtempSync, realpathSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { lstatSync, mkdtempSync, realpathSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { CommandError, id } from "../contract.ts";
 import { type Store } from "../storage/store.ts";
 import { transaction } from "../storage/database.ts";
@@ -14,6 +14,32 @@ import { demoTask } from "./demo.ts";
 import { load, save, type Run } from "./records.ts";
 import type { CodexAdapter } from "./codex.ts";
 import type { Task } from "./protocol.ts";
+
+export function checkLinuxRunnerDirectories(
+  store: Pick<Store, "projectRoot" | "root">,
+) {
+  const uid = process.getuid?.();
+  for (const [path, forbidden] of [
+    [store.projectRoot, 0o022],
+    [store.root, 0o077],
+  ] as const) {
+    const leaf = lstatSync(path, { throwIfNoEntry: false });
+    requireState(
+      leaf?.isDirectory() && leaf.uid === uid && (leaf.mode & forbidden) === 0,
+      "Use a service-owned checkout and a private Factory state directory.",
+    );
+    for (let parent = dirname(path); ; parent = dirname(parent)) {
+      const entry = lstatSync(parent, { throwIfNoEntry: false });
+      requireState(
+        entry?.isDirectory() &&
+          (entry.uid === uid || entry.uid === 0) &&
+          ((entry.mode & 0o022) === 0 || (entry.mode & 0o1000) !== 0),
+        "Use trusted parent directories for the checkout and Factory state.",
+      );
+      if (dirname(parent) === parent) break;
+    }
+  }
+}
 
 export function checkDescription(store: Store, task: Task) {
   requireState(
@@ -36,12 +62,14 @@ export function checkDescription(store: Store, task: Task) {
     "Use task, acceptance, seconds and an optional bugId within 64 KiB.",
   );
   const root = store.projectRoot;
-  requireState(
-    [root, store.root].every((path) =>
-      /^\/(Users|private|Volumes)\//.test(path),
-    ),
-    "Use private macOS project and storage directories covered by the sandbox.",
-  );
+  if (process.platform === "linux") checkLinuxRunnerDirectories(store);
+  else
+    requireState(
+      [root, store.root].every((path) =>
+        /^\/(Users|private|Volumes)\//.test(path),
+      ),
+      "Use private macOS project and storage directories covered by the sandbox.",
+    );
   requireState(
     !store.root.startsWith(root + "/") && store.root !== root,
     "Keep factory storage outside the target repository.",
@@ -65,14 +93,13 @@ export function checkPlan(store: Store) {
 }
 
 export function checkSlot(store: Store, runId: string) {
-  requireState(
-    !store.db
-      .prepare(
-        "SELECT 1 FROM deliveries WHERE project_id=? AND (run_id=? OR state NOT IN ('accepted','discarded','failed','canceled'))",
-      )
-      .get(store.projectId, runId),
-    "Delivery ID taken or another delivery owns this project.",
+  const deliveries = store.db.prepare(
+    "SELECT run_id FROM deliveries WHERE project_id=? AND (run_id=? OR state NOT IN ('accepted','discarded','failed','canceled')) ORDER BY (run_id=?) DESC LIMIT 1",
   );
+  const existing = deliveries.get(store.projectId, runId, runId);
+  requireState(existing?.run_id !== runId, "Delivery ID taken.");
+  if (existing)
+    throw new CommandError("busy", "Another delivery owns this project.");
   const { used, limit } = capacity(store);
   if (used >= limit)
     throw new CommandError(

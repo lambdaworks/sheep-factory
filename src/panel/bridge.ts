@@ -10,6 +10,17 @@ import { configure } from "../machine/schedules.ts";
 import { scheduleRows } from "../machine/schedule-list.ts";
 import { openPanelStore, panelSchedules } from "./checkout.ts";
 import { destinations, linkDestination } from "../machine/remote.ts";
+import {
+  configureRunner,
+  cancelQueuedRunner,
+  abandonQueuedRunner,
+  linkedRunners,
+  queueRunner,
+  refreshRunners,
+  runnerAction,
+  runnerQueue,
+} from "../machine/runner-queue.ts";
+import { herdrMachines } from "../machine/herdr-machines.ts";
 import { suggestions } from "../improve/generate.ts";
 import { projects, manage } from "../projects/registry.ts";
 import { createStarter } from "../factory/starter.ts";
@@ -96,6 +107,15 @@ export function mutate(
     return result;
   }
   validateRequest(store, data);
+  if (data.command === "remoteStart") return queueRunner(store, core, data);
+  if (data.command === "remoteCancelQueued")
+    return cancelQueuedRunner(store, data);
+  if (data.command === "remoteAbandonQueued")
+    return abandonQueuedRunner(store, data);
+  if (data.command === "remoteRefresh") return refreshRunners(store, core);
+  if (data.command === "remoteAction") return runnerAction(store, core, data);
+  if (data.command === "configureRunner")
+    return configureRunner(store, core, data);
   if (data.command === "previewImport") {
     requireState(
       typeof data.directory === "string" && data.directory.startsWith("/"),
@@ -321,6 +341,8 @@ export function panelCommand(
       }
       const result = {
         ...base,
+        remoteRunners: linkedRunners(store),
+        remoteQueue: runnerQueue(store),
         factoryDraft: draftInfo(store),
         changes,
         scheduleCounts: store.db
@@ -333,6 +355,7 @@ export function panelCommand(
             ...projects(store),
             schedules: scheduleRows(store),
             destinations: destinations(store),
+            herdrMachines: herdrMachines(),
           },
         }),
         ...(evidence && {

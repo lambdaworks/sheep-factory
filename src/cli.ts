@@ -11,6 +11,8 @@ import { Store } from "./storage/store.ts";
 
 const [action, name, option, ...extra] = process.argv.slice(2);
 const jsonMode = action === "json" || !action;
+const bridgeMode =
+  action === "remote" && ["serve", "serve-machine"].includes(name ?? "");
 async function main() {
   if (process.env.SHEEP_FACTORY_WORKER === "1")
     throw new CommandError("forbidden", "Workers cannot issue owner commands.");
@@ -51,9 +53,21 @@ async function main() {
     const { factoryCommand } = await import("./factory/cli.ts");
     return factoryCommand(root, process.argv.slice(3));
   }
+  if (action === "remote" && name === "serve-machine" && !option) {
+    const { serveMachine } = await import("./machine/remote.ts");
+    return serveMachine(root, core);
+  }
   const store = new Store(root);
   try {
     if (action === "remote") {
+      if (name === "queue" || name === "tick" || name === "queued") {
+        const { queueRunner, refreshRunners, runnerQueue } =
+          await import("./machine/runner-queue.ts");
+        if (name === "queued" && !option) return runnerQueue(store);
+        if (name === "tick" && !option) return refreshRunners(store, core);
+        if (name === "queue" && !option)
+          return queueRunner(store, core, JSON.parse(readFileSync(0, "utf8")));
+      }
       const { remote } = await import("./machine/remote.ts");
       return remote(store, core, process.argv.slice(3));
     }
@@ -173,7 +187,8 @@ try {
           message:
             "Operation failed. Check the database version, paths and evidence integrity.",
         };
-  if (jsonMode) print({ ok: false, requestId: null, error: detail });
+  if (jsonMode || bridgeMode)
+    print({ ok: false, requestId: null, error: detail });
   else console.error(JSON.stringify({ error: detail }));
   process.exitCode = 1;
 }

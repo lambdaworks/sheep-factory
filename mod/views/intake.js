@@ -1,7 +1,14 @@
 import { modelSummary } from "./model-picker.js";
 import { planIssues } from "./model-checks.js";
 import { theme } from "herdr";
-import { active, draftIssue, intakeAction, launchInput } from "../model.js";
+import {
+  active,
+  draftIssue,
+  executionRunner,
+  intakeAction,
+  launchInput,
+  startRunners,
+} from "../model.js";
 import {
   button,
   controls,
@@ -18,6 +25,7 @@ import {
 } from "./shared.js";
 
 import { workFooter, workList, utcDate, tab, fact } from "./work-ui.js";
+import { selector } from "./selector.js";
 
 function fields(v, items) {
   const compact = v.workspaceWidth < 560;
@@ -209,8 +217,39 @@ export function intake(v, body) {
       ),
   );
   body.child(options);
+  const runners = startRunners(d);
+  if (!f.daily && (runners.length || f.runner !== undefined)) {
+    const targets = [
+      { key: undefined, label: "This Mac" },
+      ...(runners.length
+        ? [{ key: null, label: "Automatic remote placement" }]
+        : []),
+      ...runners.map((runner) => ({
+        key: runner.name,
+        label: runner.name,
+        meta: runner.snapshot.runner?.path,
+      })),
+    ];
+    body.child(
+      selector(
+        v,
+        "execution-target",
+        targets.find(({ key }) => key === f.runner)?.label ??
+          "Runner unavailable",
+        "monitor",
+        targets.map(({ key, label, meta }) => ({
+          id: "target-" + String(key),
+          label,
+          meta,
+          selected: f.runner === key,
+          pick: (cx) => toggle(v, cx, "runner", key),
+        })),
+        { field: true, disabled: s.pending },
+      ),
+    );
+  }
   const busy = d.runs.find(active);
-  if (busy && !f.daily)
+  if (busy && !f.daily && f.runner === undefined)
     body.child(
       row()
         .child(
@@ -337,13 +376,21 @@ export function intakeActions(v) {
   const s = v.state,
     d = s.data,
     f = v.draft;
-  const busy = !f.daily && d.runs.some(active);
-  const unavailable = !f.daily && f.adapter === "codex" && !d.codex;
-  const issue = unavailable
-    ? "Codex unavailable"
-    : busy
-      ? "Project busy"
-      : draftIssue(launchInput(f, d));
+  const runner = executionRunner(f.runner, startRunners(d));
+  const invalidRunner = !f.daily && runner !== f.runner;
+  const refreshing = !f.daily && runner !== undefined && s.remotePoll;
+  const busy = !f.daily && f.runner === undefined && d.runs.some(active);
+  const unavailable =
+    !f.daily && f.runner === undefined && f.adapter === "codex" && !d.codex;
+  const issue = invalidRunner
+    ? "Choose an available runner or This Mac."
+    : refreshing
+      ? "Runner refresh in progress."
+      : unavailable
+        ? "Codex unavailable"
+        : busy
+          ? "Project busy"
+          : draftIssue(launchInput(f, d));
   const blocked =
     !controls(v) ||
     s.loading ||

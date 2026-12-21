@@ -53,6 +53,7 @@ Use isolated fixtures for automated checks. A fake adapter can verify recovery l
 | [33 Improve screens](plans/33-improve.md) | 32 | Investigate a suggestion, inspect quality and compare outcomes before and after activation. |
 | [34 Setup and projects](plans/34-setup-projects.md) | 33 | Preview an import, try both demo scenarios, edit a workflow and inspect cached machine status. |
 | [35 Visual verification](plans/35-visual-verification.md) | 34 | Check the native screens across the drawer, compact rail and expanded sidebar, including short windows and editor overlays. |
+| [36 Run projects across Herdr machines](plans/36-remote-control.md) | 12, 34 | Configure a project's remote checkouts, distribute runs and review results from the Mac. |
 
 Iteration 05 delivers a usable local factory. Iteration 07 shows the first evidence-backed suggestion. Iteration 09 completes the local improvement loop. Iterations 11 and 12 can proceed independently after project separation.
 
@@ -114,6 +115,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0036 Show the scope of a factory change](adr/0036-factory-review.md)
 - [0037 Keep Source diagnostics aligned with the editor](adr/0037-source-diagnostics.md)
 - [0038 Link enrolled machines per checkout](adr/0038-project-machines.md)
+- [0039 Dispatch project runs across Herdr machines](adr/0039-remote-control.md)
 
 ## Integration checks
 
