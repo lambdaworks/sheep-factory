@@ -40,7 +40,7 @@ The [resource matcher](../../src/factory/resources.ts) selects the single-file s
 | Blueprint and `stages/*.md` | Ordered edges, nested scopes, gates and prompt files | Source, plus Visual for local stages | Flat scope, optional read-only stages, Build and independent Review with a disposition gate |
 | `workers/*/worker.md` | Worker roles, defaults, instructions and overrides | Source and Visual | Local Codex workers with one foreman |
 | Shared and worker-local skills | Preserve files including auxiliary bytes | Source for YAML and Markdown, Visual for standalone skills | Standalone skills with local precedence |
-| `automations/*/automation.md` | Frontmatter, trigger declarations, target references and prompt | Source and Visual | Stored with the revision. No automatic dispatch |
+| `automations/*/automation.md` | Frontmatter, trigger declarations, target references and prompt | Source and Visual | UTC schedules require a separate machine grant |
 | `webhooks/*.yaml` and `runners/*.yaml` | Ingress and platform definitions | Source | Blocked pending adapters |
 | Hooks, network and credential requirements | Preserve declarations and check local references | Source | Blocked if effective requirements cannot be enforced |
 | `imports/*.{yaml,yml}` and shared components | Preserve selectors, overrides, settings and export manifests | Source | Shared references remain unresolved offline |
@@ -55,7 +55,7 @@ Require one or more triggers. Only a resolved shared definition may supply inher
 
 A worker target defaults to the foreman. Inherit the worker’s effective harness and runner, replace declared secret lists and MCP server maps, and combine required repositories. A stage target must exist in the blueprint and excludes worker selection and per-run overrides. Before switching, show any settings the user would remove.
 
-The enabled flag travels with the file. Import, editing, review and activation never add a machine schedule or authorize delivery. See [ADR 0043](../adr/0043-automation-definitions.md).
+The enabled flag travels with the file. Import, editing, review and activation never add a machine schedule or authorize delivery. The active revision supplies the UTC schedules visible in Work. Only enabled Foreman schedules without filters or run overrides can be authorized. The optional `x-sheep-task` mapping carries a task type, acceptance criteria, per-stage seconds and optional bug ID through a reviewed daily conversion. The Markdown body supplies the task. See [ADR 0043](../adr/0043-automation-definitions.md) and [ADR 0044](../adr/0044-utc-schedules.md).
 
 ### Reading a compatibility result
 

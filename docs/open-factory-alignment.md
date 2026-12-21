@@ -1,6 +1,6 @@
 # Open Factory alignment review
 
-**Phases 36–39 implemented · Phases 40–47 proposed · 2026-12-21**
+**Phases 36–40 implemented · Phases 41–47 proposed · 2026-12-21**
 
 The goal is for a teammate to clone a repository, inspect the same factory, edit its definitions and review the changes in Git. Executing that factory still requires approval on the machine that will run it.
 
@@ -28,7 +28,7 @@ Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Facto
 | Capability | Current coverage | Proposed treatment |
 | --- | --- | --- |
 | Configuration and workers | One local repository, Codex, worker defaults and worker overrides | Check the declared schema and resolved references independently of machine support. Preserve namespaced extensions. |
-| Automations | Visual and Source editing, validation, review and activation | Add authorized UTC schedules in phase 40 and local events in phase 41. |
+| Automations | Visual and Source editing, review, activation and authorized UTC Foreman schedules | Add local events in phase 41. |
 | Skills and prompts | Shared and worker-local standalone skills, inline and file prompts | Preserve precedence, files and relative references through edits. Report unsupported auxiliary resources. |
 | Runners and governance | Local isolation, explicit rejection of custom runners and unsupported controls | Preserve declarations. Block affected execution if hooks, network policy or permissions cannot be enforced. |
 | Scorers and benchmarks | One task scorer, paired offline comparisons with local controls | Add scoped scoring and named variants while retaining reproducible local experiments. |
@@ -42,7 +42,7 @@ Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Facto
 | What does Save do? | Autosave unfinished drafts privately. **Save & activate** writes the reviewed files and selects the verified snapshot for future work. **Save only** defers activation to History. Leave staging, commits and pushes to the owner. | Git can show the change before it affects future work. |
 | What happens on external edits, restore or Improve approval? | Show disk, draft and active differences. Offer a reviewed write for restore and Improve. Compare changed or deleted files before saving and require explicit activation. | Private history may be newer than the imported source. |
 | What belongs in Git? | Definitions, prompts, triggers, policies, secret names and portable evaluation fixtures. Keep credentials, grants, execution snapshots, evidence, cursors, receipts and drafts private. | A clone carries no machine permissions. Review task text before exporting it. |
-| How should automations appear? | Author under **Factory → Automations**. Monitor runs, upcoming occurrences and local pauses under **Work → Automations**. Keep existing schedules accessible during migration. | A shared enabled flag and permission to run on this machine have different owners. |
+| How should automations appear? | Author under **Factory → Automations**. Monitor runs, upcoming occurrences and local pauses under **Work → Schedules**. Keep existing schedules accessible during migration. | A shared enabled flag and permission to run on this machine have different owners. |
 | Which triggers come first? | Begin with UTC cron and the foreman. Preserve local schedules that cannot be converted exactly. Start phase 41 with a local CLI event and decide how to receive authenticated webhooks. | A fixed UTC time cannot preserve every local daylight-saving schedule. |
 
 ## Proposed sequence

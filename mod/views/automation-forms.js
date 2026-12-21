@@ -1,6 +1,11 @@
 import { InputState, TextareaState } from "gpui-base";
 import { theme } from "herdr";
-import { runOverrides, checkFile, updateAutomation } from "../check.js";
+import {
+  cronPreview,
+  runOverrides,
+  checkFile,
+  updateAutomation,
+} from "../check.js";
 import { button, field, note, row, stack, text, notice } from "./shared.js";
 import { title, rule } from "./workflow-ui.js";
 import { selector } from "./selector.js";
@@ -175,6 +180,7 @@ function trigger(v, b, item, p) {
       ),
     );
     if (cron) {
+      const times = cronPreview(cron, Date.now());
       const summary = triggerText(next);
       const preview = stack()
         .p(14)
@@ -215,6 +221,23 @@ function trigger(v, b, item, p) {
         }
         preview.child(days);
       }
+      if (times.issue)
+        preview.child(
+          text(
+            times.issue + " This trigger cannot run on this Mac.",
+            theme().ansi3,
+          ),
+        );
+      else
+        preview.child(
+          note(
+            "Next in UTC  ·  " +
+              times.next
+                .slice(0, 3)
+                .map((t) => t.slice(5, 16).replace("T", " "))
+                .join("  ·  "),
+          ),
+        );
       b.child(preview);
     }
     b.child(field("Schedule name (optional)", p.name, false, 40)).child(

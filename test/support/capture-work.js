@@ -1,7 +1,7 @@
 // Private Desktop fixtures for the Work artboards. The separate delivery smoke
 // test uses real snapshots and decisions. These frames never contact a worker.
 export const prefix = "W",
-  count = 18;
+  count = 21;
 import data from "./data.js";
 
 export function frame(v, cx, i) {
@@ -113,6 +113,72 @@ export function frame(v, cx, i) {
         adapter: "codex",
       },
     }));
+  } else if (i >= 19) {
+    s.page = "Schedules";
+    const scheduled = {
+      id: "weekly",
+      spec: {
+        automation: "weekly",
+        label: "Weekly review",
+        trigger: "friday",
+        repositoryEnabled: true,
+        revision: d.activeRevision,
+        generation: 1,
+        cron: "0 8 * * 5",
+        task,
+        taskType: "Automation",
+      },
+      next: [
+        "2026-12-18T08:00:00.000Z",
+        "2026-12-25T08:00:00.000Z",
+        "2027-01-01T08:00:00.000Z",
+      ],
+      review: "review",
+      recent: [],
+    };
+    const local = {
+      id: "reminder-audit",
+      spec: {
+        ...daily,
+        zone: "UTC",
+        revision: d.activeRevision,
+        generation: 1,
+        adapter: "codex",
+        task,
+      },
+      next,
+      recent: [],
+      convert: {
+        review: "daily",
+        path: "automations/reminder-audit/automation.md",
+        content:
+          '---\nenabled: true\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule: {cron: "0 9 * * *"}\nx-sheep-task: {"taskType":"Audit","seconds":90,"acceptance":"Check for duplicates."}\n---\n\nReview reminders for duplicates.',
+      },
+    };
+    s.schedules = [
+      scheduled,
+      {
+        ...scheduled,
+        id: "copy",
+        enabled: true,
+        spec: {
+          ...scheduled.spec,
+          automation: "copy",
+          label: "Copy check",
+          cron: "0 8 * * *",
+          trigger: "",
+        },
+        next,
+        recent: [{ utc: "2026-12-17 08:00:00", status: "missed", detail: "" }],
+      },
+      local,
+    ];
+    s.scheduleReview =
+      i === 20
+        ? { id: "weekly", proof: "review" }
+        : i === 21
+          ? { id: local.id, proof: "daily" }
+          : null;
   } else if (i === 16) d.runs = [];
   else {
     s.selected = r.runId;

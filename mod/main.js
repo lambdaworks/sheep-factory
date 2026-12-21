@@ -266,6 +266,16 @@ export default class Factory extends View {
               s.origin = null;
               this.draft = null;
             }
+            if (mutation.command === "schedule") {
+              s.scheduleReview = null;
+              if (mutation.operation === "convert") {
+                this.factoryEdit = null;
+                s.page = "Blueprint";
+                s.factorySection = "Automations";
+                s.editing = false;
+                s.fullSource = false;
+              }
+            }
             if (result.runId && !mutation.command.startsWith("remote")) {
               s.selected = result.runId;
               if (mutation.command === "start") {
@@ -465,6 +475,8 @@ export default class Factory extends View {
             s.online &&
             !s.notice &&
             (!mutation ||
+              (mutation.command === "schedule" &&
+                mutation.operation === "convert") ||
               [
                 "discardFactoryDraft",
                 "bind",
@@ -801,6 +813,7 @@ export default class Factory extends View {
     const s = this.state;
     if (s.pending || this.sync(cx)) return;
     s.remoteDetail = null;
+    s.scheduleReview = null;
     flushDraft(this, cx);
     if (this.factoryEdit) this.factoryEdit.after = null;
     s.modelPicker = null;

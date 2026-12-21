@@ -337,6 +337,16 @@ export function switchRevision(
       "stale",
       "Active revision changed. Refresh before deciding.",
     );
+  // Retire grants in the activation transaction, including the local source
+  // of a converted schedule. Already submitted deliveries retain their run.
+  store.db
+    .prepare("UPDATE schedules SET enabled=0 WHERE project_id=?")
+    .run(store.projectId);
+  store.db
+    .prepare(
+      "UPDATE occurrences SET status='stale',detail='Factory generation changed.' WHERE project_id=? AND status='pending'",
+    )
+    .run(store.projectId);
 }
 
 export function decide(

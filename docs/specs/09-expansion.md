@@ -32,6 +32,10 @@ Start with a machine-local schedule and the same validated create-run command as
 
 Use a unique schedule ID and scheduled UTC instant as the receipt key. Skip missed occurrences after downtime and record the skip. Skip a nonexistent local time and run once at the earlier instant for a repeated local time. If a writer is busy, retain at most one pending occurrence per schedule. Record coalesced occurrences. Disabling a schedule prevents future dispatch and cancels its unstarted requests. Active jobs require separate cancellation.
 
+### Repository automation schedules
+
+List each schedule from the active immutable factory, including disabled definitions. An explicit grant pins this checkout, factory generation, automation folder and trigger name. The same numeric UTC evaluator drives the editor, schedule previews and scheduler. The schedule ID derives from the folder and trigger name, including an empty name for the unnamed trigger. Authorization starts after the current minute. A generation change pauses grants and invalidates pending work. Preserve submitted deliveries and occurrence history. See [supported expressions and conversion](../operations.md#repository-schedules).
+
 ## EXT-3 Remote execution
 
 Require explicit enrollment, authenticated machine identity, compatible bridge version, capabilities and an existing remote project binding. Send structured commands over the trusted machine connection. Keep raw artifacts, secrets, jobs and approval records on that machine. Display machine identity on every decision. Authorize the owner at the destination.

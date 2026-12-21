@@ -8,4 +8,5 @@ export {
   updateAutomation,
   runOverrides,
 } from "../src/panel/automation.ts";
+export { cronPreview } from "../src/machine/cron.ts";
 export { completeYaml } from "../src/panel/completion.ts";

@@ -125,6 +125,8 @@ flowchart LR
     Read -->|Checkout changed| Reset[Reset project state]
 ```
 
+Show each active repository schedule in **Work → Schedules** with its repository state and local permission. Preview the next three UTC times, task and charges before authorizing a Foreman delivery. Show the reason when a schedule cannot run. Provide a conversion preview for eligible UTC daily tasks and route the private draft through Automations. See W19–W21 and F40 in [Pencil](../design.pen).
+
 Open **Schedules → New schedule** directly in daily mode. Show the task, local time, pinned generation, next dispatch and additional times. A stale schedule can be paused. Tell the owner to create a new schedule before dispatching against the changed factory. When Codex is unavailable, preserve the draft and disable **Start run** for one-off Codex deliveries.
 
 Keep other active deliveries in **In progress**. Show the three most recently updated terminal deliveries in **Recent runs**. **Runs** preserves the complete timeline list. A schedule summary links to **Schedules** when schedules exist. Opening a scheduled delivery or a proposal's supporting case preserves the originating view. Back and ⌘[ return there. A change opened from Work must still match the listed comparison before exposing its decision controls.

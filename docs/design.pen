@@ -54481,6 +54481,1350 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "LprHG",
+          "x": 0,
+          "y": 4800,
+          "name": "W19  /  Scheduled automations",
+          "context": "Review the schedule on this Mac before allowing recurring delivery.",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "dOlml",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "KC6KU": {
+                  "fill": "$raised"
+                },
+                "SRX7n": {
+                  "fill": "$accent"
+                },
+                "pFmzG": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "ilCvh",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "hPRw3",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "yrlU5",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "vsxy8",
+                      "name": "Schedules",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Schedules"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "MSjTB",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "id": "EXCp8",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "+ New schedule",
+                      "variant": {
+                        "state": "secondary"
+                      },
+                      "descendants": {
+                        "b3YJL5": {
+                          "content": "+ New schedule"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "q7Uo4d",
+                  "name": "Scheduled automations",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    16,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "laM0Z",
+                      "name": "Weekly review  /  friday",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 9,
+                      "layout": "vertical",
+                      "gap": 11,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "yKez4",
+                          "name": "Access on this Mac",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "Jn0Lg",
+                              "name": "Schedule",
+                              "width": 17,
+                              "height": 17,
+                              "library": "lucide",
+                              "icon": "calendar",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "W3zmVn",
+                              "name": "Weekly review  /  friday",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": 15,
+                              "fontWeight": "600",
+                              "lineHeight": 1.36,
+                              "content": "Weekly review  /  friday",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "id": "Bl0s3",
+                              "type": "ref",
+                              "ref": "j7GX86",
+                              "name": "Not authorized",
+                              "variant": {
+                                "state": "idle"
+                              },
+                              "descendants": {
+                                "r4l29g": {
+                                  "content": "Not authorized"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "VOUOD",
+                          "name": "Enabled in repository  ·  0 8 * * 5 UTC",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": 12,
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Enabled in repository  ·  0 8 * * 5 UTC",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "XxJBM",
+                          "name": "Next if authorized",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "TDSOS",
+                              "name": "Next if authorized",
+                              "width": 142,
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Next if authorized",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "n3aVg",
+                              "name": "18 Dec 2026  ·  08:00 UTC",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "18 Dec 2026  ·  08:00 UTC",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "jKaDD",
+                          "name": "Schedule actions",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "x9KiN",
+                              "name": "More upcoming times",
+                              "width": "fill_container",
+                              "fill": "$accent",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fontWeight": "500",
+                              "lineHeight": 1.36,
+                              "content": "More upcoming times",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "id": "R7ctb",
+                              "type": "ref",
+                              "ref": "w5aXL",
+                              "name": "Review access",
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Review access"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "wpOsn",
+                      "name": "Copy check",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 9,
+                      "layout": "vertical",
+                      "gap": 11,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Wozkk",
+                          "name": "Access on this Mac",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "RYVbb",
+                              "name": "Schedule",
+                              "width": 17,
+                              "height": 17,
+                              "library": "lucide",
+                              "icon": "calendar",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "PyvVe",
+                              "name": "Copy check",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": 15,
+                              "fontWeight": "600",
+                              "lineHeight": 1.36,
+                              "content": "Copy check",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "id": "MaaNN",
+                              "type": "ref",
+                              "ref": "j7GX86",
+                              "name": "Authorized",
+                              "variant": {
+                                "state": "live"
+                              },
+                              "descendants": {
+                                "W0MGU": {
+                                  "content": "Authorized"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "qHX03",
+                          "name": "Enabled in repository  ·  0 8 * * * UTC",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": 12,
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Enabled in repository  ·  0 8 * * * UTC",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "UiJkS",
+                          "name": "Next scheduled run",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "II3wg",
+                              "name": "Next scheduled run",
+                              "width": 142,
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Next scheduled run",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "n26PQU",
+                              "name": "18 Dec 2026  ·  08:00 UTC",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "18 Dec 2026  ·  08:00 UTC",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ALOVC",
+                          "name": "Schedule actions",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "qLpBg",
+                              "name": "More upcoming times",
+                              "width": "fill_container",
+                              "fill": "$accent",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fontWeight": "500",
+                              "lineHeight": 1.36,
+                              "content": "More upcoming times",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "id": "zXb2i",
+                              "type": "ref",
+                              "ref": "w5aXL",
+                              "name": "Pause and clear pending",
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Pause and clear pending"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "V7yns",
+                          "name": "Divider",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "text",
+                          "id": "jD2wd",
+                          "name": "2026-12-17 08:00:00 UTC · missed",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": 12,
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "2026-12-17 08:00:00 UTC · missed",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "drq9X",
+                      "name": "Local daily task",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 9,
+                      "layout": "vertical",
+                      "gap": 11,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "nj9Cc",
+                          "name": "REMINDER-AUDIT",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": 12,
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "REMINDER-AUDIT",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "XJdWn",
+                          "name": "Local schedule",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ezemw",
+                              "name": "Prevent duplicate reminders on retry",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": 15,
+                              "fontWeight": "600",
+                              "lineHeight": 1.36,
+                              "content": "Prevent duplicate reminders on retry",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "id": "cjpM0",
+                              "type": "ref",
+                              "ref": "w5aXL",
+                              "name": "Enable",
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Enable"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "COfEk",
+                          "name": "Daily at 09:00  ·  UTC",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": 12,
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Daily at 09:00  ·  UTC",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "OByOd",
+                          "name": "Next if enabled",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "bpC6m",
+                              "name": "Next if enabled",
+                              "width": 142,
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Next if enabled",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "a7sar",
+                              "name": "18 Dec 2026  ·  09:00 UTC",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "18 Dec 2026  ·  09:00 UTC",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "c2tFpR",
+                          "name": "Convert task",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "id": "tsmea",
+                              "type": "ref",
+                              "ref": "w5aXL",
+                              "name": "Preview conversion",
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Preview conversion"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "SJAJU",
+          "x": 904,
+          "y": 4800,
+          "name": "W20  /  Authorize on this Mac",
+          "context": "Only this checkout and the reviewed generation receive authorization.",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "qxUBA",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "KC6KU": {
+                  "fill": "$raised"
+                },
+                "SRX7n": {
+                  "fill": "$accent"
+                },
+                "pFmzG": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "l1OjT",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "zAhZU",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "Z1IBEI",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "jc2kE",
+                      "name": "Schedules",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Schedules"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "G9ZxAv",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "id": "Y47BMD",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "+ New schedule",
+                      "variant": {
+                        "state": "secondary"
+                      },
+                      "descendants": {
+                        "b3YJL5": {
+                          "content": "+ New schedule"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "IjXGi",
+                  "name": "Authorize on this Mac",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    16,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "B8V5H4",
+                      "name": "←  All schedules",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "lineHeight": 1.36,
+                      "content": "←  All schedules",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "text",
+                      "id": "xsFZH",
+                      "name": "Authorize on this Mac",
+                      "width": "fill_container",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.36,
+                      "content": "Authorize on this Mac",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "jiQGf",
+                      "name": "Authorization details",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 9,
+                      "layout": "vertical",
+                      "gap": 11,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "w0Oa8z",
+                          "name": "Weekly review  /  friday",
+                          "width": "fill_container",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": 15,
+                          "fontWeight": "600",
+                          "lineHeight": 1.36,
+                          "content": "Weekly review  /  friday",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "text",
+                          "id": "cYlbG",
+                          "name": "automations/weekly/automation.md",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": 12,
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "automations/weekly/automation.md",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "vBwgx",
+                          "name": "Divider",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Us5Uj",
+                          "name": "Factory",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ZEt66",
+                              "name": "Factory",
+                              "width": 142,
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Factory",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "YXCHP",
+                              "name": "6ba578de24  ·  generation 1",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "6ba578de24  ·  generation 1",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "KHUsZ",
+                          "name": "Run target",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "VF9JV",
+                              "name": "Run target",
+                              "width": 142,
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Run target",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "LN1W1",
+                              "name": "Foreman  ·  Codex  ·  90s per stage",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Foreman  ·  Codex  ·  90s per stage",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "yoo2i",
+                          "name": "Schedule",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "NVzRM",
+                              "name": "Schedule",
+                              "width": 142,
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Schedule",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "PH8cS",
+                              "name": "0 8 * * 5 UTC",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "0 8 * * 5 UTC",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "uzZXT",
+                          "name": "Next three runs",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "l6RZAs",
+                              "name": "Next three runs",
+                              "width": 142,
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Next three runs",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "p2d1at",
+                              "name": "18 Dec 2026  ·  08:00 UTC\n25 Dec 2026  ·  ",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "18 Dec 2026  ·  08:00 UTC\n25 Dec 2026  ·  08:00 UTC\n1 Jan 2027  ·  08:00 UTC",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "NhwSA",
+                          "name": "Divider",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "text",
+                          "id": "zEIFg",
+                          "name": "Run prompt",
+                          "width": "fill_container",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": 15,
+                          "fontWeight": "600",
+                          "lineHeight": 1.36,
+                          "content": "Run prompt",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "text",
+                          "id": "sPYgj",
+                          "name": "Prevent duplicate reminders on retry",
+                          "width": "fill_container",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": 13,
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Prevent duplicate reminders on retry",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "nv3rN",
+                          "name": "Acceptance",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "r13QtK",
+                              "name": "Acceptance",
+                              "width": 142,
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Acceptance",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "U99EV",
+                              "name": "Two saves with the same request ID create ",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Two saves with the same request ID create one reminder.",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "mJcBe",
+                          "name": "Task type",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "w5THO",
+                              "name": "Task type",
+                              "width": 142,
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Task type",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "H7qufm",
+                              "name": "Automation",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Automation",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "PoCD0",
+                      "name": "Runs use the latest commit and can incur r",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": 12,
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "Runs use the latest commit and can incur recurring Codex charges. Automatic dispatch requires the local launch agent.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "HmcGZ",
+                      "name": "Review actions",
+                      "width": "fill_container",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "KCfrf",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "id": "b5koU",
+                          "type": "ref",
+                          "ref": "w5aXL",
+                          "name": "Cancel",
+                          "variant": {
+                            "state": "quiet"
+                          },
+                          "descendants": {
+                            "KwSct": {
+                              "content": "Cancel"
+                            }
+                          }
+                        },
+                        {
+                          "id": "n8i2bT",
+                          "type": "ref",
+                          "ref": "w5aXL",
+                          "name": "Authorize on this Mac",
+                          "variant": {
+                            "state": "primary"
+                          },
+                          "descendants": {
+                            "vtvHt": {
+                              "content": "Authorize on this Mac"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "N6j21",
+          "x": 1808,
+          "y": 4800,
+          "name": "W21  /  Convert daily schedule",
+          "context": "Create a private draft, review the diff in Automations, then authorize separately.",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "ojnUw",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "KC6KU": {
+                  "fill": "$raised"
+                },
+                "SRX7n": {
+                  "fill": "$accent"
+                },
+                "pFmzG": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "RChjI",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "NTQQi",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "slOCy",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "jN87S",
+                      "name": "Schedules",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Schedules"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "pFxBc",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "id": "VMEby",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "+ New schedule",
+                      "variant": {
+                        "state": "secondary"
+                      },
+                      "descendants": {
+                        "b3YJL5": {
+                          "content": "+ New schedule"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Oh5Yf",
+                  "name": "Convert daily schedule",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    16,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "SZiaz",
+                      "name": "←  All schedules",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "lineHeight": 1.36,
+                      "content": "←  All schedules",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ZlSgG",
+                      "name": "Convert daily schedule",
+                      "width": "fill_container",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.36,
+                      "content": "Convert daily schedule",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Reb59",
+                      "name": "Only the private draft changes now. Saving",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": 12,
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "Only the private draft changes now. Saving the file will share these task details with the repository.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "teMDA",
+                      "name": "Proposed automation file",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 9,
+                      "layout": "vertical",
+                      "gap": 11,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "cEBO3",
+                          "name": "automations/reminder-audit/automation.md",
+                          "width": "fill_container",
+                          "fill": "$ink",
+                          "fontFamily": "$mono",
+                          "fontSize": 13,
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "automations/reminder-audit/automation.md",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "x9TJt",
+                          "name": "Divider",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "text",
+                          "id": "AFyhY",
+                          "name": "---\nenabled: true\ntriggers:\n  - provider: ",
+                          "width": "fill_container",
+                          "fill": "$ink",
+                          "fontFamily": "$mono",
+                          "fontSize": 13,
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "---\nenabled: true\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule: {cron: \"0 9 * * *\"}\nx-sheep-task: {\"taskType\":\"Audit\",\"seconds\":90,\"acceptance\":\"Check for duplicates.\"}\n---\n\nReview reminders for duplicates.",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ompiw",
+                      "name": "The local schedule stays unchanged until a",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": 12,
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "The local schedule stays unchanged until activation. Then authorize the new schedule separately on this Mac.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "KxdKp",
+                      "name": "Review actions",
+                      "width": "fill_container",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "lLXb5",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "id": "VurDr",
+                          "type": "ref",
+                          "ref": "w5aXL",
+                          "name": "Cancel",
+                          "variant": {
+                            "state": "quiet"
+                          },
+                          "descendants": {
+                            "KwSct": {
+                              "content": "Cancel"
+                            }
+                          }
+                        },
+                        {
+                          "id": "mewXd",
+                          "type": "ref",
+                          "ref": "w5aXL",
+                          "name": "Create private draft",
+                          "variant": {
+                            "state": "primary"
+                          },
+                          "descendants": {
+                            "vtvHt": {
+                              "content": "Create private draft"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -78746,6 +80090,19 @@
                               ]
                             }
                           ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "rusKx",
+                          "name": "Next in UTC  ·  12-21 02:00  ·  12-22 02:0",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": 12,
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Next in UTC  ·  12-21 02:00  ·  12-22 02:00  ·  12-23 02:00",
+                          "textGrowth": "fixed-width"
                         }
                       ]
                     },

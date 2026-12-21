@@ -7,6 +7,7 @@ import { preflight } from "./preflight.ts";
 import { submit } from "../delivery/submit.ts";
 import { validateRequest, withReceipt } from "../storage/receipts.ts";
 import { configure } from "../machine/schedules.ts";
+import { scheduleCounts } from "../machine/automation-schedules.ts";
 import { scheduleRows } from "../machine/schedule-list.ts";
 import { openPanelStore, panelSchedules } from "./checkout.ts";
 import { destinations, linkDestination } from "../machine/remote.ts";
@@ -410,11 +411,7 @@ export function panelCommand(
         remoteQueue: runnerQueue(store),
         factoryDraft: draftInfo(store),
         changes,
-        scheduleCounts: store.db
-          .prepare(
-            "SELECT count(*) AS total, count(*) FILTER(WHERE enabled=1) AS enabled FROM schedules WHERE project_id=?",
-          )
-          .get(store.projectId),
+        scheduleCounts: scheduleCounts(store),
         ...(command === "projects" && {
           directory: {
             ...projects(store),

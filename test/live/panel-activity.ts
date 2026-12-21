@@ -16,7 +16,7 @@ import { openEditor } from "../../src/factory/autosave.ts";
 for (const [section, prefix, count] of [
   ["Navigation", "N", 11],
   ["Machines", "B", 3],
-  ["Work", "W", 18],
+  ["Work", "W", 21],
   ["Improve", "I", 9],
   ["Factory", "F", 40],
   ["Automations", "T", 11],

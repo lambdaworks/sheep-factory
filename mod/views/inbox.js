@@ -276,7 +276,7 @@ export function listing(v, body, work) {
   if (counts?.total)
     body.child(stack().h(15)).child(
       item(
-        "Daily schedules",
+        "Schedules",
         note(
           counts.enabled +
             " enabled  ·  " +

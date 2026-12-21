@@ -1,7 +1,19 @@
 import { workspace } from "../support/checkout.ts";
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { renameSync, mkdirSync, symlinkSync } from "node:fs";
+import { promisify } from "node:util";
+import { execFile } from "node:child_process";
+import { automationSchedules } from "../../src/machine/automation-schedules.ts";
+import { fixtureCatalog } from "../support/catalog.ts";
+import { openDraft } from "../../src/factory/editor.ts";
+import { reviewFactory } from "../../src/activation/manual.ts";
+import {
+  writeFileSync,
+  existsSync,
+  renameSync,
+  mkdirSync,
+  symlinkSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { Store } from "../../src/storage/store.ts";
 import { localCore } from "../support/core.ts";
@@ -293,6 +305,7 @@ test("generate one scoped edit from discovery and judge on frozen holdouts witho
     source: "suite",
     target: "retry",
   });
+  assert.throws(() => configure(store, "compare", "convert"));
   configure(store, "compare", "enable");
   advance(1);
   await tick(store, core);
@@ -542,4 +555,241 @@ test("an open store keeps its original checkout across a change of working direc
   assert.equal(cancel(first.store, core, run.runId).version, reply.version);
   clean(first.store, run.runId);
   assert.equal(process.cwd(), second.repo);
+});
+test("repository triggers require exact local approval and survive contention, pause and restart", async (t) => {
+  const { tmp, open, advance } = fixture(t);
+  const repo = join(tmp, "cron");
+  seed(repo, { factory: true });
+  const folder = join(repo, ".factory");
+  for (const [name, extra, cron] of [
+    ["audit", "", "* * * * *"],
+    ["off", "enabled: false", "@daily"],
+    ["other", "worker: builder", "@daily"],
+    ["override", "model: gpt-5", "@daily"],
+    ["invalid", "", "@every 5m"],
+  ] as const) {
+    const target = join(folder, "automations", name);
+    mkdirSync(target, { recursive: true });
+    const triggers = [
+      {
+        provider: "schedule",
+        event: "cron_fired",
+        schedule: { cron, name: "audit" },
+      },
+    ];
+    if (name === "audit")
+      triggers.push({
+        provider: "schedule",
+        event: "cron_fired",
+        schedule: { cron, name: "second" },
+      });
+    writeFileSync(
+      join(target, "automation.md"),
+      "---\n" +
+        extra +
+        "\ntriggers: " +
+        JSON.stringify(triggers) +
+        "\n---\n\nInspect the changes.\n",
+    );
+  }
+  const store = open(repo);
+  const { revision } = importFactory(store, resolveFactory(folder), true);
+  const rows = automationSchedules(store);
+  assert.equal(rows.length, 6);
+  const [first, second] = rows.filter((r) => r.spec.automation === "audit");
+  assert.ok(first && second);
+  assert.notEqual(first.id, second.id);
+  assert.equal(first.issue, undefined);
+  for (const row of rows.filter((r) => r !== first && r !== second)) {
+    assert.ok(row.issue);
+    assert.throws(() => configure(store, row.id, "authorize", row.review));
+  }
+  const read = () =>
+    panelCommand(store.root, core, "schedules").result.schedules.find(
+      (r: { id: string }) => r.id === first.id,
+    );
+  assert.equal(read().enabled, false);
+  assert.equal(read().spec.repositoryEnabled, true);
+  assert.deepEqual(
+    panelCommand(store.root, core, "snapshot").result.scheduleCounts,
+    { total: 6, enabled: 0 },
+  );
+  assert.throws(() => configure(store, first.id, "enable"));
+  assert.throws(() => configure(store, first.id, "authorize", "wrong"));
+  const prior = process.env.SHEEP_FACTORY_CODEX;
+  t.after(() => {
+    if (prior === undefined) delete process.env.SHEEP_FACTORY_CODEX;
+    else process.env.SHEEP_FACTORY_CODEX = prior;
+  });
+  process.env.SHEEP_FACTORY_CODEX = fixtureCatalog(tmp);
+  const offline = { ...core, codexCredential: () => "configured" as const };
+  const run = (s: Store) => tick(s, offline, () => {});
+  advance(1);
+  await run(store);
+  assert.equal(history(store, first.id).length, 0);
+  const request = {
+    command: "schedule",
+    version: 1,
+    projectId: store.projectId,
+    requestId: "authorize-audit",
+    revision,
+    generation: 1,
+    key: first.id,
+    operation: "authorize",
+    spec: first.review,
+  };
+  mutate(store, core, request);
+  assert.equal(read().enabled, true);
+  configure(store, second.id, "authorize", second.review);
+  assert.deepEqual(
+    panelCommand(store.root, core, "snapshot").result.scheduleCounts,
+    { total: 6, enabled: 2 },
+  );
+  const due = schedules(store).find((r) => r.id === first.id)!.next[1]!;
+  advance(2);
+  const other = open(repo);
+  const scheduler = new URL("../../src/machine/schedules.ts", import.meta.url);
+  const storage = new URL("../../src/storage/store.ts", import.meta.url);
+  const coreFixture = new URL("../support/core.ts", import.meta.url);
+  const race = () =>
+    promisify(execFile)(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `
+    import { Store } from "${storage}";
+    import { tick } from "${scheduler}";
+    import { localCore } from "${coreFixture}";
+    const db=new Store(process.argv[1],()=>Number(process.argv[2]));
+    try {
+      await tick(db,{...localCore().core,codexCredential:()=>"configured"},()=>{});
+    } finally { db.close(); }
+  `,
+        store.root,
+        String(store.now()),
+      ],
+      { cwd: repo },
+    );
+  await Promise.all([race(), race()]);
+  const events = rows
+    .filter((r) => r.spec.automation === "audit")
+    .flatMap((r) => history(store, r.id));
+  assert.deepEqual(events.map((e) => e.status).sort(), [
+    "missed",
+    "missed",
+    "pending",
+    "submitted",
+  ]);
+  assert.equal(
+    events.find((e) => e.status === "submitted")!.utc,
+    due.slice(0, 19).replace("T", " "),
+  );
+  const runId = String(events.find((e) => e.status === "submitted")!.runId);
+  assert.equal(load(store, runId).task.task, "Inspect the changes.");
+  assert.equal(
+    store.db
+      .prepare(
+        "SELECT count(*) AS n FROM receipts WHERE project_id=? AND request_id=?",
+      )
+      .get(store.projectId, runId)?.n,
+    1,
+  );
+  assert.equal(read().recent[0].status, history(store, first.id)[0]?.status);
+  await run(open(repo));
+  assert.equal(
+    store.db.prepare("SELECT count(*) AS n FROM deliveries").get()!.n,
+    1,
+  );
+  advance(1);
+  await run(other);
+  for (const row of [first, second]) configure(store, row.id, "pause");
+  assert.equal(load(store, runId).state, "running");
+  assert.ok(
+    [first, second].some((r) =>
+      history(store, r.id).some((e) => e.status === "coalesced"),
+    ),
+  );
+  assert.ok(
+    [first, second].every((r) =>
+      history(store, r.id).some((e) => e.status === "disabled"),
+    ),
+  );
+  mutate(store, core, request);
+  assert.equal(read().enabled, false);
+  configure(store, first.id, "authorize", first.review);
+  store.db
+    .prepare(
+      "UPDATE factory_bindings SET generation=generation+1 WHERE project_id=?",
+    )
+    .run(store.projectId);
+  advance(1);
+  await run(store);
+  assert.equal(read().enabled, false);
+  assert.equal(read().stale, true);
+  assert.throws(() => configure(store, first.id, "authorize", first.review));
+});
+
+test("daily conversion reviews a private draft, preserves intent, then retires the original at activation", (t) => {
+  const { project } = fixture(t);
+  const { store, repo, revision } = project("convert");
+  const spec = {
+    adapter: "codex",
+    taskType: "Audit",
+    zone: "UTC",
+    time: "09:05",
+    task: {
+      task: "Inspect the changes.",
+      acceptance: "No regressions.",
+      seconds: 90,
+      bugId: "test",
+    },
+  };
+  configure(store, "daily", "add", spec);
+  configure(store, "daily", "enable");
+  configure(store, "wall", "add", { ...spec, zone: "Europe/Belgrade" });
+  assert.throws(() => configure(store, "wall", "convert"));
+  const local = schedules(store).find((r) => r.id === "daily");
+  assert.ok(
+    local && "convert" in local && local.convert && "review" in local.convert,
+  );
+  const preview = local.convert;
+  assert.ok(preview.path);
+  assert.throws(() => configure(store, "daily", "convert", "wrong"));
+  configure(store, "daily", "convert", preview.review);
+  const draft = openDraft(store, { source: revision });
+  configure(store, "daily", "convert", preview.review);
+  assert.equal(openDraft(store, { source: revision }).token, draft.token);
+  assert.equal(existsSync(join(repo, ".factory", preview.path)), false);
+  assert.ok(schedules(store).find((r) => r.id === "daily")?.enabled);
+  const input = {
+    mode: "edit",
+    base: revision,
+    source: revision,
+    generation: 1,
+    token: draft.token,
+    edits: draft.edits,
+  };
+  const review = reviewFactory(store, input);
+  assert.ok("candidate" in review && review.candidate);
+  mutate(store, core, {
+    ...input,
+    version: 1,
+    projectId: store.projectId,
+    command: "activateFactory",
+    requestId: "convert-activate",
+    candidate: review.candidate,
+    comparison: review.comparison,
+  });
+  const [row] = automationSchedules(store);
+  assert.ok(row);
+  assert.deepEqual(row.spec.task, spec.task);
+  assert.equal(row.spec.taskType, spec.taskType);
+  assert.equal(row.spec.cron, "5 9 * * *");
+  assert.deepEqual(row.next, local.next);
+  assert.ok(!schedules(store).some((r) => r.enabled));
+  configure(store, row.id, "authorize", row.review);
+  assert.throws(() => configure(store, "daily", "enable"));
+  assert.equal(schedules(store).filter((r) => r.enabled).length, 1);
+  assert.ok(schedules(store).some((r) => r.id === "wall"));
 });

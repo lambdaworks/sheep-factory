@@ -50,6 +50,9 @@ action again in the engine, even when a button was enabled in a recent snapshot.
 
 A one-time run goes directly to [submit](../src/delivery/submit.ts).
 [Preflight](../src/panel/preflight.ts) lets the panel preview a daily schedule offline.
+[Repository schedules](../src/machine/automation-schedules.ts) derive from the active revision.
+The editor and [scheduler](../src/machine/schedules.ts) share the [UTC evaluator](../src/machine/cron.ts).
+The scheduler checks the local grant against the pinned definition before admitting each occurrence.
 The [scope stage](../src/delivery/scope.ts) ranks committed names for the foreman
 after launch. The coordinator validates the selection before reading text for
 the builder. Neither the panel nor the launch command takes a list of files.

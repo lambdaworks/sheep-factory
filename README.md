@@ -4,7 +4,7 @@ Sheep Factory runs bounded tasks in a local checkout. You review each patch and 
 
 | Where | What to do |
 | --- | --- |
-| **Work** | Open **Inbox** for patches, inspections and eligible factory changes. Open **Runs** for history or **Schedules** for daily tasks. |
+| **Work** | Open **Inbox** for patches, inspections and eligible factory changes. Open **Runs** for history or **Schedules** for UTC automations and local daily tasks. |
 | **Factory** | Inspect the workflow, source files and revision history, follow approved changes and [undo an activation](#approve-and-undo-a-local-change). |
 | **Improve** | Investigate suggestions, compare [offline experiments](#compare-builder-behavior) and inspect quality metrics. |
 
@@ -106,7 +106,7 @@ In **Factory → History**, choose [**Files & details**](docs/images/19-files.pn
 3. Choose a worker or blueprint stage. Leaving the worker at its default targets the foreman. Write the run prompt. **Source** shows the complete Markdown file with YAML autocomplete in the frontmatter.
 4. Choose **Review changes**. Both save options write `automations/<folder>/automation.md` under the selected factory root. **Save & activate** also updates the active revision. Renaming the folder changes the automation’s identity.
 
-Automation files are definitions only in this release. An enabled definition grants no machine permission and starts no work. Use **Work → Schedules** for existing daily tasks. See the [automation contract](docs/specs/04-factory.md#automation-definitions).
+To run a UTC schedule, keep **Foreman** as the target, provide a prompt and activate the enabled file. Under **Work → Schedules**, choose **Review access**, check the upcoming times and select **Authorize on this Mac**. Automatic runs require the [local timer and Codex setup](docs/operations.md#repository-schedules). Custom and provider events can be edited but cannot start work yet.
 
 ### Change prompts and models
 

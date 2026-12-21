@@ -20,7 +20,17 @@ import { calendar, minute, preview } from "./calendar.ts";
 import { runBenchmark } from "../benchmark/project.ts";
 import { prepare } from "../benchmark/plan.ts";
 
-function legacyScope(spec: Spec) {
+import { cronTimes } from "./cron.ts";
+import { automationSchedules, type CronSpec } from "./automation-schedules.ts";
+import {
+  draftInfo,
+  openDraft,
+  pinned,
+  prepareDraft,
+  saveDraft,
+} from "../factory/editor.ts";
+
+function legacyScope(spec: Spec | CronSpec) {
   return spec.adapter === "codex" && "files" in spec.task;
 }
 const obsoleteSchedule = "File permissions changed. Create a new schedule.";
@@ -108,7 +118,81 @@ export function configure(
   id(key);
   return transaction(db, () => {
     const now = minute(store.now());
-    if (action === "add") {
+    if (action === "authorize") {
+      const row = automationSchedules(store).find((r) => r.id === key);
+      requireState(
+        row && row.review === input,
+        "Review the current automation and generation.",
+      );
+      requireState(!row.issue, row.issue ?? "Unavailable automation.");
+      checkDescription(store, row.spec.task);
+      const prior = db
+        .prepare(
+          "SELECT spec,enabled FROM schedules WHERE project_id=? AND id=?",
+        )
+        .get(p, key);
+      if (prior) {
+        const old = JSON.parse(String(prior.spec));
+        requireState(
+          old.automation === row.spec.automation &&
+            old.trigger === row.spec.trigger,
+          "Schedule identity conflict.",
+        );
+        if (
+          prior.enabled &&
+          old.generation === row.spec.generation &&
+          old.revision === row.spec.revision
+        )
+          return schedules(store).find((r) => r.id === key);
+        clearPending(store, key);
+      }
+      db.prepare(
+        "INSERT INTO schedules VALUES(?,?,?,1,?) ON CONFLICT(project_id,id) DO UPDATE SET spec=excluded.spec, enabled=1,cursor=excluded.cursor",
+      ).run(p, key, JSON.stringify(row.spec), now);
+    } else if (action === "convert") {
+      const row = schedules(store).find((r) => r.id === key);
+      const edit = row && "convert" in row ? row.convert : null;
+      requireState(
+        row &&
+          edit &&
+          "path" in edit &&
+          edit.path &&
+          edit.content &&
+          input === edit.review,
+        "Review an eligible UTC daily schedule first.",
+      );
+      const source = row.spec.revision;
+      requireState(
+        !pinned(store, source).has(edit.path),
+        "Choose an unused automation folder.",
+      );
+      const draft = {
+        mode: "edit",
+        source,
+        token: null,
+        edits: [{ path: edit.path, content: edit.content }],
+      };
+      if (draftInfo(store)) {
+        const saved = openDraft(store, { source });
+        requireState(
+          saved.source === source &&
+            !saved.unfinished &&
+            JSON.stringify(saved.edits) === JSON.stringify(draft.edits),
+          "Finish the current factory draft first.",
+        );
+      } else {
+        const result = prepareDraft(store, draft, false);
+        requireState(
+          !result.diagnostic,
+          result.diagnostic?.message ?? "Review the generated file.",
+        );
+        saveDraft(store, draft);
+      }
+    } else if (action === "add") {
+      requireState(
+        !/^cron-[a-f0-9]{48}$/.test(key),
+        "Choose a local schedule ID outside the automation namespace.",
+      );
       const spec = specFor(store, input);
       requireState(
         db
@@ -125,6 +209,10 @@ export function configure(
       requireState(row, "Unknown schedule.");
       const enabled = action === "enable";
       if (enabled) {
+        requireState(
+          !("automation" in row.spec),
+          "Review and authorize this automation on this machine.",
+        );
         requireState(!legacyScope(row.spec), obsoleteSchedule);
         requireState(
           active(store).generation === row.spec.generation &&
@@ -136,18 +224,38 @@ export function configure(
         db.prepare(
           "UPDATE schedules SET enabled=?,cursor=? WHERE project_id=? AND id=?",
         ).run(Number(enabled), now, p, key);
-      if (!enabled)
-        db.prepare(
-          "UPDATE occurrences SET status='disabled' WHERE project_id=? AND id=? AND status='pending'",
-        ).run(p, key);
+      if (!enabled) clearPending(store, key);
     }
     return schedules(store).find((r) => r.id === key);
   });
 }
+function clearPending(store: Store, key: string) {
+  store.db
+    .prepare(
+      "UPDATE occurrences SET status='disabled' WHERE project_id=? AND id=? AND status='pending'",
+    )
+    .run(store.projectId, key);
+}
+
 export async function tick(store: Store, core: Core, dispatch = wake) {
   const p = store.projectId,
     db = store.db;
-  for (const { id: key } of schedules(store)) {
+  // Reuse a verified immutable plan for all triggers in this tick. Check the
+  // binding inside each claim transaction in case activation interleaves.
+  let plan:
+    | {
+        generation: number;
+        revision: string | null;
+        rows: ReturnType<typeof automationSchedules>;
+      }
+    | undefined;
+  const batch = 2048;
+  for (const entry of db
+    .prepare(
+      "SELECT id FROM schedules WHERE project_id=? AND enabled=1 ORDER BY id",
+    )
+    .all(p)) {
+    const key = String(entry.id);
     const launch = transaction(db, () => {
       const row = db
         .prepare(
@@ -155,11 +263,38 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
         )
         .get(p, key);
       if (!row) return;
-      const spec: Spec = JSON.parse(String(row.spec)),
+      const spec: Spec | CronSpec = JSON.parse(String(row.spec)),
         now = minute(store.now()),
         cursor = Number(row.cursor);
       if (now < cursor) return;
-      for (const when of calendar(spec, cursor, now)) {
+      if ("automation" in spec) {
+        const { activeRevision: revision, generation } = active(store);
+        if (
+          !plan ||
+          plan.revision !== revision ||
+          plan.generation !== generation
+        )
+          plan = { generation, revision, rows: automationSchedules(store) };
+        const current = plan.rows.find((r) => r.id === key);
+        if (
+          !current ||
+          current.issue ||
+          JSON.stringify(current.spec) !== String(row.spec)
+        ) {
+          db.prepare(
+            "UPDATE schedules SET enabled=0 WHERE project_id=? AND id=?",
+          ).run(p, key);
+          db.prepare(
+            "UPDATE occurrences SET status='stale',detail='Factory changed. Review authorization.' WHERE project_id=? AND id=? AND status='pending'",
+          ).run(p, key);
+          return;
+        }
+      }
+      const slots =
+        "automation" in spec
+          ? cronTimes(spec.cron, cursor, now, batch)
+          : calendar(spec, cursor, now);
+      for (const when of slots) {
         const pending = db
           .prepare(
             "SELECT 1 FROM occurrences WHERE project_id=? AND id=? AND status='pending'",
@@ -173,7 +308,7 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
       }
       db.prepare(
         "UPDATE schedules SET cursor=? WHERE project_id=? AND id=?",
-      ).run(now, p, key);
+      ).run(slots.length === batch ? slots.at(-1)! : now, p, key);
       const due = db
         .prepare(
           "SELECT instant FROM occurrences WHERE project_id=? AND id=? AND status='pending'",
@@ -305,10 +440,12 @@ export function scheduleCommand(store: Store, core: Core, args: string[]) {
   }
   if (cmd === "agent" && !key) return agent(store);
   if (!cmd || cmd === "list") return schedules(store);
+  if ((cmd === "authorize" || cmd === "convert") && key && args.length === 3)
+    return configure(store, key, cmd, args[2]);
   if (!key || args.length !== 2)
     throw new CommandError(
       "invalid",
-      "Use schedule add, preview, enable, pause, disable, history, list, agent or tick.",
+      "Use schedule add, preview, authorize, convert, enable, pause, disable, history, list, agent or tick.",
     );
   if (cmd === "history") return history(store, key);
   if (cmd === "preview")

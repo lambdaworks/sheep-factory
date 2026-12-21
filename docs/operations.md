@@ -16,6 +16,30 @@ Counts start private. In each participating project, open **Factory → Settings
 
 Before moving a checkout, finish active work, clean the delivery worktrees and unload its launch agent. Open the moved checkout and select **Project switcher → Rebind history to this checkout** before importing anything. The CLI equivalent is `node "$cli" projects rebind OLD_PROJECT_ID`. A move must preserve the Git marker on the same volume. Review paused schedules, regenerate the launch agent and renew remote grants afterward.
 
+## Repository schedules
+
+Choose **Factory → Automations**, add a schedule and a run prompt, keep **Foreman** as the target and choose **Save & activate**. An enabled file makes the schedule eligible for review. Under **Work → Schedules**, open **Review access** for the intended trigger. Verify the generation, prompt, acceptance criteria, costs and next three UTC times before choosing **Authorize on this Mac**. Every clone and every new generation needs separate permission.
+
+Install the [checkout timer](#a-daily-task) once and [configure Codex](../README.md#optional-codex-adapter). Authorization alone does not install or start a timer. A tick uses the latest committed HEAD and the authorized factory. A default run has 120 seconds per stage, task type `Automation` and acceptance criteria to complete the prompt and verify the result. Runs may incur charges. **Pause and clear pending** revokes permission and leaves submitted runs visible.
+
+Use five numeric fields in UTC for minute, hour, day of month, month and weekday (Sunday 0 or 7). Wildcards, comma lists, inclusive ranges and positive steps work. When both day fields are restricted, either may match. For example, `0 8 * * 1-5` means weekdays at 08:00 UTC. Supported descriptors are `@hourly`, `@daily`, `@midnight`, `@weekly`, `@monthly`, `@yearly` and `@annually`. Interval expressions such as `@every 5m`, named weekdays, schedule filters, stage targets, other workers and run overrides remain unavailable for dispatch.
+
+The CLI lists a stable ID and a review digest for each trigger. Inspect the complete preview before passing its digest back. Each named trigger has independent permission. The unnamed trigger has its own identity.
+
+```sh
+node "$cli" schedule list
+node "$cli" schedule preview "$id"
+node "$cli" schedule authorize "$id" "$review"
+node "$cli" schedule history "$id"
+node "$cli" schedule pause "$id"
+```
+
+### Convert a UTC daily task
+
+Select **Preview conversion** on a local UTC Codex task. Review the exact file, including private task text, acceptance criteria and any bug ID. **Create private draft** opens Automations. The CLI equivalent is `node "$cli" schedule convert "$id" "$review"` using the local preview’s `convert.review` value. Finish any existing factory draft first.
+
+Only saving the reviewed draft writes the file. The original schedule keeps its current state until activation. Activation pauses schedules pinned to the previous generation. Return to **Work → Schedules** to authorize the new trigger. Local history stays under the original ID. Local wall-time, demo, benchmark and restricted tasks stay local.
+
 ## A daily task
 
 Choose **Schedules → New schedule** or select **Daily schedule** in **New run**. Fill in the task and add a schedule ID, local time and IANA zone. Select [**Review schedule →**](images/27-schedule.png) to check the next three UTC occurrences. Each occurrence scopes its own work after launch. If an older Codex schedule includes file restrictions, recreate it under a new ID. The scheduler stops those schedules before dispatch to preserve the original limits. Select **Save paused schedule**, then open **Work → Schedules** to enable it. Previewing a paused schedule does not verify future worker availability or credentials. Enabling a Codex schedule can incur recurring charges. Each delivery uses the latest committed HEAD and the reviewed factory generation. Changes to the generation stop dispatch.

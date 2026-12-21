@@ -1,3 +1,9 @@
+import {
+  automationCard,
+  conversionAction,
+  scheduleReview,
+  recentRuns,
+} from "./schedules.js";
 import { theme } from "herdr";
 import { fact, record, utcDate, status } from "./work-ui.js";
 import { cli } from "../config.js";
@@ -272,6 +278,7 @@ export function scheduleList(v, body) {
     return;
   }
   const locked = !controls(v) || s.loading;
+  if (s.scheduleReview) return scheduleReview(v, body, locked);
   if (!schedules.length)
     body.child(
       note(
@@ -280,6 +287,10 @@ export function scheduleList(v, body) {
     );
   for (const schedule of schedules) {
     const { spec, enabled } = schedule;
+    if (spec.automation) {
+      body.child(automationCard(v, schedule, locked));
+      continue;
+    }
     const stale =
       spec.revision !== d.activeRevision || spec.generation !== d.generation;
     const action = button(
@@ -363,17 +374,8 @@ export function scheduleList(v, body) {
           .join("  ·  "),
       ),
     );
-    for (const event of schedule.recent) {
-      card.child(
-        note(event.utc + " UTC · " + event.status + " " + event.detail),
-      );
-      if (event.runId && event.status === "submitted")
-        card.child(
-          button("scheduled-" + event.runId, "Open run", (cx) =>
-            v.navigate(cx, "Schedules", event.runId),
-          ),
-        );
-    }
+    if (schedule.convert) card.child(conversionAction(v, schedule, locked));
+    recentRuns(v, card, schedule);
     body.child(card);
   }
   if (schedules.length)
