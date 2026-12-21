@@ -148,9 +148,7 @@ export function createStarter(store: Store, input: Record<string, unknown>) {
         "stale",
         "This project already has an active factory. Refresh the panel.",
       );
-    const target = Object.hasOwn(input, "destination")
-      ? destination(store, input.destination).directory
-      : null;
+    const target = destination(store, input.destination).directory;
     const directory = mkdtempSync(join(store.root, "starter-"));
     try {
       for (const [file, body] of Object.entries({

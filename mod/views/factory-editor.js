@@ -406,7 +406,7 @@ export function editableGraph(s) {
   );
 }
 
-export function enterFactory(v, cx) {
+export function enterFactory(v, cx, draft) {
   const s = v.state;
   if (s.editing || s.factoryReview || s.picker || !editableGraph(s)) return;
   const d = v.factoryEdit;
@@ -431,10 +431,11 @@ export function enterFactory(v, cx) {
           : null) ?? "factory.yaml")
       : null,
     yaml ? undefined : (s.stageIndex ?? 0),
+    draft,
   );
 }
 
-export function openEditor(v, cx, file, index) {
+export function openEditor(v, cx, file, index, draft) {
   const s = v.state;
   if (
     s.pending ||
@@ -493,7 +494,12 @@ export function openEditor(v, cx, file, index) {
     cx.notify();
     return;
   }
-  v.submit(cx, { command: "openFactoryDraft", source: s.data.graph.revision });
+  const request = {
+    command: "openFactoryDraft",
+    source: s.data.graph.revision,
+  };
+  if (draft) return editorReply(v, cx, request, draft);
+  v.submit(cx, request);
 }
 
 export function editorAction(v, cx, action, revision) {

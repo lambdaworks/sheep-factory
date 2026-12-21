@@ -8,7 +8,7 @@ Sheep Factory runs bounded tasks in a local checkout. You review each patch and 
 | **Factory** | Inspect the workflow, source files and revision history, follow approved changes and [undo an activation](#approve-and-undo-a-local-change). |
 | **Improve** | Investigate suggestions, compare [offline experiments](#compare-builder-behavior) and inspect quality metrics. |
 
-Use the checkout name in the sidebar to [switch projects](#switch-projects-and-use-the-keyboard), manage delivery counts and inspect cached remote status. See the [operating guide](docs/operations.md) for generated experiments, launch agents and remote access over SSH.
+Use the checkout name in the sidebar to [switch projects](#switch-projects-and-use-the-keyboard) and inspect cached remote status. See the [operating guide](docs/operations.md) for generated experiments, launch agents and remote access over SSH.
 
 Read the [implementation guide](docs/README.md), [verification report](docs/plans/09-activate.md) or [native Factory screenshot](docs/images/19-visual.png).
 
@@ -26,6 +26,8 @@ Open **Sheep Factory** in the Desktop command palette. You can also toggle the o
 ### Switch projects and use the keyboard
 
 The panel follows the focused local Herdr terminal. It opens the enclosing Git checkout automatically, including when you work in a subdirectory. Press **⌘K** or select its name in the sidebar. Projects searches local paths, destination names, machines and SSH aliases. Type enough to narrow the results to one match and press **Enter**, or choose a row's **Open** or **View snapshot** button.
+
+Under **Factory → Settings → Defaults**, turn on **Project counts on this Mac** to show delivery totals in the switcher and compare defect counts across local projects. This setting starts off for each project and stays out of `factory.yaml`.
 
 Use the sidebar button to collapse navigation to icons. On narrow panels, the menu opens over the current page. Press **Esc** or click outside the drawer to close it. **New run** stays in the Inbox toolbar when the sidebar is hidden.
 
@@ -63,7 +65,7 @@ The panel retries automatically after a disconnect. Use Esc to close a feedback 
 
 ### Set up an unbound checkout
 
-Open Sheep Factory in a local Git checkout with at least one commit. A new checkout opens **Basics** directly.
+Open Sheep Factory in a local Git checkout with at least one commit. If Sheep Factory finds a definition, select **Review** beside the one you want. It checks `.factory/factory.yaml`, the checkout’s own `factory.yaml` and tracked definitions in subfolders. Review leaves files, activation and schedules untouched. Otherwise setup opens **Basics**.
 
 1. Check the factory name, Codex model and thinking level. Keep the default `.factory/` or choose an empty folder in this checkout. If **Import factory…** finds an empty folder, choose **Use this folder** to start there. **Advanced settings** controls attempts and the shadow threshold. **Import factory…** checks the folder and previews workers, prompt files and test commands. Returning to setup preserves your inputs.
 2. Choose **Set up workflow** to save the starter or the previewed factory privately. Select a stage to edit its prompt, worker, model, thinking level and instructions. Worker changes affect every stage using that worker. **Back to basics** edits the same draft. Setup runs locally without calling a model.
@@ -73,7 +75,9 @@ For an unsupported capability or unresolved import, select **Open source**. The 
 
 A saved, unbound workflow reopens for editing. To find saved revisions or start again, use **Back to basics**.
 
-Find the original folder under **Factory → History → Files & details** for the imported revision. Older private starters live under `$SHEEP_FACTORY_HOME`. Subsequent Desktop edits are still private. To preview edits, choose **Import factory…** in History and select that folder again. Later imports leave the active revision intact.
+Find the original folder under **Factory → History → Files & details** for the imported revision. Subsequent Desktop edits are still private. To preview edits, choose **Import factory…** in History and select that folder again. Later imports leave the active revision intact.
+
+If creation stops unexpectedly, reopen the panel. It keeps confirmed files and removes only unchanged files from an incomplete attempt. Review the destination before retrying.
 
 The deterministic adapter is available only for the reminders example. For model runs, set up [Codex sign-in](#optional-codex-adapter) once for Factory. In [**New run**](docs/images/27-start-run.png), describe the change and how to check it.
 

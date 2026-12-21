@@ -1,10 +1,6 @@
 import { CommandError } from "../contract.ts";
 import { requireState } from "../delivery/git.ts";
-import {
-  createReviewedFactory,
-  destination,
-  starterDestination,
-} from "../factory/destination.ts";
+import { createReviewedFactory, destination } from "../factory/destination.ts";
 import { hash } from "../digest.ts";
 import { discardDraft, prepareDraft } from "../factory/editor.ts";
 import { canonical } from "../factory/profile.ts";
@@ -14,6 +10,7 @@ import {
   ready,
   registerRevision,
   revisionSource,
+  starterDestination,
 } from "../factory/revisions.ts";
 import { assertCheckout } from "../projects/identity.ts";
 import type { Store } from "../storage/store.ts";
@@ -46,12 +43,13 @@ function prepare(store: Store, input: Record<string, unknown>) {
   const candidate = resolved.revision;
   const kind = mode === "revision" && previous ? "restore" : "manual";
   let target;
-  if (Object.hasOwn(input, "destination")) {
+  if (!base && starterDestination(store, source)) {
+    target = destination(store, input.destination);
+  } else {
     requireState(
-      !base && mode === "edit" && starterDestination(store, source),
+      !Object.hasOwn(input, "destination"),
       "Only a new project starter can create files.",
     );
-    target = destination(store, input.destination);
   }
   const comparison = hash(
     canonical({
@@ -114,7 +112,7 @@ export function reviewFactory(store: Store, input: Record<string, unknown>) {
 export function activateFactory(
   store: Store,
   input: Record<string, unknown>,
-  onRollback: (remove: () => void) => void,
+  requestId: string,
 ) {
   requireState(store.db.isTransaction, "Activation requires a transaction.");
   const { resolved, review, target } = prepare(store, input);
@@ -132,7 +130,7 @@ export function activateFactory(
     review;
   if (target) {
     discardDraft(store, input.token);
-    return createReviewedFactory(store, target, resolved, onRollback);
+    return createReviewedFactory(store, target, resolved, requestId);
   }
   requireState(
     changes.length && candidate !== base,

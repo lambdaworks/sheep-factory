@@ -45,7 +45,14 @@ export function frame(v, cx, i) {
             available: true,
             revision: d.activeRevision,
           },
-          { projectId: "notes", root: "/tmp/notes", available: true },
+          {
+            projectId: "notes",
+            root: "/tmp/notes",
+            available: true,
+            counts: 1,
+            runs: 4,
+            attention: 1,
+          },
         ],
         destinations: [dest],
       };

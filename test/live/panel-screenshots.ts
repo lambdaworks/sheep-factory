@@ -9,6 +9,9 @@ import { privateDesktop } from "../support/desktop.ts";
 test("capture setup and workflow in a private native window", async (t) => {
   const { home, prepare, open, call } = privateDesktop(t);
   const path = prepare();
+  cpSync("examples/reminders", join(home, "reminders", ".factory"), {
+    recursive: true,
+  });
   for (const id of ["warning", "unsupported", "unresolved"])
     cpSync("examples/reminders", join(home, id), { recursive: true });
   const config = join(home, "warning", "factory.yaml");
@@ -45,6 +48,7 @@ test("capture setup and workflow in a private native window", async (t) => {
   console.log("Native screenshots in " + output);
   let previous: Buffer | undefined;
   const screens = [
+    "D04",
     "A01",
     "C01",
     "C03",

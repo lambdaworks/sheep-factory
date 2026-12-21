@@ -32,6 +32,8 @@ const migrations = [
   new URL("../machine/runner-transmission.sql", import.meta.url),
   new URL("../machine/runner-abandon.sql", import.meta.url),
   new URL("../factory/destination.sql", import.meta.url),
+  new URL("../factory/roots.sql", import.meta.url),
+  new URL("../factory/drop-roots.sql", import.meta.url),
 ];
 
 export function transaction<T>(db: DatabaseSync, work: () => T): T {

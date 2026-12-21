@@ -1,7 +1,6 @@
 import { workspace } from "../support/checkout.ts";
 import { localCore } from "../support/core.ts";
 import { grant, remote, serve } from "../../src/machine/remote.ts";
-import { createStarter } from "../../src/factory/starter.ts";
 import { deliveryCommand } from "../../src/delivery/cli.ts";
 import { quality, qualityCommand } from "../../src/quality/report.ts";
 import { seal } from "../../src/quality/events.ts";
@@ -25,7 +24,7 @@ import {
 import { join, dirname } from "node:path";
 import { Store } from "../../src/storage/store.ts";
 import type { Terminal } from "../../src/runtime/core.ts";
-import { importFactory, bindFactory } from "../../src/factory/revisions.ts";
+import { importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { demoTask, demoEdits, seed } from "../../src/delivery/demo.ts";
 import { git } from "../../src/delivery/git.ts";
@@ -694,13 +693,15 @@ test("two projects can review the same run ID without sharing owner authority", 
   const other = new Store(store.root);
   t.after(() => other.close());
 
-  const starter = createStarter(other, {
-    name: "Other",
-    model: "gpt-6.2-sol",
-    maxAttempts: 2,
-    shadowThreshold: 9,
+  const alternate = join(dirname(root), "other-factory");
+  cpSync(new URL("../../examples/reminders", import.meta.url), alternate, {
+    recursive: true,
   });
-  bindFactory(other, starter.revision);
+  writeFileSync(
+    join(alternate, "stages/implement.md"),
+    "Implement the change for the other project.\n",
+  );
+  importFactory(other, resolveFactory(alternate), true);
   create(other, "overlap", { ...demoTask, seconds: 21 });
   const second = drive(other, core, "overlap");
   assert.ok(second.gate);

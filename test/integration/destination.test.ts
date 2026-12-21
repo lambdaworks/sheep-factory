@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+import { spawnSync } from "node:child_process";
+import { snapshot } from "../../src/panel/snapshot.ts";
 import { randomUUID } from "node:crypto";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -77,6 +80,13 @@ test("creation is private until confirmed and a receipt retry creates exactly on
   const { project, target, store, send, starter, review } = fixture(t);
   const head = git(project, "rev-parse", "HEAD");
   const draft = starter();
+  assert.throws(
+    () => send("bind", { revision: draft.source }),
+    /starter destination/,
+  );
+  const noFolder: Record<string, unknown> = { ...draft };
+  delete noFolder.destination;
+  assert.throws(() => reviewFactory(store, noFolder), /empty folder/);
   assert.equal(openEditor(store, draft).destination, target);
   const { request, files } = review(draft);
   assert.equal(files.length, 6);
@@ -203,4 +213,126 @@ test("a failed receipt rolls back only the files created by setup", (t) => {
   store.db.exec("DROP TRIGGER fail_receipt");
   send("activateFactory", request);
   assert.equal(active(store).activeRevision, request.candidate);
+});
+
+test("a fresh clone offers committed definitions without importing or running them", (t) => {
+  const { root, cwd, open } = workspace(t);
+  const project = join(root, "project"),
+    clone = join(root, "clone");
+  seed(project);
+  cpSync(join(cwd, "examples/reminders"), join(project, ".factory"), {
+    recursive: true,
+  });
+  git(project, "add", ".factory");
+  git(project, "commit", "-qm", "Shared factory");
+  git(root, "clone", "--no-local", "-q", project, clone);
+  const store = open(clone);
+  const before = snapshot(store);
+  assert.deepEqual(before.discovered, [join(clone, ".factory")]);
+  assert.equal(before.activeRevision, null);
+  assert.deepEqual(before.revisions, []);
+  assert.deepEqual(before.runs, []);
+  assert.equal(
+    store.db.prepare("SELECT count(*) AS n FROM schedules").get()?.n,
+    0,
+  );
+  assert.equal(git(clone, "status", "--porcelain", "--ignored"), "");
+  const custom = join(clone, "apps", "Custom workflow");
+  cpSync(join(cwd, "examples/reminders"), custom, { recursive: true });
+  cpSync(join(cwd, "examples/reminders"), clone, { recursive: true });
+  symlinkSync(custom, join(clone, "linked"));
+  git(clone, "add", ".");
+  git(clone, "commit", "-qm", "Several factories");
+  const choices = snapshot(store);
+  assert.deepEqual(choices.discovered, [
+    join(clone, ".factory"),
+    clone,
+    custom,
+  ]);
+  assert.deepEqual(choices.revisions, []);
+  assert.equal(git(clone, "status", "--porcelain", "--ignored"), "");
+  renameSync(custom, join(clone, "out"));
+  symlinkSync(join(clone, "out"), custom);
+  assert.deepEqual(snapshot(store).discovered, [
+    join(clone, ".factory"),
+    clone,
+  ]);
+});
+
+// Terminate a separate writer while it owns the SQLite transaction, without
+// giving the bridge a chance to run its finally block.
+function interrupt(
+  f: ReturnType<typeof fixture>,
+  input: object,
+  point: "link" | "receipt" = "link",
+) {
+  const { project, store, cwd } = f;
+  const child = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+    import fs from "node:fs";
+    import {syncBuiltinESMExports} from "node:module";
+    import {Store} from ${JSON.stringify(join(cwd, "src/storage/store.ts"))};
+    import {mutate} from ${JSON.stringify(join(cwd, "src/panel/bridge.ts"))};
+    const store=new Store(${JSON.stringify(store.root)});
+    const link=fs.linkSync;
+    const unlink=fs.unlinkSync;
+    let n=0;
+    fs.linkSync=(...args)=>{
+      link(...args);
+      if(++n===2 && ${point === "link"}) process.exit(73);
+    };
+    fs.unlinkSync=(path)=>{
+      if(path.endsWith("/publication-"+store.projectId) && ${point === "receipt"}) process.exit(73);
+      unlink(path);
+    };
+    syncBuiltinESMExports();
+    mutate(store,{},${JSON.stringify({ version: 1, requestId: randomUUID(), projectId: store.projectId, command: "activateFactory", ...input })});
+  `,
+    ],
+    { cwd: project, encoding: "utf8", timeout: 20000 },
+  );
+  assert.equal(child.status, 73, child.stderr);
+}
+
+test("starter recovery rolls back partial files and keeps a confirmed creation", (t) => {
+  const f = fixture(t);
+  const { store, target, review, starter } = f;
+  const { request } = review(starter());
+  interrupt(f, request);
+  assert.ok(existsSync(join(target, "factory.yaml")));
+  assert.equal(snapshot(store).activeRevision, null);
+  assert.equal(existsSync(target), false);
+  interrupt(f, request, "receipt");
+  assert.equal(snapshot(store).activeRevision, request.candidate);
+  assert.equal(resolveFactory(target).revision, request.candidate);
+  assert.equal(factoryStatus(store).latest?.source, target);
+});
+
+test("recovering a killed starter leaves a post-crash owner edit and draft intact", (t) => {
+  const f = fixture(t);
+  const { store, target, send, review, starter } = f;
+  const base = starter();
+  const edits = [
+    { path: "stages/implement.md", content: "Work in progress.\n" },
+  ];
+  const { token } = send("autosaveFactory", {
+    source: base.source,
+    token: null,
+    edits,
+    visual: null,
+  });
+  const { request } = review({ ...base, edits, token });
+  interrupt(f, request);
+  const touched = join(target, "factory.yaml");
+  assert.ok(existsSync(touched));
+  writeFileSync(touched, "owner change");
+  assert.equal(snapshot(store).activeRevision, null);
+  assert.equal(openEditor(store, base).token, token);
+  assert.deepEqual(readdirSync(target), ["factory.yaml"]);
+  assert.equal(readFileSync(touched, "utf8"), "owner change");
+  assert.throws(() => send("activateFactory", request), /not empty/);
 });

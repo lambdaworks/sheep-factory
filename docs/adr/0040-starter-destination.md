@@ -14,4 +14,4 @@ Review lists the destination and every resolved file. Include the target path an
 
 ## Consequences
 
-Older private starters and existing imports keep their original activation behavior. Later edits still use private revisions pending [phase 38](../plans/38-factory-files.md). A failed receipt rolls back the database and attempts to remove unchanged files created by that operation. A process interruption can leave files on disk. Setup refuses to overwrite them. Automatic recovery, discovery and migration remain open in phase 37.
+Existing imports stay read-only. Later edits still use private revisions pending [phase 38](../plans/38-factory-files.md). [ADR 0041](0041-repository-factory.md) describes discovery and recovery after an interrupted creation.

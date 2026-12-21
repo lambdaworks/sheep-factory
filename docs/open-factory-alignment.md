@@ -1,6 +1,6 @@
 # Open Factory alignment review
 
-**Phase 36 implemented · Phase 37 in progress · Phases 38–47 proposed · 2026-12-21**
+**Phases 36–37 implemented · Phases 38–47 proposed · 2026-12-21**
 
 The goal is for a teammate to clone a repository, inspect the same factory, edit its definitions and review the changes in Git. Executing that factory still requires approval on the machine that will run it.
 
@@ -31,7 +31,7 @@ Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Facto
 | Skills and prompts | Shared and worker-local standalone skills, inline and file prompts | Preserve precedence, files and relative references through edits. Report unsupported auxiliary resources. |
 | Runners and governance | Local isolation, explicit rejection of custom runners and unsupported controls | Preserve declarations. Block affected execution if hooks, network policy or permissions cannot be enforced. |
 | Scorers and benchmarks | One task scorer, paired offline comparisons with local controls | Add scoped scoring and named variants while retaining reproducible local experiments. |
-| Delivery and history | Immutable revisions, owner decisions, check evidence and rollback | Preserve the exact version used by queued and running work across external edits and migrations. |
+| Delivery and history | Immutable revisions, owner decisions, check evidence and rollback | Preserve the exact version used by queued and running work across external edits and revisions. |
 
 ## Decisions for review
 
@@ -46,12 +46,12 @@ Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Facto
 
 ## Proposed sequence
 
-The first five phases address the two reported problems. Each plan has its own review question, scope, acceptance checks and verification steps. [Phase 37](plans/37-factory-root.md) now supports reviewed creation. Discovery and migration remain open.
+The first five phases address the two reported problems. Each plan has its own review question, scope, acceptance checks and verification steps. [Phase 37](plans/37-factory-root.md) covers reviewed creation, clone discovery and interruption recovery. Reviewed updates to existing files are proposed for phase 38.
 
 | Phase | Priority | Outcome |
 | --- | --- | --- |
 | [36 Pin the specification and separate validation from execution](plans/36-compatibility.md) | Critical | Distinguish invalid definitions, unresolved references and unavailable runtime capabilities. |
-| [37 Discover and create a factory in the repository](plans/37-factory-root.md) | Critical | Open a fresh clone and migrate an existing private factory without losing history. |
+| [37 Discover and create a factory in the repository](plans/37-factory-root.md) | Critical | Discover definitions in a fresh clone and create new factories in a reviewed folder. |
 | [38 Save reviewed files and detect repository changes](plans/38-factory-files.md) | Critical | Round-trip edits between Desktop and Git while keeping active runs pinned. |
 | [39 Author and validate automation files](plans/39-automations.md) | Critical | Create a portable automation from Visual or Source without starting work. |
 | [40 Dispatch UTC cron and migrate daily schedules](plans/40-cron.md) | Critical | Run each authorized occurrence once and retain local schedules that cannot convert safely. |

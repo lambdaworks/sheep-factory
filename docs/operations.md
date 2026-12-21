@@ -12,7 +12,7 @@ node "$cli" projects counts on
 node "$cli" projects limit 2
 ```
 
-Counts start private. Enable them in each participating project. A shared category needs ten distinct defects in each of at least two participating projects. Open an affected project to investigate. Use `projects counts off` to leave the summary.
+Counts start private. In each participating project, open **Factory → Settings → Defaults** and turn on **Project counts on this Mac**. The switcher shows delivery totals and how many need attention. A shared category needs ten distinct defects in each of at least two participating projects. Open an affected project to investigate. Use `projects counts off` to leave the summary.
 
 Before moving a checkout, finish active work, clean the delivery worktrees and unload its launch agent. Open the moved checkout and select **Project switcher → Rebind history to this checkout** before importing anything. The CLI equivalent is `node "$cli" projects rebind OLD_PROJECT_ID`. A move must preserve the Git marker on the same volume. Review paused schedules, regenerate the launch agent and renew remote grants afterward.
 

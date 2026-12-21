@@ -23,6 +23,7 @@ import {
 import { herdrMachines } from "../machine/herdr-machines.ts";
 import { suggestions } from "../improve/generate.ts";
 import { projects, manage } from "../projects/registry.ts";
+import { recoverPublication } from "../factory/publication.ts";
 import { destination } from "../factory/destination.ts";
 import { createStarter } from "../factory/starter.ts";
 import {
@@ -88,6 +89,7 @@ const fields = {
   linkMachine: ["name", "project", "identity"],
   rebind: ["value"],
   createFactory: [
+    "destination",
     "name",
     "model",
     "reasoning",
@@ -109,7 +111,8 @@ export function mutate(
     wake(store, result.runId);
     return result;
   }
-  validateRequest(store, data);
+  const requestId = validateRequest(store, data);
+  recoverPublication(store);
   if (data.command === "remoteStart") return queueRunner(store, core, data);
   if (data.command === "remoteCancelQueued")
     return cancelQueuedRunner(store, data);
@@ -190,22 +193,16 @@ export function mutate(
         ? ["directory", "revision"]
         : fields[command];
   const requestFields =
-    (command === "createFactory" || command === "activateFactory") &&
-    Object.hasOwn(data, "destination")
+    command === "activateFactory" && Object.hasOwn(data, "destination")
       ? [...expected, "destination"]
       : expected;
   if (command === "activateFactory") {
-    // The receipt insert and SQLite commit can still fail after creating files.
-    let rollback: (() => void) | undefined;
     try {
       return withReceipt(store, data, requestFields, () =>
-        activateFactory(store, data, (remove) => {
-          rollback = remove;
-        }),
+        activateFactory(store, data, requestId),
       );
-    } catch (error) {
-      rollback?.();
-      throw error;
+    } finally {
+      recoverPublication(store);
     }
   }
   const result = withReceipt(store, data, requestFields, () => {

@@ -483,6 +483,61 @@ export function visualEditor(v, body) {
 }
 const displayName = (name) => name[0].toUpperCase() + name.slice(1);
 
+function projectCounts(v) {
+  const s = v.state;
+  const enabled = s.data.showProjectCounts;
+  const locked =
+    !s.online ||
+    s.pending ||
+    s.loading ||
+    v.factoryEdit.validating ||
+    v.factoryEdit.saving;
+  const t = theme();
+  const choice = row()
+    .flex_nowrap()
+    .gap(2)
+    .p(3)
+    .rounded(8)
+    .border_1()
+    .border_color(t.input)
+    .bg(t.chrome);
+  for (const [value, name] of [
+    ["off", "Off"],
+    ["on", "On"],
+  ]) {
+    const selected = enabled === (value === "on");
+    choice.child(
+      button(
+        "project-counts-" + value,
+        name,
+        (cx) => {
+          if (!selected) v.submit(cx, { command: "counts", value });
+        },
+        selected ? "selected" : "tab",
+        !!locked,
+      )
+        .h(28)
+        .selected(selected)
+        .accessibility_label("Project counts on this Mac, " + name),
+    );
+  }
+  return row()
+    .flex_nowrap()
+    .gap(16)
+    .child(
+      stack()
+        .gap(5)
+        .flex_1()
+        .child(text("Project counts on this Mac").font_medium())
+        .child(
+          note(
+            "Show delivery totals in the project switcher and compare defect counts across projects.",
+          ),
+        ),
+    )
+    .child(choice);
+}
+
 function workflowPane(v, body) {
   const { index, form, inputs } = v.factoryEdit.visual;
   const input = (title, key) => field(title, inputs[key], multi(key));
@@ -592,7 +647,9 @@ function workflowPane(v, body) {
               v.state.pending,
             ),
           ),
-        );
+        )
+        .child(rule())
+        .child(projectCounts(v));
       return;
     }
     body.child(

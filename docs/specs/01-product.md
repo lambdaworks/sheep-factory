@@ -40,7 +40,10 @@ An unconfigured checkout opens [initial setup](../adr/0011-setup.md) directly. H
 flowchart TD
     Open[Open unbound checkout] --> Saved{Saved revision?}
     Saved -->|Yes| Review[Edit workflow]
-    Saved -->|No| Setup[Basics]
+    Saved -->|No| Found{Repository factories?}
+    Found -->|None| Setup[Basics]
+    Found -->|Review a folder| Preview
+    Found -->|Create new| Setup
     Setup -->|Set up workflow| Starter[Create Node starter]
     Setup -->|Import| Folder[Select factory folder]
     Starter --> Validate[Validate and save revision]
@@ -58,6 +61,8 @@ flowchart TD
     Confirm -->|Use this factory| Bound[Enable New run and production discovery]
     Confirm -->|Create and use factory| Write[Create reviewed files] --> Bound
 ```
+
+First setup lists discovered definitions for explicit review. The owner chooses which definition to inspect and confirms activation separately. See [ADR 0041](../adr/0041-repository-factory.md).
 
 Basics shows the factory name, default model, thinking level and starter destination. Choose the default `.factory/` or an empty folder in this checkout. Review shows the destination and file list before creation. See [ADR 0040](../adr/0040-starter-destination.md). Validate those values, the positive attempt count and the 0–10 threshold before saving. Show the selected folder, worker count, number of distinct stage prompt files and independent checks before importing. Allow warnings to continue. Distinguish invalid files, unresolved imports and unsupported capabilities. **Open source** uses the workflow editor with searchable **Switch file**. Keep Visual visible and locked along with review while blocked. Reserve inline error highlights for invalid files. Preserve the source folder and any existing private draft. Changing folders repeats validation. Returning from import preserves the Basics inputs. Synthetic replays are available in Improve after binding. The owner must still inspect and bind the saved revision.
 
@@ -79,7 +84,7 @@ flowchart TD
 
 ## UI-2 Views
 
-A configured project uses the sidebar in [02H](../design.pen). The project button opens the checkout and machine picker. Its tooltip includes the path, working tree state and revision. Keep New run above the destinations and Machines below them. Collapse the sidebar to icons when requested or when fewer than 768 pixels are available. Below 520 pixels use a drawer. Keep actions and selected resources in the workspace toolbar. Keep review decisions in the footer.
+A configured project uses the sidebar in [02H](../design.pen). The project button opens the checkout and machine picker. Its tooltip includes the path, working tree state and revision. Show delivery totals and attention counts only for opted-in projects. Keep the **Project counts on this Mac** control under **Factory → Settings → Defaults**. It applies immediately to this checkout and leaves the factory draft and revision unchanged. Keep New run above the destinations and Machines below them. Collapse the sidebar to icons when requested or when fewer than 768 pixels are available. Below 520 pixels use a drawer. Keep actions and selected resources in the workspace toolbar. Keep review decisions in the footer.
 
 The reference panel is 820 × 700. Apply breakpoints to the available width inside the Desktop window border. The expanded sidebar is 188 px wide, with the project switcher aligned to the 64 px workspace toolbar. At 520–767 px, use a 54 px rail. Below 520 px, show the checkout and machine under the destination title and put New run in the Inbox toolbar. On compact panels the navigation button opens a 226 px drawer over the current workspace. Keep the page mounted. Escape, the close button and a click on the dimmed area dismiss the drawer. Selecting a destination also closes it.
 

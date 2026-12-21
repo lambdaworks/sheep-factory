@@ -166,6 +166,7 @@ export default class Factory extends View {
     if (!background) cx.notify();
     cx.spawn(async (cx) => {
       const current = () => s === this.state && epoch === s.epoch;
+      let opening, draft;
       try {
         if (mutation) {
           try {
@@ -277,16 +278,16 @@ export default class Factory extends View {
               mutation.command === "createFactory" ||
               mutation.command === "import"
             ) {
-              s.editing = false;
-              this.factoryEdit = null;
-              s.page = "Blueprint";
-              s.revision = result.revision;
-              s.stageIndex = 0;
-              s.setup = null;
-              s.lastImport =
-                mutation.command === "import" ? s.importPreview : null;
-              s.importPreview = null;
-              this.starter = null;
+              opening = {
+                page: "Blueprint",
+                revision: result.revision,
+                stageIndex: 0,
+                editing: false,
+                setup: null,
+                lastImport:
+                  mutation.command === "import" ? s.importPreview : null,
+                importPreview: null,
+              };
             } else if (!s.picker) {
               s.revision = null;
               if (
@@ -321,7 +322,8 @@ export default class Factory extends View {
             }
           }
         }
-        const page = pageKey(s, this.filter);
+        const next = opening ? { ...s, ...opening } : s;
+        const page = pageKey(next, this.filter);
         const data = s.picker
           ? await read(cwd, null, null, null, "Projects")
           : s.page === "Schedules" && !s.selected && s.data
@@ -329,9 +331,9 @@ export default class Factory extends View {
             : await read(
                 cwd,
                 s.selected,
-                s.revision,
-                s.page === "Quality" && !s.selected ? this.filter : null,
-                s.selected ? null : s.review ? "Improve" : s.page,
+                next.revision,
+                next.page === "Quality" && !s.selected ? this.filter : null,
+                s.selected ? null : s.review ? "Improve" : next.page,
               );
         if (!current() || this.sync(cx)) return;
         if (
@@ -362,6 +364,25 @@ export default class Factory extends View {
             this.search.focus();
           }
           return;
+        }
+        if (opening) {
+          // Keep the current setup step intact until the next one can render.
+          // A bare Blueprint would briefly show the configured app shell.
+          if (s.page === "Setup" && editableGraph({ ...next, data })) {
+            draft = await send(cwd, {
+              command: "openFactoryDraft",
+              version: 1,
+              requestId: newId(),
+              projectId: data.projectId,
+              source: opening.revision,
+            });
+            if (!current() || this.sync(cx)) return;
+            if (draft.projectId !== data.projectId)
+              throw Error("The factory checkout changed.");
+          }
+          Object.assign(s, opening);
+          this.factoryEdit = null;
+          this.starter = null;
         }
         const firstRead = !s.data;
         applySnapshot(s, data);
@@ -450,7 +471,7 @@ export default class Factory extends View {
                 "createFactory",
               ].includes(mutation.command))
           )
-            enterFactory(this, cx);
+            enterFactory(this, cx, draft);
           cx.notify();
           if (s.nextEditorAction) {
             const next = s.nextEditorAction;
@@ -1192,7 +1213,7 @@ export default class Factory extends View {
           ? !["linkMachine", "configureRunner", "remoteRefresh"].includes(
               action.command,
             )
-          : !["counts", "rebind"].includes(action.command)))
+          : action.command !== "rebind"))
     )
       return;
     if (

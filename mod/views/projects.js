@@ -149,9 +149,6 @@ export function projectList(v, body) {
   }
   for (const entry of local) {
     const current = entry.projectId === d.projectId;
-    const details = entry.counts
-      ? entry.runs + " deliveries · " + entry.attention + " need attention"
-      : "Counts private";
     const title = entry.root.split("/").pop();
     const saved = v.visited.get(projectKey(entry));
     const status = current
@@ -166,27 +163,20 @@ export function projectList(v, body) {
                 ? "Factory"
                 : saved.page)
           : "Local";
+    const details = [status, short(entry.revision)];
+    if (entry.counts)
+      details.push(
+        entry.runs + (entry.runs === 1 ? " delivery" : " deliveries"),
+        entry.attention +
+          (entry.attention === 1 ? " needs attention" : " need attention"),
+      );
     const info = stack()
       .gap(4)
       .flex_1()
       .child(text(title).font_semibold())
-      .child(note(status + " · " + short(entry.revision) + " · " + details));
+      .child(note(details.join(" · ")));
     const line = row().justify_between().child(info);
-    if (current)
-      line.child(
-        button(
-          "project-counts",
-          entry.counts ? "Hide counts" : "Share counts",
-          (cx) =>
-            v.submit(cx, {
-              command: "counts",
-              value: entry.counts ? "off" : "on",
-            }),
-          "",
-          locked,
-        ),
-      );
-    else if (entry.available)
+    if (!current && entry.available)
       line.child(
         button(
           "project-" + entry.projectId,
@@ -196,7 +186,7 @@ export function projectList(v, body) {
           locked,
         ),
       );
-    else if (entry.canRebind && !d.revisions.length)
+    else if (!current && entry.canRebind && !d.revisions.length)
       line.child(
         button(
           "move-" + entry.projectId,

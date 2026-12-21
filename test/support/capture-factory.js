@@ -8,10 +8,15 @@ import { startPreview } from "./views/workflow.js";
 import { control } from "./views/visual-editor.js";
 import { setFieldFocus } from "./views/shared.js";
 export const prefix = "F",
-  count = 33;
+  count = 34;
 export function frame(v, cx, i) {
   // The private window can be in the background. Render the same focus
   // transitions as the native callbacks without taking the user's keyboard.
+  if (i === 34) {
+    frame(v, cx, 4);
+    v.state.data.showProjectCounts = true;
+    return;
+  }
   if (i === 33) {
     frame(v, cx, 20);
     const s = v.state,
@@ -159,6 +164,7 @@ export function frame(v, cx, i) {
     root: "/tmp/reminders",
     projectId: draft.projectId,
     activeRevision: active,
+    showProjectCounts: false,
     generation: restored ? 3 : 2,
     revisions: [{ digest: next }, { digest: prior }],
     changes: [],

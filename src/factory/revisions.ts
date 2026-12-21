@@ -63,8 +63,23 @@ export function ready(store: Store, revision: string) {
   }
 }
 
+export function starterDestination(store: Store, source: string) {
+  const row = store.db
+    .prepare(
+      "SELECT starter_destination FROM factory_imports WHERE project_id=? AND revision=? ORDER BY rowid DESC LIMIT 1",
+    )
+    .get(store.projectId, source);
+  return typeof row?.starter_destination === "string"
+    ? row.starter_destination
+    : undefined;
+}
+
 function select(store: Store, revision: string) {
   const current = active(store);
+  if (!current.activeRevision && starterDestination(store, revision))
+    throw new RevisionError(
+      "Review the starter destination and create the factory before binding.",
+    );
   if (current.activeRevision && current.activeRevision !== revision)
     throw new RevisionError(
       "This project is already bound. Import the candidate without switching the active revision.",

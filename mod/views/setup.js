@@ -527,5 +527,74 @@ function importCard(v, locked) {
 }
 export function factorySetup(v, body, locked) {
   if (v.state.setup === "import") return centered(body, importCard(v, locked));
+  const { data, setup } = v.state;
+  if (!setup && data.discovered?.length && !v.starter?.destination) {
+    const many = data.discovered.length > 1;
+    const card = setupCard(
+      many ? "Choose a factory" : "Factory found",
+      many
+        ? "This project has several factory definitions. Choose one to review before importing."
+        : "Review the factory in this project before importing it. Nothing runs until you set it up.",
+    );
+    data.discovered.forEach((directory, index) => {
+      const relative =
+        (directory === data.root
+          ? ""
+          : directory.slice(data.root.length + 1) + "/") + "factory.yaml";
+      card.child(
+        row()
+          .flex_nowrap()
+          .p(12)
+          .rounded(7)
+          .bg(theme().raised)
+          .child(icon("folder"))
+          .child(
+            text(relative)
+              .font_family("Menlo")
+              .flex_1()
+              .truncate()
+              .tooltip(directory + "/factory.yaml"),
+          )
+          .child(
+            button(
+              "review-found-" + index,
+              "Review",
+              (cx) => {
+                v.setup(cx, "import");
+                v.submit(cx, { command: "previewImport", directory });
+              },
+              many ? "" : "primary",
+              locked,
+            ),
+          ),
+      );
+    });
+    card.child(rule()).child(
+      row()
+        .justify_between()
+        .child(
+          button(
+            "setup-import",
+            "Choose another folder…",
+            (cx) => v.chooseFactory(cx),
+            "link",
+            locked,
+          ),
+        )
+        .child(
+          button(
+            "setup-new",
+            "Create a new factory",
+            (cx) =>
+              data.discovered.includes(data.root + "/.factory")
+                ? v.chooseFactory(cx, true)
+                : v.setup(cx, "new"),
+            "",
+            locked,
+          ),
+        ),
+    );
+    return centered(body, card);
+  }
   basics(v, body, locked);
 }

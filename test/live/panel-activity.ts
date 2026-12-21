@@ -18,7 +18,7 @@ for (const [section, prefix, count] of [
   ["Machines", "B", 3],
   ["Work", "W", 18],
   ["Improve", "I", 9],
-  ["Factory", "F", 33],
+  ["Factory", "F", 34],
 ] as const)
   test(
     section + " renders distinct native frames without submitting work",

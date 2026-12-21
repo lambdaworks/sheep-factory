@@ -1,0 +1,44 @@
+schemaVersion: 0.2.0
+name: sheep-factory
+repositories:
+  - owner: local
+    name: sheep-factory
+workerDefaults:
+  harness:
+    type: codex
+    model: gpt-6.2-sol
+    reasoningLevel: high
+x-herdr:
+  version: 1
+  maxAttempts: 3
+  checks:
+    - node-test
+  shadowThreshold: 8.8
+blueprint:
+  worker: foreman
+  start:
+    to: scope
+  stages:
+    scope:
+      worker: foreman
+      prompt: Identify the affected paths and how to verify the expected result.
+      to: implement
+    implement:
+      worker: builder
+      prompt:
+        file: stages/implement.md
+      outputs: Patch and verification steps.
+      to: review
+    review:
+      worker: reviewer
+      prompt: Review the patch against the acceptance case and independent checks.
+      outputs: Findings and supporting evidence.
+      gates:
+        disposition:
+          prompt: Inspect the patch, checks and findings.
+          outputs: Accept, request rework or discard.
+      to:
+        - stage: implement
+          when: The owner requests rework.
+        - stage: end
+          when: The owner accepts or discards the patch.

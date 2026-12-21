@@ -12,14 +12,14 @@ What can we claim as supported for this release? Report read, edit and execute r
 
 ## Scope
 
-Exercise a fresh clone and an upgraded private project using isolated stores. Compare CLI and Desktop behavior against the phase 36 fixtures and the reviewed upstream commit. Publish the resulting capability matrix, migration and recovery instructions, examples and remaining gaps.
+Exercise a fresh clone and a new project using isolated stores. Compare CLI and Desktop behavior against the phase 36 fixtures and the reviewed upstream commit. Publish the resulting capability matrix, migration and recovery instructions, examples and remaining gaps.
 
 ## Acceptance checks
 
 - [ ] Clone, discover, edit, inspect the Git diff and reopen in a second checkout. Prove shared definitions transfer while grants, secrets and history remain local.
-- [ ] Migrate a private project and local schedules. Interrupt and resume migration, reconcile an external edit and restore a revision without duplicate dispatch.
+- [ ] Migrate local schedules. Interrupt and resume migration, reconcile an external edit and restore a revision without duplicate dispatch.
 - [ ] Trace an authorized automation through routing, gates, results and scoring. Check offline recovery, unsupported declarations and stale approvals.
-- [ ] Verify the old local workflow still runs. Record the upstream commit, fixture hashes, commands, platforms and unverified capabilities with the results.
+- [ ] Verify the local workflow still runs. Record the upstream commit, fixture hashes, commands, platforms and unverified capabilities with the results.
 
 ## Verification
 

@@ -1033,6 +1033,12 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.equal(view.state.page, "Blueprint");
   view.keyboard(cx, "cmd-k");
   await settle();
+  view.submit(cx, { command: "counts", value: "on" });
+  assert.equal(
+    view.state.pending,
+    false,
+    "The project switcher cannot change privacy settings",
+  );
   view.search.set_value("box");
   view.openMatch(cx);
   assert.ok(view.state.picker.remote);
@@ -1622,7 +1628,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.equal(options.reasoning.value(), "high");
 });
 
-test("setup creates an editable local factory, requires explicit binding and preserves the checkout", (t) => {
+test("setup requires a destination and writes the editable starter only after confirmation", (t) => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "hf-setup-"))),
     cwd = process.cwd();
   const project = join(dir, "service with spaces"),
@@ -1641,6 +1647,7 @@ test("setup creates an editable local factory, requires explicit binding and pre
   const input = {
     command: "createFactory",
     requestId: "setup",
+    destination: join(project, ".factory"),
     projectId: first.projectId,
     version: 1,
     name: "My project: tests",
@@ -1653,6 +1660,8 @@ test("setup creates an editable local factory, requires explicit binding and pre
     writeFileSync(path, JSON.stringify(data));
     return panelCommand(home, core, "send", token);
   };
+  const { destination, ...incomplete } = input;
+  assert.equal(send(incomplete).ok, false);
   for (const changes of [
     { name: "  " },
     { model: "--help" },
@@ -1704,17 +1713,33 @@ test("setup creates an editable local factory, requires explicit binding and pre
     );
   }
   assert.equal(preview.runs.length, 0);
-  assert.equal(
-    send({
-      command: "bind",
-      revision,
-      version: 1,
-      requestId: "confirm",
-      projectId: first.projectId,
-    }).result.generation,
-    1,
-  );
+  assert.equal(git(project, "status", "--porcelain"), "");
+  const edit = {
+    version: 1,
+    projectId: first.projectId,
+    source: revision,
+    base: null,
+    generation: 0,
+    mode: "edit",
+    edits: [],
+    token: null,
+    destination,
+  };
+  const { comparison, candidate } = send({
+    ...edit,
+    command: "reviewFactory",
+    requestId: "review",
+  }).result;
+  const bound = send({
+    ...edit,
+    command: "activateFactory",
+    requestId: "confirm",
+    comparison,
+    candidate,
+  });
+  assert.equal(bound.result.generation, 1);
   assert.equal(send({ ...input, requestId: "late" }).error?.code, "stale");
   assert.equal(snapshot().activeRevision, revision);
-  assert.equal(git(project, "status", "--porcelain"), "");
+  assert.equal(resolveFactory(destination).revision, revision);
+  assert.equal(git(project, "diff", "--cached", "--name-only"), "");
 });

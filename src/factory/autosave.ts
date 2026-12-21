@@ -2,7 +2,7 @@ import { CommandError } from "../contract.ts";
 import { requireState } from "../delivery/git.ts";
 import type { Store } from "../storage/store.ts";
 import { discardDraft, openDraft, prepareDraft, saveDraft } from "./editor.ts";
-import { starterDestination } from "./destination.ts";
+import { starterDestination } from "./revisions.ts";
 import { visualFactory } from "./visual.ts";
 
 type Input = Record<string, unknown>;

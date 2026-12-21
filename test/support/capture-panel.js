@@ -30,11 +30,20 @@ function journey(v) {
     });
   };
   const openImport = (cx) => {
+    v.setupTransition = "Source";
     const { directory, revision } = state.importPreview;
     v.submit(cx, { command: "import", directory, revision });
   };
   // Each action runs only after Herdr has saved the named screen.
   return {
+    D04: (cx) => {
+      if (
+        state.data.discovered?.[0] !== state.data.root + "/.factory" ||
+        state.data.revisions.length
+      )
+        throw Error("Expected a discovered factory");
+      v.setup(cx, "new");
+    },
     A01: () => {
       state.moreSetup = true;
     },
@@ -62,6 +71,7 @@ function journey(v) {
       v.setup(cx, null);
     },
     D02: (cx) => {
+      v.setupTransition = "Workflow";
       v.createFactory(cx);
     },
     A02: (cx) => showPane(v, cx, "rework", editor().form.stages.length),
@@ -227,6 +237,19 @@ function journey(v) {
 export default class Capture extends Factory {
   render(cx) {
     try {
+      // Inspect every frame, including those skipped by the screenshot timer.
+      if (this.setupTransition) {
+        const { page, editing } = this.state;
+        const ready =
+          editing &&
+          (this.setupTransition === "Workflow"
+            ? this.factoryEdit?.visual
+            : this.factoryEdit?.file && !this.factoryEdit.visual);
+        if (ready) this.setupTransition = null;
+        else if (page !== "Setup" || !this.starter)
+          this.renderError =
+            "Setup flashed " + page + " before " + this.setupTransition;
+      }
       return super.render(cx);
     } catch (error) {
       // The native host can keep showing the previous frame on render errors.

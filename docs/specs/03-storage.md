@@ -84,14 +84,14 @@ The mod allocates a private request file with `panel prepare`, writes the JSON w
 | `visualFactory` | Source digest, draft token or null, current edits, sparse string fields in `changes` and an array of `skills`. Pass empty changes and skills to open the form. |
 | `saveFactoryDraft` | Source digest, previous token or null, and an array of edits with path and content |
 | `discardFactoryDraft` | Expected draft token |
-| `reviewFactory` | Source, base digest or null, generation, mode (`edit` or `revision`), token and edits. Revision mode requires a null token and empty edits. Only first-time starter edits may supply a project `destination`. |
+| `reviewFactory` | Source, base digest or null, generation, mode (`edit` or `revision`), token and edits. Revision mode requires a null token and empty edits. First-time starter edits require a project `destination`. |
 | `activateFactory` | Reviewed input plus exact candidate and comparison digests, including the reviewed destination for creation |
-| `createFactory` | `name` (1–120 characters), `model` (Codex ID), optional `reasoning` (defaults to `medium`, `off` uses the Codex default), `maxAttempts` (positive integer), `shadowThreshold` (0–10) and optional absolute `destination`. The starter stays private until confirmation. |
+| `createFactory` | `name` (1–120 characters), `model` (Codex ID), optional `reasoning` (defaults to `medium`, `off` uses the Codex default), `maxAttempts` (positive integer), `shadowThreshold` (0–10) and an absolute `destination`. The starter stays private until confirmation. |
 | `previewDestination` | Validate an absolute `directory` inside this checkout without writing files. |
 | `previewImport` | Read an absolute local `directory`. An empty project subdirectory returns `empty` and `directory` for the starter path. Otherwise return the revision, `valid`, `executable` and `diagnostics` without saving a revision or receipt. Executable previews include worker and prompt counts and check commands. Source-only previews list file paths. |
 | `import` | Absolute local `directory`. Setup includes the previewed `revision` and rejects changed files. History accepts the original directory-only request. A source-only snapshot cannot be bound. Keep its diagnostics and original files available for private edits. |
 | `linkMachine` | Enrollment `name`, destination `project` and `identity`. Check all three against the current machine and save the association with the local project in the receipt transaction. |
-| `bind` | Imported revision digest |
+| `bind` | Imported revision digest. New starters require review and creation before binding. |
 | `preflight` | Same fields as start plus generation and daily, either null or a schedule key, local time and zone |
 | `start` | Run ID, version zero, Git base, revision, task type, adapter and task with acceptance, seconds and optional bug ID |
 | `cancel`, `resume` | Run ID and expected version |
@@ -152,8 +152,10 @@ Schema 9 adds checkout identities and opt-in counts, machine capacity, schedules
 
 Use `panel schedules` for a single checkout's schedule list. Return `projectId`, `root`, `activeRevision`, `generation`, `refreshed` and `schedules`. Each row contains `id`, `enabled`, `spec`, upcoming UTC times in `next` and the five newest occurrences in `recent`. Read the binding and schedule rows in the same SQLite transaction. Full occurrence history remains available through `schedule history`.
 
-Read `panel projects` for local project metadata, shared count summaries, the current project's schedules and cached destinations. [Operations](../operations.md) covers enrollment, installation and recovery.
+Panel snapshots expose the current checkout’s local preference as the boolean `showProjectCounts`. Read `panel projects` for local project metadata, shared count summaries, the current project's schedules and cached destinations. [Operations](../operations.md) covers enrollment, installation and recovery.
 
+
+During first setup, panel snapshots list discovered factory directories in `discovered`. Starter creation uses a private journal per project. Reconcile against the receipt under the writer lock before discovery or retry. See [ADR 0041](../adr/0041-repository-factory.md).
 
 Schema 16 adds nullable `starter_destination` to `factory_imports` for reopening a private starter before first activation. Existing imports remain unchanged. Databases from the onboarding branch already have this column and lack `runner_queue`. The upgrade applies the missing runner migrations and preserves completed factory migrations. See [ADR 0040](../adr/0040-starter-destination.md).
 

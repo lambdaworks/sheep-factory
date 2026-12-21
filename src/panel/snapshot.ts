@@ -1,3 +1,5 @@
+import { discoverFactories } from "../factory/destination.ts";
+import { recoverPublication } from "../factory/publication.ts";
 import { passesReview } from "../delivery/decision.ts";
 import { qualityDetail } from "../quality/report.ts";
 import { hostname } from "node:os";
@@ -160,6 +162,7 @@ export function snapshot(
   inspect?: string | null,
   recover = true,
 ) {
+  recoverPublication(store);
   const root = store.projectRoot;
   // The panel reads on every refresh. One status call reports both the
   // commit and whether the checkout has changes.
@@ -202,6 +205,12 @@ export function snapshot(
     base,
     dirty: status.some((line) => line && !line.startsWith("#")),
     revisions,
+    discovered:
+      !activeRevision && !revisions.length ? discoverFactories(store) : [],
+    showProjectCounts:
+      store.db
+        .prepare("SELECT counts FROM project_settings WHERE project_id=?")
+        .get(store.projectId)?.counts === 1,
     activeRevision,
     generation,
     graph,

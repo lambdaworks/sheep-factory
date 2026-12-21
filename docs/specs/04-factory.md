@@ -24,6 +24,12 @@ New Desktop starters keep a private working copy until confirmation. The [destin
 
 The blueprint routes scope to implementation and independent review, with an owner gate for acceptance, rework or discard. It uses `node-test` and `herdr-checks-v1`. The [setup command](03-storage.md#panel-bridge) validates the generated files through the same profile as an imported directory. It returns the directory and revision digest. A repeated request with the same identity and payload returns the original receipt. A fresh creation request after binding fails as stale.
 
+## Repository discovery
+
+Offer `.factory/factory.yaml`, root-level `factory.yaml` and other tracked definitions present in this checkout. Skip links and nested repositories. Discovery never imports, binds or starts work. External imports remain read-only.
+
+See [ADR 0041](../adr/0041-repository-factory.md) for selection and interrupted creation.
+
 ## CFG-1 Supported profile
 
 The [resource matcher](../../src/factory/resources.ts) selects the single-file schema. Source edits stay private. Visual controls are available only for a locally executable workflow. The last column describes the current execution profile.
