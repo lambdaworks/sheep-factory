@@ -1084,6 +1084,11 @@ export default class Factory extends View {
   submit(cx, action) {
     const s = this.state;
     if (
+      s.remotePoll &&
+      ["remoteRefresh", "remoteStart"].includes(action.command)
+    )
+      return;
+    if (
       s.picker &&
       (s.picker.remote ||
         (s.picker.machines
@@ -1134,6 +1139,7 @@ export default class Factory extends View {
       return;
     s.remoteChecked = Date.now();
     s.remotePoll = true;
+    cx.notify();
     const cwd = s.location.cwd;
     cx.spawn(async (cx) => {
       try {
@@ -1189,12 +1195,12 @@ export default class Factory extends View {
     const input = launchInput(this.draft, s.data);
     const runner = executionRunner(this.draft.runner, startRunners(s.data));
     if (!input.daily && runner !== this.draft.runner) {
-      this.draft.runner = runner;
       s.notice =
-        "The selected runner is unavailable. Review the target and start again.";
+        "The selected runner is unavailable. Choose an available runner or This Mac.";
       cx.notify();
       return;
     }
+    if (!input.daily && runner !== undefined && s.remotePoll) return;
     const issue =
       !input.daily &&
       runner === undefined &&

@@ -218,11 +218,12 @@ export function intake(v, body) {
   );
   body.child(options);
   const runners = startRunners(d);
-  f.runner = executionRunner(f.runner, runners);
-  if (!f.daily && runners.length) {
+  if (!f.daily && (runners.length || f.runner !== undefined)) {
     const targets = [
       { key: undefined, label: "This Mac" },
-      { key: null, label: "Automatic remote placement" },
+      ...(runners.length
+        ? [{ key: null, label: "Automatic remote placement" }]
+        : []),
       ...runners.map((runner) => ({
         key: runner.name,
         label: runner.name,
@@ -233,7 +234,8 @@ export function intake(v, body) {
       selector(
         v,
         "execution-target",
-        targets.find(({ key }) => key === f.runner)?.label ?? "Choose a runner",
+        targets.find(({ key }) => key === f.runner)?.label ??
+          "Runner unavailable",
         "monitor",
         targets.map(({ key, label, meta }) => ({
           id: "target-" + String(key),
@@ -375,14 +377,20 @@ export function intakeActions(v) {
     d = s.data,
     f = v.draft;
   const runner = executionRunner(f.runner, startRunners(d));
-  const busy = !f.daily && runner === undefined && d.runs.some(active);
+  const invalidRunner = !f.daily && runner !== f.runner;
+  const refreshing = !f.daily && runner !== undefined && s.remotePoll;
+  const busy = !f.daily && f.runner === undefined && d.runs.some(active);
   const unavailable =
-    !f.daily && runner === undefined && f.adapter === "codex" && !d.codex;
-  const issue = unavailable
-    ? "Codex unavailable"
-    : busy
-      ? "Project busy"
-      : draftIssue(launchInput(f, d));
+    !f.daily && f.runner === undefined && f.adapter === "codex" && !d.codex;
+  const issue = invalidRunner
+    ? "Choose an available runner or This Mac."
+    : refreshing
+      ? "Runner refresh in progress."
+      : unavailable
+        ? "Codex unavailable"
+        : busy
+          ? "Project busy"
+          : draftIssue(launchInput(f, d));
   const blocked =
     !controls(v) ||
     s.loading ||

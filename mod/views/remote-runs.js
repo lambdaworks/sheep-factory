@@ -153,7 +153,7 @@ export function remoteRuns(v, body) {
       "Refresh runners",
       (cx) => v.submit(cx, { command: "remoteRefresh" }),
       "link",
-      s.pending,
+      s.pending || s.remotePoll,
     ),
   );
   const results = new Map(

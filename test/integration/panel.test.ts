@@ -807,6 +807,15 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
         };
       }
       if (action === "send") {
+        if (pendingRequest.command === "remoteRefresh")
+          return {
+            code: 0,
+            stdout: JSON.stringify({
+              ok: true,
+              requestId: pendingRequest.requestId,
+              result: { offline: [], unchecked: [], queue: [] },
+            }),
+          };
         if (pendingRequest.command === "configureRunner")
           return {
             code: 0,
@@ -1412,13 +1421,30 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.draft.task.set_value("Fix save");
   view.draft.acceptance.set_value("One save");
   assert.equal(posted, 4);
+  view.state.data.remoteRunners = [
+    { name: "studio", snapshot: { capabilities: ["start"] } },
+  ];
+  view.state.page = "Work";
+  const beforePoll = sends.length;
+  view.pollRunners(cx);
+  assert.equal(view.state.remotePoll, true);
+  view.submit(cx, { command: "remoteRefresh" });
+  view.state.page = "New run";
+  view.draft.runner = "studio";
+  view.launch(cx);
+  await settle();
+  assert.equal(sends.length, beforePoll + 1);
+  assert.equal(pendingRequest.command, "remoteRefresh");
+  assert.equal(view.state.remotePoll, false);
+  view.state.data.remoteRunners = [];
   const initial = sends.length;
   view.draft.runner = "removed";
   view.launch(cx);
-  assert.equal(view.draft.runner, undefined);
+  assert.equal(view.draft.runner, "removed");
   assert.match(view.state.notice, /selected runner is unavailable/);
   assert.equal(sends.length, initial);
   assert.equal(view.draft.task.value(), "Fix save");
+  view.draft.runner = undefined;
   view.launch(cx);
   assert.equal(action(), "Starting…");
   view.launch(cx);
