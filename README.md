@@ -14,6 +14,8 @@ See [what is supported](docs/compatibility.md) before using an existing Open Fac
 
 ## Install the Desktop panel
 
+See [Herdr Desktop releases](HERDR.md) for installing a versioned package and setting up a remote runner. The steps below install directly from a development checkout.
+
 Use a trusted local checkout on macOS with Node 24.12 or newer, Git, Herdr Desktop, Herdr Core and `sandbox-exec`. Make `herdr-app` and `hc` available on PATH. Run these commands from the factory repository.
 
 ```sh

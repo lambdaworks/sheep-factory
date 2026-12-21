@@ -2,6 +2,10 @@ import { exec, writeTextFile } from "herdr";
 import { node, cli } from "./config.js";
 
 async function invoke(cwd, args, timeout = 30000) {
+  if (!node || !cli)
+    throw Error(
+      "Install the Sheep Factory runtime using the release instructions, then reopen this panel.",
+    );
   const out = await exec(node, [cli, "panel", ...args], {
     cwd,
     timeout,

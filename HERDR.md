@@ -1,0 +1,46 @@
+# Sheep Factory for Herdr Desktop
+
+## Install a release
+
+Use Apple Silicon macOS, Herdr Desktop with Herdr Core, Node 24.12 or newer and Git. The local worker sandbox must be available. The reminders demo runs without model credentials.
+
+Download the versioned `sheep-factory-VERSION.tar.gz` and `SHA256SUMS` from the same Sheep Factory release. In the directory containing both files, substitute the published version and run:
+
+```sh
+shasum -a 256 -c SHA256SUMS &&
+tar -xzf sheep-factory-VERSION.tar.gz &&
+node sheep-factory-VERSION/src/panel/release.ts install
+```
+
+The installer prints the absolute `cli` path and places the engine under `${XDG_DATA_HOME:-$HOME/.local/share}/sheep-factory/versions`. The extracted download can be removed after installation. To try the offline demo, set `cli` to the printed path in a Herdr terminal and run:
+
+```sh
+project="$(mktemp -d)/reminders"
+node "$cli" delivery demo "$project"
+cd "$project"
+```
+
+Open **Sheep Factory** from the command palette, choose **New run → Reminders demo**, then **Start run**. Open **Review patch** when the run appears in Work.
+
+Run the same install command from a newer release to upgrade. The installer validates the staged panel before switching it and keeps a copy of the previous mod. Keep older runtime versions while runs or scheduled agents still reference them. To remove the panel, run `node sheep-factory-VERSION/src/panel/release.ts uninstall` from an extracted release or invoke the same script by its installed path. Uninstall preserves pending work, project settings, history and runtime versions.
+
+## Use a remote runner
+
+Add the runner to Herdr Desktop over SSH. The Factory picker uses Desktop Core’s saved SSH machines. Each runner also needs a dedicated Factory bridge alias, a matching checkout and factory revision, and a destination project grant. Registering a machine in Herdr does not grant Factory access.
+
+Install the release on the destination with `node sheep-factory-VERSION/src/panel/release.ts install-runner`. Use the absolute CLI path it prints when running `node "$cli" remote grant manage` from the runner checkout. Use a dedicated SSH key restricted to the Factory bridge with forwarding and terminal allocation disabled. The bridge runs the installed CLI’s `remote serve-machine` command under the runner account with a private, absolute `SHEEP_FACTORY_HOME`. In Desktop, open **Machines → Configure a Herdr runner** and enter the bridge alias, checkout path, project ID and enrollment identity. Linux supports the offline reminders workflow with a non-setuid Bubblewrap and user namespaces. Codex workers require macOS.
+
+If a runner was configured using the old TUI machine list, add the same SSH machine to Desktop and reopen **Configure a Herdr runner**. Select the Desktop machine and enter the existing runner name, checkout, Factory bridge alias, destination project and enrollment identity. A successful check rebinds the mapping while retaining its queue history.
+
+## Prepare a release
+
+Run `npm ci`, `npm run verify`, `npm run test:live` and `npm run test:desktop`. The Desktop suite uses a disposable app home. To refresh the Gallery preview with synthetic data, run this in a graphical macOS session:
+
+```sh
+SHEEP_FACTORY_RELEASE_PREVIEW="$PWD/gallery/preview.png" node --test test/live/panel-desktop.ts
+npm run release:herdr -- 0.1.0-rc.1
+```
+
+The builder writes the checksummed archive and a separate `gallery/sheep-factory/` folder under `artifacts/releases/VERSION/`. The archive contains the runtime and locked production dependencies. Test it using the install instructions above from outside the source tree. Verify a credential-free demo, then test an upgrade and uninstall while keeping the same Factory state. Check Desktop runner discovery with a saved SSH machine before advertising remote support.
+
+For public distribution, LambdaWorks must approve the code, license and third-party notices. Review the source history before changing repository visibility. A separate public distribution repository can start with the approved archive and Gallery folder. Publish the archive and checksum together, put the generated Gallery folder on the default branch and add the `herdr-mod` topic. The Gallery lists community mods.

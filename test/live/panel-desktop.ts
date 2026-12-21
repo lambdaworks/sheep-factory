@@ -3,7 +3,7 @@ import { Store } from "../../src/storage/store.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { privateDesktop } from "../support/desktop.ts";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -674,6 +674,8 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
   const image = join(home, "review.png");
   remote("shot", image);
   assert.ok(readFileSync(image).length > 1000);
+  if (process.env.SHEEP_FACTORY_RELEASE_PREVIEW)
+    copyFileSync(image, process.env.SHEEP_FACTORY_RELEASE_PREVIEW);
   for (const step of [
     "quality",
     "suggestions",

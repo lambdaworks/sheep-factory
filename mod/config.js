@@ -1,2 +1,2 @@
-export const node = "node",
-  cli = "src/cli.ts";
+export const node = null,
+  cli = null;

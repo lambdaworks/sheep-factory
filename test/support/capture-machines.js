@@ -19,6 +19,7 @@ export function frame(v, cx, i) {
       identity: name,
       capabilities: ["read"],
       at: runs[0].updated,
+      capabilities: ["status"],
       runs,
     },
   }));

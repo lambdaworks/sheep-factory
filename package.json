@@ -10,8 +10,10 @@
     "test": "node --test \"src/**/*.test.ts\" \"test/integration/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "build:mod-check": "node scripts/build-mod-check.mjs",
+    "build:notices": "node scripts/third-party-notices.mjs",
     "panel:install": "node src/panel/install.ts install",
     "panel:uninstall": "node src/panel/install.ts uninstall",
+    "release:herdr": "npm run check && node scripts/release-herdr.mjs",
     "test:unit": "node --test \"src/**/*.test.ts\"",
     "test:integration": "node --test \"test/integration/**/*.test.ts\"",
     "test:live": "node --test --test-concurrency=1 test/live/core.ts test/live/delivery-live.ts test/live/quality-live.ts test/live/panel-live.ts test/live/runner-queue.ts",
@@ -24,7 +26,7 @@
     "format": "prettier --write src mod test scripts examples/herdr-panes examples/webhook-relay schemas eslint.config.js package.json tsconfig.json",
     "format:check": "prettier --check src mod test scripts examples/herdr-panes examples/webhook-relay schemas eslint.config.js package.json tsconfig.json",
     "check:docs": "node scripts/check-docs.mjs",
-    "check": "npm run format:check && npm run check:docs && node scripts/build-mod-check.mjs --check && npm run lint && npm run typecheck",
+    "check": "npm run format:check && npm run check:docs && node scripts/build-mod-check.mjs --check && node scripts/third-party-notices.mjs --check && npm run lint && npm run typecheck",
     "verify": "npm run check && npm test"
   },
   "devDependencies": {

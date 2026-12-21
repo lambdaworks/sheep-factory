@@ -955,6 +955,11 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   Object.assign(globalThis, { __factoryTest: host });
   const hooks = registerHooks({
     resolve(spec, ctx, next) {
+      if (spec === "./config.js" && ctx.parentURL?.endsWith("/mod/bridge.js"))
+        return {
+          shortCircuit: true,
+          url: 'data:text/javascript,export const node="/fixture/node", cli="/fixture/cli.ts";',
+        };
       if (Object.hasOwn(modules, spec))
         return {
           shortCircuit: true,
