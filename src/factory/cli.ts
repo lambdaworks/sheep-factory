@@ -1,4 +1,7 @@
 import { CommandError } from "../contract.ts";
+import { recoverSave } from "./save.ts";
+import { repositoryStatus } from "./repository.ts";
+import { draftSummary } from "./editor.ts";
 import { Store } from "../storage/store.ts";
 import { FactoryError } from "./source.ts";
 import { inspectFactory, compatibility } from "./resolve.ts";
@@ -41,8 +44,15 @@ export function factoryCommand(root: string, args: string[]) {
       }
       if (command === "bind" && target && args.length === 2)
         return bindFactory(store, target);
-      if (command === "status" && args.length === 1)
-        return factoryStatus(store);
+      if (command === "status" && args.length === 1) {
+        recoverSave(store);
+        const status = factoryStatus(store);
+        return {
+          ...status,
+          draft: draftSummary(store),
+          repository: repositoryStatus(store, status.activeRevision),
+        };
+      }
       if ((command === "show" || command === "graph") && args.length <= 2) {
         if (command === "graph") {
           const result = showFactory(store, target);

@@ -40,7 +40,7 @@ import { localCore } from "../support/core.ts";
 function setup(t: TestContext) {
   const { root, cwd, open } = workspace(t);
   const repo = join(root, "repo"),
-    source = join(root, "factory");
+    source = join(repo, ".factory");
   const { base } = seed(repo);
   cpSync("examples/reminders", source, { recursive: true });
   const config = join(source, "factory.yaml");
@@ -356,7 +356,7 @@ test("queued A B C pin revisions 1 2 1 across approval, undo and delayed retries
   assert.deepEqual(revisions.changes, []);
   assert.equal(revisions.history.activeRevision, candidate);
   assert.deepEqual(active(store), { activeRevision: candidate, generation: 2 });
-  assert.equal(readFileSync(config, "utf8"), pinned);
+  assert.equal(readFileSync(config, "utf8"), pinned.replace("8.8", "9.1"));
   assert.equal(load(store, "A").revision, revision);
   assert.throws(() => reject(store, proposal, "race"), /final/);
   cancel(store, core, "A");
@@ -380,6 +380,7 @@ test("queued A B C pin revisions 1 2 1 across approval, undo and delayed retries
   );
   const undone = submit(undo);
   assert.ok(undone.ok, JSON.stringify(undone));
+  assert.equal(readFileSync(config, "utf8"), pinned);
   assert.equal(load(store, "B").revision, candidate);
   cancel(store, core, "B");
   const C = create(store, "C");
@@ -545,5 +546,51 @@ test("concurrent panel rejection and CLI approval serialize to exactly one final
   );
   assert.equal(active(store).generation, accept.ok ? 2 : 1);
   assert.equal(!!showProposal(store, proposal).rejection, decline.ok);
+  assert.equal(revisionHistory(store).history.length, 1);
+});
+
+test("repository approval checks evidence and disk before saving, then activates the saved candidate once", (t) => {
+  const { store, send, revision, config, pinned, approval, source } =
+    eligible(t);
+  const input = {
+    source: revision,
+    base: revision,
+    generation: 1,
+    mode: "decision",
+    token: null,
+    edits: [],
+    decision: approval,
+  };
+  const reviewed = send("reviewFactory", input);
+  assert.ok(reviewed.ok, JSON.stringify(reviewed));
+  const { comparison, candidate } = reviewed.result;
+  assert.equal(candidate, approval.candidate);
+  writeFileSync(config, pinned + "\n# owner's edit\n");
+  assert.equal(send("reviewFactory", input).result.blocked, true);
+  const save = { ...input, candidate, comparison, saveOnly: true };
+  assert.equal(send("activateFactory", save, "stale").ok, false);
+  writeFileSync(config, pinned);
+  const saved = send("activateFactory", save, "save");
+  assert.ok(saved.ok, JSON.stringify(saved));
+  assert.equal(active(store).activeRevision, revision);
+  assert.equal(resolveFactory(source).revision, candidate);
+  const disk = {
+    source: revision,
+    base: revision,
+    generation: 1,
+    mode: "disk",
+    token: null,
+    edits: [],
+  };
+  const pending = send("reviewFactory", disk);
+  assert.equal(pending.result.kind, "approve");
+  const accepted = send(
+    "activateFactory",
+    { ...disk, candidate, comparison: pending.result.comparison },
+    "accept",
+  );
+  assert.ok(accepted.ok, JSON.stringify(accepted));
+  assert.equal(accepted.result.kind, "approve");
+  assert.equal(active(store).activeRevision, candidate);
   assert.equal(revisionHistory(store).history.length, 1);
 });

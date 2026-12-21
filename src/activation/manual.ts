@@ -1,21 +1,27 @@
+import { checkout, readTree, differences } from "../factory/repository.ts";
+import { saveTree } from "../factory/save.ts";
+import { resolveFactory } from "../factory/resolve.ts";
+import { reviewFiles, commitFiles } from "./files.ts";
 import { CommandError } from "../contract.ts";
 import { requireState } from "../delivery/git.ts";
 import { createReviewedFactory, destination } from "../factory/destination.ts";
 import { hash } from "../digest.ts";
-import { discardDraft, prepareDraft } from "../factory/editor.ts";
+import {
+  discardDraft,
+  pinned,
+  prepareDraft,
+  reviewModels,
+} from "../factory/editor.ts";
 import { canonical } from "../factory/profile.ts";
 import {
   active,
-  bindFactory,
-  ready,
-  registerRevision,
+  importDirectory,
+  importFactory,
   revisionSource,
   starterDestination,
 } from "../factory/revisions.ts";
 import { assertCheckout } from "../projects/identity.ts";
 import type { Store } from "../storage/store.ts";
-import { events, record } from "./events.ts";
-import { switchRevision } from "./service.ts";
 
 function prepare(store: Store, input: Record<string, unknown>) {
   assertCheckout(store);
@@ -25,31 +31,39 @@ function prepare(store: Store, input: Record<string, unknown>) {
       "stale",
       "The active factory changed. Review against the current generation.",
     );
+  requireState(!base, "Setup requires an unbound checkout.");
   const { source, mode } = input;
   requireState(
-    typeof source === "string" && (base || mode === "edit"),
-    "Select a factory to edit.",
-  );
-  const previous = events(store).some(
-    (e) => e.kind !== "reject" && e.previous === source,
-  );
-  requireState(
-    source === base || previous || revisionSource(store, source),
-    "Review generated changes in Improve.",
+    typeof source === "string" &&
+      mode === "edit" &&
+      revisionSource(store, source),
+    "Select a factory to set up.",
   );
   const result = prepareDraft(store, input);
   if (!result.resolved) return { diagnostic: result.diagnostic };
   const { changes, resolved } = result;
   const candidate = resolved.revision;
-  const kind = mode === "revision" && previous ? "restore" : "manual";
-  let target;
-  if (!base && starterDestination(store, source)) {
+  const kind = "manual";
+  let target, existing;
+  if (starterDestination(store, source)) {
     target = destination(store, input.destination);
   } else {
     requireState(
       !Object.hasOwn(input, "destination"),
       "Only a new project starter can create files.",
     );
+    const directory = importDirectory(store, source);
+    const original = pinned(store, source);
+    const disk = readTree(store, directory, [
+      ...original.keys(),
+      ...resolved.source.files.keys(),
+    ]);
+    if (differences(original, disk).length)
+      throw new CommandError(
+        "stale",
+        "The factory changed on disk. Review the current files before setup.",
+      );
+    existing = { directory, disk };
   }
   const comparison = hash(
     canonical({
@@ -62,12 +76,13 @@ function prepare(store: Store, input: Record<string, unknown>) {
       candidate,
       changes,
       token: input.token,
-      ...(target ? { target } : {}),
+      ...(target ? { target } : { directory: existing?.directory }),
     }),
   );
   return {
     resolved,
     target,
+    existing,
     review: {
       base,
       generation,
@@ -81,29 +96,21 @@ function prepare(store: Store, input: Record<string, unknown>) {
 }
 
 export function reviewFactory(store: Store, input: Record<string, unknown>) {
+  const root = checkout(store);
+  if (root) return reviewFiles(store, input, root);
   const result = prepare(store, input);
   if (!result.review) return { diagnostic: result.diagnostic };
-  const { blueprint, workers, scorer } = result.resolved.manifest;
   return {
     ...result.review,
+    diagnostic: undefined,
     ...(result.target
       ? {
           destination: result.target.directory,
           files: result.resolved.manifest.files.map((f) => f.path),
         }
       : {}),
-    modelPlan: {
-      stages: blueprint.stages.map(({ worker, name }) => {
-        const { model, reasoningLevel } = workers[worker]!.harness;
-        return {
-          ...(blueprint.stages.length > 3 ? { name } : {}),
-          worker,
-          model,
-          reasoning: reasoningLevel,
-        };
-      }),
-      scorer: scorer && { model: scorer.model },
-    },
+    setupFolder: result.existing?.directory,
+    modelPlan: reviewModels(result.resolved),
   };
 }
 
@@ -115,7 +122,10 @@ export function activateFactory(
   requestId: string,
 ) {
   requireState(store.db.isTransaction, "Activation requires a transaction.");
-  const { resolved, review, target } = prepare(store, input);
+  const root = checkout(store);
+  if (root) return commitFiles(store, input, root, requestId);
+  requireState(!input.saveOnly, "Select a repository factory to save files.");
+  const { resolved, review, target, existing } = prepare(store, input);
   if (
     !resolved ||
     !review ||
@@ -126,31 +136,25 @@ export function activateFactory(
       "stale",
       "The files or review changed. Review the complete diff again.",
     );
-  const { base, generation, candidate, source, comparison, kind, changes } =
-    review;
-  if (target) {
-    discardDraft(store, input.token);
-    return createReviewedFactory(store, target, resolved, requestId);
-  }
+  discardDraft(store, input.token);
+  if (target) return createReviewedFactory(store, target, resolved, requestId);
   requireState(
-    changes.length && candidate !== base,
+    existing && review.changes.length,
     "No factory changes to activate.",
   );
-  if (base)
-    requireState(
-      ready(store, base),
-      "Restore the current factory evidence before switching.",
-    );
-  registerRevision(store, resolved, new Date().toISOString());
-  if (input.mode === "edit") discardDraft(store, input.token);
-  if (!base) return bindFactory(store, candidate);
-  switchRevision(store, base, generation, candidate);
-  return record(store, {
-    kind,
-    proposal: comparison,
-    source,
-    previous: base,
-    revision: candidate,
-    generation: generation + 1,
-  });
+  saveTree(
+    store,
+    requestId,
+    existing.directory,
+    existing.disk,
+    resolved.source.files,
+    review.candidate,
+    review.source,
+  );
+  const saved = resolveFactory(existing.directory);
+  requireState(
+    saved.revision === review.candidate,
+    "The factory changed during setup. Review the files again.",
+  );
+  return importFactory(store, saved, true);
 }

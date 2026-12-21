@@ -2,7 +2,13 @@ import { workspace } from "../support/checkout.ts";
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+  renameSync,
+} from "node:fs";
 import { resolve, join } from "node:path";
 import { parse, stringify } from "yaml";
 import { benchmarkDemo } from "../../src/benchmark/demo.ts";
@@ -65,7 +71,8 @@ test("CLI compares an offline instruction edit on two pinned cases, keeps discov
   const baseline = p.cmd("factory", "import", p.baseline, "--bind").revision;
   const candidate = p.cmd("factory", "import", p.candidate).revision;
   writeFileSync("reminders.mjs", "dirty");
-  rmSync(p.baseline, { recursive: true });
+  const original = join(p.dir, "original");
+  renameSync(p.baseline, original);
   rmSync(p.candidate, { recursive: true });
   const run = p.cmd("benchmark", "run", "a", "records", candidate);
   assert.equal(run.report.verdict, "eligible", JSON.stringify(run.trials));
@@ -149,13 +156,21 @@ test("CLI compares an offline instruction edit on two pinned cases, keeps discov
           encoding: "utf8",
         }),
       );
+    assert.throws(
+      () => json(approval),
+      (error: any) => JSON.parse(error.stdout).error.code === "conflict",
+    );
+    assert.equal(active(p.store).activeRevision, baseline);
+    renameSync(original, p.baseline);
     const accepted = json(approval);
     assert.equal(accepted.result.revision, candidate);
+    assert.equal(resolveFactory(p.baseline).revision, candidate);
     assert.deepEqual(pendingChanges(p.store), []);
     assert.equal(active(p.store).activeRevision, candidate);
     const undo = revisionHistory(p.store).undo!;
     assert.ok(json(undo).ok);
     assert.deepEqual(json(approval), accepted);
+    assert.equal(resolveFactory(p.baseline).revision, baseline);
     assert.equal(active(p.store).activeRevision, baseline);
     assert.equal(readFileSync("reminders.mjs", "utf8"), "dirty");
   } finally {

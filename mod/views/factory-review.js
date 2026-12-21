@@ -10,6 +10,7 @@ import {
   stack,
   text,
 } from "./shared.js";
+import { repositoryConflict } from "./repository.js";
 import { coloredRows, diffText } from "./diff.js";
 import { unifiedRows, instructionRows } from "./diff-model.js";
 import { modelSummary } from "./model-picker.js";
@@ -49,16 +50,76 @@ function changeCard(name, kind, rows) {
 }
 
 export function reviewChanges(v, body, r) {
-  for (const change of r.changes) {
+  const repo = r.repository;
+  if (r.setupFolder) body.child(note(r.setupFolder));
+  if (repo) {
+    body.child(note(repo.directory));
+    if (repo.conflicts.length) return repositoryConflict(v, body, r);
+    if (!repo.writes)
+      body.child(
+        notice(
+          "Files on disk · " +
+            short(r.candidate) +
+            ". New runs still use " +
+            short(r.base) +
+            ".",
+        ),
+      );
+  }
+  if (r.blocked)
+    body.child(
+      notice(
+        "The files changed after the experiment. Review the baseline and compare again before approval.",
+        "warning",
+      ),
+    );
+  renderChanges(body, r.changes, r.candidate);
+  if (r.blocked) return;
+  if (repo?.activation.length) {
+    body.child(heading("Changes from the active revision"));
+    renderChanges(body, repo.activation, r.candidate + "-active");
+  }
+  if (repo?.writes) {
+    body.child(heading("Revision for future runs"));
+    if (repo.canActivate)
+      body.child(
+        row()
+          .justify_between()
+          .child(text("Save & activate"))
+          .child(note("New revision · " + short(r.candidate))),
+      );
+    body.child(
+      row()
+        .justify_between()
+        .child(text("Save only"))
+        .child(note("Current revision · " + short(r.base))),
+    );
+    body.child(
+      note(
+        "Saving leaves Git staging unchanged. Queued and running deliveries keep their revision.",
+      ),
+    );
+    if (repo.pending)
+      body.child(note("Save only leaves the decision pending."));
+    if (v.state.data.scheduleCounts?.total)
+      body.child(
+        notice("Review pinned schedules after activation.", "warning"),
+      );
+    return;
+  }
+  showSummary(v, body, r);
+}
+function renderChanges(body, changes, id) {
+  for (const change of changes) {
     const rows = unifiedRows(change.patch ?? "");
     const card = changeCard(change.path, change.kind, rows);
     if (rows.length) card.child(coloredRows(rows, 2));
     else if (change.patch)
-      card.child(
-        diffText("factory-" + r.candidate + "-" + change.path, change.patch),
-      );
+      card.child(diffText("factory-" + id + "-" + change.path, change.patch));
     body.child(card);
   }
+}
+function showSummary(v, body, r) {
   const restore = r.kind === "restore";
   const schedules = v.state.data.scheduleCounts?.total;
   const summary = restore

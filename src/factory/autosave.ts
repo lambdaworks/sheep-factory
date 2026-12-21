@@ -2,13 +2,22 @@ import { CommandError } from "../contract.ts";
 import { requireState } from "../delivery/git.ts";
 import type { Store } from "../storage/store.ts";
 import { discardDraft, openDraft, prepareDraft, saveDraft } from "./editor.ts";
-import { starterDestination } from "./revisions.ts";
+import { checkout } from "./repository.ts";
+import { active, starterDestination } from "./revisions.ts";
 import { visualFactory } from "./visual.ts";
 
 type Input = Record<string, unknown>;
 
 export function openEditor(store: Store, input: Input) {
-  const draft = openDraft(store, input);
+  const root = checkout(store);
+  const draft = openDraft(
+    store,
+    root?.unactivated &&
+      !root.decision &&
+      input.source === active(store).activeRevision
+      ? { ...input, source: root.saved }
+      : input,
+  );
   const result = visualFactory(store, {
     source: draft.source,
     token: draft.token,

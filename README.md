@@ -69,13 +69,13 @@ Open Sheep Factory in a local Git checkout with at least one commit. If Sheep Fa
 
 1. Check the factory name, Codex model and thinking level. Keep the default `.factory/` or choose an empty folder in this checkout. If **Import factory…** finds an empty folder, choose **Use this folder** to start there. **Advanced settings** controls attempts and the shadow threshold. **Import factory…** checks the folder and previews workers, prompt files and test commands. Returning to setup preserves your inputs.
 2. Choose **Set up workflow** to save the starter or the previewed factory privately. Select a stage to edit its prompt, worker, model, thinking level and instructions. Worker changes affect every stage using that worker. **Back to basics** edits the same draft. Setup runs locally without calling a model.
-3. Choose **Review setup**. For a new starter, check the destination and file list. **Create and use factory** writes the reviewed files and activates the factory. Git staging and commits are up to you. Existing imports use **Use this factory** and leave the original folder unchanged.
+3. Choose **Review setup**. For a new starter, check the destination and file list. **Create and use factory** writes the reviewed files and activates the factory. Git staging and commits are up to you. For an existing factory in this checkout, choose **Use this factory** if its files are unchanged. If you edited it during setup, review the diff and choose **Save & activate** to write those edits before the first run.
 
 For an unsupported capability or unresolved import, select **Open source**. The workflow editor opens the affected file. Use **Switch file** to search the draft. Visual and review stay locked until the draft can run. Warnings allow setup to continue. Review the [compatibility matrix](docs/specs/04-factory.md#cfg-1-supported-profile) for execution limits. Unsupported resources stay in the snapshot and prevent binding.
 
 A saved, unbound workflow reopens for editing. To find saved revisions or start again, use **Back to basics**.
 
-Find the original folder under **Factory → History → Files & details** for the imported revision. Subsequent Desktop edits are still private. To preview edits, choose **Import factory…** in History and select that folder again. Later imports leave the active revision intact.
+Find the original folder under **Factory → History → Files & details** for the imported revision. Every active factory needs a folder in this checkout. External imports are read-only and cannot be bound. Later imports leave the save location and active revision intact.
 
 If creation stops unexpectedly, reopen the panel. It keeps confirmed files and removes only unchanged files from an incomplete attempt. Review the destination before retrying.
 
@@ -103,8 +103,8 @@ In **Factory → History**, choose [**Files & details**](docs/images/19-files.pn
 
 1. Open **Factory → Workers** and select **Builder**. Select the button showing the model and thinking level. Pick a model or choose **Custom model ID…**. **Use factory default** removes the model override.
 2. Under **Thinking**, choose a level, use **Reset** to inherit the factory value or let **Codex default** decide at runtime. A blue dot marks a worker override. Hover over the button to see which settings differ. **Settings → Defaults** opens the factory settings. **Decision** edits the decision prompt, shadow scoring and an existing scorer.
-3. Changes save and validate locally after a short pause. Wait for **Draft saved** before closing the panel. **⌘S** saves immediately. A saved draft has no effect on deliveries.
-4. Select **Review changes** and read the [file diff](docs/images/25-diff.png). **Activate revision** applies the reviewed files to future deliveries. During setup, choose **Review setup** and then **Use this factory**.
+3. Changes autosave privately and validate after a short pause. Wait for **Draft saved** before closing the panel. A private draft has no effect on deliveries.
+4. Press **⌘S** or select **Review changes**. Check the destination and the file diff. **Save & activate** writes the files and uses them for future deliveries. **Save only** writes the files and keeps the active revision. To activate later, open **Factory → History → Review activation**. Git staging and commits are up to you.
 
 Under **Skills**, use **+ Add shared skill** for instructions that apply across workers. In a worker, use **+ Add skill** or **Override** on a shared skill. Shared skills list the workers that inherit changes. Choose **Manage overrides** to inspect individual copies. To remove a saved override, open the override and choose **Use shared**.
 
@@ -135,11 +135,11 @@ harness:
   reasoningLevel: high
 ```
 
-The editor works on a private copy. The original folder remains unchanged. To add resources other than workers and standalone skills, edit the source folder and use **History → Import factory…** followed by **Review changes**. Review the full diff because that folder can predate changes made inside the panel.
+If a file changes outside Desktop, compare the original, the copy on disk and your draft. **Reload from disk** previews the file while keeping your draft. Use **Review as new file** to recreate a deleted file. Changing branches with identical factory files leaves a review valid. Run `node src/cli.ts factory status` in the checkout to see the active revision, draft paths and disk changes.
 
 ### Restore an earlier factory
 
-Go to **Factory → History**, select **Review restore** beside a previously active revision and inspect the differences. Select **Restore revision** to use it again. Each switch creates a new generation. Existing deliveries keep their original revisions. Schedules pinned to the old generation stop dispatching, including after a restore. See [daily schedules](docs/operations.md#a-daily-task).
+Go to **Factory → History**, select **Review restore** beside a previously active revision and inspect the differences. Review the files the restore would replace and choose **Save & activate**. Each switch creates a new generation. Existing deliveries keep their original revisions. Schedules pinned to the old generation stop dispatching, including after a restore. See [daily schedules](docs/operations.md#a-daily-task).
 
 ### Remove the panel
 
@@ -147,7 +147,7 @@ Run `npm run panel:uninstall` from this repository. Updates and removal move the
 
 ## Deliver a local patch
 
-Use Node 24.12 or newer, macOS with `sandbox-exec`, Git and a running Herdr Core with `hc` on PATH. Run this from the factory repository in one shell. The demo creates a separate Git project, binds the [example factory](examples/reminders/factory.yaml) and uses deterministic workers. It needs no model credentials.
+Use Node 24.12 or newer, macOS with `sandbox-exec`, Git and a running Herdr Core with `hc` on PATH. Run this from the factory repository in one shell. The demo creates a separate Git project, copies the [example factory](examples/reminders/factory.yaml) to its `.factory/` folder, binds that copy and uses deterministic workers. It needs no model credentials.
 
 ```sh
 npm ci
@@ -262,11 +262,11 @@ For your own project, see the [suite format](docs/specs/04-factory.md#offline-be
 Run the [benchmark example](#compare-builder-behavior) in a fresh checkout to try this without model credentials. Use a benchmark recorded against the active revision in iteration 09 or later. Earlier experiments remain available as evidence and need a new run to pin the active generation.
 
 1. Open **Work → Inbox** and select **Review change** for the eligible comparison. The same comparison appears in [Improve → Suggestions](docs/images/33-suggestions.png) and **Improve → Experiments**. Read the diff, cases, results, limits and rollback target. The example measures only its offline builder.
-2. Choose **Approve for future runs** to activate that exact revision, or choose **Reject**, enter a reason and confirm **Reject change**. If the base or evidence changed, refresh and compare again. Approval never edits your source factory, Git checkout or queued runs.
+2. Choose **Review improvement** and inspect the repository changes. **Save & activate** approves the exact revision for future runs. With **Save only**, return to **History → Review approval** to finish. To decline, choose **Reject**, enter a reason and confirm **Reject change**. Refresh and compare again if the base or evidence changed. Queued runs keep their original revisions.
 3. Approval opens **Activation follow-up**. Return through **Improve → Suggestions → Decided** for the owner decision and production outcomes. **View quality** opens the approved revision. Use **Factory → History** to inspect the active generation and undo target. Production reports count the first labeled candidate per logical task with the same task type and evaluator. The optional protocol field `observationWindow` sets the rolling sample size and defaults to `minPairs`. Alerts list affected tasks and never trigger an automatic change.
 4. Choose **Undo** on the current activation or **Undo to …** in History. This restores the previous revision and increments the generation again. It remains available while follow-up is pending. If evidence is missing, restore the displayed revision before retrying.
 
-The CLI uses the same decision receipts. In the benchmark example checkout, keep `$cli` from the walkthrough. The following commands save and display the exact evidence and request for inspection.
+CLI approval and undo write the reviewed revision into the bound folder before switching. They stop if the files differ from both revisions or a Desktop decision is pending. Git staging stays unchanged. In the benchmark example checkout, keep `$cli` from the walkthrough. The following commands save and display the exact evidence and request for inspection.
 
 ```sh
 review="$(mktemp -d)"
@@ -342,13 +342,13 @@ Run this demo in a subshell to keep the example binding separate from your usual
 | --- | --- |
 | `validate DIR` | Check the tree offline. Read `valid`, `executable` and `diagnostics` separately. Invalid or unresolved trees exit with 1. A valid tree that needs another adapter exits with 0 and `executable: false`. Leave the store untouched. |
 | `schemas DIR` | Write the schema bundle to `DIR/.schemas/` and add a schema comment to supported factory, import, runner, webhook, settings and benchmark YAML files so editors can complete and check fields. See [editor schemas](docs/specs/04-factory.md#editor-schemas). |
-| `import DIR` | Save a valid tree, including a source-only snapshot. Use `--bind` only for an executable initial revision. |
-| `bind DIGEST` | Bind a previously imported revision to the current project. Repeating the same binding is safe. |
+| `import DIR` | Save a valid tree, including a source-only snapshot. Use `--bind` for an executable initial revision in this checkout. |
+| `bind DIGEST` | Bind an imported project folder after verifying its files still match the revision. Repeating the same binding is safe. |
 | `show [DIGEST]` | Read the saved manifest for the selected or active revision. |
 | `graph [DIGEST]` | Print the resolved stages, prompt text, gates and ordered transitions. |
-| `status` | Compare the latest import with the active revision and list stored revisions. |
+| `status` | Show the active revision, private draft paths, repository changes, latest import and stored revisions. |
 
-Binding applies to the current checkout. The repository entry is metadata in this phase. Import never clones a repository or starts a worker. Keep credentials out of factory files. The private store retains the original bytes of imported resources. Edit the source and import again to compare revisions. Changing an existing binding is reserved for the owner approval workflow.
+Binding applies to the current checkout. The repository entry is metadata in this phase. Import never clones a repository or starts a worker. Keep credentials out of factory files. The private store retains the original bytes of imported resources. Use History to review changes on disk. Changing an existing binding is reserved for the owner approval workflow.
 
 ## Try recovery
 

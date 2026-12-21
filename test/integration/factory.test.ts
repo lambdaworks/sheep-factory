@@ -217,7 +217,7 @@ test("reject symlinks and auxiliary skill programs but allow empty resource dire
 
 test("explicit import, immutable binding, queue-time pinning and object retention", (t) => {
   const { tree, home, dir } = setup(t);
-  const s = new Store(home);
+  const s = new Store(home, Date.now, dir);
   t.after(() => s.close());
   const queued = {
     command: "create",
@@ -257,7 +257,7 @@ test("explicit import, immutable binding, queue-time pinning and object retentio
   );
   backup(s.db, s.root, join(dir, "copy"));
   restore(join(dir, "copy"), join(dir, "restored"));
-  const restored = new Store(join(dir, "restored"));
+  const restored = new Store(join(dir, "restored"), Date.now, dir);
   t.after(() => restored.close());
   assert.deepEqual(showFactory(restored), previous);
   assert.deepEqual(factoryStatus(restored), factoryStatus(s));
@@ -273,14 +273,16 @@ test("explicit import, immutable binding, queue-time pinning and object retentio
 });
 
 test("CLI validation and import never execute hc, invalid import leaves binding untouched", (t) => {
-  const { tree, home, edit } = setup(t);
+  const { tree, home, edit, dir } = setup(t);
+  const cliPath = join(process.cwd(), "src/cli.ts");
   const opts = {
+    cwd: dir,
     encoding: "utf8" as const,
     env: { ...process.env, SHEEP_FACTORY_HOME: home, PATH: "" },
   };
   const cli = (...args: string[]) =>
     JSON.parse(
-      execFileSync(process.execPath, ["src/cli.ts", "factory", ...args], opts),
+      execFileSync(process.execPath, [cliPath, "factory", ...args], opts),
     );
   const validated = cli("validate", tree);
   assert.equal(cli("status").activeRevision, null);
@@ -290,7 +292,7 @@ test("CLI validation and import never execute hc, invalid import leaves binding 
   edit(root, "to: review", "to: end");
   const rejected = spawnSync(
     process.execPath,
-    ["src/cli.ts", "factory", "import", tree, "--bind"],
+    [cliPath, "factory", "import", tree, "--bind"],
     opts,
   );
   assert.equal(rejected.status, 1);
@@ -343,7 +345,7 @@ test("opening a phase 2 store backs it up before migrating", (t) => {
   db.close();
   const store = new Store(home);
   t.after(() => store.close());
-  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 18);
+  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 19);
   assert.equal(active(store).activeRevision, null);
   const dir = readdirSync(home).find((name) =>
     name.startsWith("pre-migration-"),

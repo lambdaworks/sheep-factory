@@ -1,7 +1,7 @@
 import { captureDirectory, verifyPanelSize } from "../support/visual.ts";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -18,7 +18,7 @@ for (const [section, prefix, count] of [
   ["Machines", "B", 3],
   ["Work", "W", 18],
   ["Improve", "I", 9],
-  ["Factory", "F", 34],
+  ["Factory", "F", 40],
 ] as const)
   test(
     section + " renders distinct native frames without submitting work",
@@ -29,11 +29,9 @@ for (const [section, prefix, count] of [
       if (prefix === "F" || prefix === "N") {
         const db = new Store(store, Date.now, project);
         try {
-          const { revision } = importFactory(
-            db,
-            resolveFactory("examples/reminders"),
-            true,
-          );
+          const folder = join(project, ".factory");
+          cpSync("examples/reminders", folder, { recursive: true });
+          const { revision } = importFactory(db, resolveFactory(folder), true);
           draft = openEditor(db, { source: revision });
           assert.ok(draft.form);
         } finally {
@@ -98,11 +96,9 @@ test("native workflow autocomplete filters, dismisses and replaces only the sele
   const path = prepare();
   const db = new Store(store, Date.now, project);
   try {
-    const { revision } = importFactory(
-      db,
-      resolveFactory("examples/reminders"),
-      true,
-    );
+    const folder = join(project, ".factory");
+    cpSync("examples/reminders", folder, { recursive: true });
+    const { revision } = importFactory(db, resolveFactory(folder), true);
     const draft = openEditor(db, { source: revision });
     const data = {
       ...panelData(),
@@ -136,16 +132,32 @@ export default class CompletionTest extends Factory {
     bindCompletions({bind_keys(bindings){
       for(const {keystroke,action} of bindings)actions.set(keystroke,action);
     }});
-    const dispatch=key=>window.dispatch_action(actions.get(key));
+    const dispatch=key=>{
+      editor.focus();
+      window.dispatch_action(actions.get(key));
+    };
     const {data,draft}=fixture;
     Object.assign(this.state,{data,page:"Blueprint",online:false,factorySection:"Workflow",requestedFile:"factory.yaml"});
     editorReply(this,cx,{command:"openFactoryDraft",projectId:data.projectId},draft);
     const file=this.factoryEdit.file,editor=file.editor,original=completeSource(file);
     const at=editor.value().indexOf("builder");
-    let step=0;
+    let step=0,started=Date.now();
+    // Wait for each native action or completion timer to settle before checking
+    // its result. Dispatch each keystroke once, even on a slow machine.
+    const settled=()=> {
+      switch(step){
+      case 2: case 4: case 6: case 9: return !!file.completion;
+      case 3: case 5: case 8: return !file.completion;
+      case 7: return file.completion?.index===1;
+      default: return true;
+      }
+    };
     const report=(key,message)=>cx.spawn(async()=>await writeTextFile(appHome()+"/"+key,message,null));
     cx.timer.every(400,c=>{
       try{
+        if(step===0 && !this.sourceSize)return;
+        if(!settled() && Date.now()-started<2000)return;
+        started=Date.now();
         switch(step++){
         case 0:
           editor.focus();
@@ -200,5 +212,5 @@ export default class CompletionTest extends Factory {
 `,
   );
   const { waitFor } = await open();
-  await waitFor("done", 10000);
+  await waitFor("done", 25000);
 });

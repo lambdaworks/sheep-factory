@@ -1,6 +1,5 @@
 import { readFileSync, realpathSync, existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { CommandError, id } from "../contract.ts";
 import { Store } from "../storage/store.ts";
 import { importFactory } from "../factory/revisions.ts";
@@ -30,10 +29,8 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
   }
   if (command === "demo" && name && args.length === 2) {
     const dir = resolve(name);
-    const metadata = seed(dir);
-    const input = resolveFactory(
-      fileURLToPath(new URL("../../examples/reminders", import.meta.url)),
-    );
+    const metadata = seed(dir, { factory: true });
+    const input = resolveFactory(join(dir, ".factory"));
     const store = new Store(home, Date.now, dir);
     try {
       return { ...metadata, ...importFactory(store, input, true) };

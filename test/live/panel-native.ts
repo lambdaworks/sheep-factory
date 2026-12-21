@@ -137,7 +137,7 @@ test("Desktop checks the installed overlay and every eager panel state", (t) => 
      this.factoryEdit={file,files:[file],token:null,source:this.state.data.activeRevision,diagnostic:{file:file.path,field:"/workerDefaults",line:1,message:"Choose a model."}};
    }
    if(this.state.page==="Restore"){
-     Object.assign(this.state,{page:"Revisions",factoryReview:{kind:"restore",base:"base",candidate:"next",changes:[{path:"factory.yaml",kind:"Modified",patch:"--- a/factory.yaml\\n+++ b/factory.yaml\\n@@ -6,2 +6,2 @@\\n-    model: gpt-5\\n-    reasoningLevel: medium\\n+    model: gpt-6.3-astra\\n+    reasoningLevel: high"}]}});
+     Object.assign(this.state,{page:"Revisions",factoryReview:{kind:"restore",base:"base",candidate:"next",repository:{directory:".factory",writes:1,canActivate:true,activation:[],conflicts:[]},changes:[{path:"factory.yaml",kind:"Modified",patch:"--- a/factory.yaml\\n+++ b/factory.yaml\\n@@ -6,2 +6,2 @@\\n-    model: gpt-5\\n-    reasoningLevel: medium\\n+    model: gpt-6.3-astra\\n+    reasoningLevel: high"}]}});
    }
    if(this.state.page==="SourceReader")Object.assign(this.state,{page:"Blueprint",source:{revision:this.state.data.graph.revision,path:"factory.yaml",loaded:true}});
    if(this.state.page==="PreviewBlueprint"){

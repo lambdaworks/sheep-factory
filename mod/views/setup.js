@@ -188,7 +188,7 @@ export function basics(v, body, locked) {
           label(
             folder
               ? "You’ll review the files before anything is written to this folder."
-              : "The source folder stays unchanged.",
+              : "You’ll review changes before saving to the repository.",
           ),
         ),
     )
@@ -392,7 +392,11 @@ function importCard(v, locked) {
   const s = v.state,
     p = s.importPreview,
     t = theme(),
-    directory = p?.directory;
+    directory = p?.directory,
+    external =
+      directory &&
+      directory !== s.data.root &&
+      !directory.startsWith(s.data.root + "/");
   const card = p?.empty
     ? setupCard(
         "This folder is empty",
@@ -481,9 +485,11 @@ function importCard(v, locked) {
         .child(icon("lock"))
         .child(
           label(
-            p?.empty
-              ? "This folder stays empty until you confirm at the review step."
-              : "The source folder stays unchanged.",
+            external
+              ? "External files are read-only. Choose a folder in this checkout to activate a factory."
+              : p?.empty
+                ? "This folder stays empty until you confirm at the review step."
+                : "You’ll review changes before saving to the repository.",
           ),
         ),
     )
@@ -520,7 +526,9 @@ function importCard(v, locked) {
                 revision: p.revision,
               });
             },
-            locked || !p,
+            locked ||
+              !p ||
+              (external && !s.data.activeRevision && p.executable !== false),
           ).w(166),
         ),
     );

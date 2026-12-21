@@ -8,10 +8,70 @@ import { startPreview } from "./views/workflow.js";
 import { control } from "./views/visual-editor.js";
 import { setFieldFocus } from "./views/shared.js";
 export const prefix = "F",
-  count = 34;
+  count = 40;
 export function frame(v, cx, i) {
   // The private window can be in the background. Render the same focus
   // transitions as the native callbacks without taking the user's keyboard.
+  if (i >= 35) {
+    frame(v, cx, i === 40 ? 11 : 10);
+    const s = v.state;
+    const directory = "~/Projects/reminders/.factory";
+    const repo = {
+      directory,
+      changed: [],
+      activeChanges: ["factory.yaml", "stages/implement.md"],
+      deleted: [],
+      revision: "6ba578de24",
+      saved: "6ba578de24",
+    };
+    s.data.repository = repo;
+    if (i === 40) return;
+    const original = "Implement the requested change.";
+    const disk = original + "\nCover offline retries in a regression test.";
+    const draft =
+      original + "\nInclude the verification command in the handoff.";
+    Object.assign(s.factoryReview, {
+      candidate: repo.saved,
+      changes: [
+        {
+          path: "factory.yaml",
+          kind: "Modified",
+          patch:
+            "--- a/factory.yaml\n+++ b/factory.yaml\n@@ -12,3 +12,3 @@\n x-herdr:\n-  maxAttempts: 3\n+  maxAttempts: 4\n   checks: [node-test]",
+        },
+        {
+          path: "stages/implement.md",
+          kind: "Modified",
+          patch:
+            "--- a/stages/implement.md\n+++ b/stages/implement.md\n@@ -1 +1,2 @@\n " +
+            original +
+            "\n+Include the verification command in the handoff.",
+        },
+      ],
+      kind: i === 39 ? "disk" : "manual",
+      reload: i === 38,
+      repository: {
+        directory,
+        writes: i === 39 ? 0 : 2,
+        canActivate: true,
+        activation: [],
+        conflicts:
+          i >= 36 && i <= 38
+            ? [
+                {
+                  path: "stages/implement.md",
+                  original,
+                  disk: i === 37 ? null : disk,
+                  draft,
+                  canReplace: true,
+                  combined: i === 37 ? null : disk + "\nVerify.",
+                },
+              ]
+            : [],
+      },
+    });
+    return;
+  }
   if (i === 34) {
     frame(v, cx, 4);
     v.state.data.showProjectCounts = true;
@@ -253,6 +313,13 @@ export function frame(v, cx, i) {
       generation: 2,
       candidate: restore ? prior : "072a42af42",
       kind: restore ? "restore" : "manual",
+      repository: {
+        directory: "~/Projects/reminders/.factory",
+        writes: changes.length,
+        canActivate: true,
+        activation: [],
+        conflicts: [],
+      },
       changes,
     };
     s.editing = !restore;

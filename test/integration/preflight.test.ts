@@ -13,8 +13,8 @@ import { panelCommand } from "../../src/panel/bridge.ts";
 function fixture(t: TestContext) {
   const { root, open } = workspace(t),
     project = join(root, "project with spaces");
-  const { base } = seed(project);
-  const factory = resolveFactory("examples/reminders");
+  const { base } = seed(project, { factory: true });
+  const factory = resolveFactory(join(project, ".factory"));
   const store = open(project);
   const { revision } = importFactory(store, factory);
   bindFactory(store, revision);

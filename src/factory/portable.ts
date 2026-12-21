@@ -126,6 +126,10 @@ const roots = new Set([
 // unrelated checkout folders or follow links, including inside skill bundles.
 export function discover(source: Source) {
   source.read(rootFile);
+  discoverResources(source);
+}
+
+export function discoverResources(source: Source) {
   let count = 0;
   function visit(dir: string, depth: number) {
     if (depth > 32)

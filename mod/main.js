@@ -550,7 +550,7 @@ export default class Factory extends View {
     }
     if (key === "cmd-s" && s.editing && !s.factoryReview && !s.picker) {
       cx.stop_propagation();
-      return this.factoryAction(cx, "save");
+      return this.factoryAction(cx, s.data.activeRevision ? "review" : "save");
     }
     if (key === "cmd-r") {
       cx.stop_propagation();
@@ -742,7 +742,7 @@ export default class Factory extends View {
       this.rejection.set_value("");
       cx.notify();
     } else if (action === "approve" && actions.approve && !s.rejecting) {
-      this.submit(cx, actions.approve);
+      this.factoryAction(cx, "decision", actions.approve);
     } else if (action === "reject" && s.rejecting === key) {
       const reason = this.rejection.value().trim();
       if (reason && reason.length <= 2048)

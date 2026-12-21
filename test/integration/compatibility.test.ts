@@ -83,10 +83,19 @@ test("the selected bundle covers every vendored schema and leaves the previous s
     "8dfac6d86c81f32c52f27f18496effd1e7fe7a8404722d5cd947e0bb69a0799c",
   );
   const home = join(root, "state");
-  const store = new Store(home);
-  importFactory(store, { ...current, manifest, revision }, true);
+  const store = new Store(home, Date.now, root);
+  // Reproduce an existing binding from before the upstream schema update.
+  importFactory(store, { ...current, manifest, revision });
+  store.db
+    .prepare("INSERT INTO factory_bindings VALUES(?,?,1,?)")
+    .run(store.projectId, revision, new Date().toISOString());
+  store.db
+    .prepare(
+      "INSERT INTO factory_checkout(project_id,folder,saved) VALUES(?,?,?)",
+    )
+    .run(store.projectId, "tree", revision);
   store.close();
-  const again = new Store(home);
+  const again = new Store(home, Date.now, root);
   t.after(() => again.close());
   importFactory(again, current);
   assert.notEqual(revision, current.revision);

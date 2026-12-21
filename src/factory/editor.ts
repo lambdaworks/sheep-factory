@@ -16,7 +16,7 @@ export type Edit = { path: string; content: string | null };
 type Input = Record<string, unknown>;
 type Files = Map<string, Buffer>;
 
-function pinned(store: Store, revision: unknown) {
+export function pinned(store: Store, revision: unknown) {
   requireState(typeof revision === "string", "Choose a stored factory.");
   const { manifest } = showSnapshot(store, revision);
   return new Map(
@@ -38,6 +38,18 @@ export function draftInfo(store: Store) {
       .prepare("SELECT source, token FROM factory_drafts WHERE project_id=?")
       .get(store.projectId) ?? null
   );
+}
+
+export function draftSummary(store: Store) {
+  const draft = saved(store);
+  if (!draft) return null;
+  const stored = JSON.parse(String(draft.edits));
+  const edits: Edit[] = Array.isArray(stored) ? stored : stored.edits;
+  return {
+    source: draft.source,
+    changed: edits.map((e) => e.path).sort(),
+    unfinished: !!stored.unfinished,
+  };
 }
 
 function checkToken(store: Store, token: unknown) {
@@ -98,12 +110,13 @@ export function applyDraft(store: Store, input: Input) {
     const existing = files.has(e.path);
     if (!existing) {
       requireState(
-        newWorkers.has(e.path) ||
+        /^stages\/[a-zA-Z0-9_-]+\.md$/.test(e.path) ||
+          newWorkers.has(e.path) ||
           (skill &&
             (!skill[1] ||
               files.has("workers/" + skill[1] + "/worker.md") ||
               newWorkers.has("workers/" + skill[1] + "/worker.md"))),
-        "Add a worker definition or a standalone skill for an existing worker.",
+        "Add a stage prompt, worker definition or standalone skill.",
       );
       requireState(
         ![...files.keys()].some(
@@ -115,9 +128,10 @@ export function applyDraft(store: Store, input: Input) {
     if (e.content === null) {
       requireState(
         existing &&
-          (/^workers\/[^/]+\/worker\.md$/.test(e.path) ||
+          (/^stages\/[a-zA-Z0-9_-]+\.md$/.test(e.path) ||
+            /^workers\/[^/]+\/worker\.md$/.test(e.path) ||
             /^(?:workers\/[^/]+\/)?skills\/[^/]+\/SKILL\.md$/.test(e.path)),
-        "Select an existing worker or skill to remove.",
+        "Select an existing stage prompt, worker or skill to remove.",
       );
       if (e.path.endsWith("/worker.md"))
         removedWorkers.add(e.path.split("/")[1]!);
@@ -237,6 +251,15 @@ function diagnostic(error: FactoryError, files: Files) {
   };
 }
 
+export function compareFiles(before: Files, after: Files) {
+  const dir = mkdtempSync(join(tmpdir(), "sheep-diff-"));
+  try {
+    return diff(dir, before, after);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function diff(dir: string, before: Files, after: Files) {
   const changes = [];
   let size = 0;
@@ -294,6 +317,20 @@ export function prepareDraft(store: Store, input: Input, compare = true) {
   const { files, edits } = editing
     ? applyDraft(store, input)
     : { files: pinned(store, input.source), edits: [] };
+  return prepareFiles(
+    files,
+    edits,
+    compare ? pinned(store, input.base ?? input.source) : undefined,
+    editing ? undefined : input.source,
+  );
+}
+
+export function prepareFiles(
+  files: Files,
+  edits: Edit[],
+  baseline?: Files,
+  revision?: unknown,
+) {
   const dir = mkdtempSync(join(tmpdir(), "herdr-edit-"));
   try {
     const root = join(dir, "factory");
@@ -311,18 +348,12 @@ export function prepareDraft(store: Store, input: Input, compare = true) {
           "/",
           "This edited file is no longer referenced. Restore the reference or revert its edits.",
         );
-    if (!editing)
+    if (revision)
       requireState(
-        resolved.revision === input.source,
+        resolved.revision === revision,
         "The stored revision no longer resolves identically.",
       );
-    const changes = !compare
-      ? []
-      : diff(
-          dir,
-          pinned(store, input.base ?? input.source),
-          resolved.source.files,
-        );
+    const changes = baseline ? diff(dir, baseline, resolved.source.files) : [];
     return { resolved, changes };
   } catch (error) {
     if (error instanceof FactoryError)
@@ -331,4 +362,20 @@ export function prepareDraft(store: Store, input: Input, compare = true) {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+export function reviewModels(resolved: ReturnType<typeof resolveFactory>) {
+  const { blueprint, workers, scorer } = resolved.manifest;
+  return {
+    stages: blueprint.stages.map(({ worker, name }) => {
+      const { model, reasoningLevel } = workers[worker]!.harness;
+      return {
+        ...(blueprint.stages.length > 3 ? { name } : {}),
+        worker,
+        model,
+        reasoning: reasoningLevel,
+      };
+    }),
+    scorer: scorer && { model: scorer.model },
+  };
 }

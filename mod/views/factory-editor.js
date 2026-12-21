@@ -9,6 +9,7 @@ import {
   replaceDraft,
   reviewChanges,
 } from "./factory-review.js";
+import { repositoryFooter, repositoryNotice } from "./repository.js";
 import { workFooter } from "./work-ui.js";
 import { sourceSelector } from "./editor-controls.js";
 import { scopeFor } from "./source-scope.js";
@@ -549,6 +550,20 @@ export function editorAction(v, cx, action, revision) {
     }
     return applyVisual(v, cx, action, revision);
   }
+  if (action === "decision" || action === "disk") {
+    const { activeRevision: base, generation } = s.data;
+    v.submit(cx, {
+      command: "reviewFactory",
+      mode: action,
+      base,
+      source: base,
+      generation,
+      edits: [],
+      token: null,
+      ...(action === "decision" ? { decision: revision } : {}),
+    });
+    return;
+  }
   if (action === "revision") {
     v.submit(cx, {
       command: "reviewFactory",
@@ -561,7 +576,7 @@ export function editorAction(v, cx, action, revision) {
     });
     return;
   }
-  if (action === "activate") {
+  if (action === "activate" || action === "saveOnly") {
     const r = s.factoryReview;
     if (!r) return;
     const input = r.input;
@@ -581,6 +596,7 @@ export function editorAction(v, cx, action, revision) {
     v.submit(cx, {
       ...input,
       command: "activateFactory",
+      ...(action === "saveOnly" ? { saveOnly: true } : {}),
       comparison: r.comparison,
       candidate: r.candidate,
     });
@@ -696,11 +712,17 @@ export function editorReply(v, cx, request, result) {
     s.factoryReview = null;
     s.source = null;
     s.revision = null;
-    s.page = command === "activateFactory" ? "Revisions" : "Blueprint";
+    if (result.kind !== "approve" || request.mode !== "decision")
+      s.page = command === "activateFactory" ? "Revisions" : "Blueprint";
     return false;
   }
   if (command !== "reviewFactory") return false;
   const { mode, source, base, generation, token, edits } = request;
+  if (request.resolution && result.diagnostic) {
+    s.factoryReview = null;
+    s.notice = "Those choices cannot be combined. " + result.diagnostic.message;
+    return true;
+  }
   if (mode === "edit") {
     const draft = v.factoryEdit;
     if (
@@ -719,13 +741,25 @@ export function editorReply(v, cx, request, result) {
     s.notice = result.diagnostic.file + " · " + result.diagnostic.message;
     return true;
   }
-  if (mode === "edit" && s.reviewIntent === "changes" && v.factoryEdit.visual) {
+  if (
+    mode === "edit" &&
+    !result.repository?.conflicts.length &&
+    !request.resolution &&
+    s.reviewIntent === "changes" &&
+    v.factoryEdit.visual
+  ) {
     const e = v.factoryEdit.visual;
     e.diff = result.changes;
     showPane(v, cx, "changes");
     return true;
   }
-  if (!result.changes.length && base) {
+  if (
+    !result.blocked &&
+    !result.repository?.conflicts.length &&
+    !result.changes.length &&
+    base
+  ) {
+    s.factoryReview = null;
     if (mode === "edit") v.factoryEdit.status = "Valid · No changes";
     else s.notice = "This factory is already active.";
     return true;
@@ -740,6 +774,8 @@ export function editorReply(v, cx, request, result) {
       token,
       edits,
       ...(request.destination ? { destination: request.destination } : {}),
+      ...(request.resolution ? { resolution: request.resolution } : {}),
+      ...(request.decision ? { decision: request.decision } : {}),
     },
   };
   return true;
@@ -816,7 +852,14 @@ export function factoryEditor(v, body, toolbar) {
         planIssues(s.catalog, r.modelPlan, false).length)
     )
       modelSummary(v, body, r.modelPlan);
-    if (r.changes.length) body.child(heading("Changes to the starter"));
+    if (r.changes.length)
+      body.child(
+        heading(
+          r.destination
+            ? "Changes to the starter"
+            : "Changes to the repository",
+        ),
+      );
     for (const change of r.changes) {
       body.child(path(change.kind + " · " + change.path, v.narrow));
       if (change.patch)
@@ -837,7 +880,12 @@ export function factoryEditor(v, body, toolbar) {
     const head = editorHeading(v, info, toolbar);
     if (head) body.child(head);
   }
-  if (s.data.activeRevision && s.data.activeRevision !== d.source)
+  repositoryNotice(v, body, d);
+  if (
+    s.data.activeRevision &&
+    s.data.activeRevision !== d.source &&
+    s.data.repository?.saved !== d.source
+  )
     body.child(
       text(
         "This draft starts from an older revision. Review all differences against the active factory.",
@@ -1021,7 +1069,11 @@ export function editorFooter(v) {
       .child(
         primary(
           "use-factory",
-          r.destination ? "Create and use factory" : "Use this factory",
+          r.destination
+            ? "Create and use factory"
+            : r.changes.length
+              ? "Save & activate"
+              : "Use this factory",
           (cx) => {
             if (r.destination || r.changes.length)
               return v.factoryAction(cx, "activate");
@@ -1036,34 +1088,7 @@ export function editorFooter(v) {
       );
     return wrap();
   }
-  if (r) {
-    const cancel = button(
-      "exit-draft",
-      s.editing ? "Continue editing" : "Cancel",
-      (cx) => v.back(cx),
-      "",
-      s.pending,
-    );
-    const restore = r.kind === "restore";
-    const hint = restore
-      ? "Future runs only"
-      : r.changes.length +
-        (r.changes.length === 1 ? " file changed" : " files changed");
-    return workFooter(
-      v,
-      note(hint),
-      row()
-        .child(cancel)
-        .child(
-          action(
-            restore ? "Restore revision" : "Activate revision",
-            "activate",
-            "primary",
-            hasConflict(v),
-          ),
-        ),
-    );
-  }
+  if (r) return repositoryFooter(v, r, action);
   if (showingConflict(v))
     return workFooter(
       v,
@@ -1085,7 +1110,14 @@ export function editorFooter(v) {
       );
   const dirty = unsaved(d);
   const hasEdits = dirty || !!d.token || !!d.saving;
-  if (!setup && !hasEdits && !d.failure && !hasConflict(v)) return null;
+  if (
+    !setup &&
+    !hasEdits &&
+    !d.failure &&
+    !hasConflict(v) &&
+    !s.data.repository?.changed.length
+  )
+    return null;
   const status = hasConflict(v)
     ? "Local copy"
     : d.failure
@@ -1149,13 +1181,13 @@ export function editorFooter(v) {
           d.visual?.form ?? d.form,
           draftInput(d).edits,
           visualChanges(d.visual),
-        ) + "  ·  Future runs only";
+        );
     footer.child(note(summary));
   }
   if (!preview && (hasEdits || setup)) {
     actions.child(
       status === "Draft saved" || (setup && !hasEdits && !d.diagnostic)
-        ? text("✓  Draft saved", theme().ansi2, 13)
+        ? text("✓  Draft saved privately", theme().ansi2, 13)
         : note(status),
     );
     if (
@@ -1168,14 +1200,18 @@ export function editorFooter(v) {
   actions.child(
     primary(
       "draft-review",
-      setup ? "Review setup  →" : "Review changes",
+      setup
+        ? "Review setup  →"
+        : s.data.repository?.changed.length
+          ? "Compare changes"
+          : "Review changes",
       (cx) => v.factoryAction(cx, "review"),
       locked ||
         preview ||
         hasConflict(v) ||
         (d.visual && invalidAttempts(d.visual.inputs.attempts)) ||
         (!d.visual && !!d.file?.issues?.length && d.file.current !== null) ||
-        (!setup && !hasEdits) ||
+        (!setup && !hasEdits && !s.data.repository?.changed.length) ||
         !!d.failure ||
         ((!dirty || s.fullSource) && !!d.diagnostic),
     ).h(setup ? 38 : 34),

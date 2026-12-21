@@ -19,13 +19,13 @@ test("Settings changes only this checkout's local counts and the switcher only d
     new URL("../../mod/views/projects.js", import.meta.url).href
   );
   const { core } = localCore();
-  const { root, open, cwd } = workspace(t);
+  const { root, open } = workspace(t);
   const directory = join(root, "reminders");
-  seed(directory);
+  seed(directory, { factory: true });
   const store = open(directory);
   const { revision } = importFactory(
     store,
-    resolveFactory(join(cwd, "examples/reminders")),
+    resolveFactory(join(directory, ".factory")),
     true,
   );
   const send = (action: object) =>

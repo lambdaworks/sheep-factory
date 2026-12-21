@@ -23,6 +23,7 @@ import {
 import { herdrMachines } from "../machine/herdr-machines.ts";
 import { suggestions } from "../improve/generate.ts";
 import { projects, manage } from "../projects/registry.ts";
+import { recoverSave } from "../factory/save.ts";
 import { recoverPublication } from "../factory/publication.ts";
 import { destination } from "../factory/destination.ts";
 import { createStarter } from "../factory/starter.ts";
@@ -113,6 +114,7 @@ export function mutate(
   }
   const requestId = validateRequest(store, data);
   recoverPublication(store);
+  recoverSave(store);
   if (data.command === "remoteStart") return queueRunner(store, core, data);
   if (data.command === "remoteCancelQueued")
     return cancelQueuedRunner(store, data);
@@ -193,8 +195,13 @@ export function mutate(
         ? ["directory", "revision"]
         : fields[command];
   const requestFields =
-    command === "activateFactory" && Object.hasOwn(data, "destination")
-      ? [...expected, "destination"]
+    command === "activateFactory"
+      ? [
+          ...expected,
+          ...["destination", "saveOnly", "resolution", "decision"].filter(
+            (key) => Object.hasOwn(data, key),
+          ),
+        ]
       : expected;
   if (command === "activateFactory") {
     try {
@@ -203,6 +210,7 @@ export function mutate(
       );
     } finally {
       recoverPublication(store);
+      recoverSave(store);
     }
   }
   const result = withReceipt(store, data, requestFields, () => {

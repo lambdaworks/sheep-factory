@@ -1,6 +1,6 @@
 # Open Factory alignment review
 
-**Phases 36–37 implemented · Phases 38–47 proposed · 2026-12-21**
+**Phases 36–38 implemented · Phases 39–47 proposed · 2026-12-21**
 
 The goal is for a teammate to clone a repository, inspect the same factory, edit its definitions and review the changes in Git. Executing that factory still requires approval on the machine that will run it.
 
@@ -33,20 +33,20 @@ Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Facto
 | Scorers and benchmarks | One task scorer, paired offline comparisons with local controls | Add scoped scoring and named variants while retaining reproducible local experiments. |
 | Delivery and history | Immutable revisions, owner decisions, check evidence and rollback | Preserve the exact version used by queued and running work across external edits and revisions. |
 
-## Decisions for review
+## Decisions and proposals
 
-| Decision | Proposed default | Why it matters |
+| Decision | Default or proposal | Why it matters |
 | --- | --- | --- |
 | Where do definitions live? | Use `.factory/factory.yaml` for new projects. Recognize an existing root-level `factory.yaml` or an explicitly chosen folder. Ask the owner to choose if ambiguous. | Existing factory repositories and monorepos can keep their layout. |
-| What does Save do? | Autosave unfinished drafts privately. A reviewed save writes the selected files to the working tree. Activation separately authorizes a verified snapshot. Leave staging, commits and pushes to the owner. | Git can show the change before it affects future work. |
-| What happens on external edits, restore or Improve approval? | Show disk, draft and active differences. Offer a reviewed write for restore and Improve. Never silently replace local work or activate a branch change. | Private history may be newer than the imported source. |
+| What does Save do? | Autosave unfinished drafts privately. **Save & activate** writes the reviewed files and selects the verified snapshot for future work. **Save only** defers activation to History. Leave staging, commits and pushes to the owner. | Git can show the change before it affects future work. |
+| What happens on external edits, restore or Improve approval? | Show disk, draft and active differences. Offer a reviewed write for restore and Improve. Compare changed or deleted files before saving and require explicit activation. | Private history may be newer than the imported source. |
 | What belongs in Git? | Definitions, prompts, triggers, policies, secret names and portable evaluation fixtures. Keep credentials, grants, execution snapshots, evidence, cursors, receipts and drafts private. | A clone carries no machine permissions. Review task text before exporting it. |
 | How should automations appear? | Author under **Factory → Automations**. Monitor runs, upcoming occurrences and local pauses under **Work → Automations**. Keep existing schedules accessible during migration. | A shared enabled flag and permission to run on this machine have different owners. |
 | Which triggers come first? | Begin with UTC cron and the foreman. Preserve local schedules that cannot be converted exactly. Choose the first event provider and ingress model before phase 41. | A fixed UTC time cannot preserve every local daylight-saving schedule. |
 
 ## Proposed sequence
 
-The first five phases address the two reported problems. Each plan has its own review question, scope, acceptance checks and verification steps. [Phase 37](plans/37-factory-root.md) covers reviewed creation, clone discovery and interruption recovery. Reviewed updates to existing files are proposed for phase 38.
+The first five phases address the two reported problems. Each plan has its own review question, scope, acceptance checks and verification steps. [Phase 37](plans/37-factory-root.md) covers reviewed creation, clone discovery and interruption recovery. [Phase 38](plans/38-factory-files.md) adds reviewed saves, detection of changes on disk and recovery of interrupted updates.
 
 | Phase | Priority | Outcome |
 | --- | --- | --- |

@@ -417,8 +417,15 @@ export function toolbar(v) {
     groups.flatMap((g) => g[1]).find(([key]) => key === current(v))?.[1] ??
     s.page;
   if (s.factoryReview)
-    name =
-      s.factoryReview.kind === "restore" ? "Review restore" : "Review changes";
+    name = s.factoryReview.repository?.conflicts.length
+      ? "Compare changes"
+      : s.factoryReview.kind === "disk"
+        ? "Review activation"
+        : s.factoryReview.blocked || s.factoryReview.kind === "approve"
+          ? "Review improvement"
+          : s.factoryReview.kind === "restore"
+            ? "Review restore"
+            : "Review changes";
   else if (s.selected)
     name = d.detail?.runId === s.selected ? d.detail.task.task : "Run";
   else if (s.page === "New run")

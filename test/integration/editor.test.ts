@@ -22,8 +22,8 @@ import { Store } from "../../src/storage/store.ts";
 function fixture(t: TestContext, bound = true) {
   const { root, open } = workspace(t),
     checkout = join(root, "project");
-  seed(checkout);
-  const original = resolveFactory("examples/reminders");
+  seed(checkout, { factory: true });
+  const original = resolveFactory(join(checkout, ".factory"));
   const store = open(checkout);
   const { revision } = importFactory(store, original, bound);
   const { core } = localCore();
@@ -205,11 +205,25 @@ test("manual activation binds exact reviewed bytes, preserves history and restor
 });
 
 test("first binding can include reviewed changes and no-op drafts cannot activate", (t) => {
-  const { store, send, edit, review } = fixture(t, false);
+  const { store, send, edit, review, checkout } = fixture(t, false);
   const empty = review({ ...edit, edits: [] });
   assert.equal(send("activateFactory", empty.activate).ok, false);
   const { activate } = review(edit);
   assert.ok(send("activateFactory", activate).ok);
+  assert.equal(
+    resolveFactory(join(checkout, ".factory")).revision,
+    activate.candidate,
+  );
+  assert.equal(
+    send("reviewFactory", {
+      ...edit,
+      base: activate.candidate,
+      source: activate.candidate,
+      generation: 1,
+      edits: [],
+    }).result.repository.directory,
+    join(checkout, ".factory"),
+  );
   assert.deepEqual(active(store), {
     activeRevision: activate.candidate,
     generation: 1,
@@ -253,7 +267,7 @@ test("upgrading from schema 10 preserves existing decision history and append-on
   const { store, revision, checkout } = fixture(t);
   const db = store.db;
   db.exec(
-    "DROP TABLE runner_queue; ALTER TABLE remote_permissions DROP COLUMN manage; ALTER TABLE factory_imports DROP COLUMN starter_destination; DROP TABLE project_destinations; DROP TABLE factory_drafts; DROP TABLE revision_events;",
+    "DROP TABLE factory_checkout; DROP TABLE runner_queue; ALTER TABLE remote_permissions DROP COLUMN manage; ALTER TABLE factory_imports DROP COLUMN starter_destination; DROP TABLE project_destinations; DROP TABLE factory_drafts; DROP TABLE revision_events;",
   );
   db.exec(
     readFileSync(
@@ -275,7 +289,7 @@ test("upgrading from schema 10 preserves existing decision history and append-on
   t.after(() => updated.close());
   assert.equal(
     updated.db.prepare("PRAGMA user_version").get()?.user_version,
-    18,
+    19,
   );
   assert.equal(revisionHistory(updated).history[0]?.digest, prior.digest);
   assert.throws(

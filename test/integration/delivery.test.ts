@@ -48,8 +48,8 @@ import {
 function setup(t: TestContext, env = process.env) {
   const { root: base, open } = workspace(t);
   const root = join(base, "project");
-  seed(root);
-  const input = resolveFactory("examples/reminders");
+  seed(root, { factory: true });
+  const input = resolveFactory(join(root, ".factory"));
   const store = open(root);
   importFactory(store, input, true);
   return { root, store, ...localCore(env) };
@@ -693,7 +693,7 @@ test("two projects can review the same run ID without sharing owner authority", 
   const other = new Store(store.root);
   t.after(() => other.close());
 
-  const alternate = join(dirname(root), "other-factory");
+  const alternate = join(secondRoot, ".factory");
   cpSync(new URL("../../examples/reminders", import.meta.url), alternate, {
     recursive: true,
   });
@@ -762,7 +762,7 @@ test("read-only stages pass evidence to Build and Review and rework repeats only
   const root = join(dir, "project"),
     { base } = seed(root);
   const store = open(root);
-  const factory = join(dir, "workflow");
+  const factory = join(root, ".factory");
   cpSync(new URL("../../examples/reminders", import.meta.url), factory, {
     recursive: true,
   });

@@ -1,12 +1,15 @@
+import { relative } from "node:path";
 import { readObject, writeObject, validDigest } from "../storage/artifacts.ts";
 import { transaction } from "../storage/database.ts";
 import { hash } from "../digest.ts";
 import type { Store } from "../storage/store.ts";
 import {
+  resolveFactory,
   compatibility,
   type SnapshotManifest,
   type Inspection,
 } from "./resolve.ts";
+import { checkDirectory } from "./paths.ts";
 import { blocking, fail } from "./portable.ts";
 import { workflowAdapters, canonical, checkRegistry } from "./profile.ts";
 
@@ -15,9 +18,13 @@ export class RevisionError extends Error {}
 export function active(store: Store) {
   const row = store.db
     .prepare(
-      "SELECT revision,generation FROM factory_bindings WHERE project_id=?",
+      "SELECT revision,generation,folder FROM factory_bindings LEFT JOIN factory_checkout USING(project_id) WHERE project_id=?",
     )
     .get(store.projectId);
+  if (row && row.folder === null)
+    throw new RevisionError(
+      "The active revision has no factory folder in this checkout.",
+    );
   return {
     activeRevision: row ? String(row.revision) : null,
     generation: Number(row?.generation ?? 0),
@@ -74,6 +81,14 @@ export function starterDestination(store: Store, source: string) {
     : undefined;
 }
 
+export function importDirectory(store: Store, revision: string) {
+  const root = revisionSource(store, revision);
+  if (typeof root !== "string" || starterDestination(store, revision))
+    throw new RevisionError("Select an imported factory inside this checkout.");
+  checkDirectory(store, root);
+  return root;
+}
+
 function select(store: Store, revision: string) {
   const current = active(store);
   if (!current.activeRevision && starterDestination(store, revision))
@@ -90,10 +105,21 @@ function select(store: Store, revision: string) {
     throw new RevisionError(
       "Verify the imported revision and local check identities before binding.",
     );
-  if (!current.activeRevision)
+  if (!current.activeRevision) {
+    const directory = importDirectory(store, revision);
+    if (resolveFactory(directory).revision !== revision)
+      throw new RevisionError(
+        "The factory changed on disk. Review the current files before binding.",
+      );
+    store.db
+      .prepare(
+        "INSERT INTO factory_checkout(project_id,folder,saved) VALUES(?,?,?)",
+      )
+      .run(store.projectId, relative(store.projectRoot, directory), revision);
     store.db
       .prepare("INSERT INTO factory_bindings VALUES (?,?,1,?)")
       .run(store.projectId, revision, new Date().toISOString());
+  }
   return active(store);
 }
 

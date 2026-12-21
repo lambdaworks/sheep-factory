@@ -15,8 +15,8 @@ import { autosave, openEditor } from "../../src/factory/autosave.ts";
 test("the workflow inspector previews creation, shares settings, scopes skills and cancels without edits", async (t) => {
   const { root, open } = workspace(t);
   const project = join(root, "project");
-  seed(project);
-  const factory = resolveFactory("examples/reminders");
+  seed(project, { factory: true });
+  const factory = resolveFactory(join(project, ".factory"));
   const store = open(project);
   const { revision } = importFactory(store, factory, false);
   const actions = new Map<string, (event: object, context: object) => void>();
@@ -348,7 +348,8 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   await click("apply-preview");
   await click("draft-review");
   render();
-  assert.ok(labels.has("Changes to the starter"));
+  assert.ok(labels.has("Changes to the repository"));
+  assert.ok(labels.has("Save & activate"));
   assert.equal(active(store).activeRevision, null);
   await click("edit-basics");
   await click("create-and-review");

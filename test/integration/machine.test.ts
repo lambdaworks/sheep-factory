@@ -34,7 +34,6 @@ import {
 import { panelCommand, mutate } from "../../src/panel/bridge.ts";
 
 const { core } = localCore();
-const factory = resolve("examples/reminders");
 function fixture(t: TestContext) {
   const { root: tmp, open: openStore } = workspace(t);
   let clock = Date.parse("2026-03-07T12:00Z");
@@ -43,9 +42,13 @@ function fixture(t: TestContext) {
     const dir = join(tmp, key);
     mkdirSync(dir);
     const repo = join(dir, "service");
-    const { base } = seed(repo);
+    const { base } = seed(repo, { factory: true });
     const store = open(repo);
-    const { revision } = importFactory(store, resolveFactory(factory), true);
+    const { revision } = importFactory(
+      store,
+      resolveFactory(join(repo, ".factory")),
+      true,
+    );
     return { store, repo, base, revision };
   }
   return {

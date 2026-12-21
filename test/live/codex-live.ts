@@ -28,8 +28,9 @@ test("live Codex scope, patch, review and scoring on disposable reminders", asyn
       probe.workerCredential === "configured",
   );
   const dir = mkdtempSync("/private/tmp/hf-model-");
-  const source = join(dir, "source"),
-    repo = join(dir, "reminders");
+  const repo = join(dir, "reminders");
+  seed(repo);
+  const source = join(repo, ".factory");
   cpSync("examples/reminders", source, { recursive: true });
   const model = "gpt-6.2-sol";
   const config = join(source, "factory.yaml");
@@ -39,7 +40,6 @@ test("live Codex scope, patch, review and scoring on disposable reminders", asyn
     path,
     readFileSync(path, "utf8").replace("herdr-checks-v1", model),
   );
-  seed(repo);
   process.chdir(repo);
   const store = new Store(home);
   const runId = randomUUID();

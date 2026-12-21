@@ -32,7 +32,7 @@ See [ADR 0041](../adr/0041-repository-factory.md) for selection and interrupted 
 
 ## CFG-1 Supported profile
 
-The [resource matcher](../../src/factory/resources.ts) selects the single-file schema. Source edits stay private. Visual controls are available only for a locally executable workflow. The last column describes the current execution profile.
+The [resource matcher](../../src/factory/resources.ts) selects the single-file schema. Source edits stay private until the owner confirms a [reviewed save](08-revisions.md#rev-5-repository-saves). Visual controls are available only for a locally executable workflow. The last column describes the current execution profile.
 
 | Resource | Read and preserve | Edit | Execute |
 | --- | --- | --- | --- |
@@ -181,7 +181,7 @@ Editors that use yaml-language-server, such as VS Code with the Red Hat YAML ext
 
 ## CFG-4 Editing a snapshot
 
-Start from the selected immutable revision. Load the pinned YAML and Markdown files into the editor. Carry all other resources forward byte for byte. Each edit must identify an existing editable path, a new worker definition or a new standalone skill as defined in CFG-5. Use each path once and enforce the import limits. Save after a pause in typing. Keep invalid files editable and retain unfinished Workflow input until it can be converted to file edits. See [ADR 0026](../adr/0026-inline-factory-editing.md). A missing reference, invalid graph, unsupported worker setting or invalid schema blocks activation.
+Start from the selected immutable revision. Load the pinned YAML and Markdown files into the editor. Carry all other resources forward byte for byte. Each edit must identify an existing editable path, a Markdown prompt under `stages/`, a new worker definition or a new standalone skill as defined in CFG-5. Use each path once and enforce the import limits. Save after a pause in typing. Keep invalid files editable and retain unfinished Workflow input until it can be converted to file edits. See [ADR 0026](../adr/0026-inline-factory-editing.md). A missing reference, invalid graph, unsupported worker setting or invalid schema blocks activation.
 
 ```mermaid
 flowchart LR
@@ -195,13 +195,13 @@ flowchart LR
 
 In editable `factory.yaml` views, type a key or value prefix or press Ctrl+Space to request suggestions. Missing required fields come first. Resolve worker names and prompt files from the draft, stage names from the current YAML, and model and reasoning choices from the local Codex catalog. Use ↑ and ↓ to select, Enter or Tab to insert, and Esc to dismiss. With no match, Enter and Tab keep their normal editing behavior. Insertion replaces only the current token in one undo step. Preserve indentation, comments and sections outside the current view. Suggestions never authorize or apply a change to a running workflow.
 
-Before each save, the panel checks the selected file locally. It finds every schema problem in `factory.yaml` and in recognized YAML files and worker, automation and scorer frontmatter, or the first YAML syntax problem. The Source header counts the issues. The editor marks the affected rows and the scrollbar maps their locations. See [ADR 0037](../adr/0037-source-diagnostics.md). The local check runs when a file opens and 250 ms after the last edit. It never blocks saving. The saved resolve remains authoritative. See [ADR 0030](../adr/0030-local-schema-check.md).
+Before each save, the panel checks the selected file locally. It finds every schema problem in `factory.yaml` and in recognized YAML files and worker, automation and scorer frontmatter, or the first YAML syntax problem. The Source header counts the issues. The editor marks the affected rows and the scrollbar maps their locations. See [ADR 0037](../adr/0037-source-diagnostics.md). The local check runs when a file opens and 250 ms after the last edit. It never blocks private autosave. The saved resolve remains authoritative. See [ADR 0030](../adr/0030-local-schema-check.md).
 
 Resolve all references within the private copy. Discard the copy on success or failure. Resolve inherited errors against the default setting when possible. If a broken reference names an unavailable prompt file, point to the declaration in the workflow. Reject edits to files that no longer belong to the discovered tree. Show removed references in the diff. Only the owner can activate a reviewed snapshot. See [ADR 0022](../adr/0022-factory-editor.md).
 
 ## CFG-5 Visual editing
 
-Resolve the private draft before rendering settings. Apply changes to their source documents and resolve the complete result again. Keep unedited files byte-for-byte intact. A YAML write may normalize formatting. Keep inline prompts inline and preserve Markdown file references. Prompt files in other formats require a directory import. Preserve frontmatter when changing instructions or a rubric. Reject conflicting writes to one source.
+Resolve the private draft before rendering settings. Apply changes to their source documents and resolve the complete result again. Keep unedited files byte-for-byte intact. Preserve surrounding YAML when replacing scalar values. Structural edits may normalize formatting. Keep inline prompts inline and preserve Markdown file references. Prompt files in other formats require a directory import. Preserve frontmatter when changing instructions or a rubric. Reject conflicting writes to one source.
 
 - **Defaults** controls the factory name, Codex model, reasoning level, maximum attempts and shared skills.
 - **Scope**, **Build** and **Review** edit the worker instructions, stage prompt, model, reasoning and skills. An omitted or null worker model inherits the factory model. An explicitly empty harness model uses the Codex environment default. **Use factory default** removes the model override. Reasoning can inherit, be explicitly unset or use `minimal`, `low`, `medium`, `high` or `xhigh`. Model shorthand clears inherited reasoning. Convert shorthand to harness fields when editing model settings.

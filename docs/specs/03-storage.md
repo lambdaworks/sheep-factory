@@ -71,7 +71,7 @@ The [Desktop bridge](../../src/panel/bridge.ts) uses the same version 1 identity
 
 `node src/cli.ts panel models` reads the [bundled model catalog](04-factory.md#cfg-6-model-discovery-and-compatibility). Return `projectId`, `source` (bundled, missing or unavailable) and `models`. Expose up to 100 unique visible IDs in catalog order. Each entry has `id`, `levels` (strings or null for unknown) and `api` (boolean or null). A failed lookup returns an empty list. Desktop loads it once per checkout session, outside snapshot polling. Ignore responses from a previous checkout. No receipt or stored revision contains the catalog.
 
-A successful `reviewFactory` response includes `modelPlan` for the resolved candidate. It contains ordered stages with worker, model and reasoning, and the optional scorer model. For a new Desktop starter the response also lists `destination` and `files`. Bind the review digest to the folder path and identity as well as the candidate.
+A successful `reviewFactory` response includes `modelPlan` for the resolved candidate. It contains ordered stages with worker, model and reasoning, and the optional scorer model. For edits to an existing checkout during setup the response includes `setupFolder`. For a new Desktop starter the response also lists `destination` and `files`. Bind the review digest to the folder path and identity as well as the candidate.
 
 Run detail includes the current terminal address and execution ID when assigned. No worker arguments or credentials are needed for the link. Historical links use the addresses and identities recorded on their events.
 
@@ -84,8 +84,8 @@ The mod allocates a private request file with `panel prepare`, writes the JSON w
 | `visualFactory` | Source digest, draft token or null, current edits, sparse string fields in `changes` and an array of `skills`. Pass empty changes and skills to open the form. |
 | `saveFactoryDraft` | Source digest, previous token or null, and an array of edits with path and content |
 | `discardFactoryDraft` | Expected draft token |
-| `reviewFactory` | Source, base digest or null, generation, mode (`edit` or `revision`), token and edits. Revision mode requires a null token and empty edits. First-time starter edits require a project `destination`. |
-| `activateFactory` | Reviewed input plus exact candidate and comparison digests, including the reviewed destination for creation |
+| `reviewFactory` | Source, base digest or null, generation, mode, token and edits. Only `edit` accepts a draft. Use a null token and empty edits for `revision`, `disk` or `decision`. Pass the eligible `decision` envelope for approval or undo. Resolve conflicts using `resolution` with the disk fingerprint and choices by path (`disk`, `draft` or `combine`). First-time starter edits require a project `destination`. |
+| `activateFactory` | Reviewed input plus exact candidate and comparison digests, including the reviewed destination for creation. Set `saveOnly` to true to write reviewed repository files without activation. |
 | `createFactory` | `name` (1–120 characters), `model` (Codex ID), optional `reasoning` (defaults to `medium`, `off` uses the Codex default), `maxAttempts` (positive integer), `shadowThreshold` (0–10) and an absolute `destination`. The starter stays private until confirmation. |
 | `previewDestination` | Validate an absolute `directory` inside this checkout without writing files. |
 | `previewImport` | Read an absolute local `directory`. An empty project subdirectory returns `empty` and `directory` for the starter path. Otherwise return the revision, `valid`, `executable` and `diagnostics` without saving a revision or receipt. Executable previews include worker and prompt counts and check commands. Source-only previews list file paths. |
@@ -103,11 +103,11 @@ The optional `workflow` object names one `kind`. Stage operations also name a so
 
 Use `newWorker` with name, role, instructions, model, reasoning and fallback to create an unassigned definition. Use `deleteWorker` with the worker name and, when assigned, a replacement in `worker`. Resolve the entire draft after rewriting assignments and deleting the worker's files. Each worker in the returned form includes its file and field prefix. Workers used by several stages share one set of inputs. A stage's `outputs` field edits the expected output.
 
-Field keys are `name`, `model`, `reasoning`, `attempts`, `threshold`, `sampling`, `gate` and, when configured, `rubric`, `passing` and `scorerModel`. Prefix worker fields with the zero-based stage index, for example `1.model`, `1.fallback`, `1.reasoning`, `1.instructions` and `1.prompt`. Each skill edit carries a worker name (empty for shared), name and body. A null body removes a skill. File edits use null content only for deleted standalone skills. See [CFG-5](04-factory.md#cfg-5-visual-editing).
+Field keys are `name`, `model`, `reasoning`, `attempts`, `threshold`, `sampling`, `gate` and, when configured, `rubric`, `passing` and `scorerModel`. Prefix worker fields with the zero-based stage index, for example `1.model`, `1.fallback`, `1.reasoning`, `1.instructions` and `1.prompt`. Each skill edit carries a worker name (empty for shared), name and body. A null body removes a skill. File edits use null content for removed skills, worker definitions and stage prompts. See [CFG-5](04-factory.md#cfg-5-visual-editing).
 
 Automatic saves use a receipt and compare the previous token. Return the new token and optional diagnostic. A null result token means the draft has returned to its starting files. Invalid YAML is saved as text. On a failed form conversion, retain `edits` and `unfinished` together in the private JSON column. The latter includes form fields, skill edits, stage index and diagnostic. A fresh skill is marked `fresh` to distinguish creation from replacement. The next valid save returns to the ordinary file array. Existing array drafts remain readable. See [ADR 0026](../adr/0026-inline-factory-editing.md).
 
-Opening and reviewing a draft are reads. Review returns either a diagnostic or the exact candidate, comparison digest, base, generation and file changes. Save, discard and activation use separate command receipts. The request file limit is 96 KiB plus 8 MiB for the five commands carrying edits. All other commands retain the 96 KiB limit.
+Opening and reviewing a draft are reads. Review returns a diagnostic, a blocked approval or the exact candidate, comparison digest, base, generation and file changes. A repository review includes the directory, fingerprint, conflicts, number of writes and any separate activation diff. Resolve all conflicts and review again before confirmation. Save, discard and activation use separate command receipts. The request file limit is 96 KiB plus 8 MiB for the five commands carrying edits. All other commands retain the 96 KiB limit.
 
 [Start](../../src/delivery/submit.ts) takes the task description, acceptance criteria, seconds and optional bug ID. Reject obsolete `task.files` requests so a caller never silently loses a requested restriction. Scope is determined after queueing.
 
@@ -115,7 +115,7 @@ Opening and reviewing a draft are reads. Review returns either a diagnostic or t
 
 When discovery is available, `panel improve` includes `improve.monitor` with the active revision, evaluator, threshold, reviewed task count and labeled task count. Count each logical task once using its latest reviewed first candidate for this revision and evaluator. The labeled count requires a known outcome and usable score. This aggregate includes all task types. Discovery still uses the most recent 100 eligible tasks per type. Neither count changes replay eligibility.
 
-The panel and JSON CLI share the same approval and undo requests. Read `improve list` for the exact version 1 envelope in each eligible item's `approval` field. Read `improve history` for the current `undo` envelope. Supply those records unchanged to `node src/cli.ts json`. The trusted local account supplies the actor.
+Desktop includes the approval or undo request in a file review. The JSON CLI verifies the exact decision, writes its files under the receipt lock and switches to the verified revision. It refuses a pending decision or files differing from both revisions. Read `improve list` for the exact version 1 envelope in each eligible item's `approval` field. Read `improve history` for the current `undo` envelope. Supply those records unchanged to `node src/cli.ts json`. The trusted local account supplies the actor.
 
 | Command | Fields beyond version, project ID and request ID |
 | --- | --- |
@@ -156,6 +156,10 @@ Panel snapshots expose the current checkout’s local preference as the boolean 
 
 
 During first setup, panel snapshots list discovered factory directories in `discovered`. Starter creation uses a private journal per project. Reconcile against the receipt under the writer lock before discovery or retry. See [ADR 0041](../adr/0041-repository-factory.md).
+
+Schema 19 adds `factory_checkout` keyed by project. Store the relative folder, last saved revision, whether it was saved separately and any pending decision. Recover the original folder from the initial binding when possible. A private save journal records changed paths and file identities until the receipt determines recovery. A panel snapshot can report `interruptedSave` after rollback. See [ADR 0042](../adr/0042-repository-saves.md).
+
+`factory status` includes a draft summary with source, changed paths and unfinished state. The `repository` field reports the folder, saved and disk revisions, changed and deleted paths, differences from active, pending approval status and any read or resolution issue. An unbound project has a null repository. A binding without a project folder is invalid.
 
 Schema 16 adds nullable `starter_destination` to `factory_imports` for reopening a private starter before first activation. Existing imports remain unchanged. Databases from the onboarding branch already have this column and lack `runner_queue`. The upgrade applies the missing runner migrations and preserves completed factory migrations. See [ADR 0040](../adr/0040-starter-destination.md).
 

@@ -134,6 +134,9 @@ export function initial() {
 }
 export function applySnapshot(state, value) {
   const before = state.data;
+  if (value.interruptedSave)
+    state.notice =
+      "Recovered an interrupted save. The active revision stayed the same. Review the files again.";
   if (
     before?.detail?.gate &&
     !before.detail.cached &&

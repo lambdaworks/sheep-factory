@@ -27,17 +27,17 @@ test("Core evaluates a completed task once in the sandbox using a stand-in model
   const cwd = process.cwd(),
     base = realpathSync(mkdtempSync(join(tmpdir(), "hf-score-")));
   const repo = join(base, "project"),
-    source = join(base, "factory"),
+    source = join(repo, ".factory"),
     binary = join(base, "fixture");
   const runId = randomUUID(),
     flag = process.env.SHEEP_FACTORY_MODEL_SCORES;
+  seed(repo);
   cpSync("examples/reminders", source, { recursive: true });
   const file = join(source, "scorers/delivery/scorer.md");
   writeFileSync(
     file,
     readFileSync(file, "utf8").replace("herdr-checks-v1", "offline-judge"),
   );
-  seed(repo);
   process.chdir(repo);
   const store = new Store(join(base, "store"));
   const terminals = () =>

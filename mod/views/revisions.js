@@ -1,5 +1,6 @@
 import { theme } from "herdr";
 import { displayName } from "./factory-navigation.js";
+import { repositoryHistory } from "./repository.js";
 import { generations } from "./factory-model.js";
 import { workList, record } from "./work-ui.js";
 import { reader } from "./blueprint.js";
@@ -105,6 +106,7 @@ export function revisionView(v, body, data, locked) {
       "",
       locked,
     );
+  repositoryHistory(v, body, locked);
   if (current) {
     body.child(
       notice(
@@ -163,7 +165,7 @@ export function revisionView(v, body, data, locked) {
         button(
           "undo-activation",
           "Undo to " + short(data.undo.previous),
-          (cx) => v.submit(cx, data.undo),
+          (cx) => v.factoryAction(cx, "decision", data.undo),
           "danger",
           locked,
         ),

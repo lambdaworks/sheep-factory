@@ -336,3 +336,77 @@ test("recovering a killed starter leaves a post-crash owner edit and draft intac
   assert.equal(readFileSync(touched, "utf8"), "owner change");
   assert.throws(() => send("activateFactory", request), /not empty/);
 });
+
+test("an external snapshot stays available for inspection but cannot become the active factory", (t) => {
+  const { store, send, cwd, target } = fixture(t);
+  const external = resolveFactory(join(cwd, "examples/reminders"));
+  const { revision } = importFactory(store, external);
+  assert.throws(() => send("bind", { revision }), /inside this checkout/);
+  assert.throws(
+    () => importFactory(store, external, true),
+    /inside this checkout/,
+  );
+  assert.throws(
+    () =>
+      send("reviewFactory", {
+        source: revision,
+        mode: "edit",
+        base: null,
+        generation: 0,
+        token: null,
+        edits: [],
+      }),
+    /inside this checkout/,
+  );
+  assert.equal(active(store).activeRevision, null);
+  assert.equal(existsSync(target), false);
+  assert.equal(factoryStatus(store).latest?.revision, revision);
+});
+
+test("first setup checks the imported files again and rolls back a failed write", (t) => {
+  const { store, send, cwd, target } = fixture(t);
+  cpSync(join(cwd, "examples/reminders"), target, { recursive: true });
+  const file = join(target, "factory.yaml");
+  const original = readFileSync(file, "utf8");
+  const { revision } = importFactory(store, resolveFactory(target));
+  const edits = [
+    {
+      path: "factory.yaml",
+      content: original.replace("maxAttempts: 3", "maxAttempts: 4"),
+    },
+  ];
+  const { token } = send("saveFactoryDraft", {
+    source: revision,
+    edits,
+    token: null,
+  });
+  const input = {
+    mode: "edit",
+    base: null,
+    generation: 0,
+    token,
+    source: revision,
+    edits,
+  };
+  const { candidate, comparison, setupFolder } = send("reviewFactory", input);
+  assert.equal(setupFolder, target);
+  const confirm = () =>
+    send("activateFactory", { ...input, candidate, comparison });
+  writeFileSync(file, original + "\n# external change\n");
+  assert.throws(confirm, /changed on disk/);
+  assert.throws(() => send("bind", { revision }), /changed on disk/);
+  assert.match(readFileSync(file, "utf8"), /external change/);
+  writeFileSync(file, original);
+  store.db.exec(
+    "CREATE TEMP TRIGGER stop_setup BEFORE INSERT ON receipts BEGIN SELECT RAISE(ABORT,'receipt failure'); END;",
+  );
+  assert.throws(confirm, /receipt failure/);
+  assert.equal(readFileSync(file, "utf8"), original);
+  assert.equal(active(store).activeRevision, null);
+  assert.equal(openEditor(store, { source: revision }).token, token);
+  store.db.exec("DROP TRIGGER stop_setup");
+  confirm();
+  assert.equal(resolveFactory(target).revision, candidate);
+  assert.equal(snapshot(store).repository?.revision, candidate);
+  assert.equal(active(store).activeRevision, candidate);
+});

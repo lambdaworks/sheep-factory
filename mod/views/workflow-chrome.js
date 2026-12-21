@@ -288,7 +288,11 @@ export function setupSummary(v, body) {
               " files in " +
               r.destination.replace(/^\/Users\/[^/]+/, "~") +
               ". Nothing will be committed."
-          : "These settings apply to future runs in this checkout.",
+          : r.setupFolder && r.changes.length
+            ? "Saving updates " +
+              r.setupFolder.replace(/^\/Users\/[^/]+/, "~") +
+              " for future runs. Nothing will be committed."
+            : "These settings apply to future runs in this checkout.",
         t.muted,
         15,
       ),

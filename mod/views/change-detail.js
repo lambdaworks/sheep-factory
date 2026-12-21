@@ -211,7 +211,13 @@ function activation(v, body, c, locked) {
   );
   if (current && undo && undo.activation === d.digest)
     actions.child(
-      button("undo-activation", "Undo", (cx) => v.submit(cx, undo), "", locked),
+      button(
+        "undo-activation",
+        "Undo",
+        (cx) => v.factoryAction(cx, "decision", undo),
+        "",
+        locked,
+      ),
     );
   body.child(
     panel("ACTIVATION RECORD")
@@ -550,7 +556,7 @@ export function changeFooter(v) {
       buttons.child(
         button(
           "approve-change",
-          "Approve for future runs",
+          "Review improvement",
           (cx) => v.decideChange(cx, key, "approve"),
           "primary",
           locked,

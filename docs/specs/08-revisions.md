@@ -108,3 +108,11 @@ sequenceDiagram
 Use the initial binding path for unbound projects. On a later switch, record the local actor and time, previous and new digests, generation, source and reviewed comparison. Each restore advances the generation. Replaying an identical request returns the original receipt. Consume the matching draft on activation. Reviewing a stored import or restoring an earlier configuration leaves any separate saved draft intact.
 
 Existing deliveries retain their frozen revisions. A stale schedule cannot dispatch. Manual changes and restorations do not create an improvement verdict or observation cohort. See [ADR 0023](../adr/0023-manual-activation.md).
+
+## REV-5 Repository saves
+
+Require a folder in this checkout for every activation. Before binding, verify its files against the imported revision. For edits made during setup, verify the original files, write the reviewed changes and bind the resulting revision in the same receipt transaction. External imports remain available for inspection and comparison. A subsequent import cannot redirect writes. Compare the current files with the draft source and show the proposed changes against disk. When the disk differs from the active snapshot, also show what activation changes. Ignore branch names and commit IDs for file comparisons. A change in path or content invalidates an outstanding save.
+
+**Save only** records the files and consumes the matching edit draft without switching the binding. History can activate the validated files after a fresh review. **Save & activate** verifies the written revision before switching. Recheck the exact base, generation, draft token, files, choices and candidate at confirmation. Apply this review to restores, Improve approvals and undo. Preserve pending decision evidence for a separate activation and revalidate eligibility before approving. Leave queued runs pinned.
+
+On interruption, [recover under the receipt lock](../adr/0042-repository-saves.md). If no receipt committed, roll back owned writes, preserve intervening edits and offer a new review. A committed receipt retains the verified files. Never activate a partially written tree.

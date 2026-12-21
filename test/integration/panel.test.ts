@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   statSync,
@@ -637,7 +638,7 @@ test("panel binds an imported revision only in the selected project and preserve
   const request = {
     version: 1,
     projectId: store.projectId,
-    directory: join(cwd, "examples/reminders"),
+    directory: join(project, ".factory"),
   };
   store.close();
   const { core } = localCore();
@@ -653,6 +654,9 @@ test("panel binds an imported revision only in the selected project and preserve
   writeFileSync(join(project, "untracked.txt"), "new");
   assert.equal(snapshot().dirty, true, "Report untracked files as changes");
   rmSync(join(project, "untracked.txt"));
+  cpSync(join(cwd, "examples/reminders"), request.directory, {
+    recursive: true,
+  });
   const left = panelCommand(home, core, "prepare").result;
   const kept = panelCommand(home, core, "prepare").result;
   const hours = (Date.now() - 2 * 60 * 60 * 1000) / 1000;

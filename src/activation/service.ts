@@ -1,3 +1,6 @@
+import { checkout, differences, readTree } from "../factory/repository.ts";
+import { pinned } from "../factory/editor.ts";
+import { recoverSave, saveTree } from "../factory/save.ts";
 import { userInfo } from "node:os";
 import { prepare } from "../benchmark/plan.ts";
 import { showBenchmark } from "../benchmark/project.ts";
@@ -287,6 +290,7 @@ export function switchRevision(
   base: string,
   generation: number,
   revision: string,
+  requestId?: string,
 ) {
   requireState(
     ready(store, revision),
@@ -294,6 +298,35 @@ export function switchRevision(
       revision +
       " before switching.",
   );
+  const root = checkout(store);
+  requireState(root, "Activation requires a factory folder in this checkout.");
+  if (requestId) {
+    // Direct JSON approvals already identify the exact reviewed change. Keep
+    // other disk changes and pending Desktop decisions out of that approval.
+    const original = pinned(store, base),
+      next = pinned(store, revision);
+    const disk = readTree(store, root.directory, [
+      ...original.keys(),
+      ...next.keys(),
+    ]);
+    requireState(
+      !root.decision &&
+        (!differences(original, disk).length ||
+          !differences(next, disk).length),
+      "The factory files changed. Review them before deciding.",
+    );
+    saveTree(store, requestId, root.directory, disk, next, revision);
+    store.db
+      .prepare(
+        "UPDATE factory_checkout SET saved=?,unactivated=0 WHERE project_id=?",
+      )
+      .run(revision, store.projectId);
+  } else {
+    requireState(
+      root.saved === revision && !root.unactivated,
+      "Save the reviewed files before switching the active revision.",
+    );
+  }
   const changed = store.db
     .prepare(
       "UPDATE factory_bindings SET revision=?,generation=generation+1,activated=? WHERE project_id=? AND revision=? AND generation=?",
@@ -306,7 +339,12 @@ export function switchRevision(
     );
 }
 
-function decide(store: Store, data: Record<string, unknown>) {
+export function decide(
+  store: Store,
+  data: Record<string, unknown>,
+  verifyOnly = false,
+  requestId?: string,
+) {
   const { activeRevision: base, generation } = active(store);
   const { command } = data;
   if (command === "rejectBenchmark") {
@@ -367,7 +405,8 @@ function decide(store: Store, data: Record<string, unknown>) {
         previous: current.previous,
       }),
     );
-    switchRevision(store, base, generation, current.previous);
+    if (verifyOnly) return;
+    switchRevision(store, base, generation, current.previous, requestId);
     return record(store, {
       kind: "undo",
       proposal: current.proposal,
@@ -390,8 +429,9 @@ function decide(store: Store, data: Record<string, unknown>) {
   const policy = benchmark
     ? verifyBenchmark(store, benchmark)
     : verifyThreshold(store, key, target.comparison);
+  if (verifyOnly) return;
   const prior = sample(store, base, generation, policy, true);
-  switchRevision(store, base, generation, target.candidate);
+  switchRevision(store, base, generation, target.candidate, requestId);
   return record(store, {
     kind: "approve",
     proposal: key,
@@ -413,23 +453,28 @@ export function revisionCommand(store: Store, data: Record<string, unknown>) {
     revisionDecision: data,
     actor: userInfo().username,
   });
-  return transaction(store.db, () => {
-    const prior = store.db
-      .prepare(
-        "SELECT payload_hash,response FROM receipts WHERE project_id=? AND request_id=?",
-      )
-      .get(store.projectId, requestId);
-    if (prior) {
-      requireState(
-        prior.payload_hash === digest,
-        "Request ID already used for a different decision.",
-      );
-      return JSON.parse(String(prior.response));
-    }
-    const result = decide(store, data);
-    store.db
-      .prepare("INSERT INTO receipts VALUES(?,?,?,?)")
-      .run(store.projectId, requestId, digest, JSON.stringify(result));
-    return result;
-  });
+  recoverSave(store);
+  try {
+    return transaction(store.db, () => {
+      const prior = store.db
+        .prepare(
+          "SELECT payload_hash,response FROM receipts WHERE project_id=? AND request_id=?",
+        )
+        .get(store.projectId, requestId);
+      if (prior) {
+        requireState(
+          prior.payload_hash === digest,
+          "Request ID already used for a different decision.",
+        );
+        return JSON.parse(String(prior.response));
+      }
+      const result = decide(store, data, false, requestId)!;
+      store.db
+        .prepare("INSERT INTO receipts VALUES(?,?,?,?)")
+        .run(store.projectId, requestId, digest, JSON.stringify(result));
+      return result;
+    });
+  } finally {
+    recoverSave(store);
+  }
 }

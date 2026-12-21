@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { git, type Edit } from "./git.ts";
 
@@ -14,11 +14,19 @@ export const demoTask = {
   seconds: 30,
 };
 
-export function seed(root: string) {
+export function seed(root: string, options?: { factory: boolean }) {
   mkdirSync(root, { mode: 0o700 });
   git(root, "init", "-q", "-b", "main");
   writeFileSync(join(root, "reminders.mjs"), buggy);
   git(root, "add", "reminders.mjs");
+  if (options?.factory) {
+    cpSync(
+      new URL("../../examples/reminders", import.meta.url),
+      join(root, ".factory"),
+      { recursive: true },
+    );
+    git(root, "add", ".factory");
+  }
   git(root, "commit", "-qm", "Reproduce duplicate reminders");
   return { root, base: git(root, "rev-parse", "HEAD") };
 }

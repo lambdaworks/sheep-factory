@@ -270,8 +270,10 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
          }
          if(Date.now()-this.changeShown<2400)return;
          if(!this.visitedQuality)return this.openQuality(cx,c.quality);
+         if(!s.factoryReview)return this.decideChange(cx,actions.key,"approve");
+         if(!s.factoryReview.repository?.writes||s.factoryReview.kind!=="approve")return mark("failure","Missing approval file review");
          this.approved=true;
-         return this.decideChange(cx,actions.key,"approve");
+         return this.factoryAction(cx,"activate");
        }
        const r=s.data.runs[0];
        if(!r){
@@ -280,6 +282,12 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
              if(s.page!=="Work"||!s.justBound||s.editing)return mark("failure","Missing first-run screen");
              this.firstRevision=s.data.activeRevision;
              return this.navigate(cx,"Blueprint");
+           }
+           if(this.savedOnly){
+             if(s.page!=="Revisions"||s.data.repository?.revision!==this.savedOnly||s.data.activeRevision!==this.firstRevision)return mark("failure","Save only lost the active revision");
+             if(!s.factoryReview)return this.factoryAction(cx,"disk");
+             if(s.factoryReview.repository.writes!==0)return mark("failure","Disk activation must not rewrite files");
+             return this.factoryAction(cx,"activate");
            }
            if(!s.editing||!this.factoryEdit)return mark("failure","Missing automatic editor");
            if(!this.invalid && this.factoryEdit.visual){
@@ -318,7 +326,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
              this.corrected=true;
              return;
            }
-           if(draft.token===this.invalidToken || draft.saving)return;
+           if(draft.token===this.invalidToken || draft.saving || draft.validating)return;
            if(!draft.token || draft.diagnostic)return mark("failure","Expected corrected saved draft");
            if(draft.file.issues?.length)return;
            if(!this.editorShown){
@@ -416,7 +424,8 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
              return this.editFactory(cx,"workers/builder/worker.md");
            }
            if(!this.reopenedVisual){
-             if(draft.visual||!draft.file.editor.value().includes("model: gpt-5"))return mark("failure","Missing visual model in Markdown");
+             if(draft.visual)return mark("failure","Worker source did not open");
+             if(!draft.file.editor.value().includes("model: gpt-5"))return mark("failure","Missing visual model in "+draft.file.path);
              this.reopenedVisual=true;
              return this.editFactory(cx,null,1);
            }
@@ -433,7 +442,8 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
              return;
            }
            if(Date.now()-this.diffShown<2400)return;
-           return this.factoryAction(cx,"activate");
+           this.savedOnly=s.factoryReview.candidate;
+           return this.factoryAction(cx,"saveOnly");
          }
          if(s.data.generation===2){
            if(s.data.history?.history[0]?.kind!=="manual"||this.factoryEdit)return mark("failure","Missing manual event");
@@ -681,6 +691,7 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
   }
   await waitFor("retained", 120000);
   assert.equal(benchmark("factory", "status").activeRevision, candidate);
+  assert.equal(benchmark("factory", "status").repository.revision, candidate);
   const accepted = call("delivery", "show", id);
   assert.equal(accepted.state, "accepted");
   assert.equal(accepted.attempt, 2);

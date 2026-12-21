@@ -57,11 +57,15 @@ test("Setup imports the reviewed revision and links only the selected enrollment
     else factorySetup(view, element("body"), !state.online);
     return labels.join(" ");
   }
+  assert.match(render(), /External files are read-only/);
+  actions.get("import-and-review")!();
+  assert.equal(requests.length, 0);
+  preview.directory = "/reminders/.factory";
   assert.match(render(), /3 workers and 1 stage prompt found.*node --test/);
   actions.get("import-and-review")!();
   assert.deepEqual(requests.pop(), {
     command: "import",
-    directory: "/example",
+    directory: "/reminders/.factory",
     revision: "one",
   });
   Object.assign(preview, {
@@ -75,7 +79,7 @@ test("Setup imports the reviewed revision and links only the selected enrollment
   actions.get("import-and-review")!();
   assert.deepEqual(requests.pop(), {
     command: "import",
-    directory: "/example",
+    directory: "/reminders/.factory",
     revision: "one",
   });
   Object.assign(preview, {

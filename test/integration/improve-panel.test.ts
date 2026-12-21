@@ -31,6 +31,8 @@ test("Improve scopes evidence, previews a draft, gates replay actions and binds 
     state,
     workspaceWidth: 632,
     submit: (_: unknown, r: unknown) => requests.push(r),
+    factoryAction: (_: unknown, mode: string, r: unknown) =>
+      requests.push([mode, r]),
     navigate: (_: unknown, page: string, id: string) =>
       requests.push([page, id]),
     rejection: { value: () => " " },
@@ -109,7 +111,7 @@ test("Improve scopes evidence, previews a draft, gates replay actions and binds 
   render();
   assert.ok(!actions.has("approve-change"));
   actions.get("undo-activation")!();
-  assert.deepEqual(requests.pop(), data.improve.undo);
+  assert.deepEqual(requests.pop(), ["decision", data.improve.undo]);
   Object.assign(data.improve.undo, { activation: "other" });
   render();
   assert.ok(!actions.has("undo-activation"));
