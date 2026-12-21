@@ -1,3 +1,5 @@
+import { comparison, nextGate, visitAnswers } from "./gates.ts";
+import { sourceEvidence } from "./entry.ts";
 import { machineName } from "../projects/machine.ts";
 import {
   currentStage,
@@ -36,7 +38,7 @@ import {
   requireState,
   restoreWork,
 } from "./git.ts";
-import { save, retain, openGate, type Run } from "./records.ts";
+import { save, retain, type Run } from "./records.ts";
 import { result, type Input } from "./protocol.ts";
 
 export function prepare(store: Store, r: Run) {
@@ -68,7 +70,7 @@ export function prepare(store: Store, r: Run) {
   } else {
     const b = manifest.blueprint;
     const item = currentStage(b, r);
-    const binding = b.plan ? claimSession(b, r, item) : undefined;
+    const binding = b.plan && !r.entry ? claimSession(b, r, item) : undefined;
     session = binding?.session;
     const worker = manifest.workers[binding?.worker ?? item.worker]!;
     const routing = stage === "route";
@@ -97,8 +99,31 @@ export function prepare(store: Store, r: Run) {
       }
     }
     if (stage === "analysis" || routing) context.stageName = item.name;
-    if (routing) context.conditions = routeEdges(b, r).map((e) => e.when);
-    if (b.plan && !routing) {
+    const offset = parent
+      ? r.frames?.find((frame) => frame.name === parent)?.answerOffset
+      : 0;
+    const answers = r.answers
+      ?.slice(offset ?? 0)
+      .filter(
+        (a) =>
+          a.answer &&
+          a.parent === parent &&
+          (a.attempt === attempt || !a.candidate),
+      );
+    if (answers?.length)
+      context.gateAnswers = answers.map(({ stage, name, answer }) => ({
+        stage,
+        name,
+        answer,
+      }));
+    if (routing) {
+      context.conditions = r.routing!.condition
+        ? [r.routing!.condition]
+        : routeEdges(b, r).map((e) => e.when);
+      if (r.review) context.review = r.review;
+      if (r.summary) context.build = r.summary;
+    }
+    if ((b.plan || r.entry) && !routing) {
       context.inputs = item.inputs;
       context.expectedOutput = item.outputs;
     }
@@ -117,8 +142,17 @@ export function prepare(store: Store, r: Run) {
     ].join("\n");
     model = worker.harness.model;
     reasoning = worker.harness.reasoningLevel;
-    if (stage === "scope") context.edges = b.stages.find((s) => s.gates)!.to;
-    if (routing && !r.scope) {
+    if (stage === "scope")
+      context.edges = b.stages.find((s) => s.gates?.disposition)!.to;
+    if (r.entry) {
+      if (r.entry.sourceRun)
+        context.sourceRun = sourceEvidence(
+          store,
+          r.entry.sourceRun,
+          r.entry.digest,
+        );
+      else context.paths = inventory(r).paths;
+    } else if (routing && !r.scope) {
       context.entry = true;
     } else if (
       stage === "review" ||
@@ -229,12 +263,13 @@ export function consume(store: Store, r: Run, job: Job) {
   const stage = r.stage;
   const b = showFactory(store, r.revision).manifest.blueprint;
   const item = currentStage(b, r);
-  const review = b.stages.find((s) => s.gates)!;
-  const advance = () => follow(b, r, item.name, item.to);
+  const review = b.stages.find((s) => s.gates?.disposition)!;
+  const advance = () => nextGate(b, r, item);
   const prefix = r.candidate ? "post-" : "plan-";
   const first = "analysis-" + r.analysisIndex;
-  const key =
-    stage === "route"
+  const key = r.routing?.condition
+    ? prefix + "condition-" + r.pendingGate!.visit + "-" + r.pendingGate!.index
+    : stage === "route"
       ? prefix + "route-" + (r.routeLog?.length ?? 0)
       : stage === "analysis"
         ? r.evidence[first]
@@ -252,8 +287,27 @@ export function consume(store: Store, r: Run, job: Job) {
     );
   }
   if (stage === "route") {
-    const { from, entry } = r.routing!;
-    follow(b, r, from, routeEdges(b, r), entry, output(stage));
+    const { from, entry, condition, visit } = r.routing!;
+    const assessment = output(stage);
+    if (condition) {
+      const q = r.pendingGate!;
+      requireState(
+        assessment.matches.length === 1 && assessment.reason.trim(),
+        "Expected a single gate assessment with evidence.",
+      );
+      nextGate(b, r, item, q.index, q.visit, assessment);
+    } else {
+      const edges = routeEdges(b, r);
+      if (visit !== undefined) {
+        const answers = visitAnswers(r, from, visit);
+        edges.forEach((e, i) => {
+          const match = comparison(e.when, answers);
+          if (match !== undefined && i < assessment.matches.length)
+            assessment.matches[i] = match;
+        });
+      }
+      follow(b, r, from, edges, entry, assessment);
+    }
   } else if (stage === "scope") {
     r.scope = output(stage);
     const legacy = r.task.files;
@@ -272,9 +326,11 @@ export function consume(store: Store, r: Run, job: Job) {
       routes.discard.to !== edges[1]!.stage
     ) {
       r.state = "inspection";
-      r.routeBlocked = true;
+      // No edge was selected. Keep the rejected proposal in this event and
+      // retry only Scope on an explicit resume, without trusting its file list.
+      delete r.scope;
       r.reason =
-        "Foreman routes conflict with the pinned blueprint. Cancel and correct the task or factory.";
+        "Foreman routes conflict with the pinned blueprint. Resume to request a fresh scope proposal.";
     } else advance();
   } else if (stage === "analysis") {
     const index = r.analysisIndex!;
@@ -331,8 +387,13 @@ export function consume(store: Store, r: Run, job: Job) {
     advance();
   } else {
     r.review = output(stage);
-    openGate(r);
+    advance();
   }
   delete r.job;
-  save(store, r, stage + "_completed");
+  save(
+    store,
+    r,
+    stage === "review" && !r.gate ? "review_recorded" : stage + "_completed",
+  );
+  if (stage !== "review" && r.gate) save(store, r, "review_completed");
 }

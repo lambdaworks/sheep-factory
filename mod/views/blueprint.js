@@ -162,7 +162,14 @@ function stageView(v, body, b, index) {
     for (const child of b.stages.filter((s) => s.parent === stage.name))
       card.child(openStage(child.name, child.name + " · " + child.mode));
   if (stage.offPath) card.child(note("Off path · Skipped on runs from Start."));
-  if (!stage.gates && Array.isArray(stage.to))
+  for (const [i, name] of (stage.gateOrder ?? []).entries()) {
+    const gate = stage.gates[name];
+    card
+      .child(text("Gate " + (i + 1) + "  ·  " + name))
+      .child(note(gate.prompt + "  ·  " + gate.outputs));
+    if (gate.when) card.child(note("Ask when " + gate.when));
+  }
+  if (!stage.gates?.disposition && Array.isArray(stage.to))
     for (const [i, edge] of stage.to.entries())
       card.child(note(i + 1 + ". " + edge.when + " → " + edge.stage));
   if (stage.inputs) card.child(note("Input · " + stage.inputs));

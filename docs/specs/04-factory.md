@@ -55,7 +55,7 @@ Require one or more triggers. Only a resolved shared definition may supply inher
 
 A worker target defaults to the foreman. Inherit the worker’s effective harness and runner, replace declared secret lists and MCP server maps, and combine required repositories. A stage target must exist in the blueprint and excludes worker selection and per-run overrides. Before switching, show any settings the user would remove.
 
-The enabled flag travels with the file. Import, editing, review and activation never add a machine schedule or authorize delivery. The active revision supplies the UTC schedules visible in Work. Only enabled Foreman schedules without filters or run overrides can be authorized. The optional `x-sheep-task` mapping carries a task type, acceptance criteria, per-stage seconds and optional bug ID through a reviewed daily conversion. The Markdown body supplies the task. See [ADR 0043](../adr/0043-automation-definitions.md) and [ADR 0044](../adr/0044-utc-schedules.md).
+The enabled flag travels with the file. Import, editing, review and activation never add a machine schedule or authorize delivery. The active revision supplies the UTC schedules visible in Work. Authorize enabled schedules without filters or run overrides. Each direct stage grant also requires a verified accepted source run. The optional `x-sheep-task` mapping carries a task type, acceptance criteria, per-stage seconds and optional bug ID through a reviewed daily conversion. The Markdown body supplies the task. See [ADR 0043](../adr/0043-automation-definitions.md) and [ADR 0044](../adr/0044-utc-schedules.md).
 
 ### Reading a compatibility result
 
@@ -137,7 +137,13 @@ Same-worker stages use the enclosing session. A different worker receives a chil
 
 `start.to` and stage `to` accept one sibling name or an ordered list of `{stage, when}` entries. An unconditional destination uses a string. Stage names are globally unique. Each entry must reach the end of its own scope. A nested stage has `start` and `stages` in place of a leaf prompt. Its worker cannot be an ancestor. Naming the same worker on a leaf runs that stage inline.
 
-The local profile starts with Foreman scope. A root route may branch before or after Build. Every path to disposition passes through the sole writer and independent checks. A nested `end` returns to the parent. An off-path stage remains in the revision, without a direct launch action. See [the routing decision](../adr/0046-blueprint-routing.md).
+The local profile starts with Foreman scope. A root route may branch before or after Build. Every path to disposition passes through the sole writer and independent checks. A nested `end` returns to the parent. A root off-path leaf that ends its workflow may run as a read-only report. See [the routing decision](../adr/0046-blueprint-routing.md).
+
+### Stage gates and direct entry
+
+Declare each gate under a unique key in the stage’s `gates` mapping. Supply `prompt` and `outputs`. Omit `when` to always ask. Reserve `disposition` for the last, unconditional gate on independent review. Visual edits preserve the order and the protected decision. See [ordered questions](05-delivery.md#ordered-stage-questions-and-direct-reports).
+
+The local profile can run a custom worker with task context or run a standalone stage with a verified patch and checks. The stage must have no additional input requirements. The supported input descriptions are `Accepted patch and check results` and `Patch and checks`, with an optional final period. A missing input declaration uses the same evidence bundle. Builder and reviewer authority always requires the full workflow.
 
 ## Snapshot contents
 

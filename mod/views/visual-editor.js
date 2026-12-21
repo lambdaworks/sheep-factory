@@ -1,3 +1,4 @@
+import { gateEditor } from "./gates.js";
 import { routeEditor } from "./routes.js";
 import { workerView, skillView, removeWorkerView } from "./worker.js";
 import { sectionOf, factoryDestination } from "./factory-navigation.js";
@@ -417,6 +418,8 @@ export function visualEditor(v, body) {
     if (section === "Skills") return skillView(v, body, addSkill, changed);
     if (section === "Settings") return workflowPane(v, body);
   }
+  if (editor.preview?.kind === "gates")
+    return gateEditor(v, body, control, showPane);
   if (editor.preview?.kind === "routes")
     return routeEditor(v, body, control, showPane);
   const nav = diagram(v, control);

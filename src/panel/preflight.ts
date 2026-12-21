@@ -1,3 +1,5 @@
+import { runOverrides } from "../factory/automation.ts";
+import { resolveEntry } from "../delivery/entry.ts";
 import { active, showFactory } from "../factory/revisions.ts";
 import { CommandError } from "../contract.ts";
 import { requireCodex } from "../delivery/codex.ts";
@@ -48,7 +50,14 @@ export function preflight(
     );
   const { task, runId, adapter, base } = startDetails(store, data);
   checkDescription(store, task);
+  if (data.target !== undefined)
+    requireState(
+      !runOverrides.some((key) => Object.hasOwn(data, key)),
+      "Remove per-run overrides from direct starts.",
+    );
+  const entry = resolveEntry(store, manifest, data.target);
   const summary = {
+    entry,
     base,
     revision,
     generation,
@@ -56,6 +65,10 @@ export function preflight(
     diagnostics: manifest.diagnostics ?? [],
   };
   if (data.daily !== null) {
+    requireState(
+      !entry,
+      "Choose a repository automation for targeted schedules.",
+    );
     const daily = data.daily as Record<string, unknown>;
     requireState(
       daily && typeof daily.key === "string",
@@ -76,6 +89,6 @@ export function preflight(
     probe(worker?.binary),
     "Worker isolation or Codex startup failed. Check delivery probe before starting.",
   );
-  checkSessions(manifest, worker?.binary);
+  if (!entry) checkSessions(manifest, worker?.binary);
   return { ...summary, auth: worker?.auth ?? "demo" };
 }

@@ -39,6 +39,8 @@ export type Run = {
     | "running"
     | "canceling"
     | "inspection"
+    | "await_gate"
+    | "reported"
     | "await_owner"
     | "exhausted"
     | "accepting"
@@ -60,7 +62,15 @@ export type Run = {
   scope?: Results["scope"];
   analysisIndex?: number;
   cursor?: string;
-  routing?: { from: string; entry: boolean };
+  routing?: {
+    from: string;
+    entry: boolean;
+    visit?: number;
+    condition?: string;
+  };
+  entry?: import("./entry.ts").Entry;
+  pendingGate?: import("./gates.ts").Question;
+  answers?: import("./gates.ts").Response[];
   routeBlocked?: boolean;
   routeLog?: {
     from: string;
@@ -84,7 +94,7 @@ export type Run = {
     summary?: string;
   }[];
   sessions?: Record<string, { key: string; id: string }>;
-  frames?: { name: string; offset: number }[];
+  frames?: { name: string; offset: number; answerOffset?: number }[];
   claimedSession?: { key: string; id?: string; slot: string; worker: string };
   reports?: {
     index: number;
@@ -179,6 +189,7 @@ export function openGate(r: Run) {
         revision: r.revision,
         attempt: r.attempt,
         objects: r.evidence,
+        answers: r.answers,
       }),
     ),
   };
@@ -207,6 +218,7 @@ export function verifyEvidence(store: Store, r: Run) {
         revision: r.revision,
         attempt: r.attempt,
         objects: r.evidence,
+        answers: r.answers,
       }),
     )
   )
@@ -228,6 +240,8 @@ export function inboxRuns(store: Store) {
    start.occurred AS started,json_extract(e.snapshot,'$.task.task') AS title,
    json_extract(e.snapshot,'$.attempt') AS attempt,json_extract(e.snapshot,'$.stage') AS stage,
    json_extract(e.snapshot,'$.candidate.fileCount') AS fileCount,
+   json_extract(e.snapshot,'$.pendingGate.name') AS question,
+   json_extract(e.snapshot,'$.pendingGate.stage') AS gateStage,
    json_extract(e.snapshot,'$.branch') AS branch,c.run_id AS managed
    FROM deliveries d JOIN delivery_events e USING(project_id,run_id,version)
    JOIN delivery_events start ON start.project_id=d.project_id AND start.run_id=d.run_id AND start.version=1

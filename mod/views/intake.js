@@ -1,3 +1,4 @@
+import { startingPoint, directPreview } from "./entry.js";
 import { modelSummary } from "./model-picker.js";
 import { planIssues } from "./model-checks.js";
 import { theme } from "herdr";
@@ -170,9 +171,10 @@ export function intake(v, body) {
       );
     return;
   }
+  if (s.preview?.entry) return directPreview(v, body, s.preview);
   if (s.preview) return review(v, body);
   if (s.checkingInput) {
-    body.child(heading("Checking schedule…"));
+    body.child(heading(f.target ? "Checking target…" : "Checking schedule…"));
     return;
   }
   const demo = f.adapter === "demo";
@@ -197,9 +199,11 @@ export function intake(v, body) {
   else
     mode.child(
       note(
-        "Codex  ·  " +
-          b.settings.maxAttempts +
-          " attempts  ·  Local branch only",
+        f.target && !f.daily && f.runner === undefined
+          ? "Codex  ·  Read only"
+          : "Codex  ·  " +
+              b.settings.maxAttempts +
+              " attempts  ·  Local branch only",
       ),
     );
   options.child(mode).child(
@@ -256,6 +260,8 @@ export function intake(v, body) {
       ),
     );
   }
+  if (!f.daily && !f.replaces && f.runner === undefined && b.entryOptions)
+    startingPoint(v, body, b.entryOptions);
   if (f.replaces)
     body.child(
       note(
@@ -268,6 +274,7 @@ export function intake(v, body) {
     !demo &&
     !f.daily &&
     f.runner === undefined &&
+    !f.target &&
     d.sessionSupport === false
   ) {
     body.child(
@@ -344,7 +351,7 @@ export function intake(v, body) {
           "error",
         ),
       );
-    else if (!f.advanced && !f.daily)
+    else if (!f.target && !f.advanced && !f.daily)
       body.child(
         note(
           "The foreman selects files after launch. Codex receives the task, project file names, selected file contents and review evidence.",
@@ -435,6 +442,7 @@ export function intakeActions(v) {
     !f.daily &&
     f.runner === undefined &&
     f.adapter === "codex" &&
+    !f.target &&
     d.sessionSupport === false
       ? "Session support unavailable"
       : invalidRunner

@@ -75,7 +75,10 @@ export function submit(
   return withReceipt(
     store,
     data,
-    Object.hasOwn(data, "replaces") ? [...fields, "replaces"] : fields,
+    [
+      ...fields,
+      ...["replaces", "target"].filter((k) => Object.hasOwn(data, k)),
+    ],
     () => start(store, core, data),
   );
 }
@@ -113,6 +116,7 @@ function start(store: Store, core: Core, data: Record<string, unknown>) {
       base,
       revision,
       taskType,
+      target: data.target,
       ...(Object.hasOwn(data, "replaces")
         ? { replaces: id(data.replaces) }
         : {}),

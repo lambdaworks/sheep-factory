@@ -1,3 +1,4 @@
+import { resolveEntry } from "./entry.ts";
 import { assertCheckout } from "../projects/identity.ts";
 import { capacity } from "../projects/registry.ts";
 import { evaluator } from "../quality/score.ts";
@@ -105,7 +106,7 @@ export function checkSessions(
 
 export function checkSlot(store: Store, runId: string) {
   const deliveries = store.db.prepare(
-    "SELECT run_id FROM deliveries WHERE project_id=? AND (run_id=? OR state NOT IN ('accepted','discarded','failed','canceled')) ORDER BY (run_id=?) DESC LIMIT 1",
+    "SELECT run_id FROM deliveries WHERE project_id=? AND (run_id=? OR state NOT IN ('reported','accepted','discarded','failed','canceled')) ORDER BY (run_id=?) DESC LIMIT 1",
   );
   const existing = deliveries.get(store.projectId, runId, runId);
   requireState(existing?.run_id !== runId, "Delivery ID taken.");
@@ -128,6 +129,7 @@ export function create(
     base: string;
     revision: string;
     taskType: string;
+    target?: unknown;
     retryOf?: string;
     replaces?: string;
   },
@@ -158,7 +160,8 @@ export function create(
   );
   return transaction(store.db, () => {
     const { revision, manifest, generation } = checkPlan(store);
-    checkSessions(manifest, binary);
+    const entry = resolveEntry(store, manifest, submission?.target);
+    if (!entry) checkSessions(manifest, binary);
     if (
       submission &&
       (submission.base !== base ||
@@ -183,6 +186,7 @@ export function create(
       requireState(
         previous.state === "failed" &&
           previous.revision === revision &&
+          canonical(previous.entry) === canonical(entry) &&
           previous.base === base &&
           previous.adapter === (adapter ? "codex" : "demo") &&
           canonical(previous.task) === canonical(task) &&
@@ -226,8 +230,20 @@ export function create(
       },
       taskType: submission?.taskType ?? "Bug fix",
       limit: manifest.settings.maxAttempts,
-      stage: typeof manifest.blueprint.start === "string" ? "scope" : "route",
-      ...(typeof manifest.blueprint.start === "string"
+      stage: entry
+        ? "analysis"
+        : typeof manifest.blueprint.start === "string"
+          ? "scope"
+          : "route",
+      ...(entry
+        ? {
+            entry,
+            analysisIndex: manifest.blueprint.stages.findIndex(
+              (s) => s.name === entry.stage,
+            ),
+          }
+        : {}),
+      ...(entry || typeof manifest.blueprint.start === "string"
         ? {}
         : { routing: { from: "start", entry: true } }),
       attempt: 1,

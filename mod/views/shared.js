@@ -158,9 +158,9 @@ export function projectMark(large = false) {
 export function badge(state) {
   const t = theme();
   const [symbol, color] =
-    state === "await_owner"
+    state === "await_owner" || state === "await_gate"
       ? ["clock", t.ansi3]
-      : ["accepted", "passed"].includes(state)
+      : ["reported", "accepted", "passed"].includes(state)
         ? ["check", t.done]
         : ["failed", "inspection", "blocked", "exhausted"].includes(state)
           ? ["error", t.blocked]

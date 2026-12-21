@@ -103,3 +103,13 @@ Seed a repository where a retry creates a second reminder. Verify the new regres
 ## Live provider verification
 
 Only model workers receive the macOS DNS responder socket and the system certificate bundle path. Offline code checks retain the network deny rule. The CLI maps known provider failures to fixed diagnostics. Raw provider error streams stay out of delivery history. Run the optional [live exercise](../../test/live/codex-live.ts) with `npm test -- test/live/codex-live.ts` to create a synthetic checkout using Factory's signed-in store. This can incur model charges and retains delivery records under a separate project ID.
+
+## Ordered stage questions and direct reports
+
+The coordinator walks each stage’s gates in YAML order. Build questions follow trusted checks. Additional review questions precede disposition. When a condition is false, retain the skip reason without an answer. A natural-language condition can require an extra worker call. The exact form `Gate "Approach" = "Investigate"` compares a previous answer from this stage visit. Use it in a later gate or on an outgoing edge. Reject unknown or forward references. Commit the selected route before dispatch.
+
+`await_gate` exposes `pendingGate` and waits across restarts. Record each response outside worker reports and include its identity in the evidence for final disposition. Reject a stale question or missing evidence. Replaying the same request ID and payload returns the prior receipt. Rework retains planning answers and opens fresh questions for repeated stages. Only `await_owner` permits patch acceptance. See [ADR 0047](../adr/0047-ordered-gates.md).
+
+Use `delivery show RUN` to inspect the pending question. Run `delivery answer RUN GATE_ID "answer text" REQUEST_ID` to answer and continue locally. Keep the same request ID on retry. For private answers use the [panel bridge](03-storage.md#panel-bridge) on stdin.
+
+A Codex task on stdin may include `"target":{"worker":"analyst"}` or `"target":{"stage":"summarize","sourceRun":"fix-retries"}`. Omit the target to use the normal Foreman workflow. A successful direct report ends in `reported` with a summary and no candidate or branch. Direct reports cannot request edits, satisfy review or authorize acceptance.

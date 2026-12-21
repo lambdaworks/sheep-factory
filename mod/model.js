@@ -16,7 +16,7 @@ export function context(spaces, focus, panes) {
     remote: !!space?.machine,
   };
 }
-const priority = ["inspection", "await_owner", "exhausted"];
+const priority = ["inspection", "await_gate", "await_owner", "exhausted"];
 export function inbox(runs) {
   return runs
     .filter((r) => priority.includes(r.state))
@@ -27,7 +27,9 @@ export function inbox(runs) {
     );
 }
 export function active(run) {
-  return !["failed", "accepted", "discarded", "canceled"].includes(run.state);
+  return !["reported", "failed", "accepted", "discarded", "canceled"].includes(
+    run.state,
+  );
 }
 export function overview({ runs, changes }) {
   const decisions = inbox(runs);
@@ -110,6 +112,8 @@ export function newId() {
 export function label(value) {
   return (
     {
+      reported: "Report ready",
+      await_gate: "Needs answer",
       await_owner: "Needs review",
       inspection: "Needs inspection",
       exhausted: "Attempt limit",
@@ -190,6 +194,13 @@ export function chunkLines(text, length = 110) {
 }
 
 export function intakeAction(draft, state) {
+  if (
+    !draft.daily &&
+    draft.target &&
+    draft.runner === undefined &&
+    !state.preview
+  )
+    return state.checkingInput ? "Checking…" : "Review start";
   if (!draft.daily) return state.pending ? "Starting…" : "Start run";
   if (state.checkingInput) return "Checking…";
   if (state.preview) return state.pending ? "Saving…" : "Save paused schedule";
@@ -212,6 +223,9 @@ export function launchInput(draft, data) {
   const value = (key) => draft[key].value().trim();
   return {
     runId: draft.runId,
+    ...(!draft.daily && draft.runner === undefined && draft.target
+      ? { target: draft.target }
+      : {}),
     expectedVersion: 0,
     revision: data.activeRevision,
     generation: data.generation,
@@ -233,7 +247,9 @@ export function launchInput(draft, data) {
 }
 
 const validId = (value) => /^[a-zA-Z0-9_-]{1,64}$/.test(value);
-export function draftIssue({ task, taskType, daily }) {
+export function draftIssue({ task, taskType, daily, target }) {
+  if (target?.stage && !target.sourceRun)
+    return "Select an accepted source run.";
   if (!task) return "The demo requires the original reminders checkout.";
   if (!task.task) return "Describe what should change.";
   if (!task.acceptance) return "Describe how to verify the change.";

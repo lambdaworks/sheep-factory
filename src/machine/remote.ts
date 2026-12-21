@@ -318,7 +318,10 @@ export function serve(
           machineName(store.db),
         );
       requireState(
-        data?.command === "start" && data.projectId === p && data.version === 1,
+        data?.command === "start" &&
+          !("target" in data) &&
+          data.projectId === p &&
+          data.version === 1,
         "Start permission required.",
       );
       const result = message.placement
@@ -364,9 +367,13 @@ export function serve(
           ...capacity(store),
           busy: runs.some(
             (run) =>
-              !["accepted", "discarded", "failed", "canceled"].includes(
-                String(run.state),
-              ),
+              ![
+                "reported",
+                "accepted",
+                "discarded",
+                "failed",
+                "canceled",
+              ].includes(String(run.state)),
           ),
         },
       }),

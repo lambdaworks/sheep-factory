@@ -241,9 +241,10 @@ export default class Factory extends View {
                 result.revision === input.revision &&
                 result.base === input.base &&
                 result.generation === input.generation &&
-                input.daily &&
-                Array.isArray(result.next) &&
-                result.next.length
+                ((input.target && result.entry) ||
+                  (input.daily &&
+                    Array.isArray(result.next) &&
+                    result.next.length))
               )
                 s.preview = { ...result, input };
               else s.notice = "The draft changed. Review again.";
@@ -288,6 +289,7 @@ export default class Factory extends View {
                 s.fullSource = false;
               }
             }
+            if (mutation.command === "answer") this.reason.set_value("");
             if (result.runId && !mutation.command.startsWith("remote")) {
               s.selected = result.runId;
               if (mutation.command === "start") {
@@ -1412,7 +1414,18 @@ export default class Factory extends View {
       return;
     }
     const { daily, generation, ...start } = input;
-    if (!daily && !s.preview)
+    if (
+      !daily &&
+      input.target &&
+      s.preview &&
+      JSON.stringify(input) !== JSON.stringify(s.preview.input)
+    ) {
+      s.preview = null;
+      s.notice = "The target or task changed. Review it again.";
+      cx.notify();
+      return;
+    }
+    if (!daily && (!input.target || s.preview?.entry))
       return this.submit(
         cx,
         runner === undefined
@@ -1476,7 +1489,12 @@ export default class Factory extends View {
   }
   updateRun(r) {
     if (this.run.key !== reviewKey(r)) {
+      const stale =
+        r?.pendingGate &&
+        this.run.questionRun === r.runId &&
+        this.reason.value().trim();
       this.run = runView(r);
+      if (stale) this.run.stale = stale;
       this.reason.set_value("");
       this.reasonKind = "other";
       this.state.expanded = null;

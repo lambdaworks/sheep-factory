@@ -21,6 +21,7 @@ function liveRow(v, r, action) {
   if (
     r.state !== "running" ||
     r.stage === "analysis" ||
+    r.stage === "route" ||
     v.workspaceWidth < 560 ||
     v.narrow
   )
@@ -106,13 +107,15 @@ function runRow(v, r) {
   const time = runTime(r.updated, s.data.refreshed);
   const live = ["running", "canceling", "accepting"].includes(r.state);
   const title =
-    r.state === "await_owner"
-      ? "Review patch"
-      : live
-        ? "View live"
-        : active(r)
-          ? "Inspect"
-          : "Open";
+    r.state === "await_gate"
+      ? "Answer gate"
+      : r.state === "await_owner"
+        ? "Review patch"
+        : live
+          ? "View live"
+          : active(r)
+            ? "Inspect"
+            : "Open";
   const action = button(
     "open-" + r.runId,
     title,
@@ -146,7 +149,11 @@ function runRow(v, r) {
     }
     const ready = r.state === "await_owner";
     const subtitle = [
-      ready ? "Patch ready" : label(r.state),
+      r.question
+        ? r.gateStage + "  ·  " + r.question
+        : ready
+          ? "Patch ready"
+          : label(r.state),
       ready && r.fileCount
         ? r.fileCount + (r.fileCount === 1 ? " file" : " files") + " changed"
         : "Attempt " + r.attempt,
@@ -335,7 +342,7 @@ export function reconnecting(v, body, work) {
         "Attempt " + r.attempt + "  ·  " + files,
         button(
           "offline-" + r.runId,
-          ready ? "Review patch" : "Inspect run",
+          r.question ? "Answer gate" : ready ? "Review patch" : "Inspect run",
           () => {},
           "",
           true,

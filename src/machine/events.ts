@@ -10,7 +10,7 @@ import { assertCheckout } from "../projects/identity.ts";
 import type { Core } from "../runtime/core.ts";
 import { transaction } from "../storage/database.ts";
 import type { Store } from "../storage/store.ts";
-import { automationPlans } from "./automation-schedules.ts";
+import { authorizeTarget, automationPlans } from "./automation-schedules.ts";
 import {
   eventIssue,
   matchEvent,
@@ -21,15 +21,22 @@ import {
 export function eventTriggers(store: Store) {
   const grants = new Map(
     store.db
-      .prepare("SELECT trigger_id,review FROM event_grants WHERE project_id=?")
+      .prepare(
+        "SELECT trigger_id,review,source_run FROM event_grants WHERE project_id=?",
+      )
       .all(store.projectId)
-      .map((r) => [r.trigger_id, r.review]),
+      .map((r) => [r.trigger_id, r]),
   );
   const rows = [];
   const seen = new Set<string>();
-  for (const { a, job, problem, revision, generation } of automationPlans(
-    store,
-  )) {
+  for (const {
+    a,
+    job,
+    problem,
+    revision,
+    generation,
+    target,
+  } of automationPlans(store)) {
     for (const trigger of a.triggers) {
       if (trigger.provider !== "custom") continue;
       const key = hash(
@@ -37,7 +44,9 @@ export function eventTriggers(store: Store) {
       );
       if (seen.has(key)) continue;
       seen.add(key);
+      const grant = grants.get(key);
       const spec = {
+        ...(target ? { target } : {}),
         automation: a.name,
         label: a.displayName,
         trigger,
@@ -49,13 +58,21 @@ export function eventTriggers(store: Store) {
       const review = hash(
         canonical([store.projectId, store.projectRoot, spec]),
       );
+      const sourceRun =
+        typeof grant?.source_run === "string" ? grant.source_run : undefined;
+      const proof = sourceRun ? hash(canonical([review, sourceRun])) : review;
       const issue = problem ?? eventIssue(trigger);
       rows.push({
         id: key,
         spec,
         review,
         issue,
-        enabled: !issue && grants.get(key) === review,
+        sourceRun,
+        proof,
+        enabled:
+          !issue &&
+          grant?.review === proof &&
+          (!target || !("stage" in target) || !!sourceRun),
       });
     }
   }
@@ -90,15 +107,18 @@ export function eventAccess(
     assertCheckout(store);
     const row = eventTriggers(store).find((r) => r.id === key);
     requireState(
-      row && row.review === review,
+      row && (operation === "authorize" || row.review === review),
       "Review the current event trigger and generation.",
     );
     if (operation === "authorize") {
       requireState(!row.issue, row.issue ?? "Unavailable trigger.");
       checkDescription(store, row.spec.task);
+      const entry = authorizeTarget(store, row.spec.target, review, row.review);
+      const source = entry?.sourceRun;
+      const proof = source ? hash(canonical([row.review, source])) : row.review;
       db.prepare(
-        "INSERT INTO event_grants(project_id,trigger_id,review) VALUES(?,?,?) ON CONFLICT(project_id,trigger_id) DO UPDATE SET review=excluded.review",
-      ).run(p, key, row.review);
+        "INSERT INTO event_grants(project_id,trigger_id,review,source_run) VALUES(?,?,?,?) ON CONFLICT(project_id,trigger_id) DO UPDATE SET review=excluded.review,source_run=excluded.source_run",
+      ).run(p, key, proof, source ?? null);
     } else {
       requireState(operation === "pause", "Choose authorize or pause.");
       db.prepare(
@@ -147,7 +167,7 @@ function drain(store: Store, core: Core, rows: Row[]) {
           "UPDATE event_deliveries SET status=?,detail=?,run_id=? WHERE project_id=? AND rowid=?",
         )
         .run(status, detail, run, p, item.rowid!);
-    if (!row?.enabled || row.review !== item.review) {
+    if (!row?.enabled || row.proof !== item.review) {
       finish("rejected", "Factory or authorization changed.");
       continue;
     }
@@ -168,6 +188,14 @@ function drain(store: Store, core: Core, rows: Row[]) {
         adapter: "codex",
         task: row.spec.task,
         taskType: row.spec.taskType,
+        ...(row.spec.target
+          ? {
+              target: {
+                ...row.spec.target,
+                ...(row.sourceRun ? { sourceRun: row.sourceRun } : {}),
+              },
+            }
+          : {}),
       });
     } catch (error) {
       if (!(error instanceof CommandError)) throw error;
@@ -175,7 +203,13 @@ function drain(store: Store, core: Core, rows: Row[]) {
       finish("rejected", error.message);
       continue;
     }
-    finish("dispatched", "Foreman started a run.", runId);
+    finish(
+      "dispatched",
+      row.spec.target
+        ? "Started a read-only report."
+        : "Foreman started a run.",
+      runId,
+    );
     break;
   }
 }
@@ -279,7 +313,7 @@ export function emitEvent(
           deliveryId,
           row.spec.automation,
           row.id,
-          row.review,
+          row.proof,
           row.spec.generation,
           now,
           allowed ? "pending" : "rejected",
@@ -344,6 +378,11 @@ export async function eventCommand(store: Store, core: Core, args: string[]) {
   }
   if (cmd === "history" && args.length === 2)
     return eventHistory(store, id(key), -1);
+  if (cmd === "authorize" && args.length === 4)
+    return eventAccess(store, id(key), cmd, {
+      review: arg,
+      sourceRun: deliveryId,
+    });
   if ((cmd === "authorize" || cmd === "pause") && args.length === 3)
     return eventAccess(store, id(key), cmd, arg);
   if (

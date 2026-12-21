@@ -1,3 +1,4 @@
+import { answers, gateActions, gateView } from "./gates.js";
 import { theme, run, terminals } from "herdr";
 import { label, terminalFor, elapsed } from "../model.js";
 import {
@@ -124,7 +125,7 @@ function pathEvidence(v, body, r) {
       ),
     );
     body.child(
-      section("WORKER EVIDENCE")
+      section("ROUTE EVIDENCE")
         .child(text(route.reason))
         .child(
           note(
@@ -185,6 +186,7 @@ function pathEvidence(v, body, r) {
   return false;
 }
 function timeline(v, body, r) {
+  answers(body, r);
   if (r.replaces) body.child(fact(v, "Replaces", r.replaces));
   if (pathEvidence(v, body, r)) return;
   body
@@ -369,49 +371,73 @@ function progress(v, body, r, results) {
     false,
     "Read-only analysis",
   ];
-  const stages = [
-    [
-      "scope",
-      "Scope",
-      r.scope,
-      r.scope?.behavior || "Identify the relevant files.",
-    ],
-    ...reports(true),
-    ...(r.stage === "analysis" && !r.candidate ? [analysis] : []),
-    ["build", "Build", r.candidate, r.summary || "Prepare the patch."],
-    ...(r.regression || r.stage === "regression"
-      ? [
-          [
-            "regression",
-            "Base comparison",
-            r.regression,
-            "Run new tests against the original code.",
-          ],
-        ]
-      : []),
-    [
-      "check",
-      "Independent checks",
-      r.check,
-      r.check?.argv?.join(" ") || "Run the configured checks.",
-    ],
-    ...reports(false),
-    ...(r.stage === "analysis" && r.candidate ? [analysis] : []),
-    [
-      "review",
-      "Review",
-      r.review,
-      r.review?.summary || "Inspect the candidate.",
-    ],
-    ["owner", "Owner decision", false, "You decide what stays on this Mac."],
-  ];
+  const stages = r.entry
+    ? [
+        [
+          "analysis",
+          r.entry.stage || r.entry.worker,
+          r.reports?.at(-1),
+          r.entry.sourceRun
+            ? "Read-only report from " + r.entry.sourceRun
+            : "Read-only worker report",
+        ],
+      ]
+    : [
+        [
+          "scope",
+          "Scope",
+          r.scope,
+          r.scope?.behavior || "Identify the relevant files.",
+        ],
+        ...reports(true),
+        ...(r.stage === "analysis" && !r.candidate ? [analysis] : []),
+        ["build", "Build", r.candidate, r.summary || "Prepare the patch."],
+        ...(r.regression || r.stage === "regression"
+          ? [
+              [
+                "regression",
+                "Base comparison",
+                r.regression,
+                "Run new tests against the original code.",
+              ],
+            ]
+          : []),
+        [
+          "check",
+          "Independent checks",
+          r.check,
+          r.check?.argv?.join(" ") || "Run the configured checks.",
+        ],
+        ...reports(false),
+        ...(r.stage === "analysis" && r.candidate ? [analysis] : []),
+        [
+          "review",
+          "Review",
+          r.review,
+          r.review?.summary || "Inspect the candidate.",
+        ],
+        [
+          "owner",
+          "Owner decision",
+          false,
+          "You decide what stays on this Mac.",
+        ],
+      ];
   if (r.stage === "route") {
     const next = !r.scope ? "scope" : r.candidate ? "review" : "build";
-    stages.splice(
-      stages.findIndex(([id]) => id === next),
-      0,
-      ["route", "Assess routes", false, "Checking conditions in order"],
-    );
+    if (r.entry)
+      stages.push([
+        "route",
+        "Check gate condition",
+        false,
+        "Reviewing the report",
+      ]);
+    else
+      stages.splice(
+        stages.findIndex(([id]) => id === next),
+        0,
+        ["route", "Assess routes", false, "Checking conditions in order"],
+      );
   }
   const entries = stages.map(([stage, name, complete, info], index) => {
     const current = stage === r.stage && !complete;
@@ -666,6 +692,8 @@ export function detail(v, body, r) {
   const accepted = r.state === "accepted" && r.branch;
   const live = ["running", "canceling", "failed", "canceled"].includes(r.state);
   const options = [];
+  if (r.pendingGate) options.push(["gate", "Answer gate"]);
+  if (r.state === "reported") options.push(["report", "Report"]);
   if (r.state === "inspection") options.push(["inspection", "Inspection"]);
   if (live) options.push(["progress", "Progress"]);
   if (accepted) options.push(["retained", "Retained branch"]);
@@ -726,6 +754,21 @@ export function detail(v, body, r) {
       ),
     );
   body.child(tabs);
+  if (current === "gate") return gateView(v, body, r);
+  if (current === "report") {
+    body.child(
+      section("READ-ONLY REPORT")
+        .child(
+          note(
+            [r.entry.stage, r.entry.worker, r.entry.sourceRun]
+              .filter(Boolean)
+              .join("  ·  "),
+          ),
+        )
+        .child(text(r.summary)),
+    );
+    return;
+  }
   if (view.action && !view.reading) return reasonForm(v, body, r);
   if (r.issue || (r.reason && current !== "inspection"))
     body.child(notice(r.issue || r.reason, "error"));
@@ -899,6 +942,7 @@ function confirmation(v, r) {
   );
 }
 export function runActions(v, r) {
+  if (r.pendingGate) return gateActions(v, r);
   const t = theme(),
     s = v.state;
   if (v.run.action && v.run.reading)

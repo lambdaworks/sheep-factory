@@ -1,6 +1,6 @@
 # Open Factory alignment review
 
-**Phases 36–40 and 42 implemented · Phase 41 local events implemented · Phases 43–47 proposed · 2026-12-21**
+**Phases 36–40 and 42–43 implemented · Phase 41 local events implemented · Phases 44–47 proposed · 2026-12-21**
 
 The goal is for a teammate to clone a repository, inspect the same factory, edit its definitions and review the changes in Git. Executing that factory still requires approval on the machine that will run it.
 
@@ -28,11 +28,11 @@ Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Facto
 | Capability | Current coverage | Proposed treatment |
 | --- | --- | --- |
 | Configuration and workers | One local repository, Codex, worker defaults and worker overrides | Check the declared schema and resolved references independently of machine support. Preserve namespaced extensions. |
-| Automations | Visual and Source editing, review, activation and authorized UTC Foreman schedules | Local custom events are available. Decide webhook transport and authentication. |
+| Automations | Visual and Source editing, review, activation and authorized UTC schedules and local events | Local custom events are available. Decide webhook transport and authentication. |
 | Skills and prompts | Shared and worker-local standalone skills, inline and file prompts | Preserve precedence, files and relative references through edits. Report unsupported auxiliary resources. |
 | Runners and governance | Local isolation, explicit rejection of custom runners and unsupported controls | Preserve declarations. Block affected execution if hooks, network policy or permissions cannot be enforced. |
 | Scorers and benchmarks | One task scorer, paired offline comparisons with local controls | Add scoped scoring and named variants while retaining reproducible local experiments. |
-| Blueprint execution | Ordered local routes, nested read-only scopes, verified session identity and one owner decision | Phase 43 covers multiple gates and targeted entry. |
+| Blueprint execution | Ordered local routes, nested read-only scopes, verified session identity, ordered gates and targeted read-only reports | Keep final disposition separate from stage answers. |
 | Delivery and history | Immutable revisions, owner decisions, check evidence and rollback | Preserve the exact version used by queued and running work across external edits and revisions. |
 
 ## Decisions and proposals

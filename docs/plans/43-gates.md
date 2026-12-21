@@ -1,20 +1,20 @@
 # 43 Support multiple gates and targeted entry
 
-**Proposed · Awaiting review** · [Alignment review](../open-factory-alignment.md) · Follows [42 Execute blueprint branches and preserve sessions](42-blueprints.md)
+**Implemented** · [Alignment review](../open-factory-alignment.md) · Follows [42 Execute blueprint branches and preserve sessions](42-blueprints.md)
 
 Pause for named decisions and start work at an eligible worker or stage.
 
 [Gate authority](../adr/0006-gates.md) · [Delivery](../specs/05-delivery.md) · [Automation definitions](39-automations.md)
 
-## Decision for review
+## Entry policy
 
-Which worker and stage entry points are safe for automated work? Make missing prerequisites and unavailable execution capabilities visible before launch.
+[ADR 0047](../adr/0047-ordered-gates.md) keeps Foreman delivery as the default. A direct start can produce a read-only report. A stage requires an owner-selected, accepted patch and its check results in this checkout.
 
-## Proposed Desktop flow
+## Desktop flow
 
 See page 12 of [Pencil](../design.pen). G01–G03 configure ordered gates and routes. G04–G09 follow a decision from Inbox through restart, stale answers and final patch review. G10–G12 compare the default Foreman, an explicit worker and an off-path stage.
 
-G13–G15 propose limiting direct automated starts to read-only targets with verified local inputs. The example binds access to a completed run selected by the owner. This policy is still open for review.
+G13–G15 cover automated starts, conflicting overrides and authorization for a specific source run.
 
 ## Scope
 
@@ -24,13 +24,15 @@ Resolve direct targets using the activated blueprint. Validate prerequisites eve
 
 ## Acceptance checks
 
-- [ ] Exercise two gates, a skipped conditional gate and an edge that uses the first answer. A pending gate survives restart.
-- [ ] Reject an answer from the wrong project, attempt or gate. Retrying a valid receipt cannot advance twice.
-- [ ] Target a disconnected stage, an explicit worker and the default foreman. Reject absent required context and forbidden stage overrides.
-- [ ] Verify a direct start cannot skip required review, manufacture approval or expand file permissions.
+- [x] Exercise two gates, a skipped conditional gate and an edge that uses the first answer. A pending gate survives restart.
+- [x] Reject an answer from the wrong project, attempt or gate. Retrying a valid receipt cannot advance twice.
+- [x] Target a disconnected stage, an explicit worker and the default foreman. Reject absent required context and forbidden stage overrides.
+- [x] Verify a direct start cannot skip required review, manufacture approval or expand file permissions.
 
 ## Verification
 
-Add restart and stale-answer cases to [delivery](../../test/integration/delivery.test.ts), target resolution to [factory](../../test/integration/factory.test.ts) and native decision journeys to [Work](../../test/integration/work.test.ts).
+The [gate tests](../../test/integration/gates.test.ts) exercise ordered decisions, nested scopes, restart, stale receipts, report targets and local authorization. [Work](../../test/integration/work.test.ts) checks the Inbox and answer action. The [Desktop fixture](../../test/support/capture-gates.js) renders G01–G15 in the isolated test window.
+
+The offline demo and isolated Desktop captures require no model credentials. The live Core suite checks the existing delivery, recovery and review paths. A paid Codex run of the new workflow remains unverified.
 
 Next proposed phase · [44 Enforce runner and hook requirements](44-runners.md)

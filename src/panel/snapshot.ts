@@ -1,3 +1,4 @@
+import { entryOptions } from "../delivery/entry.ts";
 import { machineName } from "../projects/machine.ts";
 import { discoverFactories } from "../factory/destination.ts";
 import { recoverSave } from "../factory/save.ts";
@@ -87,6 +88,7 @@ function blueprint(store: Store, revision: string, inspecting: boolean) {
       parent: stage.parent,
       offPath: stage.offPath,
       gates: stage.gates,
+      gateOrder: stage.gateOrder,
       model: role.harness.model,
       role: role.role,
       skills: role.skills,
@@ -98,12 +100,16 @@ function blueprint(store: Store, revision: string, inspecting: boolean) {
     source: revisionSource(store, revision),
     revision,
     settings,
+    entryOptions: entryOptions(manifest),
     needsSessions: !!blueprint.plan,
     start: blueprint.start,
     branched:
       Array.isArray(blueprint.start) ||
       stages.some(
-        (s) => s.start || s.offPath || (!s.gates && Array.isArray(s.to)),
+        (s) =>
+          s.start ||
+          s.offPath ||
+          (!s.gates?.disposition && Array.isArray(s.to)),
       ),
     automations: manifest.automations?.map(
       ({ name, displayName, enabled }) => ({ name, displayName, enabled }),
@@ -138,6 +144,9 @@ function detail(store: Store, id: string) {
   return {
     runId: id,
     hasJob: !!run.job,
+    entry: run.entry,
+    answers: run.answers,
+    pendingGate: run.state === "await_gate" ? run.pendingGate : undefined,
     replaces: run.replaces,
     exhausted: run.exhausted,
     version: run.version,
@@ -147,6 +156,12 @@ function detail(store: Store, id: string) {
     revision: run.revision,
     stage: run.stage,
     reports: run.reports?.filter((report) => !report.parent),
+    gateEvidence:
+      run.state === "await_gate"
+        ? run.reports?.findLast(
+            (report) => report.name === run.pendingGate?.stage,
+          )?.summary
+        : undefined,
     cursor: run.cursor,
     routeBlocked: run.routeBlocked,
     routePending: !!run.routing,

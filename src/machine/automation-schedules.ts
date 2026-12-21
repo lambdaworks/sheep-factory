@@ -1,3 +1,5 @@
+import { entryOptions, resolveEntry } from "../delivery/entry.ts";
+import { requireState } from "../delivery/git.ts";
 import { hash } from "../digest.ts";
 import { runOverrides } from "../factory/automation.ts";
 import { active, showFactory } from "../factory/revisions.ts";
@@ -9,7 +11,30 @@ import type { Task } from "../delivery/protocol.ts";
 import type { Spec } from "./schedule-list.ts";
 import { cronPreview } from "./cron.ts";
 
+export type AutomationTarget =
+  { worker: string } | { stage: string; sourceRun?: string };
+export function authorizeTarget(
+  store: Store,
+  target: AutomationTarget | undefined,
+  input: unknown,
+  review: string,
+) {
+  const stage = target && "stage" in target;
+  const choice = input as { review?: string; sourceRun?: string } | null;
+  requireState(
+    (stage ? choice?.review : input) === review,
+    "Review the current automation and generation.",
+  );
+  if (!target) return;
+  const selected = stage
+    ? { stage: target.stage, sourceRun: choice?.sourceRun }
+    : target;
+  const entry = resolveEntry(store, showFactory(store).manifest, selected);
+  requireState(entry, "Review a valid direct starting point.");
+  return entry;
+}
 export type CronSpec = {
+  target?: AutomationTarget;
   automation: string;
   label: string;
   trigger: string;
@@ -102,6 +127,7 @@ export function* automationPlans(store: Store) {
   )
     return;
   const { manifest, revision, generation } = showFactory(store);
+  const options = entryOptions(manifest);
   for (const a of manifest.automations ?? []) {
     const file = manifest.files.find((f) => f.path === a.file)!;
     const raw = readObject(store.root, file.digest)
@@ -109,14 +135,23 @@ export function* automationPlans(store: Store) {
       .replace(/\r\n?/g, "\n");
     const { meta } = markdown(a.file, raw, true);
     const job = delivery(a.prompt, meta["x-sheep-task"]);
+    const target: AutomationTarget | undefined =
+      "stage" in a
+        ? { stage: a.stage }
+        : a.worker && a.worker !== options.foreman
+          ? { worker: a.worker }
+          : undefined;
+    const choice =
+      target &&
+      ("stage" in target
+        ? options.stages.find((s) => s.name === target.stage)
+        : options.workers.find((w) => w.name === target.worker));
     const problem = !a.enabled
       ? "Disabled in the repository."
-      : !("worker" in a) ||
-          !a.worker ||
-          manifest.workers[a.worker]?.role !== "foreman"
-        ? "Only Foreman automations can run on this Mac."
+      : target && (!choice || choice.issue)
+        ? (choice?.issue ?? "Unavailable automation target.")
         : runOverrides.some((key) => key in meta)
-          ? "Remove per-run overrides to use Foreman delivery."
+          ? "Remove per-run overrides for local delivery."
           : !a.prompt
             ? "Add a run prompt in Automations."
             : Buffer.byteLength(JSON.stringify(job.task)) >= 65536
@@ -124,7 +159,7 @@ export function* automationPlans(store: Store) {
               : "issue" in job
                 ? job.issue
                 : undefined;
-    yield { a, job, problem, revision, generation };
+    yield { a, job, problem, revision, generation, target };
   }
 }
 
@@ -138,15 +173,36 @@ export function automationSchedules(store: Store) {
     issue?: string;
     review: string;
   }[] = [];
-  for (const { a, job, problem, revision, generation } of automationPlans(
-    store,
-  )) {
+  for (const {
+    a,
+    job,
+    problem,
+    revision,
+    generation,
+    target,
+  } of automationPlans(store)) {
     for (const t of a.triggers) {
       if (t.provider !== "schedule" || t.event !== "cron_fired" || !t.schedule)
         continue;
       const trigger = t.schedule.name?.trim() ?? "";
       const id = "cron-" + hash(JSON.stringify([a.name, trigger])).slice(0, 48);
+      const saved =
+        target && "stage" in target
+          ? store.db
+              .prepare(
+                "SELECT json_extract(spec,'$.target.sourceRun') AS sourceRun FROM schedules WHERE project_id=? AND id=? AND json_extract(spec,'$.generation')=?",
+              )
+              .get(store.projectId, id, generation)
+          : undefined;
       const spec: CronSpec = {
+        ...(target
+          ? {
+              target:
+                typeof saved?.sourceRun === "string"
+                  ? { ...target, sourceRun: saved.sourceRun }
+                  : target,
+            }
+          : {}),
         automation: a.name,
         label: a.displayName,
         trigger,

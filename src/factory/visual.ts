@@ -1,6 +1,14 @@
+import { entryOptions } from "../delivery/entry.ts";
 import { formatEdit } from "./format-edit.ts";
 import { buildIndex } from "./profile.ts";
-import { isMap, isScalar, LineCounter, parseDocument, stringify } from "yaml";
+import {
+  YAMLMap,
+  isMap,
+  isScalar,
+  LineCounter,
+  parseDocument,
+  stringify,
+} from "yaml";
 import { requireState } from "../delivery/git.ts";
 import type { Store } from "../storage/store.ts";
 import { applyDraft, prepareDraft, type Edit } from "./editor.ts";
@@ -104,6 +112,8 @@ function project(resolved: Prepared) {
       start: stage.start?.to,
       to: stage.to,
       offPath: stage.offPath,
+      gateOrder: stage.gateOrder,
+      gates: stage.gates,
       yamlLine: stageLines.get(stage.name),
       kind: (
         Array.isArray(blueprint.start)
@@ -155,6 +165,7 @@ function project(resolved: Prepared) {
         (s) =>
           s.start || s.offPath || (s.kind !== "review" && Array.isArray(s.to)),
       ),
+    entryOptions: entryOptions(manifest),
     automations: manifest.automations ?? [],
     repositories: [manifest.repository],
     workerRepositories: Object.fromEntries(
@@ -285,6 +296,43 @@ function updateWorkflow(
   }
   const standalone = kind === "newWorker";
   requireState(current || standalone, "Select an existing stage.");
+  if (kind === "gates" && current) {
+    const gates = (operation as Record<string, unknown>).gates;
+    requireState(Array.isArray(gates), "Provide an ordered list of gates.");
+    const path = [...current.path, "gates"];
+    const map = new YAMLMap();
+    const names = new Set<string>();
+    for (const g of gates) {
+      requireState(
+        g &&
+          typeof g.name === "string" &&
+          g.name.trim() &&
+          g.name !== "disposition" &&
+          !names.has(g.name) &&
+          typeof g.prompt === "string" &&
+          g.prompt.trim() &&
+          typeof g.outputs === "string" &&
+          g.outputs.trim() &&
+          (g.when === undefined ||
+            (typeof g.when === "string" && g.when.trim())),
+        "Use unique names, prompts and expected outputs. Keep disposition reserved.",
+      );
+      names.add(g.name);
+      map.set(
+        g.name,
+        doc.createNode({
+          prompt: g.prompt,
+          outputs: g.outputs,
+          ...(g.when ? { when: g.when } : {}),
+        }),
+      );
+    }
+    if (current.kind === "review")
+      map.set("disposition", doc.getIn([...path, "disposition"], true));
+    if (map.items.length) doc.setIn(path, map);
+    else doc.deleteIn(path);
+    return;
+  }
   if (kind === "routes" && current) {
     const to = (operation as Record<string, unknown>).to;
     requireState(

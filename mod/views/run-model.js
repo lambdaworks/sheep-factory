@@ -7,6 +7,8 @@ export function reviewKey(r) {
     r.runId,
     r.attempt,
     r.candidate?.digest,
+    r.pendingGate?.gateId,
+    r.entry && r.state,
     r.gate?.gateId,
     r.gate?.candidateDigest,
     r.gate?.evidenceDigest,
@@ -78,17 +80,21 @@ export function runView(r) {
   const files = patchFiles(r?.candidate?.diff);
   return {
     key: reviewKey(r),
+    questionRun: r?.pendingGate ? r.runId : null,
     files,
     rows: files.flatMap((file) => file.rows),
     file: 0,
-    tab:
-      r?.state === "accepted"
-        ? "retained"
-        : r?.state === "inspection"
-          ? "inspection"
-          : r?.state === "running" || r?.state === "canceling"
-            ? "progress"
-            : "patch",
+    tab: r?.pendingGate
+      ? "gate"
+      : r?.state === "reported"
+        ? "report"
+        : r?.state === "accepted"
+          ? "retained"
+          : r?.state === "inspection"
+            ? "inspection"
+            : r?.state === "running" || r?.state === "canceling"
+              ? "progress"
+              : "patch",
     raw: false,
     reading: false,
     action: null,

@@ -1,3 +1,4 @@
+import { parseDocument, isMap } from "yaml";
 import { rootFile, unsupported } from "./source.ts";
 import { targets } from "./route-validation.ts";
 import { type Stage, type ResolvedFactory } from "./portable.ts";
@@ -8,7 +9,25 @@ export type PlannedStage = Omit<Stage, "stages" | "prompt"> & {
   mode: "inline" | "child";
   parent?: string;
   offPath?: boolean;
+  gateOrder?: string[];
 };
+// This narrow form is the exact-answer shortcut offered in Visual.
+// All other conditions retain their natural-language semantics.
+export function gateComparison(condition: string) {
+  const parts = /^Gate ("(?:[^"\\]|\\.)*") = ("(?:[^"\\]|\\.)*")$/.exec(
+    condition,
+  );
+  if (!parts) return;
+  try {
+    return {
+      name: JSON.parse(parts[1]!) as string,
+      value: JSON.parse(parts[2]!) as string,
+    };
+  } catch {
+    return;
+  }
+}
+
 export function graph(
   tree: ResolvedFactory,
   staff: Record<string, { role: string }>,
@@ -19,7 +38,7 @@ export function graph(
     unsupported(rootFile, field, message);
   if (!b || b.extends) return reject("Use an explicit local blueprint.");
   const root = b.stages;
-  const gates = Object.keys(root).filter((n) => root[n]!.gates);
+  const gates = Object.keys(root).filter((n) => root[n]!.gates?.disposition);
   const review = gates[0],
     gate = review && root[review];
   if (
@@ -27,14 +46,13 @@ export function graph(
     gates.length !== 1 ||
     gate.stages ||
     !gate.gates?.disposition ||
-    Object.keys(gate.gates).length !== 1 ||
     gate.gates.disposition.when !== undefined ||
     !Array.isArray(gate.to) ||
     gate.to.length !== 2 ||
     gate.to[1]!.stage !== "end"
   )
     return reject(
-      "Use a single independent review with one unconditional disposition gate. Route rework to Build and acceptance or discard to end.",
+      "Use a single independent review with an unconditional final disposition gate. Route rework to Build and acceptance or discard to end.",
     );
   const build = gate.to[0]!.stage,
     builder = root[build];
@@ -79,6 +97,9 @@ export function graph(
     }
   }
   const stages: PlannedStage[] = [];
+  // Objects are sorted in canonical manifests. Keep the declaration order separately,
+  // including keys that JavaScript would otherwise enumerate as integer indices.
+  const yaml = parseDocument(tree.source.read(rootFile), { stringKeys: true });
   function conditions(to: Stage["to"], field: string) {
     if (Array.isArray(to) && to.some((e) => !e.when.trim()))
       reject("Provide a condition for every ordered route.", field);
@@ -88,6 +109,7 @@ export function graph(
     path: string,
     parent?: string,
     detached = false,
+    keys: string[] = ["blueprint"],
   ) {
     conditions(scope.start.to, path + "/start/to");
     const order = new Set(targets(scope.start.to));
@@ -101,16 +123,61 @@ export function graph(
     for (const name of names) {
       const { stages: children, ...s } = scope.stages[name]!,
         field = path + "/stages/" + name;
-      if (s.gates && name !== review)
-        reject(
-          "Only independent review can request disposition.",
-          field + "/gates",
-        );
+      let gateOrder: string[] = [];
+      if (s.gates) {
+        const mapping = yaml.getIn([...keys, "stages", name, "gates"], true);
+        if (!isMap(mapping))
+          return reject("Expected a gate mapping.", field + "/gates");
+        gateOrder = mapping.items.map((pair) => String(pair.key));
+        if (
+          s.gates.disposition &&
+          (name !== review || gateOrder.at(-1) !== "disposition")
+        )
+          reject(
+            "Only the final gate of independent review can request disposition.",
+            field + "/gates",
+          );
+        gateOrder = gateOrder.filter((k) => k !== "disposition");
+        for (const key of gateOrder) {
+          const g = s.gates[key]!;
+          if (
+            !key.trim() ||
+            !g.prompt.trim() ||
+            !g.outputs.trim() ||
+            g.when?.trim() === ""
+          )
+            reject(
+              "Provide a gate name, prompt and expected output. Omit an empty condition.",
+              field + "/gates/" + key,
+            );
+        }
+      }
+      function reference(condition: string, available: string[], at: string) {
+        const ref = gateComparison(condition);
+        if (ref && (!available.includes(ref.name) || !ref.value.trim()))
+          reject(
+            "Choose a previously declared gate on this stage and a nonempty answer.",
+            at,
+          );
+      }
+      for (const [i, key] of gateOrder.entries()) {
+        const when = s.gates![key]!.when;
+        if (when)
+          reference(
+            when,
+            gateOrder.slice(0, i),
+            field + "/gates/" + key + "/when",
+          );
+      }
+      if (Array.isArray(s.to))
+        for (const [i, edge] of s.to.entries())
+          reference(edge.when, gateOrder, field + "/to/" + i + "/when");
       conditions(s.to, field + "/to");
       const offPath = detached || !order.has(name);
       stages.push({
         name,
         ...s,
+        ...(gateOrder.length ? { gateOrder } : {}),
         prompt: tree.prompts.get(name) ?? "",
         mode: s.worker === scope.worker ? "inline" : "child",
         ...(parent ? { parent } : {}),
@@ -122,6 +189,7 @@ export function graph(
           field,
           name,
           offPath,
+          [...keys, "stages", name],
         );
     }
   }
@@ -130,6 +198,7 @@ export function graph(
   const index = stages.findIndex((s) => s.name === review);
   stages.push(...stages.splice(index, 1));
   const extended =
+    stages.some((s) => s.gateOrder) ||
     stages.length > 3 ||
     Array.isArray(b.start.to) ||
     Array.isArray(builder.to) ||

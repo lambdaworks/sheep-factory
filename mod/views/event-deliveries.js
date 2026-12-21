@@ -1,3 +1,4 @@
+import { sourcePicker } from "./entry.js";
 import { theme } from "herdr";
 import {
   button,
@@ -40,7 +41,10 @@ function access(v, r, operation) {
     v.submit(cx, {
       command: "eventAccess",
       key: r.id,
-      review: r.review,
+      review:
+        operation === "authorize" && r.spec.target?.stage
+          ? { review: r.review, sourceRun: v.state.eventPage.sourceRun }
+          : r.review,
       operation,
     });
 }
@@ -105,13 +109,21 @@ function review(v, b, r) {
     .child(
       fact(
         v,
-        "Worker",
-        "Foreman  ·  Codex  ·  " + spec.task.seconds + "s per stage",
+        spec.target?.stage ? "Stage" : "Worker",
+        (spec.target?.stage ?? spec.target?.worker ?? "Foreman") +
+          "  ·  Codex  ·  " +
+          spec.task.seconds +
+          "s per stage",
       ),
     )
     .child(fact(v, "Run prompt", spec.task.task))
     .child(fact(v, "Acceptance", spec.task.acceptance))
     .child(fact(v, "Task type", spec.taskType));
+  if (spec.target)
+    card.child(
+      note("Read-only report. The event payload is used only for matching."),
+    );
+  if (spec.target?.stage) card.child(sourcePicker(v, v.state.eventPage));
   if (spec.task.bugId) card.child(fact(v, "Bug ID", spec.task.bugId));
   b.child(card)
     .child(
@@ -140,7 +152,9 @@ function review(v, b, r) {
           "Authorize on this Mac",
           access(v, r, "authorize"),
           "primary",
-          !controls(v) || v.state.loading,
+          !controls(v) ||
+            v.state.loading ||
+            !!(spec.target?.stage && !v.state.eventPage.sourceRun),
         ),
       ),
   );

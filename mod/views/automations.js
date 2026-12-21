@@ -232,6 +232,19 @@ function target(v, b, item) {
       button("automation-overrides", "Overrides", open(v, "Worker overrides")),
     );
   const section = stack().child(title("Run target", 15)).child(group);
+  const entries = d.form?.entryOptions ?? v.state.data.graph?.entryOptions;
+  const selected = m.stage
+    ? entries?.stages.find((s) => s.name === m.stage)
+    : entries?.workers.find((w) => w.name === m.worker);
+  if (selected)
+    section.child(
+      note(
+        selected.issue ??
+          (m.stage
+            ? "Read only · Select an accepted source run during authorization."
+            : "Read-only report · This worker cannot edit files."),
+      ),
+    );
   if (!m.stage && !m.worker)
     section.child(
       note("With no worker specified, the foreman receives the prompt."),

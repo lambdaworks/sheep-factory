@@ -1,3 +1,4 @@
+import { answerGate } from "./delivery/gates.ts";
 import { revisionCommand } from "./activation/service.ts";
 import { decide } from "./delivery/engine.ts";
 import { type Core } from "./runtime/core.ts";
@@ -51,6 +52,8 @@ export function envelope(
         "Project does not match this checkout",
       );
     const command = data.command;
+    if (command === "answer")
+      return { ok: true as const, requestId, result: answerGate(store, data) };
     if (
       command === "approve" ||
       command === "undo" ||

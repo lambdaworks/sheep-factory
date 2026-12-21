@@ -397,7 +397,9 @@ export function qualityCommand(store: Store, args: string[]) {
     Number(param) <= run.attempt &&
     /^[0-9]+(\.[0-9]+)?$/.test(rest[0]!) &&
     Number.isFinite(Number(rest[0])) &&
-    ["accepted", "discarded", "failed", "canceled"].includes(run.state)
+    ["reported", "accepted", "discarded", "failed", "canceled"].includes(
+      run.state,
+    )
   ) {
     const usd = Number(rest[0]);
     transaction(store.db, () => {

@@ -451,7 +451,11 @@ export function toolbar(v) {
   else if (s.selected)
     name = d.detail?.runId === s.selected ? d.detail.task.task : "Run";
   else if (s.page === "New run")
-    name = s.preview ? "Review schedule" : "New run";
+    name = s.preview?.entry
+      ? "Review start"
+      : s.preview
+        ? "Review schedule"
+        : "New run";
   else if (s.page === "Runs") name += "  ·  " + d.runs.length;
   const history = !!(
     s.revision &&

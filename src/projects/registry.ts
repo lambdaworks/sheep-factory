@@ -49,7 +49,7 @@ export function capacity(store: Store) {
   const used = Number(
     store.db
       .prepare(
-        "SELECT count(*) AS n FROM deliveries JOIN projects USING(project_id) WHERE machine=? AND state NOT IN ('accepted','discarded','failed','canceled')",
+        "SELECT count(*) AS n FROM deliveries JOIN projects USING(project_id) WHERE machine=? AND state NOT IN ('reported','accepted','discarded','failed','canceled')",
       )
       .get(machine)?.n,
   );
@@ -61,7 +61,7 @@ export function projects(store: Store) {
     .prepare(
       `SELECT p.root, p.project_id AS projectId, b.revision, s.counts, s.identity,
  CASE WHEN counts THEN (SELECT count(*) FROM deliveries d WHERE d.project_id=p.project_id) END AS runs,
- CASE WHEN counts THEN (SELECT count(*) FROM deliveries d WHERE d.project_id=p.project_id AND state IN ('inspection','exhausted','await_owner')) END AS attention
+ CASE WHEN counts THEN (SELECT count(*) FROM deliveries d WHERE d.project_id=p.project_id AND state IN ('inspection','exhausted','await_gate','await_owner')) END AS attention
  FROM projects p LEFT JOIN project_settings s USING(project_id) LEFT JOIN factory_bindings b USING(project_id)
  WHERE machine=? AND (b.revision IS NOT NULL OR p.project_id=?) ORDER BY p.root`,
     )
@@ -121,7 +121,7 @@ export function manage(store: Store, action: string, value: string) {
         );
       const busy = db
         .prepare(
-          `SELECT 1 FROM deliveries WHERE project_id=? AND state NOT IN ('accepted','discarded','canceled','failed')
+          `SELECT 1 FROM deliveries WHERE project_id=? AND state NOT IN ('reported','accepted','discarded','canceled','failed')
  UNION ALL SELECT 1 FROM runs WHERE project_id=? AND state NOT IN ('completed','failed','canceled')
  UNION ALL SELECT 1 FROM benchmark_events e WHERE project_id=? AND kind='plan' AND NOT EXISTS(SELECT 1 FROM benchmark_events t WHERE t.project_id=e.project_id AND t.experiment=e.experiment AND kind IN ('finish','cancel'))`,
         )

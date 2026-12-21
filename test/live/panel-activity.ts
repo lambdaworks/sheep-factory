@@ -23,6 +23,7 @@ for (const [section, prefix, count] of [
   ["Automations", "T", 11],
   ["Events", "E", 5],
   ["Blueprints", "P", 12],
+  ["Gates", "G", 15],
 ] as const)
   test(
     section + " renders distinct native frames without submitting work",
@@ -35,13 +36,14 @@ for (const [section, prefix, count] of [
         prefix === "N" ||
         prefix === "T" ||
         prefix === "E" ||
+        prefix === "G" ||
         prefix === "P"
       ) {
         const db = new Store(store, Date.now, project);
         try {
           const folder = join(project, ".factory");
           cpSync("examples/reminders", folder, { recursive: true });
-          if (prefix === "P") branchFixture(project);
+          if (prefix === "P" || prefix === "G") branchFixture(project);
           const { revision } = importFactory(db, resolveFactory(folder), true);
           draft = openEditor(db, { source: revision });
           assert.ok(draft.form);
@@ -66,7 +68,13 @@ for (const [section, prefix, count] of [
         join(home, "mods/sheep-factory/frames.js"),
         copy(section.toLowerCase()),
       );
-      if (prefix === "N" || prefix === "P")
+      if (prefix === "G")
+        for (const name of ["automations", "events"])
+          writeFileSync(
+            join(home, "mods/sheep-factory/capture-" + name + ".js"),
+            copy(name),
+          );
+      if (prefix === "N" || prefix === "P" || prefix === "G")
         for (const name of ["factory", "work"])
           writeFileSync(
             join(home, "mods/sheep-factory/capture-" + name + ".js"),

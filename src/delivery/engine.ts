@@ -170,7 +170,7 @@ export function drive(store: Store, core: Core, runId: string) {
     }
     try {
       update(store, r, () => consume(store, r, job));
-      if (job.stage === "review" && r.gate) predict(store, r);
+      if (r.gate) predict(store, r);
     } catch (error) {
       if (error instanceof CommandError && error.code === "stale") throw error;
       r = load(store, runId);
@@ -263,7 +263,9 @@ export function control(
 export function clean(store: Store, runId: string) {
   const r = load(store, runId);
   requireState(
-    ["discarded", "accepted", "canceled", "failed"].includes(r.state),
+    ["reported", "discarded", "accepted", "canceled", "failed"].includes(
+      r.state,
+    ),
     "Delivery is still active.",
   );
   if (r.cleaned) return r;

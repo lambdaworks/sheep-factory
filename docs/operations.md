@@ -16,11 +16,19 @@ Counts start private. In each participating project, open **Factory → Settings
 
 Before moving a checkout, finish active work, clean the delivery worktrees and unload its launch agent. Open the moved checkout and select **Project switcher → Rebind history to this checkout** before importing anything. The CLI equivalent is `node "$cli" projects rebind OLD_PROJECT_ID`. A move must preserve the Git marker on the same volume. Review paused schedules, regenerate the launch agent and renew remote grants afterward.
 
+## Ordered questions and report targets
+
+Under **Factory → Workflow**, select a stage, open **Add gate** and enter a name, prompt and expected answer. Use **Move up** and **Move down** to order questions. With **Edit routes**, use a condition such as `Gate "Approach" = "Investigate"`. Review and activate the draft. In **Work → Inbox**, select **Answer gate**. A restart returns to the current question. Use **Timeline & details** to inspect answers and skips.
+
+Under **New run**, leave Foreman selected for delivery or choose a read-only worker or stage. For a stage, select a locally accepted run. Check the source and revision under **Review start**. A completed report appears in Runs.
+
+For stage automations choose the source run in **Review access**. When using the CLI, append the source run ID after the review token on `event authorize` or `schedule authorize`. Pause and authorize again to change the source.
+
 ## Local custom events
 
 1. Open **Factory → Automations**, choose **Custom event** and enter the exact name, for example `deployment.failed`. Each filter compares one top-level JSON field. A string such as `"2"` differs from the number `2`. Use Source for typed values. Leave filters empty to accept any object for that name.
 2. Choose **Test trigger** and edit the sample. **Preview matches** checks the draft trigger and other active automations on this checkout. No sample is saved, delivery ID reserved or worker started. **Copy command** gives you a shell example for the active revision.
-3. For real delivery, enable the automation, use Foreman without run overrides, supply a prompt, and save and activate. Open **Work → Runs → Event deliveries → Review access**. Check the folder, generation, filters, prompt and task budget before choosing **Authorize on this Mac**. A matched event can incur Codex charges.
+3. For real delivery, enable the automation, choose Foreman or an eligible report target without run overrides, supply a prompt, and save and activate. Open **Work → Runs → Event deliveries → Review access**. Check the folder, generation, filters, prompt and task budget before choosing **Authorize on this Mac**. A matched event can incur Codex charges.
 4. From the target checkout, use the CLI path set at the [top of this guide](#operating-sheep-factory). Preview first.
 
 ```sh
@@ -44,7 +52,7 @@ node "$cli" event pause "$id" "$review"
 
 ## Repository schedules
 
-Choose **Factory → Automations**, add a schedule and a run prompt, keep **Foreman** as the target and choose **Save & activate**. An enabled file makes the schedule eligible for review. Under **Work → Schedules**, open **Review access** for the intended trigger. Verify the generation, prompt, acceptance criteria, costs and next three UTC times before choosing **Authorize on this Mac**. Every clone and every new generation needs separate permission.
+Choose **Factory → Automations**, add a schedule and a run prompt, choose **Foreman** or a read-only report target and choose **Save & activate**. An enabled file makes the schedule eligible for review. Under **Work → Schedules**, open **Review access** for the intended trigger. Verify the generation, prompt, acceptance criteria, costs and next three UTC times before choosing **Authorize on this Mac**. Every clone and every new generation needs separate permission.
 
 Install the [checkout timer](#a-daily-task) once and [configure Codex](../README.md#optional-codex-adapter). Authorization alone does not install or start a timer. A tick uses the latest committed HEAD and the authorized factory. A default run has 120 seconds per stage, task type `Automation` and acceptance criteria to complete the prompt and verify the result. Runs may incur charges. **Pause and clear pending** revokes permission and leaves submitted runs visible.
 

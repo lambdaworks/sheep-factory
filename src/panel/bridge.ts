@@ -208,7 +208,7 @@ export function mutate(
       throw new CommandError(reply.error.code, reply.error.message);
     return reply.result;
   }
-  if (data.command === "decide") {
+  if (data.command === "decide" || data.command === "answer") {
     const reply = envelope(store, core, data);
     if (!reply.ok)
       throw new CommandError(reply.error.code, reply.error.message);

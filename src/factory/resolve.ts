@@ -257,7 +257,11 @@ function executionPlan(tree: ResolvedFactory) {
 
   const manifest = {
     ...identity(source),
-    adapters: workflowAdapters(blueprint.stages.length, !!blueprint.plan),
+    adapters: workflowAdapters(
+      blueprint.stages.length,
+      !!blueprint.plan,
+      blueprint.stages.some((s) => s.gateOrder),
+    ),
     ...(tree.diagnostics.length ? { diagnostics: tree.diagnostics } : {}),
     name: f.name,
     repository,

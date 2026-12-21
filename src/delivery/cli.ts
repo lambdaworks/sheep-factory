@@ -1,8 +1,10 @@
+import { git } from "./git.ts";
+import { answerGate } from "./gates.ts";
 import { readFileSync, realpathSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CommandError, id } from "../contract.ts";
 import { Store } from "../storage/store.ts";
-import { importFactory } from "../factory/revisions.ts";
+import { showFactory, importFactory } from "../factory/revisions.ts";
 import { resolveFactory } from "../factory/resolve.ts";
 import type { Core } from "../runtime/core.ts";
 import { create, drive, cancel, close, decide, clean } from "./engine.ts";
@@ -58,6 +60,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
           revision: previous.revision,
           taskType: previous.taskType ?? "Bug fix",
           retryOf: runId,
+          target: previous.entry?.target,
         },
       );
       return exclusive(store, replacement, () =>
@@ -68,6 +71,27 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
     if (command === "history") return history(store, runId);
     const run = () => exclusive(store, runId, () => drive(store, core, runId));
     if (command === "resume") return run();
+    if (command === "answer" && option && reason && extra.length === 1) {
+      // Recover the exact original question for a lost-reply retry. Only the
+      // receipt check can replay an answer to a question that has since closed.
+      const row = store.db
+        .prepare(
+          "SELECT version,json_extract(snapshot,'$.pendingGate') AS question FROM delivery_events WHERE project_id=? AND run_id=? AND json_extract(snapshot,'$.state')='await_gate' AND json_extract(snapshot,'$.pendingGate.gateId')=? ORDER BY version DESC LIMIT 1",
+        )
+        .get(store.projectId, runId, option);
+      if (!row) throw new CommandError("stale", "Review the current gate.");
+      const saved = answerGate(store, {
+        version: 1,
+        projectId: store.projectId,
+        command,
+        runId,
+        gate: JSON.parse(String(row.question)),
+        expectedVersion: Number(row.version),
+        answer: reason,
+        requestId: extra[0],
+      });
+      return saved.state === "running" ? run() : saved;
+    }
     if (command === "cancel")
       return exclusive(
         store,
@@ -76,7 +100,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
         () => {
           // The owning coordinator stops the worker when it next checks the run.
           const r = load(store, runId);
-          if (["running", "inspection"].includes(r.state))
+          if (["running", "await_gate", "inspection"].includes(r.state))
             requestCancel(store, r);
           return load(store, runId);
         },
@@ -94,7 +118,21 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
       else if (option === "--codex") {
         const adapter = requireCodex(store, core);
         const input = JSON.parse(readFileSync(0, "utf8"));
-        create(store, runId, input, adapter);
+        const { target, ...task } = input;
+        create(
+          store,
+          runId,
+          task,
+          adapter,
+          target === undefined
+            ? undefined
+            : {
+                base: git(store.projectRoot, "rev-parse", "HEAD"),
+                revision: showFactory(store).revision,
+                taskType: "Report",
+                target,
+              },
+        );
       } else throw new CommandError("invalid", "Choose --demo or --codex.");
       return run();
     }
@@ -120,7 +158,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
     }
     throw new CommandError(
       "invalid",
-      "Use delivery demo, login, probe, start, retry, list, show, resume, cancel, close, rework, accept, discard, history or cleanup.",
+      "Use delivery demo, login, probe, start, answer, retry, list, show, resume, cancel, close, rework, accept, discard, history or cleanup.",
     );
   } finally {
     store.close();

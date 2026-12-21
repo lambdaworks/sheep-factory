@@ -53,6 +53,8 @@ function hint(e, d, selected) {
     return "Select a file to edit. Each change is validated and saved in this draft.";
   }
   const { index, form, pane, preview } = e;
+  if (preview?.kind === "gates")
+    return "Apply gates to update this draft for future runs.";
   if (preview?.kind === "routes")
     return "Apply routes to update the private draft, or cancel to keep the previous order.";
   if (preview?.kind === "insert")

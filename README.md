@@ -110,7 +110,7 @@ In **Factory → History**, choose [**Files & details**](docs/images/19-files.pn
 3. Choose a worker or blueprint stage. Leaving the worker at its default targets the foreman. Write the run prompt. **Source** shows the complete Markdown file with YAML autocomplete in the frontmatter.
 4. Choose **Review changes**. Both save options write `automations/<folder>/automation.md` under the selected factory root. **Save & activate** also updates the active revision. Renaming the folder changes the automation’s identity.
 
-To run a UTC schedule, keep **Foreman** as the target, provide a prompt and activate the enabled file. Under **Work → Schedules**, choose **Review access**, check the upcoming times and select **Authorize on this Mac**. Automatic runs require the [local timer and Codex setup](docs/operations.md#repository-schedules). Use **Test trigger** to preview a [local custom event](docs/operations.md#local-custom-events). Review its permission and history under **Work → Runs**. External provider events remain unavailable.
+To run a UTC schedule, choose **Foreman** or an [eligible read-only target](docs/operations.md#ordered-questions-and-report-targets), provide a prompt and activate the enabled file. Under **Work → Schedules**, choose **Review access**, check the upcoming times and select **Authorize on this Mac**. Automatic runs require the [local timer and Codex setup](docs/operations.md#repository-schedules). Use **Test trigger** to preview a [local custom event](docs/operations.md#local-custom-events). Review its permission and history under **Work → Runs**. External provider events remain unavailable.
 
 ### Change prompts and models
 

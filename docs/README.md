@@ -59,7 +59,7 @@ Iteration 05 delivers a usable local factory. Iteration 07 shows the first evide
 
 ## Open Factory alignment · 36–47
 
-Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–40, local custom events in Phase 41 and blueprint routing in Phase 42 are implemented. Authenticated webhooks and Phases 43–47 remain open.
+Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–40 and 42–43 are implemented. Phase 41 supports local custom events. Authenticated webhooks and Phases 44–47 remain open.
 
 | Plan | Observable result |
 | --- | --- |
@@ -143,6 +143,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0044 Authorize UTC schedules per checkout](adr/0044-utc-schedules.md)
 - [0045 Authorize custom events per checkout](adr/0045-local-events.md)
 - [0046 Commit the selected route and verify session identity](adr/0046-blueprint-routing.md)
+- [0047 Keep stage answers separate from patch authority](adr/0047-ordered-gates.md)
 
 ## Integration checks
 

@@ -492,7 +492,9 @@ export function form(v, b, a, item) {
             .child(note(JSON.stringify(item.meta[key])).truncate()),
         );
     b.child(
-      notice("The schedule and prompt stay the same. The worker is unchanged."),
+      notice(
+        "The trigger and prompt stay the same. The stage supplies its own worker.",
+      ),
     );
     return {
       label: "Switch to stage",

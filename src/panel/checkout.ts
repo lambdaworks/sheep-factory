@@ -27,11 +27,24 @@ export function panelSchedules(home: string) {
     const store = openPanelStore(home);
     try {
       store.db.exec("BEGIN");
+      const schedules = scheduleRows(store);
       const result = {
         projectId: store.projectId,
         root: store.projectRoot,
         ...active(store),
-        schedules: scheduleRows(store),
+        schedules,
+        ...(schedules.some(
+          (s) =>
+            "target" in s.spec && s.spec.target && "stage" in s.spec.target,
+        )
+          ? {
+              runs: store.db
+                .prepare(
+                  "SELECT run_id AS runId,state FROM deliveries WHERE project_id=? AND state='accepted' ORDER BY updated DESC",
+                )
+                .all(store.projectId),
+            }
+          : {}),
         refreshed: new Date(store.now()).toISOString(),
       };
       store.db.exec("COMMIT");

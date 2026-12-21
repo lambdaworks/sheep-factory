@@ -1,3 +1,4 @@
+import { sourcePicker } from "./entry.js";
 import { theme } from "herdr";
 import {
   row,
@@ -214,7 +215,10 @@ export function scheduleReview(v, body, locked) {
         fact(
           v,
           "Run target",
-          "Foreman  ·  Codex  ·  " + spec.task.seconds + "s per stage",
+          (spec.target?.stage ?? spec.target?.worker ?? "Foreman") +
+            "  ·  Codex  ·  " +
+            spec.task.seconds +
+            "s per stage",
         ),
       )
       .child(fact(v, "Schedule", spec.cron + " UTC"))
@@ -224,6 +228,9 @@ export function scheduleReview(v, body, locked) {
       .child(text(spec.task.task))
       .child(fact(v, "Acceptance", spec.task.acceptance))
       .child(fact(v, "Task type", spec.taskType));
+    if (spec.target)
+      summary.child(note("Read-only report. No patch can be approved."));
+    if (spec.target?.stage) summary.child(sourcePicker(v, s.scheduleReview));
     if (spec.task.bugId) summary.child(fact(v, "Bug ID", spec.task.bugId));
     body
       .child(summary)
@@ -242,9 +249,17 @@ export function scheduleReview(v, body, locked) {
           "confirm-schedule",
           convert ? "Create private draft" : "Authorize on this Mac",
           (cx) =>
-            send(v, cx, schedule, convert ? "convert" : "authorize", proof),
+            send(
+              v,
+              cx,
+              schedule,
+              convert ? "convert" : "authorize",
+              spec.target?.stage
+                ? { review: proof, sourceRun: s.scheduleReview.sourceRun }
+                : proof,
+            ),
           "primary",
-          locked,
+          locked || !!(spec.target?.stage && !s.scheduleReview.sourceRun),
         ),
       ),
   );

@@ -64,6 +64,65 @@ test("Work distinguishes owner review from live work and keeps feedback while re
   assert.ok(
     actions.has("confirm-rework") && labels.includes("What needs to change?"),
   );
+  const question = {
+    gateId: "question",
+    stage: "plan",
+    name: "Strategy",
+    index: 0,
+    total: 3,
+    prompt: "Which approach?",
+    outputs: "Investigate or Implement",
+    revision: r.revision,
+    evidenceDigest: "abc",
+    attempt: 1,
+  };
+  Object.assign(r, {
+    state: "await_gate",
+    gate: undefined,
+    candidate: undefined,
+    pendingGate: question,
+  });
+  Object.assign(data.runs[0]!, {
+    state: "await_gate",
+    gateStage: "plan",
+    question: "Strategy",
+  });
+  let submitted;
+  Object.assign(view, {
+    run: runView(r),
+    submit: (_: unknown, request: unknown) => {
+      submitted = request;
+    },
+  });
+  assert.match(list(), /Answer gate.*Strategy/);
+  render();
+  assert.ok(
+    labels.includes(question.prompt) && labels.includes(question.outputs),
+  );
+  assert.ok(!actions.has("accept"));
+  actions.get("answer-gate")!();
+  assert.deepEqual(submitted, {
+    command: "answer",
+    runId: "fix",
+    expectedVersion: r.version,
+    gate: question,
+    answer: "Keep this feedback",
+  });
+  Object.assign(r, {
+    pendingGate: undefined,
+    state: "running",
+    stage: "analysis",
+    entry: { stage: "summarize", worker: "foreman", sourceRun: "accepted-run" },
+  });
+  view.run = runView(r);
+  render();
+  assert.ok(labels.includes("Read-only report from accepted-run"));
+  assert.ok(!labels.includes("Prepare the patch."));
+  Object.assign(r, { state: "reported", summary: "All checks passed." });
+  view.run = runView(r);
+  render();
+  assert.ok(labels.includes("All checks passed.") && !actions.has("accept"));
+  Object.assign(r, { entry: undefined, pendingGate: undefined });
   for (const [state, tab] of [
     ["running", "progress"],
     ["inspection", "inspection"],

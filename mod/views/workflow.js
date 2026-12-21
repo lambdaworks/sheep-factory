@@ -1,3 +1,4 @@
+import { gateSettings, gateChange } from "./gates.js";
 import { branchMap, routeChange, stageRoutes } from "./routes.js";
 import { chooseSkill } from "./factory-navigation.js";
 import { selector } from "./selector.js";
@@ -50,6 +51,7 @@ const slug = (value) => value.trim().toLowerCase().replace(/\s+/g, "-");
 export function workflowPreview(e) {
   const { preview: p } = e;
   if (!p) return;
+  if (p.kind === "gates") return gateChange(p);
   if (p.kind === "routes") return routeChange(p);
   const name = slug(p.name.value());
   const { kind, stage } = p;
@@ -906,6 +908,7 @@ export function stagePane(v, body, control, fileLink, modelSettings) {
     if (form.branched || stage.inputs)
       body.child(field("Inputs", inputs[index + ".inputs"], true, 58));
     body.child(field("Expected output", inputs[index + ".outputs"], true, 64));
+    gateSettings(v, body, control, stage);
     stageRoutes(v, body, control, showPane);
     if (!form.branched || stage.kind === "review")
       body.child(nextStage(v, control));

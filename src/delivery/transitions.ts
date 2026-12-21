@@ -35,7 +35,7 @@ export function stop(
 
 export function requestCancel(store: Store, r: Run) {
   requireState(
-    ["running", "inspection"].includes(r.state),
+    ["running", "await_gate", "inspection"].includes(r.state),
     "Cancel only an active delivery.",
   );
   return r.job

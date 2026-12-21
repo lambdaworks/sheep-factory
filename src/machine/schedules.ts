@@ -22,7 +22,11 @@ import { prepare } from "../benchmark/plan.ts";
 
 import { cronTimes } from "./cron.ts";
 import { tickEvents } from "./events.ts";
-import { automationSchedules, type CronSpec } from "./automation-schedules.ts";
+import {
+  authorizeTarget,
+  automationSchedules,
+  type CronSpec,
+} from "./automation-schedules.ts";
 import {
   draftInfo,
   openDraft,
@@ -121,11 +125,10 @@ export function configure(
     const now = minute(store.now());
     if (action === "authorize") {
       const row = automationSchedules(store).find((r) => r.id === key);
-      requireState(
-        row && row.review === input,
-        "Review the current automation and generation.",
-      );
+      requireState(row, "Review the current automation and generation.");
       requireState(!row.issue, row.issue ?? "Unavailable automation.");
+      const entry = authorizeTarget(store, row.spec.target, input, row.review);
+      if (entry) row.spec.target = entry.target;
       checkDescription(store, row.spec.task);
       const prior = db
         .prepare(
@@ -142,7 +145,8 @@ export function configure(
         if (
           prior.enabled &&
           old.generation === row.spec.generation &&
-          old.revision === row.spec.revision
+          old.revision === row.spec.revision &&
+          JSON.stringify(old.target) === JSON.stringify(row.spec.target)
         )
           return schedules(store).find((r) => r.id === key);
         clearPending(store, key);
@@ -392,7 +396,7 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
         used >= limit ||
         db
           .prepare(
-            "SELECT 1 FROM deliveries WHERE project_id=? AND state NOT IN ('accepted','discarded','canceled','failed')",
+            "SELECT 1 FROM deliveries WHERE project_id=? AND state NOT IN ('reported','accepted','discarded','canceled','failed')",
           )
           .get(p)
       ) {
@@ -416,6 +420,9 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
           adapter: spec.adapter,
           task: spec.adapter === "demo" ? demoTask : spec.task,
           taskType: spec.taskType,
+          ...("automation" in spec && spec.target
+            ? { target: spec.target }
+            : {}),
         });
         record("submitted", "", runId);
       } catch (e) {
@@ -488,6 +495,8 @@ export function scheduleCommand(store: Store, core: Core, args: string[]) {
   }
   if (cmd === "agent" && !key) return agent(store);
   if (!cmd || cmd === "list") return schedules(store);
+  if (cmd === "authorize" && key && args.length === 4)
+    return configure(store, key, cmd, { review: args[2], sourceRun: args[3] });
   if ((cmd === "authorize" || cmd === "convert") && key && args.length === 3)
     return configure(store, key, cmd, args[2]);
   if (!key || args.length !== 2)

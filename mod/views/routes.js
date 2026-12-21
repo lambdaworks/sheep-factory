@@ -42,12 +42,12 @@ export function branchMap(v, form, index, choose, locked) {
     if (stage.start) item.child(note("Inside  " + routes(stage.start)));
     if (
       stage.kind === "build" ||
-      (stage.gates === undefined && stage.name === stages.at(-1).to[0].stage)
+      (!stage.gates?.disposition && stage.name === stages.at(-1).to[0].stage)
     )
       item.child(note("Independent checks"));
     item.child(
       text(
-        stage.gates || stage.kind === "review"
+        stage.gates?.disposition || stage.kind === "review"
           ? "↓ Owner decision"
           : routes(stage.to),
         Array.isArray(stage.to) ? theme().accent : theme().muted,
@@ -156,6 +156,14 @@ export function routeEditor(v, body, control, showPane) {
       form: { stages },
     } = e;
   const current = stages[index];
+  if (current.gateOrder?.length)
+    body.child(
+      note(
+        "Compare an answer using Gate " +
+          JSON.stringify(current.gateOrder[0]) +
+          ' = "Investigate". Use the exact gate name and answer.',
+      ),
+    );
   const options = stages
     .filter((s) => s.parent === current.parent && s.kind !== "scope")
     .map((s) => s.name);
@@ -209,6 +217,25 @@ export function routeEditor(v, body, control, showPane) {
     }
     body.child(rule()).child(actions);
     const fields = v.narrow ? stack() : row().items_start().gap(10);
+    if (current.gateOrder?.length)
+      body.child(
+        selector(
+          v,
+          "compare-gate-" + j,
+          "Use gate answer",
+          "branch",
+          current.gateOrder.map((name, i) => ({
+            id: "compare-" + j + "-" + i,
+            label: name,
+            pick: (cx) => {
+              r.when.set_value("Gate " + JSON.stringify(name) + ' = ""');
+              r.when.focus();
+              cx.notify();
+            },
+          })),
+          { disabled: locked },
+        ),
+      );
     const condition = field("When", r.when);
     const dest = stack()
       .gap(6)

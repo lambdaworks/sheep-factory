@@ -64,6 +64,7 @@ export function ready(store: Store, revision: string) {
           workflowAdapters(
             manifest.blueprint.stages.length,
             !!manifest.blueprint.plan,
+            manifest.blueprint.stages.some((s) => s.gateOrder),
           ),
         ) &&
       manifest.settings.checks.every(

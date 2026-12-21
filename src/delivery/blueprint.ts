@@ -20,11 +20,23 @@ export function named(b: Blueprint, name: string) {
 function roles(b: Blueprint) {
   if (b.plan) return b.plan;
   // Old manifests encode the writer in the reviewed rework destination.
-  const gate = b.stages.find((s) => s.gates)!;
+  const gate = b.stages.find((s) => s.gates?.disposition)!;
   requireState(Array.isArray(gate.to), "Missing review routes.");
   return { build: gate.to[0]!.stage, review: gate.name };
 }
 export function currentStage(b: Blueprint, r: Run) {
+  if (r.entry) {
+    if (r.entry.stage) return b.stages.find((s) => s.name === r.entry!.stage)!;
+    return {
+      name: r.entry.worker,
+      worker: r.entry.worker,
+      mode: "child",
+      prompt: "Prepare the requested read-only report.",
+      to: "end",
+    } as PlannedStage;
+  }
+  if (r.stage === "route" && r.routing && r.routing.from !== "start")
+    return named(b, r.routing.from);
   if (r.stage === "route" && r.routing?.from === "start")
     return {
       name: "start",
@@ -195,7 +207,11 @@ export function follow(
   );
   r.cursor = to;
   if (next.start) {
-    (r.frames ??= []).push({ name: to, offset: r.reports?.length ?? 0 });
+    (r.frames ??= []).push({
+      name: to,
+      offset: r.reports?.length ?? 0,
+      answerOffset: r.answers?.length ?? 0,
+    });
     return follow(b, r, to, next.start.to, true);
   }
   if (from === "start") {
