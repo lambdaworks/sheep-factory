@@ -1,4 +1,5 @@
 import { hostname } from "node:os";
+import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 import { CommandError, id } from "../contract.ts";
 import { git, requireState } from "../delivery/git.ts";
@@ -15,13 +16,22 @@ import {
   linkDestination,
   remote,
   ssh,
+  sshTimeout,
   type Transport,
 } from "./remote.ts";
 import { herdrMachines } from "./herdr-machines.ts";
 
 type Snapshot = ReturnType<typeof destinations>[number]["snapshot"];
-type Assignment = { name: string; projectId: string; identity: string };
+type Assignment = {
+  name: string;
+  projectId: string;
+  identity: string;
+  attemptId?: string;
+};
 type Request = Record<string, unknown>;
+const refreshBudget = 105000;
+const statusBudget = 50000;
+const statusTimeout = 30000;
 
 function rows(store: Store) {
   return store.db
@@ -53,15 +63,24 @@ export function cancelQueuedRunner(store: Store, input: Request) {
   validateRequest(store, input);
   const requestId = id(input.queuedRequestId);
   return transaction(store.db, () => {
-    const row = store.db
-      .prepare("SELECT * FROM runner_queue WHERE project_id=? AND request_id=?")
-      .get(store.projectId, requestId);
+    const row = queueRow(store, requestId);
     requireState(
-      row && !row.assignment,
-      "The delivery has already been assigned. Open the run to cancel it on the runner.",
+      row && row.controller === store.root,
+      "Cancel from the original Factory state.",
+    );
+    const queued = projected(row);
+    if (queued.receipt?.state === "canceled")
+      return { runId: queued.runId, ...queued.receipt };
+    requireState(
+      !queued.assignment && !queued.receipt,
+      "The runner may have started this delivery. Reconcile it before canceling.",
     );
     const result = { runId: String(row.run_id), state: "canceled", version: 0 };
-    update(store, "receipt", requestId, result);
+    store.db
+      .prepare(
+        "UPDATE runner_queue SET receipt=?,updated=? WHERE project_id=? AND request_id=?",
+      )
+      .run(canonical(result), store.now(), store.projectId, requestId);
     return result;
   });
 }
@@ -159,7 +178,11 @@ function enabled(
   );
 }
 
-function requireLink(store: Store, assignment: Assignment) {
+function requireLink(
+  store: Store,
+  assignment: Assignment,
+  machines?: ReturnType<typeof herdrMachines>,
+) {
   requireState(
     store.db
       .prepare(
@@ -179,7 +202,7 @@ function requireLink(store: Store, assignment: Assignment) {
     ({ name }) => name === assignment.name,
   );
   requireState(
-    entry && enabled(entry, entry.herdrId ? herdrMachines() : []),
+    entry && enabled(entry, machines ?? (entry.herdrId ? herdrMachines() : [])),
     "Herdr runner is disabled, missing or changed.",
   );
   return entry;
@@ -199,17 +222,10 @@ function available(snapshot: Snapshot) {
   return snapshot.runner.used < snapshot.runner.limit && !snapshot.runner.busy;
 }
 
-function update(
-  store: Store,
-  field: "assignment" | "receipt",
-  requestId: string,
-  value: unknown,
-) {
-  store.db
-    .prepare(
-      `UPDATE runner_queue SET ${field}=?,updated=? WHERE project_id=? AND request_id=? AND ${field} IS NULL AND receipt IS NULL`,
-    )
-    .run(canonical(value), store.now(), store.projectId, requestId);
+function queueRow(store: Store, requestId: string) {
+  return store.db
+    .prepare("SELECT * FROM runner_queue WHERE project_id=? AND request_id=?")
+    .get(store.projectId, requestId);
 }
 
 function dispatch(
@@ -217,9 +233,11 @@ function dispatch(
   core: Core,
   row: ReturnType<typeof rows>[number],
   snapshots: Map<string, Snapshot>,
+  machines: ReturnType<typeof herdrMachines>,
+  deadline: number,
   transport?: Transport,
 ) {
-  const queued = projected(row);
+  let queued = projected(row);
   if (queued.receipt) return queued;
   requireState(
     row.controller === store.root,
@@ -227,103 +245,167 @@ function dispatch(
   );
   const { choice, requestId } = queued;
   const request: Request = JSON.parse(String(row.request));
-  let assignment = queued.assignment;
-  if (!assignment) {
-    const eligible = [...snapshots]
-      .filter(
-        ([name, snap]) =>
-          (!choice || name === choice) &&
-          compatible(snap, request) &&
-          available(snap),
-      )
-      .sort(([, a], [, b]) => a.runner.used - b.runner.used);
-    const selected = eligible[0];
-    if (!selected) {
-      const matching = [...snapshots].some(
+  let rejection: string | undefined;
+  while (performance.now() + sshTimeout <= deadline) {
+    if (!queued.assignment) {
+      const matching = [...snapshots].filter(
         ([name, snapshot]) =>
           (!choice || name === choice) && compatible(snapshot, request),
       );
+      const selected = matching
+        .filter(([, snapshot]) => available(snapshot))
+        .sort(([, a], [, b]) => a.runner.used - b.runner.used)[0];
+      if (!selected)
+        return {
+          ...queued,
+          state: "queued",
+          issue:
+            rejection ??
+            (matching.length
+              ? "Waiting for runner capacity."
+              : "Waiting for an available runner with the pinned commit, factory and worker profile."),
+        };
+      const [name, { projectId, identity }] = selected;
+      queued = transaction(store.db, () => {
+        const assignment = {
+          name,
+          projectId,
+          identity,
+          attemptId: randomUUID(),
+        };
+        requireLink(store, assignment, machines);
+        store.db
+          .prepare(
+            "UPDATE runner_queue SET assignment=?,updated=? WHERE project_id=? AND request_id=? AND assignment IS NULL AND receipt IS NULL",
+          )
+          .run(canonical(assignment), store.now(), store.projectId, requestId);
+        return projected(queueRow(store, requestId)!);
+      });
+      if (queued.receipt) return queued;
+    }
+    const { assignment } = queued;
+    requireState(assignment, "Runner assignment was not recorded.");
+    const linked = requireLink(store, assignment, machines);
+    const encoded = canonical(assignment);
+    try {
+      const result = remote(
+        store,
+        core,
+        ["start", assignment.name],
+        transport,
+        () => ({
+          ...request,
+          requestId: assignment.attemptId ?? requestId,
+          projectId: assignment.projectId,
+        }),
+        { ...assignment, checkout: linked.checkout, placement: true },
+      );
+      store.db
+        .prepare(
+          "UPDATE runner_queue SET receipt=?,updated=? WHERE project_id=? AND request_id=? AND assignment=? AND receipt IS NULL",
+        )
+        .run(
+          canonical(result.receipt),
+          store.now(),
+          store.projectId,
+          requestId,
+          encoded,
+        );
+      snapshots.set(assignment.name, result);
+      return projected(queueRow(store, requestId)!);
+    } catch (error) {
+      if (error instanceof CommandError && error.code === "no_start") {
+        // A late duplicate may encounter a newer assignment or a receipt.
+        const released = store.db
+          .prepare(
+            "UPDATE runner_queue SET assignment=NULL,updated=? WHERE project_id=? AND request_id=? AND assignment=? AND receipt IS NULL RETURNING *",
+          )
+          .get(store.now(), store.projectId, requestId, encoded);
+        const snapshot = snapshots.get(assignment.name);
+        if (snapshot?.runner) snapshot.runner.busy = true;
+        if (!released) return projected(queueRow(store, requestId)!);
+        queued = projected(released);
+        rejection = error.message;
+        continue;
+      }
+      store.db
+        .prepare(
+          "UPDATE runner_queue SET updated=? WHERE project_id=? AND request_id=? AND assignment=? AND receipt IS NULL",
+        )
+        .run(store.now(), store.projectId, requestId, encoded);
       return {
-        ...queued,
-        state: "queued",
-        issue: matching
-          ? "Waiting for runner capacity."
-          : "Waiting for an available runner with the pinned commit, factory and worker profile.",
+        ...projected(queueRow(store, requestId)!),
+        state: "needs_inspection",
+        issue:
+          error instanceof CommandError
+            ? error.message
+            : "Runner response unavailable.",
       };
     }
-    const [name, { projectId, identity }] = selected;
-    const pinned = transaction(store.db, () => {
-      requireLink(store, { name, projectId, identity });
-      update(store, "assignment", requestId, { name, projectId, identity });
-      const stored = store.db
-        .prepare(
-          "SELECT * FROM runner_queue WHERE project_id=? AND request_id=?",
-        )
-        .get(store.projectId, requestId);
-      return projected(stored!);
-    });
-    if (pinned.receipt) return pinned;
-    requireState(pinned.assignment, "Runner assignment was not recorded.");
-    assignment = pinned.assignment;
   }
-  const linked = requireLink(store, assignment);
-  try {
-    const result = remote(
-      store,
-      core,
-      ["start", assignment.name],
-      transport,
-      () => ({ ...request, projectId: assignment.projectId }),
-      { ...assignment, checkout: linked.checkout },
-    );
-    update(store, "receipt", requestId, result.receipt);
-    snapshots.set(assignment.name, result);
-    return { ...queued, assignment, receipt: result.receipt };
-  } catch (error) {
-    const code = error instanceof CommandError ? error.code : "unavailable";
-    return {
-      ...queued,
-      assignment,
-      state: code === "busy" ? "queued" : "needs_inspection",
-      issue:
-        error instanceof CommandError
-          ? error.message
-          : "Runner response unavailable.",
-    };
-  }
+  return {
+    ...queued,
+    state: queued.assignment ? "needs_inspection" : "queued",
+    issue: rejection ?? "Waiting for the next runner refresh.",
+  };
 }
 
-function fresh(store: Store, core: Core, transport?: Transport) {
-  const linked = linkedRunners(store);
-  const machines = linked.some((entry) => entry.herdrId) ? herdrMachines() : [];
-  return new Map(
-    linked
-      .filter(
-        (entry) =>
-          enabled(entry, machines) &&
-          entry.snapshot.capabilities.includes("start"),
+function runnerInventory(linked: ReturnType<typeof linkedRunners>) {
+  return linked.some((entry) => entry.herdrId) ? herdrMachines() : [];
+}
+
+function fresh(
+  store: Store,
+  core: Core,
+  linked: ReturnType<typeof linkedRunners>,
+  machines: ReturnType<typeof herdrMachines>,
+  transport?: Transport,
+) {
+  const deadline = performance.now() + statusBudget;
+  const candidates = linked
+    .filter(({ snapshot }) => snapshot.capabilities.includes("start"))
+    .sort((a, b) => (a.snapshot.checked ?? 0) - (b.snapshot.checked ?? 0));
+  const snapshots = new Map<string, Snapshot>();
+  const offline: string[] = [];
+  const unchecked: string[] = [];
+  for (const entry of candidates) {
+    if (!enabled(entry, machines)) {
+      offline.push(entry.name);
+      continue;
+    }
+    if (performance.now() + statusTimeout > deadline) {
+      unchecked.push(entry.name);
+      continue;
+    }
+    try {
+      const status = remote(
+        store,
+        core,
+        ["status", entry.name],
+        transport ??
+          ((target, message) =>
+            ssh(target, message, undefined, undefined, statusTimeout)),
+        undefined,
+        { projectId: entry.projectId, identity: entry.snapshot.identity },
+      );
+      if (
+        !status.stale &&
+        (!entry.checkout || entry.checkout === status.runner?.path)
+      ) {
+        snapshots.set(entry.name, status);
+        continue;
+      }
+    } catch {
+      // Keep the last known snapshot and record this attempt for rotation.
+    }
+    store.db
+      .prepare(
+        "UPDATE destinations SET cached=json_set(cached,'$.checked',?) WHERE machine=? AND name=? AND identity=?",
       )
-      .flatMap((entry) => {
-        try {
-          const status = remote(
-            store,
-            core,
-            ["status", entry.name],
-            transport,
-            undefined,
-            {
-              projectId: entry.projectId,
-              identity: entry.snapshot.identity,
-            },
-          );
-          return !entry.checkout || entry.checkout === status.runner?.path
-            ? [[entry.name, status] as [string, Snapshot]]
-            : [];
-        } catch {
-          return [];
-        }
-      }),
-  );
+      .run(Date.now(), hostname(), entry.name, entry.snapshot.identity);
+    offline.push(entry.name);
+  }
+  return { snapshots, offline, unchecked };
 }
 
 export function refreshRunners(
@@ -331,12 +413,29 @@ export function refreshRunners(
   core: Core,
   transport?: Transport,
 ) {
-  const snapshots = fresh(store, core, transport);
+  const deadline = performance.now() + refreshBudget;
+  const linked = linkedRunners(store);
+  const machines = runnerInventory(linked);
+  const { snapshots, offline, unchecked } = fresh(
+    store,
+    core,
+    linked,
+    machines,
+    transport,
+  );
   const queue = rows(store)
     .reverse()
     .map((row) => {
       try {
-        return dispatch(store, core, row, snapshots, transport);
+        return dispatch(
+          store,
+          core,
+          row,
+          snapshots,
+          machines,
+          deadline,
+          transport,
+        );
       } catch (error) {
         return {
           ...projected(row),
@@ -350,13 +449,8 @@ export function refreshRunners(
     });
   return {
     queue,
-    offline: linkedRunners(store)
-      .filter(
-        ({ name, snapshot }) =>
-          snapshot.capabilities.includes("start") &&
-          (!snapshots.has(name) || snapshots.get(name)?.stale),
-      )
-      .map(({ name }) => name),
+    offline: offline.filter((name) => !snapshots.has(name)),
+    unchecked: unchecked.filter((name) => !snapshots.has(name)),
   };
 }
 
@@ -397,9 +491,7 @@ export function queueRunner(
   );
   const encoded = canonical(request);
   const row = transaction(store.db, () => {
-    const prior = store.db
-      .prepare("SELECT * FROM runner_queue WHERE project_id=? AND request_id=?")
-      .get(store.projectId, requestId);
+    const prior = queueRow(store, requestId);
     if (prior) {
       requireState(
         prior.request === encoded && prior.choice === chosen,
@@ -442,13 +534,20 @@ export function queueRunner(
         store.now(),
       )!;
   });
-  return dispatch(
-    store,
-    core,
-    row,
-    projected(row).assignment ? new Map() : fresh(store, core, transport),
-    transport,
-  );
+  if (row.receipt) return projected(row);
+  const deadline = performance.now() + refreshBudget;
+  const linked = linkedRunners(store);
+  const machines = runnerInventory(linked);
+  const snapshots = row.assignment
+    ? new Map<string, Snapshot>()
+    : fresh(
+        store,
+        core,
+        linked.filter(({ name }) => !chosen || name === chosen),
+        machines,
+        transport,
+      ).snapshots;
+  return dispatch(store, core, row, snapshots, machines, deadline, transport);
 }
 
 export function runnerAction(

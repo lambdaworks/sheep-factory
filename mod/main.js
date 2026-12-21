@@ -185,8 +185,7 @@ export default class Factory extends View {
               s.remoteRetry = null;
             }
             if (mutation.command === "remoteRefresh") {
-              s.remoteOffline = result.offline;
-              s.remoteQueueResult = result.queue;
+              this.updateRunnerStatus(s, result);
             }
             if (mutation.command === "remoteStart") {
               s.page = "Work";
@@ -1104,6 +1103,14 @@ export default class Factory extends View {
     this.rejection.set_value("");
     this.remoteAction(cx, "detail", { runId });
   }
+  updateRunnerStatus(s, result) {
+    const unchecked = new Set(result.unchecked ?? []);
+    s.remoteOffline = [
+      ...result.offline,
+      ...(s.remoteOffline ?? []).filter((name) => unchecked.has(name)),
+    ];
+    s.remoteQueueResult = result.queue;
+  }
   pollRunners(cx) {
     const s = this.state;
     if (
@@ -1131,11 +1138,9 @@ export default class Factory extends View {
           requestId: newId(),
         });
         if (this.state !== s) return;
-        s.remoteOffline = result.offline;
-        s.remoteQueueResult = result.queue;
+        this.updateRunnerStatus(s, result);
       } catch {
-        if (this.state === s)
-          s.remoteOffline = s.data.remoteRunners.map(({ name }) => name);
+        // A failed refresh leaves the last observed runner statuses intact.
       } finally {
         s.remotePoll = false;
         if (this.state === s) cx.notify();

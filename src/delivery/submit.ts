@@ -5,7 +5,7 @@ import type { Store } from "../storage/store.ts";
 import { withReceipt } from "../storage/receipts.ts";
 import type { Core } from "../runtime/core.ts";
 import { git, requireState } from "./git.ts";
-import { create } from "./intake.ts";
+import { create, DeliveryBusy } from "./intake.ts";
 import { requireCodex } from "./codex.ts";
 import { demoTask, isDemo } from "./demo.ts";
 import type { Task } from "./protocol.ts";
@@ -71,20 +71,39 @@ export function submit(
 ) {
   if (data.command !== "start")
     throw new CommandError("unsupported", "Expected a start request.");
+  return withReceipt(store, data, fields, () => start(store, core, data));
+}
+
+// A definitive rejection must survive a lost reply, just like a start receipt.
+// A delayed duplicate of this attempt must never start after placement moves.
+export function submitRemote(
+  store: Store,
+  core: Core,
+  data: Record<string, unknown>,
+) {
   return withReceipt(store, data, fields, () => {
-    const { runId, task, adapter, base, revision, taskType } = startDetails(
-      store,
-      data,
-    );
-    checkCore(core);
-    const r = create(
-      store,
-      runId,
-      task,
-      adapter === "codex" ? requireCodex(store, core) : undefined,
-      { base, revision, taskType },
-    );
-    register(store, runId);
-    return { runId, state: r.state, version: r.version };
+    try {
+      return start(store, core, data);
+    } catch (error) {
+      if (error instanceof DeliveryBusy) return { noStart: error.message };
+      throw error;
+    }
   });
+}
+
+function start(store: Store, core: Core, data: Record<string, unknown>) {
+  const { runId, task, adapter, base, revision, taskType } = startDetails(
+    store,
+    data,
+  );
+  checkCore(core);
+  const r = create(
+    store,
+    runId,
+    task,
+    adapter === "codex" ? requireCodex(store, core) : undefined,
+    { base, revision, taskType },
+  );
+  register(store, runId);
+  return { runId, state: r.state, version: r.version };
 }

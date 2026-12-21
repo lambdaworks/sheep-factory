@@ -8,7 +8,7 @@ import { Store } from "../storage/store.ts";
 import { requireState, git } from "../delivery/git.ts";
 import { localAddress } from "../runtime/core.ts";
 import { active } from "../factory/revisions.ts";
-import { submit } from "../delivery/submit.ts";
+import { submit, submitRemote } from "../delivery/submit.ts";
 import { register, wake } from "../delivery/coordinator.ts";
 import { openDatabase, transaction } from "../storage/database.ts";
 import { capacity } from "../projects/registry.ts";
@@ -29,6 +29,7 @@ type Message = {
   action: "status" | "start" | "detail" | "decide" | "cancel" | "resume";
   runId?: string;
   checkout?: string;
+  placement?: true;
   request?: Record<string, unknown>;
 };
 const sshTarget =
@@ -43,6 +44,7 @@ function validTarget(target: string) {
 export type Transport = (target: string, message: Message) => any;
 const manageActions = ["detail", "decide", "cancel", "resume"];
 const maxRequest = 96 * 1024;
+export const sshTimeout = 45000;
 
 function input() {
   const buffer = Buffer.alloc(maxRequest + 1);
@@ -60,6 +62,7 @@ export function ssh(
   message: Message,
   bridge = "sheep-factory-bridge",
   config?: string,
+  timeout = sshTimeout,
 ) {
   requireState(validTarget(target), "Invalid SSH target.");
   // A temporary installation may live outside the destination's login PATH.
@@ -89,7 +92,8 @@ export function ssh(
     {
       input: JSON.stringify(message),
       encoding: "utf8",
-      timeout: 45000,
+      timeout,
+      killSignal: "SIGKILL",
       maxBuffer: 1536 * 1024,
     },
   );
@@ -257,7 +261,20 @@ export function serve(
           data.version === 1,
         "Start permission required.",
       );
-      receipt = submit(store, core, data);
+      const result = message.placement
+        ? submitRemote(store, core, data)
+        : submit(store, core, data);
+      if ("noStart" in result)
+        return {
+          version: 1,
+          projectId: p,
+          identity: message.identity,
+          machine: hostname(),
+          busy: true,
+          noStart: result.noStart,
+          requestId: data.requestId,
+        };
+      receipt = result;
     } else
       requireState(
         message.action === "status" && !message.request,
@@ -419,7 +436,12 @@ export function remote(
   args: string[],
   transport: Transport = ssh,
   read = input,
-  pinned?: { projectId: string; identity: string; checkout?: string | null },
+  pinned?: {
+    projectId: string;
+    identity: string;
+    checkout?: string | null;
+    placement?: true;
+  },
 ) {
   const [action, key, host, project, token] = args;
   if (action === "serve" && args.length === 1)
@@ -468,6 +490,7 @@ export function remote(
     projectId,
     identity,
     ...(pinned?.checkout ? { checkout: pinned.checkout } : {}),
+    ...(starting && pinned?.placement ? { placement: true as const } : {}),
     action: starting || managing ? (action as Message["action"]) : "status",
   };
   if (managing) {
@@ -533,11 +556,19 @@ export function remote(
     );
     return payload;
   }
-  if (starting && reply.busy === true)
+  if (starting && reply.busy === true) {
+    if (
+      message.placement &&
+      reply.requestId === message.request?.requestId &&
+      typeof reply.noStart === "string" &&
+      reply.noStart.length <= 256
+    )
+      throw new CommandError("no_start", reply.noStart);
     throw new CommandError(
       "busy",
       "This machine has reached its delivery limit.",
     );
+  }
   requireState(
     Array.isArray(reply.capabilities) &&
       reply.capabilities.includes("status") &&
@@ -559,6 +590,7 @@ export function remote(
     revision: id(reply.revision),
     base: id(reply.base),
     at: new Date(reply.at).toISOString(),
+    checked: Date.now(),
     runner: reply.runner && {
       path:
         typeof reply.runner.path === "string" &&
