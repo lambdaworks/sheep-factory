@@ -41,6 +41,6 @@ SHEEP_FACTORY_RELEASE_PREVIEW="$PWD/gallery/preview.png" node --test test/live/p
 npm run release:herdr -- 0.1.0-rc.1
 ```
 
-The builder writes the checksummed archive and a separate `gallery/sheep-factory/` folder under `artifacts/releases/VERSION/`. The archive contains the runtime and locked production dependencies. Test it using the install instructions above from outside the source tree. Verify a credential-free demo, then test an upgrade and uninstall while keeping the same Factory state. Check Desktop runner discovery with a saved SSH machine before advertising remote support.
+Commit the reviewed code and preview before building. The builder packages files from the checked-out commit and writes the checksummed archive and a separate `gallery/sheep-factory/` folder under `artifacts/releases/VERSION/`. The archive includes the locked production dependencies. Test it using the install instructions above from outside the source tree. Verify a credential-free demo, then test an upgrade and uninstall while keeping the same Factory state. Check Desktop runner discovery with a saved SSH machine before advertising remote support.
 
 For public distribution, LambdaWorks must approve the code, license and third-party notices. Review the source history before changing repository visibility. A separate public distribution repository can start with the approved archive and Gallery folder. Publish the archive and checksum together, put the generated Gallery folder on the default branch and add the `herdr-mod` topic. The Gallery lists community mods.
