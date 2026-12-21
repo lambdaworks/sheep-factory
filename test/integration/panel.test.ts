@@ -807,6 +807,17 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
         };
       }
       if (action === "send") {
+        if (pendingRequest.command === "configureRunner")
+          return {
+            code: 0,
+            stdout: JSON.stringify({
+              ok: false,
+              error: {
+                code: "unavailable",
+                message: "Destination unavailable.",
+              },
+            }),
+          };
         if (pendingRequest.command === "preflight") {
           return {
             code: 0,
@@ -946,6 +957,11 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.ok(machinePicker.machines);
   const box = machinePicker.data.directory.destinations[0];
   assert.equal(machinePicker.choice, projectModel.destinationKey(box));
+  view.submit(cx, { command: "configureRunner", name: "unreachable" });
+  await settle();
+  assert.equal(view.state.notice, "Destination unavailable.");
+  assert.equal(view.state.online, true);
+  assert.equal(view.state.picker, machinePicker);
   view.submit(cx, { command: "counts", value: "on" });
   assert.equal(view.state.pending, false);
   view.showRemote(cx, box);

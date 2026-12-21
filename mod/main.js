@@ -280,7 +280,11 @@ export default class Factory extends View {
             s.notice = "";
           } catch (e) {
             if (!current()) return;
-            if (mutation.command.startsWith("remote")) {
+            if (
+              mutation.command.startsWith("remote") ||
+              (mutation.command === "configureRunner" &&
+                e.code === "unavailable")
+            ) {
               s.notice = e.message;
               if (s.remoteDetail) s.remoteDetail.stale = true;
             } else {
