@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -10,6 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { marker, signature } from "./install.ts";
 import { releaseVersion, runtimeFiles, stageRuntime } from "./release.ts";
 
 test("runtime installation preserves relative executables and installed builds", (t) => {
@@ -44,4 +48,42 @@ test("runtime installation preserves relative executables and installed builds",
     "fixture",
   );
   assert.equal(releaseVersion("../invalid"), false);
+});
+
+test("explicit Desktop home retires a legacy panel without removing the XDG copy", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "hf-release-home-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const xdg = join(home, "config");
+  const legacy = join(home, ".config", "herdr-app");
+  const legacyMod = join(legacy, "mods", "sheep-factory");
+  const currentMod = join(xdg, "herdr-app", "mods", "sheep-factory");
+  for (const mod of [legacyMod, currentMod]) {
+    mkdirSync(mod, { recursive: true });
+    writeFileSync(join(mod, marker), signature);
+  }
+  const uninstall = (override?: string) => {
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      HOME: home,
+      XDG_CONFIG_HOME: xdg,
+    };
+    delete env.HERDR_APP_HOME;
+    if (override) env.HERDR_APP_HOME = override;
+    return JSON.parse(
+      execFileSync(
+        process.execPath,
+        [fileURLToPath(new URL("./release.ts", import.meta.url)), "uninstall"],
+        { env, encoding: "utf8" },
+      ),
+    );
+  };
+
+  const retired = uninstall(legacy);
+  assert.equal(retired.dest, legacyMod);
+  assert.equal(retired.removed, true);
+  assert.equal(readFileSync(join(retired.previous, marker), "utf8"), signature);
+  assert.equal(existsSync(legacyMod), false);
+  assert.equal(readFileSync(join(currentMod, marker), "utf8"), signature);
+  assert.equal(uninstall().dest, currentMod);
+  assert.equal(existsSync(currentMod), false);
 });

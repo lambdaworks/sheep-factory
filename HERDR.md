@@ -24,6 +24,18 @@ Open **Sheep Factory** from the command palette, choose **New run → Reminders 
 
 Run the same install command from a newer release to upgrade. The installer validates the staged panel before switching it and keeps a copy of the previous mod. Keep older runtime versions while runs or scheduled agents still reference them. To remove the panel, run `node sheep-factory-VERSION/src/panel/release.ts uninstall` from an extracted release or invoke the same script by its installed path. Uninstall preserves pending work, project settings, history and runtime versions.
 
+## Move from the old default directory
+
+Install and uninstall use the same Desktop home. `HERDR_APP_HOME` takes precedence, followed by `$XDG_CONFIG_HOME/herdr-app`, then `~/.config/herdr-app`. Use the same settings as the Desktop process.
+
+An earlier checkout installer always used `~/.config/herdr-app` when `HERDR_APP_HOME` was unset. If you now use a different Desktop home, install or upgrade there first and confirm Sheep Factory opens. To retire the old copy, target its home explicitly with the release uninstaller:
+
+```sh
+HERDR_APP_HOME="$HOME/.config/herdr-app" node sheep-factory-VERSION/src/panel/release.ts uninstall
+```
+
+The uninstaller moves the old Sheep Factory mod to that Desktop home's backup directory. Use this step only if you no longer use the old copy.
+
 ## Use a remote runner
 
 Add the runner to Herdr Desktop over SSH. The Factory picker uses Desktop Core’s saved SSH machines. Each runner also needs a dedicated Factory bridge alias, a matching checkout and factory revision, and a destination project grant. Registering a machine in Herdr does not grant Factory access.

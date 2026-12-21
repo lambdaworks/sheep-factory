@@ -23,7 +23,7 @@ npm ci
 npm run panel:install
 ```
 
-Open **Sheep Factory** in the Desktop command palette. You can also toggle the overlay with `herdr-app do mod.open '{"name":"sheep-factory"}'`. The installer uses `$HERDR_APP_HOME/mods/sheep-factory`, defaulting to `~/.config/herdr-app/mods/sheep-factory`. It records absolute Node and CLI paths. Rerun the installer after moving the checkout or changing Node. Installation preserves Desktop layouts and global shortcuts.
+Open **Sheep Factory** in the Desktop command palette. You can also toggle the overlay with `herdr-app do mod.open '{"name":"sheep-factory"}'`. The installer follows Herdr Desktop’s configuration directory. It uses `$HERDR_APP_HOME/mods/sheep-factory` when set, otherwise `$XDG_CONFIG_HOME/herdr-app/mods/sheep-factory` when set, or `~/.config/herdr-app/mods/sheep-factory` by default. It records absolute Node and CLI paths. Rerun the installer after moving the checkout or changing Node. Installation preserves Desktop layouts and global shortcuts. See [moving from the old default directory](HERDR.md#move-from-the-old-default-directory) if you previously installed with `XDG_CONFIG_HOME` set.
 
 ### Switch projects and use the keyboard
 
