@@ -64,7 +64,6 @@ export function stageRuntime(source: string, versions: string) {
       try {
         renameSync(stage, runtime);
       } catch (error) {
-        // A concurrent install can have already published this version.
         if (!lstatSync(runtime, { throwIfNoEntry: false })?.isDirectory())
           throw error;
       }

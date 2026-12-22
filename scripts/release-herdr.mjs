@@ -76,8 +76,6 @@ try {
     JSON.stringify({ version, build: randomUUID() }) + "\n",
   );
   const archive = packageName + ".tar.gz";
-  // Apple's tar otherwise writes extended attributes as ._ files, which
-  // other extractors leave beside the actual files in the factory.
   execFileSync(
     "tar",
     ["-czf", join(stage, archive), "-C", stage, packageName],

@@ -31,8 +31,6 @@ export function herdrMachines(binary = herdrBinary("hc")) {
         machine.blocked
       )
         continue;
-      // One Core can have more than one SSH address. Keep the address pinned,
-      // and leave the editable display name out of the resulting identity.
       const id = hash(JSON.stringify([machine.id, machine.target]));
       if (!profiles.has(id))
         profiles.set(id, {
