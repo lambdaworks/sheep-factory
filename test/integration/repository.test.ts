@@ -420,3 +420,56 @@ test("an orphaned binding cannot silently activate a private revision", (t) => {
     1,
   );
 });
+
+test("CLI import finishes an interrupted save before reading the factory files", (t) => {
+  const {
+    cwd,
+    project,
+    store,
+    base,
+    original,
+    edits,
+    dir,
+    read,
+    send,
+    review,
+  } = fixture(t);
+  const { token } = send("saveFactoryDraft", {
+    source: base,
+    token: null,
+    edits,
+  });
+  const command = {
+    version: 1,
+    requestId: randomUUID(),
+    projectId: store.projectId,
+    command: "activateFactory",
+    ...review({ token }).request,
+  };
+  const child = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+ import fs from "node:fs"
+ import {syncBuiltinESMExports} from "node:module"
+ import {Store} from ${JSON.stringify(join(cwd, "src/storage/store.ts"))}
+ import {mutate} from ${JSON.stringify(join(cwd, "src/panel/bridge.ts"))}
+ const store=new Store(${JSON.stringify(store.root)})
+ const link=fs.linkSync
+ fs.linkSync=(...args)=>{link(...args);process.exit(73)}
+ syncBuiltinESMExports()
+ mutate(store,{},${JSON.stringify(command)})
+ `,
+    ],
+    { cwd: project, encoding: "utf8", timeout: 15000 },
+  );
+  assert.equal(child.status, 73, child.stderr);
+  assert.equal(read(yaml), edits[0]!.content);
+  const imported = factoryCommand(store.root, ["import", dir]);
+  assert.equal(Reflect.get(imported, "revision"), base);
+  assert.equal(read(prompt), original);
+  assert.notEqual(read(yaml), edits[0]!.content);
+  assert.equal(snapshot(store).interruptedSave, undefined);
+});

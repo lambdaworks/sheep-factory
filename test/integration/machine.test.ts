@@ -857,7 +857,13 @@ test("custom event previews, grants and receipts stay local through retries and 
   const preview = runCli(JSON.stringify(payload), "--dry-run");
   assert.equal(preview.status, 0, preview.stderr);
   assert.ok(!preview.stdout.includes(payload.token));
-  assert.equal(JSON.parse(preview.stdout).results.length, 2);
+  const previewed = JSON.parse(preview.stdout).results;
+  assert.equal(previewed.length, 2);
+  // Both triggers match, but one automation starts one run.
+  assert.equal(
+    previewed.filter((r: { routed: boolean }) => r.routed).length,
+    1,
+  );
   assert.equal(eventHistory(store, first.id).length, 0);
   for (const bad of [
     '["private-value"]',
@@ -1036,4 +1042,117 @@ test("a host rename keeps the project and its delivery capacity on one machine",
   const reopened = open(repo);
   assert.equal(reopened.projectId, original);
   assert.deepEqual(capacity(reopened), before);
+});
+
+test("a queued event survives an unavailable Core and links its retries to the run it starts", async (t) => {
+  const { tmp, open } = fixture(t);
+  const repo = join(tmp, "queued-events");
+  seed(repo, { factory: true });
+  const factory = join(repo, ".factory");
+  const dir = join(factory, "automations", "triage");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "automation.md"),
+    "---\ntriggers:\n  - provider: custom\n    event: deployment.failed\n---\nReview the deployment.\n",
+  );
+  const store = open(repo);
+  importFactory(store, resolveFactory(factory), true);
+  const { eventTriggers, eventAccess, eventHistory, emitEvent, tickEvents } =
+    await import("../../src/machine/events.ts");
+  const [trigger] = eventTriggers(store);
+  assert.ok(trigger);
+  eventAccess(store, trigger.id, "authorize", trigger.review);
+  const prior = process.env.SHEEP_FACTORY_CODEX;
+  t.after(() => {
+    if (prior === undefined) delete process.env.SHEEP_FACTORY_CODEX;
+    else process.env.SHEEP_FACTORY_CODEX = prior;
+  });
+  process.env.SHEEP_FACTORY_CODEX = fixtureCatalog(tmp);
+  const offline = { ...core, codexCredential: () => "configured" as const };
+  const runs: string[] = [];
+  const observe = (_: Store, run: string) => {
+    runs.push(run);
+  };
+  const emit = (key: string) =>
+    emitEvent(
+      store,
+      offline,
+      "deployment.failed",
+      key,
+      { service: "reminders" },
+      false,
+      observe,
+    );
+  create(store, "holder");
+  emit("late");
+  assert.equal(eventHistory(store, trigger.id)[0]?.status, "pending");
+  cancel(store, offline, "holder");
+  const down = {
+    ...offline,
+    capabilities: (): never => {
+      throw Error("spawn hc ENOENT");
+    },
+  };
+  await tick(store, down, observe);
+  const waiting = eventHistory(store, trigger.id)[0];
+  assert.equal(waiting?.status, "pending");
+  assert.match(String(waiting?.detail), /Waiting to retry/);
+  emit("late");
+  assert.equal(eventHistory(store, trigger.id)[0]?.status, "duplicate");
+  tickEvents(store, offline, observe);
+  const [duplicate, original] = eventHistory(store, trigger.id);
+  assert.equal(original?.status, "dispatched");
+  assert.ok(original?.runId);
+  assert.equal(duplicate?.runId, original?.runId);
+  assert.deepEqual(runs, [original?.runId]);
+});
+
+test("a stop signal during a tick cancels the running benchmark and starts no other", async (t) => {
+  const { tmp, open, advance } = fixture(t);
+  const demo = benchmarkDemo(join(tmp, "bench"));
+  const store = open(demo.root);
+  importFactory(store, resolveFactory(demo.baseline), true);
+  const candidate = importFactory(
+    store,
+    resolveFactory(demo.candidate),
+  ).revision;
+  for (const name of ["first", "second"]) {
+    configure(store, name, "add", {
+      time: "12:01",
+      zone: "UTC",
+      adapter: "benchmark",
+      suite: "records",
+      candidate,
+    });
+    configure(store, name, "enable");
+  }
+  advance(1);
+  const planned = () =>
+    store.db
+      .prepare(
+        "SELECT count(*) AS n FROM benchmark_events WHERE project_id=? AND kind='plan'",
+      )
+      .get(store.projectId)!.n;
+  const timer = setInterval(() => {
+    if (planned() === 1) {
+      clearInterval(timer);
+      process.emit("SIGTERM");
+    }
+  }, 5);
+  t.after(() => {
+    clearInterval(timer);
+    process.exitCode = 0;
+  });
+  await tick(store, core, () => {});
+  clearInterval(timer);
+  assert.equal(process.exitCode, 130);
+  process.exitCode = 0;
+  assert.equal(planned(), 1);
+  const outcomes = ["first", "second"]
+    .map((name) => history(store, name)[0])
+    .map((o) => [o?.status, o?.detail]);
+  assert.deepEqual(outcomes.map(([s]) => s).sort(), ["canceled", "failed"]);
+  assert.ok(
+    outcomes.some(([, d]) => d === "Stopped before the benchmark started."),
+  );
 });

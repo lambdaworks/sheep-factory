@@ -252,7 +252,11 @@ function alive(pid: number) {
 }
 
 export async function tick(store: Store, core: Core, dispatch = wake) {
-  tickEvents(store, core, dispatch);
+  try {
+    tickEvents(store, core, dispatch);
+  } catch {
+    /* Events keep their pending rows. Schedules still run this tick. */
+  }
   const p = store.projectId,
     db = store.db;
   // Reuse a verified immutable plan for all triggers in this tick. Check the
@@ -441,27 +445,46 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
     )
     .all(p))
     dispatch(store, String(row.run_id));
-  for (const { spec, runId } of benchmarks) {
-    let status = "completed",
-      detail = "";
-    try {
-      const result = await runBenchmark(
-        store,
-        runId,
-        spec.suite,
-        spec.candidate,
-        spec.revision,
-      );
-      detail = result.report.verdict;
-      if (result.report.state !== "complete") status = result.report.state;
-    } catch (e) {
-      status = "failed";
-      detail = e instanceof CommandError ? e.message : "Benchmark failed.";
+  // A stop signal cancels the running benchmark. Do not start the next one.
+  let stopping = false;
+  const stop = () => {
+    stopping = true;
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  try {
+    for (const { spec, runId } of benchmarks) {
+      let status = "completed",
+        detail = "";
+      if (stopping) {
+        db.prepare(
+          "UPDATE occurrences SET status='failed',detail=? WHERE project_id=? AND run_id=?",
+        ).run("Stopped before the benchmark started.", p, runId);
+        continue;
+      }
+      try {
+        const result = await runBenchmark(
+          store,
+          runId,
+          spec.suite,
+          spec.candidate,
+          spec.revision,
+        );
+        detail = result.report.verdict;
+        if (result.report.state !== "complete") status = result.report.state;
+      } catch (e) {
+        status = "failed";
+        detail = e instanceof CommandError ? e.message : "Benchmark failed.";
+      }
+      db.prepare(
+        "UPDATE occurrences SET status=?,detail=? WHERE project_id=? AND run_id=?",
+      ).run(status, detail, p, runId);
     }
-    db.prepare(
-      "UPDATE occurrences SET status=?,detail=? WHERE project_id=? AND run_id=?",
-    ).run(status, detail, p, runId);
+  } finally {
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
   }
+  if (stopping) process.exitCode = 130;
   return schedules(store);
 }
 

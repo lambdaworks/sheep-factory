@@ -116,7 +116,12 @@ function results(v, b, item, test) {
       automation: item.name,
       draft: true,
     },
-    ...rows.filter((r) => r.automation !== item.name),
+    // Sibling triggers of this automation are alternatives in real routing.
+    ...rows.filter(
+      (r) =>
+        r.automation !== item.name ||
+        (r !== active && !sameFilter(trigger.filter, r.trigger.filter)),
+    ),
   ];
   const matches = candidates.map((r) => ({
     ...r,

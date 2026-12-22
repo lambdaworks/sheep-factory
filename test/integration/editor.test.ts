@@ -15,7 +15,7 @@ import {
   importFactory,
   showFactory,
 } from "../../src/factory/revisions.ts";
-import { record } from "../../src/activation/events.ts";
+import { digestOf } from "../../src/improve/replay.ts";
 import { revisionHistory } from "../../src/activation/service.ts";
 import { Store } from "../../src/storage/store.ts";
 
@@ -276,7 +276,8 @@ test("upgrading from schema 10 preserves existing decision history and append-on
     ),
   );
   db.exec("PRAGMA user_version=10");
-  const prior = record(store, {
+  // Write the row as a schema 10 store did, before checkout decisions existed.
+  const legacy = {
     kind: "reject",
     reason: "No evidence",
     proposal: "old",
@@ -284,7 +285,21 @@ test("upgrading from schema 10 preserves existing decision history and append-on
     generation: 1,
     previous: revision,
     revision,
-  });
+    projectId: store.projectId,
+    actor: "owner",
+    at: new Date().toISOString(),
+  };
+  const prior = { ...legacy, digest: digestOf(legacy) };
+  db.prepare("INSERT INTO revision_events VALUES(?,?,?,?,?,?,?,?)").run(
+    store.projectId,
+    "reject",
+    "old",
+    1,
+    revision,
+    revision,
+    prior.digest,
+    JSON.stringify(legacy),
+  );
   const updated = new Store(store.root, Date.now, checkout);
   t.after(() => updated.close());
   assert.equal(

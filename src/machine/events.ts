@@ -2,7 +2,9 @@ import { CommandError, id } from "../contract.ts";
 import { wake } from "../delivery/coordinator.ts";
 import { git, requireState } from "../delivery/git.ts";
 import { checkDescription, checkSlot } from "../delivery/intake.ts";
-import { submit } from "../delivery/submit.ts";
+import { checkCore, submit } from "../delivery/submit.ts";
+import { requireCodex } from "../delivery/codex.ts";
+import { probe } from "../delivery/isolation.ts";
 import { hash } from "../digest.ts";
 import { canonical } from "../factory/profile.ts";
 import { active } from "../factory/revisions.ts";
@@ -161,12 +163,16 @@ function drain(store: Store, core: Core, rows: Row[]) {
       status: string,
       detail: string,
       run: string | null = null,
-    ) =>
-      db
-        .prepare(
-          "UPDATE event_deliveries SET status=?,detail=?,run_id=? WHERE project_id=? AND rowid=?",
-        )
-        .run(status, detail, run, p, item.rowid!);
+    ) => {
+      db.prepare(
+        "UPDATE event_deliveries SET status=?,detail=?,run_id=? WHERE project_id=? AND rowid=?",
+      ).run(status, detail, run, p, item.rowid!);
+      // Retries received while the event waited link to the run it started.
+      if (run)
+        db.prepare(
+          "UPDATE event_deliveries SET run_id=? WHERE project_id=? AND delivery_id=? AND automation=? AND status='duplicate' AND run_id IS NULL",
+        ).run(run, p, item.delivery_id!, item.automation!);
+    };
     if (!row?.enabled || row.proof !== item.review) {
       finish("rejected", "Factory or authorization changed.");
       continue;
@@ -176,6 +182,30 @@ function drain(store: Store, core: Core, rows: Row[]) {
       hash(canonical([p, item.automation, item.delivery_id])).slice(0, 32);
     try {
       checkSlot(store, runId);
+    } catch (error) {
+      if (error instanceof CommandError && error.code === "busy") break;
+      throw error;
+    }
+    // Core, credentials and isolation can recover. Keep the event queued and
+    // let the next tick retry instead of spending its delivery ID.
+    try {
+      checkCore(core);
+      const codex = requireCodex(store, core);
+      requireState(
+        probe(codex.binary),
+        "Worker isolation or Codex startup unavailable.",
+      );
+    } catch (error) {
+      finish(
+        "pending",
+        "Waiting to retry. " +
+          (error instanceof CommandError
+            ? error.message
+            : "Herdr Core is unavailable."),
+      );
+      break;
+    }
+    try {
       submit(store, core, {
         version: 1,
         command: "start",
@@ -198,7 +228,10 @@ function drain(store: Store, core: Core, rows: Row[]) {
           : {}),
       });
     } catch (error) {
-      if (!(error instanceof CommandError)) throw error;
+      if (!(error instanceof CommandError)) {
+        finish("pending", "Waiting to retry. Herdr Core is unavailable.");
+        break;
+      }
       if (error.code === "busy") break;
       finish("rejected", error.message);
       continue;
@@ -263,7 +296,8 @@ export function emitEvent(
       "Activate a factory in this checkout first.",
     );
     const rows = eventTriggers(store);
-    if (dryRun)
+    if (dryRun) {
+      const routed = new Set(route(rows, event, payload).map((r) => r.id));
       return {
         dryRun: true as const,
         results: rows
@@ -273,9 +307,12 @@ export function emitEvent(
             id: r.id,
             authorized: r.enabled,
             ...matchEvent(r.spec.trigger, event, payload),
+            // One run per automation: only the routed trigger submits work.
+            routed: routed.has(r.id),
             issue: r.issue,
           })),
       };
+    }
     const now = store.now();
     const prior = db
       .prepare(

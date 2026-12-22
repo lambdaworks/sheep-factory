@@ -82,6 +82,33 @@ Entities: `schedules.enabled` and `cursor`, and `occurrences.status` keyed by pr
 - A tick claims every enabled schedule at the same time before it runs any claimed benchmark. A long benchmark cannot turn later slots into misses.
 - The tick re-wakes submitted runs that are still active, which covers a crash between commit and wake.
 
+## Custom event triggers
+
+Entities: `event_grants`, `event_intake` and `event_deliveries` (`src/machine/events.ts`, `src/machine/events.sql`).
+
+- A grant binds one trigger to the review digest of its checkout, revision, generation and task. Authorize writes it. Pause, activation, rebind and backup restore delete it and reject pending deliveries in the same transaction.
+- Intake reserves a delivery ID once per project in the routing transaction. A dry run never reserves. A reused ID with a different event is refused. A retry of the same event records a `duplicate` row.
+- Routing submits at most one run per automation. Overlapping triggers in one automation are alternatives, and an authorized one wins. The CLI dry run marks the trigger each automation would use as `routed`, and the Desktop test preview treats sibling triggers the same way.
+- A delivery moves from `pending` to `dispatched` or `rejected`. It stays `pending` while the slot is busy and while Core, credentials or worker isolation are unavailable, so a transient failure never spends its delivery ID. A changed grant or review and any other admission error rejects it.
+- When a pending delivery starts its run, duplicates received while it waited link to that run.
+- A tick drains pending deliveries before schedules. An event failure never stops the schedule tick.
+
+## Factory revisions and activation
+
+| Machine | States and transitions | Invariant |
+| --- | --- | --- |
+| Draft | One `factory_drafts` row per project. `saveDraft` checks the token and writes a new one. `discardDraft` removes it | Every writer runs inside a receipt transaction, so the token check and write are serialized |
+| Checkout | `factory_checkout` holds `saved`, `unactivated` and `decision`. Save only sets `unactivated`, and for an approval also `decision`. Activation clears both | `unactivated=0` means `saved` is the active revision. A saved decision is cleared when any decision is recorded for it or the generation changes. A JSON decision is refused only while the saved decision's files are on disk |
+| Binding | `switchRevision` moves `(revision, generation)` to `(candidate, generation+1)` with a compare-and-swap. Approve, undo, manual and restore record a `revision_events` row | Generation only grows. One final decision per proposal. Grants, schedules and pending events retire in the same transaction |
+| Save journal | `save-<project>` is written before the checkout changes. The receipt commits the save. `recoverSave` keeps a committed save or restores only its own files | The panel bridge, snapshot and the `factory import`, `bind` and `status` commands recover before reading the checkout. Starter publication recovers the same way |
+
+## Experiments and proposals
+
+- A benchmark is derived from `benchmark_events`: a plan, then trials, then `finish` (`complete` or `budget`) or `cancel`. The plan is frozen in one transaction and pins both revisions, digests and the holdout. A trial already running when the cancel arrives is still recorded.
+- Each experiment has its own decision key, the digest of its plan digest and experiment ID. A rerun that freezes an identical plan can still be approved or rejected. Decisions recorded before decision keys keep matching by plan digest and experiment ID.
+- A threshold proposal moves from draft through comparisons to rejected or approved. Approval replays the comparison under the writer lock and requires the current revision and generation.
+- A stop signal during a schedule tick cancels the running benchmark, records the remaining claimed benchmarks as failed without starting them and exits with status 130.
+
 ## Project binding and capacity
 
 - A project is keyed by `(machine, root)` plus the `.git` identity in `project_settings`. The machine is the name stored in `machine_identity` when the store was first used (`machineName`, `src/projects/machine.ts`), so a host rename does not split a project. `registerProject` raises `stale` when the identity changes. `manage rebind` moves history in one transaction and refuses while work is active.

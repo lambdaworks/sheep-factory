@@ -488,6 +488,21 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   await click("event-preview");
   render();
   assert.ok(labels.has('Expected "production", received "staging"'));
+  // A sibling trigger of the edited automation is an alternative route.
+  (Reflect.get(view.state.data, "eventTriggers") as object[]).push({
+    automation: "nightly-review",
+    label: "Reminders service",
+    trigger: {
+      provider: "custom",
+      event: "deployment.failed",
+      filter: { service: "reminders" },
+    },
+  });
+  await click("event-edit-payload");
+  sample.set_value('{"environment":"staging","service":"reminders"}');
+  await click("event-preview");
+  render();
+  assert.ok(labels.has("2 of 2 automations matched"));
   await click("event-done");
   assert.equal(saveKey(draft), beforeTest);
   assert.equal(automation().panel.test, null);

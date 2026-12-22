@@ -594,3 +594,58 @@ test("repository approval checks evidence and disk before saving, then activates
   assert.equal(active(store).activeRevision, candidate);
   assert.equal(revisionHistory(store).history.length, 1);
 });
+
+function savedDecision(t: TestContext, after: "reject" | "revert") {
+  {
+    const {
+      store,
+      send,
+      submit,
+      revision,
+      config,
+      pinned,
+      approval,
+      proposal,
+    } = eligible(t);
+    const input = {
+      source: revision,
+      base: revision,
+      generation: 1,
+      mode: "decision",
+      token: null,
+      edits: [],
+      decision: approval,
+    };
+    const { comparison, candidate } = send("reviewFactory", input).result;
+    const saved = send(
+      "activateFactory",
+      { ...input, candidate, comparison, saveOnly: true },
+      "save",
+    );
+    assert.ok(saved.ok, JSON.stringify(saved));
+    const decision = () =>
+      store.db
+        .prepare("SELECT decision FROM factory_checkout WHERE project_id=?")
+        .get(store.projectId)?.decision;
+    assert.ok(decision());
+    if (after === "reject") {
+      const declined = send(
+        "reject",
+        { proposal, reason: "Prefer baseline" },
+        "decline-saved",
+      );
+      assert.ok(declined.ok, JSON.stringify(declined));
+      assert.equal(decision(), null);
+      return;
+    }
+    writeFileSync(config, pinned);
+    const approved = submit(approval);
+    assert.ok(approved.ok, JSON.stringify(approved));
+    assert.equal(active(store).activeRevision, approval.candidate);
+    assert.equal(decision(), null);
+  }
+}
+test("a decision saved to the checkout is cleared when its proposal is rejected", (t) =>
+  savedDecision(t, "reject"));
+test("a decision saved to the checkout stops blocking JSON decisions once its files are reverted", (t) =>
+  savedDecision(t, "revert"));

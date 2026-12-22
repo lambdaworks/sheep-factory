@@ -84,6 +84,7 @@ export function panelData() {
           suite: "records",
           available: true,
           planDigest: "draft",
+          decisionKey: "draft-finished",
           digest: "result",
           approval: { comparison: "result" },
           plan: {

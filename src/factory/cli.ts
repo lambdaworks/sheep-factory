@@ -1,5 +1,6 @@
 import { CommandError } from "../contract.ts";
 import { recoverSave } from "./save.ts";
+import { recoverPublication } from "./publication.ts";
 import { repositoryStatus } from "./repository.ts";
 import { draftSummary } from "./editor.ts";
 import { Store } from "../storage/store.ts";
@@ -26,14 +27,20 @@ export function factoryCommand(root: string, args: string[]) {
     }
     if (command === "schemas" && target && args.length === 2)
       return writeSchemas(target);
-    const input =
-      command === "import" &&
-      target &&
-      (args.length === 2 || (args.length === 3 && flag === "--bind"))
-        ? inspectFactory(target)
-        : undefined;
     const store = new Store(root);
     try {
+      // Finish an interrupted Desktop save or starter publication before
+      // reading files from the checkout or changing the binding.
+      if (command === "import" || command === "bind") {
+        recoverPublication(store);
+        recoverSave(store);
+      }
+      const input =
+        command === "import" &&
+        target &&
+        (args.length === 2 || (args.length === 3 && flag === "--bind"))
+          ? inspectFactory(target)
+          : undefined;
       if (input) {
         const status = compatibility(input.manifest);
         if (!status.valid || (flag === "--bind" && !status.executable)) {

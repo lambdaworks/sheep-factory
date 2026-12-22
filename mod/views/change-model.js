@@ -144,7 +144,7 @@ export function changeActions(s) {
     : {
         command: "rejectBenchmark",
         experiment: c.id,
-        proposal: c.item.planDigest,
+        proposal: c.item.decisionKey,
         comparison: c.comparison,
       };
   const approve = c.ready ? c.item.approval : null;

@@ -26,10 +26,25 @@ function request<T extends object>(store: Store, action: T) {
   return { ...data, requestId: digestOf(data) };
 }
 
+// One decision per experiment. Also honor a decision recorded under the plan digest.
+function undecidedBenchmark(
+  store: Store,
+  item: ReturnType<typeof showBenchmark>,
+) {
+  undecided(store, item.decisionKey);
+  requireState(
+    !store.db
+      .prepare(
+        "SELECT 1 FROM revision_events WHERE project_id=? AND proposal=? AND kind IN ('approve','reject') AND json_extract(payload,'$.experiment')=?",
+      )
+      .get(store.projectId, item.planDigest, item.id),
+    "A final owner decision already exists.",
+  );
+}
 function benchmarkTarget(item: ReturnType<typeof showBenchmark>): Target {
   const { plan } = item;
   return {
-    proposal: item.planDigest,
+    proposal: item.decisionKey,
     comparison: item.digest,
     experiment: item.id,
     base: plan.baseline,
@@ -136,7 +151,15 @@ function reviewItems(
     .map((row) => {
       const item = showBenchmark(store, String(row.experiment)),
         target = benchmarkTarget(item);
-      const resolved = decision(target.proposal);
+      // Decisions made before decision keys used the plan digest and the experiment ID.
+      const resolved = history.find(
+        (e) =>
+          e.kind !== "undo" &&
+          (e.proposal === item.decisionKey ||
+            (e.proposal === item.planDigest &&
+              "experiment" in e &&
+              e.experiment === item.id)),
+      );
       const stale =
         target.base !== data.activeRevision ||
         target.generation !== data.generation;
@@ -151,6 +174,7 @@ function reviewItems(
         report: item.report,
         digest: item.digest,
         planDigest: item.planDigest,
+        decisionKey: item.decisionKey,
         stale,
         available,
         decision: resolved,
@@ -309,16 +333,17 @@ export function switchRevision(
       ...original.keys(),
       ...next.keys(),
     ]);
+    // A saved Desktop decision is pending only while its files are on disk.
+    // Files back at the active revision leave nothing to protect.
     requireState(
-      !root.decision &&
-        (!differences(original, disk).length ||
-          !differences(next, disk).length),
+      !differences(original, disk).length ||
+        (!root.decision && !differences(next, disk).length),
       "The factory files changed. Review them before deciding.",
     );
     saveTree(store, requestId, root.directory, disk, next, revision);
     store.db
       .prepare(
-        "UPDATE factory_checkout SET saved=?,unactivated=0 WHERE project_id=?",
+        "UPDATE factory_checkout SET saved=?,unactivated=0,decision=NULL WHERE project_id=?",
       )
       .run(revision, store.projectId);
   } else {
@@ -377,7 +402,7 @@ export function decide(
       request(store, {
         command,
         experiment: item.id,
-        proposal: item.planDigest,
+        proposal: item.decisionKey,
         comparison: item.digest,
         reason,
       }),
@@ -386,10 +411,10 @@ export function decide(
       item.report.state !== "running",
       "Cancel the running benchmark first.",
     );
-    undecided(store, item.planDigest);
+    undecidedBenchmark(store, item);
     return record(store, {
       kind: "reject",
-      proposal: item.planDigest,
+      proposal: item.decisionKey,
       experiment: item.id,
       reason: reason.trim(),
       generation: item.plan.generation ?? generation,
@@ -439,6 +464,7 @@ export function decide(
   undecided(store, key);
   const benchmark =
     data.experiment === null ? null : showBenchmark(store, id(data.experiment));
+  if (benchmark) undecidedBenchmark(store, benchmark);
   const target = benchmark
     ? benchmarkTarget(benchmark)
     : thresholdTarget(showProposal(store, key));

@@ -145,6 +145,7 @@ function changeFixture() {
           id: "test",
           suite: "records",
           planDigest: "plan",
+          decisionKey: "plan-test",
           plan: {
             patch: { path: "workers/builder/skills/test.md" },
             baseline: "base",
@@ -183,7 +184,7 @@ test("Suggestions and Experiments use the Work comparison and keep previous repl
   assert.deepEqual(changeModel.changeActions(benchmark).reject, {
     command: "rejectBenchmark",
     experiment: "test",
-    proposal: "plan",
+    proposal: "plan-test",
     comparison: "report",
   });
   data.improve.benchmarks[0]!.report.state = "running";
