@@ -59,7 +59,7 @@ Iteration 05 delivers a usable local factory. Iteration 07 shows the first evide
 
 ## Open Factory alignment · 36–48
 
-Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–40 and 42–46 are implemented. Phase 41 supports local custom events. Authenticated webhooks and Phases 47–48 remain open.
+See [what is supported](compatibility.md) for the current release. Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–40 and 42–47 are implemented. Phase 41 supports local custom events. Authenticated webhooks and Phase 48 remain open.
 
 | Plan | Observable result |
 | --- | --- |

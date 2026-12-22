@@ -1,6 +1,6 @@
 # Open Factory alignment review
 
-**Phases 36–40 and 42–46 implemented · Phase 41 local events implemented · Phases 47–48 proposed · 2026-12-22**
+**Phases 36–40 and 42–47 implemented · Phase 41 local events implemented · Phase 48 proposed · 2026-12-22**
 
 The goal is for a teammate to clone a repository, inspect the same factory, edit its definitions and review the changes in Git. Executing that factory still requires approval on the machine that will run it.
 

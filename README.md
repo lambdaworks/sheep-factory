@@ -10,7 +10,7 @@ Sheep Factory runs bounded tasks in a local checkout. You review each patch and 
 
 Use the checkout name in the sidebar to [switch projects](#switch-projects-and-use-the-keyboard) and inspect cached remote status. See the [operating guide](docs/operations.md) for generated experiments, launch agents and remote access over SSH.
 
-Read the [implementation guide](docs/README.md), [verification report](docs/plans/09-activate.md) or [native Factory screenshot](docs/images/19-visual.png).
+See [what is supported](docs/compatibility.md) before using an existing Open Factory tree. Read the [implementation guide](docs/README.md), [verification report](docs/plans/09-activate.md) or [native Factory screenshot](docs/images/19-visual.png).
 
 ## Install the Desktop panel
 

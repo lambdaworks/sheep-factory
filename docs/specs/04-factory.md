@@ -32,6 +32,8 @@ See [ADR 0041](../adr/0041-repository-factory.md) for selection and interrupted 
 
 ## CFG-1 Supported profile
 
+[Open Factory compatibility](../compatibility.md) lists the tested result for each kind of declaration. This section defines the rules behind it.
+
 The [resource matcher](../../src/factory/resources.ts) selects the single-file schema. Source edits stay private until the owner confirms a [reviewed save](08-revisions.md#rev-5-repository-saves). Visual controls are available only for a locally executable workflow. The last column describes the current execution profile.
 
 | Resource | Read and preserve | Edit | Execute |

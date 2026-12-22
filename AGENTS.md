@@ -16,6 +16,7 @@ Paths in the last column are relative to `test/integration/` unless they start w
 | Identity, rebinding, machine capacity | `src/projects/` | `machine.test.ts` |
 | Schedules or SSH destinations | `src/machine/` | `machine.test.ts` |
 | Factory validation, starter, revision import | `src/factory/` | `factory.test.ts`, `panel.test.ts` |
+| Supported Open Factory declarations | `docs/compatibility.md`, `src/factory/portable.ts` | `conformance.test.ts` |
 | Delivery, cancellation or review | `src/delivery/engine.ts` | `delivery.test.ts` |
 | Worker isolation or Codex | `src/delivery/isolation.ts`, `codex.ts` | `isolation.test.ts`, `codex.test.ts` |
 | Desktop controller, views or bridge | `mod/main.js`, `mod/views/`, `src/panel/` | `panel.test.ts`, `preflight.test.ts` |

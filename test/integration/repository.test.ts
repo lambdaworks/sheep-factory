@@ -421,37 +421,42 @@ test("an orphaned binding cannot silently activate a private revision", (t) => {
   );
 });
 
-test("CLI import finishes an interrupted save before reading the factory files", (t) => {
-  const {
-    cwd,
-    project,
-    store,
-    base,
-    original,
-    edits,
-    dir,
-    read,
-    send,
-    review,
-  } = fixture(t);
-  const { token } = send("saveFactoryDraft", {
-    source: base,
-    token: null,
-    edits,
-  });
-  const command = {
-    version: 1,
-    requestId: randomUUID(),
-    projectId: store.projectId,
-    command: "activateFactory",
-    ...review({ token }).request,
-  };
-  const child = spawnSync(
-    process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      `
+for (const action of ["import", "refresh"])
+  test(
+    "CLI " +
+      action +
+      " finishes an interrupted save before reading the factory files",
+    (t) => {
+      const {
+        cwd,
+        project,
+        store,
+        base,
+        original,
+        edits,
+        dir,
+        read,
+        send,
+        review,
+      } = fixture(t);
+      const { token } = send("saveFactoryDraft", {
+        source: base,
+        token: null,
+        edits,
+      });
+      const command = {
+        version: 1,
+        requestId: randomUUID(),
+        projectId: store.projectId,
+        command: "activateFactory",
+        ...review({ token }).request,
+      };
+      const child = spawnSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `
  import fs from "node:fs"
  import {syncBuiltinESMExports} from "node:module"
  import {Store} from ${JSON.stringify(join(cwd, "src/storage/store.ts"))}
@@ -462,14 +467,21 @@ test("CLI import finishes an interrupted save before reading the factory files",
  syncBuiltinESMExports()
  mutate(store,{},${JSON.stringify(command)})
  `,
-    ],
-    { cwd: project, encoding: "utf8", timeout: 15000 },
+        ],
+        { cwd: project, encoding: "utf8", timeout: 15000 },
+      );
+      assert.equal(child.status, 73, child.stderr);
+      assert.equal(read(yaml), edits[0]!.content);
+      if (action === "import") {
+        const imported = factoryCommand(store.root, ["import", dir]);
+        assert.equal(Reflect.get(imported, "revision"), base);
+      } else
+        assert.throws(
+          () => factoryCommand(store.root, ["refresh"]),
+          /--source/,
+        );
+      assert.equal(read(prompt), original);
+      assert.notEqual(read(yaml), edits[0]!.content);
+      assert.equal(snapshot(store).interruptedSave, undefined);
+    },
   );
-  assert.equal(child.status, 73, child.stderr);
-  assert.equal(read(yaml), edits[0]!.content);
-  const imported = factoryCommand(store.root, ["import", dir]);
-  assert.equal(Reflect.get(imported, "revision"), base);
-  assert.equal(read(prompt), original);
-  assert.notEqual(read(yaml), edits[0]!.content);
-  assert.equal(snapshot(store).interruptedSave, undefined);
-});
