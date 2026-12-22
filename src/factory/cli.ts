@@ -1,7 +1,8 @@
+import { reviewFactory } from "../activation/manual.ts";
 import { CommandError } from "../contract.ts";
 import { recoverSave } from "./save.ts";
 import { recoverPublication } from "./publication.ts";
-import { repositoryStatus } from "./repository.ts";
+import { checkout, repositoryStatus } from "./repository.ts";
 import { draftSummary } from "./editor.ts";
 import { Store } from "../storage/store.ts";
 import { FactoryError } from "./source.ts";
@@ -17,10 +18,33 @@ import {
 } from "./revisions.ts";
 
 export function factoryCommand(root: string, args: string[]) {
-  const [command, target, flag] = args;
+  const [command, target] = args;
+  const repositories: Record<string, string> = Object.create(null);
+  let flag;
+  if (command === "validate" || command === "import" || command === "refresh") {
+    for (let i = command === "refresh" ? 1 : 2; i < args.length; i++) {
+      if (command === "import" && !flag && args[i] === "--bind") {
+        flag = "--bind";
+        continue;
+      }
+      const pair = args[i + 1] ?? "",
+        at = pair.indexOf("=");
+      if (
+        args[i++] !== "--source" ||
+        at <= 0 ||
+        pair[at + 1] !== "/" ||
+        Object.hasOwn(repositories, pair.slice(0, at))
+      )
+        throw new CommandError(
+          "invalid",
+          "Use --source [forge:]owner/repo=/absolute/git/directory once per Git source.",
+        );
+      repositories[pair.slice(0, at)] = pair.slice(at + 1);
+    }
+  }
   try {
-    if (command === "validate" && target && args.length === 2) {
-      const { revision, manifest } = inspectFactory(target);
+    if (command === "validate" && target) {
+      const { revision, manifest } = inspectFactory(target, { repositories });
       const status = compatibility(manifest);
       if (!status.valid) process.exitCode = 1;
       return { ...status, revision, manifest };
@@ -29,15 +53,42 @@ export function factoryCommand(root: string, args: string[]) {
       return writeSchemas(target);
     const store = new Store(root);
     try {
-      if (command === "import" || command === "bind") {
+      if (command === "import" || command === "bind" || command === "refresh") {
         recoverPublication(store);
         recoverSave(store);
       }
+      if (command === "refresh") {
+        const bound = checkout(store);
+        if (!bound || !Object.keys(repositories).length)
+          throw new CommandError(
+            "invalid",
+            "Choose an active checkout and specify --source for each repository.",
+          );
+        const next = inspectFactory(bound.directory, { repositories });
+        if (!("components" in next.manifest) || !next.manifest.components) {
+          process.exitCode = 1;
+          return {
+            ...compatibility(next.manifest),
+            issue: "No shared components resolved.",
+          };
+        }
+        const {
+          activeRevision: base,
+          generation,
+          revision,
+        } = importFactory(store, next);
+        return reviewFactory(store, {
+          base,
+          generation,
+          mode: "revision",
+          source: revision,
+          token: null,
+          edits: [],
+        });
+      }
       const input =
-        command === "import" &&
-        target &&
-        (args.length === 2 || (args.length === 3 && flag === "--bind"))
-          ? inspectFactory(target)
+        command === "import" && target
+          ? inspectFactory(target, { repositories })
           : undefined;
       if (input) {
         const status = compatibility(input.manifest);
@@ -68,7 +119,7 @@ export function factoryCommand(root: string, args: string[]) {
       }
       throw new CommandError(
         "invalid",
-        "Use factory validate DIR, schemas DIR, import DIR [--bind], bind DIGEST, status, show [DIGEST] or graph [DIGEST].",
+        "Use factory validate DIR, schemas DIR, import DIR [--bind] [--source ID=PATH], refresh --source ID=PATH, bind DIGEST, status, show [DIGEST] or graph [DIGEST].",
       );
     } finally {
       store.close();

@@ -8,7 +8,8 @@ import { CommandError } from "../contract.ts";
 import { requireState } from "../delivery/git.ts";
 import { readObject } from "../storage/artifacts.ts";
 import type { Store } from "../storage/store.ts";
-import { showSnapshot } from "./revisions.ts";
+import type { Access } from "./shared-source.ts";
+import { frozenSources, showSnapshot } from "./revisions.ts";
 import { FactoryError, mapping, rootFile } from "./source.ts";
 import { resolveFactory } from "./resolve.ts";
 
@@ -326,6 +327,7 @@ export function prepareDraft(store: Store, input: Input, compare = true) {
     edits,
     compare ? pinned(store, input.base ?? input.source) : undefined,
     editing ? undefined : input.source,
+    frozenSources(store, String(input.source)),
   );
 }
 
@@ -334,6 +336,7 @@ export function prepareFiles(
   edits: Edit[],
   baseline?: Files,
   revision?: unknown,
+  access: Access = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), "herdr-edit-"));
   try {
@@ -344,7 +347,7 @@ export function prepareFiles(
       mkdirSync(dirname(dest), { recursive: true, mode: 0o700 });
       writeFileSync(dest, bytes, { flag: "wx", mode: 0o600 });
     }
-    const resolved = resolveFactory(root);
+    const resolved = resolveFactory(root, access);
     for (const e of edits)
       if (e.content !== null && !resolved.source.files.has(e.path))
         throw new FactoryError(

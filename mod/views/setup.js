@@ -1,5 +1,6 @@
 import { modelField } from "./model-picker.js";
 import { starterIssues, invalidAttempts } from "../model.js";
+import { sourcePicker } from "./imports.js";
 import { theme } from "herdr";
 import {
   stack,
@@ -369,7 +370,7 @@ export function compatibilityNotice(issue, editing = false) {
   else if (unresolved)
     message = editing
       ? "Resolve the shared dependency in this file to unlock Visual and review."
-      : "Sheep Factory can’t load shared components offline. Resolve this import before review.";
+      : issue.message;
   else if (invalid && issue.field && issue.field !== "/")
     message = issue.field + " · " + message;
   return stack()
@@ -400,6 +401,7 @@ function importCard(v, locked) {
         "Choose a folder containing factory.yaml. Sheep Factory checks which files it can use before you continue.",
       );
   card.child(folderField(v, directory, locked));
+  if (p?.sources?.length) sourcePicker(v, card, p, locked);
   if (p?.empty) {
     card.child(
       stack()
@@ -517,6 +519,7 @@ function importCard(v, locked) {
                 command: "import",
                 directory,
                 revision: p.revision,
+                ...(p.repositories ? { repositories: p.repositories } : {}),
               });
             },
             locked ||

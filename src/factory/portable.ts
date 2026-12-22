@@ -183,6 +183,11 @@ export function discoverResources(source: Source) {
   visit("", 0);
 }
 
+function componentName(file: string) {
+  const parts = file.split("/").slice(1, -1);
+  return parts.length === 1 ? parts[0]! : parts.join("/").replace(/^@/, "");
+}
+
 export function parseFactory(source: Source) {
   const root = mapping(rootFile, source.read(rootFile));
   if (
@@ -244,7 +249,10 @@ function inheritHarness(defaults: Worker, w: Worker) {
   return { harness: h, override, inherit };
 }
 
-export function resolveReferences({ factory, documents, source }: Parsed) {
+export function resolveReferences(
+  { factory, documents, source }: Parsed,
+  expanded = false,
+) {
   const diagnostics: Diagnostic[] = [];
   const report = (
     file: string,
@@ -265,7 +273,7 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
       file,
       field,
       "unresolved",
-      "Shared components must be resolved before execution. This adapter cannot fetch them.",
+      "Shared components must resolve before execution. Check the selected exports. Warp-hosted components are unavailable.",
     );
   const defaults = factory.workerDefaults ?? factory.agentDefaults ?? {};
   if (factory.agentDefaults)
@@ -283,7 +291,10 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
     suites = new Set<string>();
   for (const document of documents.values()) {
     const { file, kind, data } = document;
-    const id = file.slice(file.indexOf("/") + 1).replace(/\.ya?ml$/, "");
+    const id = file
+      .slice(file.indexOf("/") + 1)
+      .replace(/\.ya?ml$/, "")
+      .replace(/^@/, "");
     if (kind === "import") {
       if (
         /[\s@:*?\[\]]/.test(id) ||
@@ -303,14 +314,21 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
           : data.source?.codeForge)
       )
         invalid(file, "/source", "Specify the source forge.");
-      missing(file, "/source");
+      if (!expanded) missing(file, "/source");
     }
     if (data.extends) missing(file, "/extends");
-    if (/^(workers|scorers|runners|automations)\/@[^/]+\//.test(file)) {
+    if (
+      !expanded &&
+      /^(workers|scorers|runners|automations)\/@[^/]+\//.test(file)
+    ) {
       missing(file, "/");
       continue;
     }
-    if (kind === "worker") workers.set(file.split("/")[1]!, document);
+    if (kind === "worker") {
+      const name = componentName(file);
+      if (workers.has(name)) invalid(file, "/", "Choose a unique worker name.");
+      workers.set(name, document);
+    }
     if (kind === "runner") {
       if (runners.has(id)) invalid(file, "/", "Choose a unique runner name.");
       runners.add(id);
@@ -326,7 +344,7 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
     if (file.startsWith("routers/")) missing(file, "/");
   const shared = (name: string) => name.includes("/");
   function worker(file: string, field: string, name: string) {
-    if (shared(name)) missing(file, field);
+    if (shared(name) && !expanded) missing(file, field);
     else if (!workers.has(name))
       invalid(file, field, "Reference an existing worker.");
   }
@@ -400,11 +418,13 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
   const foremen = [...workers].filter(
     ([, w]) => w.data.workerRole === "foreman",
   );
-  const inherited = !!(
-    imports.size ||
-    factory.extends ||
-    [...workers.values()].some((w) => w.data.extends)
-  );
+  const inherited =
+    !expanded &&
+    !!(
+      imports.size ||
+      factory.extends ||
+      [...workers.values()].some((w) => w.data.extends)
+    );
   if (foremen.length > 1 || (!inherited && !foremen.length))
     invalid(
       rootFile,
@@ -444,7 +464,7 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
     worker(rootFile, at + "/worker", b.worker);
     if (
       !parents.length &&
-      !shared(b.worker) &&
+      (expanded || !shared(b.worker)) &&
       workers.get(b.worker)?.data.workerRole !== "foreman" &&
       !workers.get(b.worker)?.data.extends
     )
@@ -506,7 +526,7 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
     }
     if (kind === "automation") {
       if (data.extends || !data.triggers) continue;
-      const name = file.split("/")[1]!;
+      const name = componentName(file);
       const target = data.stage ? undefined : (data.worker ?? foremen[0]?.[0]);
       const w = target ? workers.get(target) : undefined;
       const spec = w?.data;

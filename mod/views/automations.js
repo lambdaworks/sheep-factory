@@ -1,3 +1,4 @@
+import { inheritedAutomations } from "./imports.js";
 import { startTest, testView, testFooter } from "./event-test.js";
 import { theme } from "herdr";
 import {
@@ -54,6 +55,11 @@ function library(v, b, h, a, files, choose) {
     "primary",
   );
   h.child(title("Automations", 19).flex_1());
+  const inherited = inheritedAutomations(b, v.factoryEdit.form);
+  if (inherited && !files.length) {
+    h.child(create);
+    return;
+  }
   if (!files.length) {
     b.child(
       stack()

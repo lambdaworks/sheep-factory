@@ -226,6 +226,15 @@ export class Source {
   root: string;
   files = new Map<string, Buffer>();
   private total = 0;
+  readonly objects = new Map<string, Buffer>();
+  private original?: Source;
+
+  expanded() {
+    const copy = new Source(this.root);
+    copy.original = this;
+    copy.files = new Map(this.files);
+    return copy;
+  }
   constructor(directory: string) {
     const path = resolve(directory);
     if (!lstatSync(path, { throwIfNoEntry: false })?.isDirectory())
@@ -258,7 +267,18 @@ export class Source {
     return path;
   }
 
-  entries(directory: string) {
+  entries(directory: string): string[] {
+    if (this.original) {
+      const prefix = directory ? directory + "/" : "";
+      return [
+        ...new Set([
+          ...this.original.entries(directory),
+          ...[...this.files.keys()]
+            .filter((p) => p.startsWith(prefix))
+            .map((p) => p.slice(prefix.length).split("/")[0]!),
+        ]),
+      ].sort();
+    }
     const path = directory ? this.path(directory) : this.root;
     const stat = lstatSync(path, { throwIfNoEntry: false });
     if (!stat) return [];
@@ -285,9 +305,10 @@ export class Source {
     );
   }
 
-  capture(file: string) {
+  capture(file: string): Buffer {
     let bytes = this.files.get(file);
     if (!bytes) {
+      if (this.original) return this.original.capture(file);
       const path = this.path(file);
       if (
         !lstatSync(path, { throwIfNoEntry: false })?.isFile() ||

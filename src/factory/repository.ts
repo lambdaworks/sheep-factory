@@ -7,6 +7,7 @@ import { canonical } from "./profile.ts";
 import { discoverResources } from "./portable.ts";
 import { Source, rootFile } from "./source.ts";
 import { pinned, draftInfo } from "./editor.ts";
+import { frozenSources } from "./revisions.ts";
 import { resolveFactory } from "./resolve.ts";
 
 export type Files = Map<string, Buffer>;
@@ -77,7 +78,10 @@ export function repositoryStatus(store: Store, active: string | null) {
     let revision: string | null = null,
       issue = "";
     try {
-      revision = resolveFactory(directory).revision;
+      revision = resolveFactory(
+        directory,
+        frozenSources(store, saved),
+      ).revision;
     } catch (e) {
       issue = e instanceof Error ? e.message : "Review the files on disk.";
     }

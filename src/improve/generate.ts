@@ -6,7 +6,11 @@ import { transaction } from "../storage/database.ts";
 import { readObject } from "../storage/artifacts.ts";
 import { id } from "../contract.ts";
 import { type Store } from "../storage/store.ts";
-import { registerRevision, showFactory } from "../factory/revisions.ts";
+import {
+  frozenSources,
+  registerRevision,
+  showFactory,
+} from "../factory/revisions.ts";
 import { resolveFactory } from "../factory/resolve.ts";
 import { requireState } from "../delivery/git.ts";
 import { improve } from "./project.ts";
@@ -60,6 +64,7 @@ export function generate(
       target === "worker" ? builder.file : builder.skills[id(target)];
     requireState(
       file &&
+        !manifest.components?.origins.some((o) => o.file === file) &&
         (target === "worker" ||
           file.startsWith("workers/" + stage.worker + "/skills/")),
       "Choose worker or an existing builder-scoped skill name.",
@@ -83,7 +88,10 @@ export function generate(
         }
         writeFileSync(path, bytes, { flag: "wx", mode: 0o600 });
       }
-      const resolved = resolveFactory(directory);
+      const resolved = resolveFactory(
+        directory,
+        frozenSources(store, revision),
+      );
       registerRevision(store, resolved, new Date().toISOString());
       const record = {
         ...suggestion,

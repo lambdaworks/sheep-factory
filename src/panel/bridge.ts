@@ -63,7 +63,9 @@ import type { Store } from "../storage/store.ts";
 import { type Core } from "../runtime/core.ts";
 import { envelope } from "../commands.ts";
 import { readObject } from "../storage/artifacts.ts";
-import { FactoryError } from "../factory/source.ts";
+
+import { imports } from "../factory/shared-source.ts";
+import { mapping, FactoryError } from "../factory/source.ts";
 import { inspectFactory, compatibility } from "../factory/resolve.ts";
 import {
   active,
@@ -114,6 +116,32 @@ const fields = {
   resume: ["runId", "expectedVersion"],
   close: ["runId", "expectedVersion", "reason"],
 };
+function inspectImport(directory: string, data: Record<string, unknown>) {
+  const repositories: Record<string, string> = Object.create(null);
+  if (Object.hasOwn(data, "repositories")) {
+    requireState(payloadObject(data.repositories), "Select local Git folders.");
+    for (const [key, path] of Object.entries(data.repositories)) {
+      requireState(
+        typeof path === "string" && path.startsWith("/"),
+        "Choose a local Git folder.",
+      );
+      repositories[key] = path;
+    }
+  }
+  let addition;
+  if (Object.hasOwn(data, "addition")) {
+    const a = data.addition;
+    requireState(
+      payloadObject(a) &&
+        typeof a.alias === "string" &&
+        typeof a.yaml === "string",
+      "Enter a new import alias and YAML.",
+    );
+    addition = { alias: a.alias, yaml: a.yaml };
+  }
+  return inspectFactory(directory, { repositories }, addition);
+}
+
 export function mutate(
   store: Store,
   core: Core,
@@ -154,20 +182,41 @@ export function mutate(
         directory: destination(store, data.directory).directory,
       };
     }
-    const { source, manifest, revision } = inspectFactory(data.directory);
+    const { source, effective, manifest, revision } = inspectImport(
+      data.directory,
+      data,
+    );
+    let grants = {};
+    if ([...source.files.keys()].some((f) => f.startsWith("imports/"))) {
+      try {
+        const root = mapping("factory.yaml", source.read("factory.yaml"));
+        const sources = imports(
+          source,
+          Array.isArray(root.codeForges) ? root.codeForges : [],
+        ).map(({ info }) => info);
+        grants = { sources };
+      } catch (error) {
+        if (!(error instanceof FactoryError)) throw error;
+      }
+    }
     if ("inspection" in manifest)
       return {
         revision,
         ...compatibility(manifest),
+        ...grants,
         files: manifest.files.map((f) => f.path),
       };
     const prompts = new Set(
-      promptPaths(source.files.get("factory.yaml")!.toString("utf8")).values(),
+      promptPaths(
+        effective.files.get("factory.yaml")!.toString("utf8"),
+      ).values(),
     );
     prompts.delete("factory.yaml");
     return {
       revision,
       ...compatibility(manifest),
+      ...grants,
+      ...(manifest.components ? { pins: manifest.components.pins } : {}),
       workers: Object.keys(manifest.workers).length,
       prompts: prompts.size,
       checks: manifest.settings.checks.map((check) => check.argv.join(" ")),
@@ -225,7 +274,13 @@ export function mutate(
     command === "createFactory" && !Object.hasOwn(data, "reasoning")
       ? fields.createFactory.filter((key) => key !== "reasoning")
       : command === "import" && Object.hasOwn(data, "revision")
-        ? ["directory", "revision"]
+        ? [
+            "directory",
+            "revision",
+            ...["repositories", "addition"].filter((key) =>
+              Object.hasOwn(data, key),
+            ),
+          ]
         : fields[command];
   const requestFields =
     command === "activateFactory"
@@ -284,7 +339,7 @@ export function mutate(
         typeof data.directory === "string" && data.directory.startsWith("/"),
         "Select a local factory folder.",
       );
-      const input = inspectFactory(data.directory);
+      const input = inspectImport(data.directory, data);
       if (Object.hasOwn(data, "revision"))
         requireState(
           data.revision === input.revision,

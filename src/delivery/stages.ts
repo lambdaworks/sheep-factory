@@ -131,7 +131,9 @@ export function prepare(store: Store, r: Run) {
       context.expectedOutput = item.outputs;
     }
     const skills = Object.values(worker.skills).map((path) => {
-      const file = manifest.files.find((file) => file.path === path)!;
+      const file =
+        manifest.components?.effective.find((f) => f.path === path) ??
+        manifest.files.find((file) => file.path === path)!;
       return readObject(store.root, file.digest).toString();
     });
     instructions = [

@@ -59,7 +59,7 @@ Iteration 05 delivers a usable local factory. Iteration 07 shows the first evide
 
 ## Open Factory alignment · 36–47
 
-Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–40 and 42–44 are implemented. Phase 41 supports local custom events. Authenticated webhooks and Phases 45–47 remain open.
+Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–40 and 42–45 are implemented. Phase 41 supports local custom events. Authenticated webhooks and Phases 46–47 remain open.
 
 | Plan | Observable result |
 | --- | --- |
@@ -146,6 +146,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0047 Keep stage answers separate from patch authority](adr/0047-ordered-gates.md)
 - [0048 Keep decisions out of code comments](adr/0048-code-comments.md)
 - [0049 Check one machine for the entire delivery](adr/0049-runner-requirements.md)
+- [0050 Pin shared components from owner-selected Git repositories](adr/0050-shared-components.md)
 
 ## Integration checks
 

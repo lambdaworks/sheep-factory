@@ -1,12 +1,13 @@
 import { checkout, readTree, differences } from "../factory/repository.ts";
 import { saveTree } from "../factory/save.ts";
 import { resolveFactory } from "../factory/resolve.ts";
-import { reviewFiles, commitFiles } from "./files.ts";
+import { reviewFiles, commitFiles, sharedFiles } from "./files.ts";
 import { CommandError } from "../contract.ts";
 import { requireState } from "../delivery/git.ts";
 import { createReviewedFactory, destination } from "../factory/destination.ts";
 import { hash } from "../digest.ts";
 import {
+  compareFiles,
   discardDraft,
   pinned,
   prepareDraft,
@@ -15,6 +16,7 @@ import {
 import { canonical } from "../factory/profile.ts";
 import {
   active,
+  frozenSources,
   importDirectory,
   importFactory,
   revisionSource,
@@ -43,6 +45,15 @@ function prepare(store: Store, input: Record<string, unknown>) {
   if (!result.resolved) return { diagnostic: result.diagnostic };
   const { changes, resolved } = result;
   const candidate = resolved.revision;
+  if (resolved.manifest.components)
+    changes.push(
+      ...compareFiles(
+        new Map(),
+        sharedFiles(resolved.manifest.components, (digest) =>
+          resolved.source.objects.get(digest)!,
+        ),
+      ),
+    );
   const kind = "manual";
   let target, existing;
   if (starterDestination(store, source)) {
@@ -149,7 +160,10 @@ export function activateFactory(
     review.candidate,
     review.source,
   );
-  const saved = resolveFactory(existing.directory);
+  const saved = resolveFactory(
+    existing.directory,
+    frozenSources(store, review.source),
+  );
   requireState(
     saved.revision === review.candidate,
     "The factory changed during setup. Review the files again.",

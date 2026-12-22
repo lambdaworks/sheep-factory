@@ -191,7 +191,12 @@ export default class Factory extends View {
               return;
             }
             if (mutation.command === "previewImport") {
-              s.importPreview = { ...result, directory: mutation.directory };
+              s.importPreview = {
+                ...result,
+                directory: mutation.directory,
+                repositories: mutation.repositories,
+                addition: mutation.addition,
+              };
               return;
             }
             if (mutation.command === "linkMachine" && s.picker)
@@ -309,7 +314,9 @@ export default class Factory extends View {
                 editing: false,
                 setup: null,
                 lastImport:
-                  mutation.command === "import" ? s.importPreview : null,
+                  mutation.command === "import" && !s.data?.activeRevision
+                    ? s.importPreview
+                    : null,
                 importPreview: null,
               };
             } else if (!s.picker) {
@@ -482,6 +489,15 @@ export default class Factory extends View {
           s.polling = false;
           this.lastRead = Date.now();
           if (
+            opening &&
+            mutation?.command === "import" &&
+            s.data?.activeRevision &&
+            mutation.revision &&
+            !s.notice &&
+            s.online
+          ) {
+            this.factoryAction(cx, "revision", opening.revision);
+          } else if (
             s.online &&
             !s.notice &&
             (!mutation ||
@@ -881,6 +897,8 @@ export default class Factory extends View {
     }
     s.fullSource = false;
     s.factorySection = null;
+    s.importSettings = false;
+    s.importPreview = null;
     s.editing = false;
     s.justBound = false;
     s.factoryReview = null;
@@ -1030,6 +1048,38 @@ export default class Factory extends View {
     this.setup(cx, "import");
     s.importPreview = s.lastImport;
     cx.notify();
+  }
+  chooseSharedSource(cx, identity) {
+    const s = this.state,
+      preview = s.importPreview,
+      page = s.page;
+    if (!s.online || s.pending || !preview || this.sync(cx)) return;
+    cx.spawn(async (cx) => {
+      try {
+        const folder = await pickFolder({
+          prompt: "Choose a local Git checkout or mirror for " + identity,
+        });
+        if (
+          folder &&
+          s === this.state &&
+          s.page === page &&
+          !s.pending &&
+          s.importPreview === preview &&
+          !s.picker
+        )
+          this.submit(cx, {
+            command: "previewImport",
+            directory: preview.directory,
+            repositories: { ...preview.repositories, [identity]: folder },
+            ...(preview.addition ? { addition: preview.addition } : {}),
+          });
+      } catch {
+        if (s === this.state) {
+          s.notice = "Could not select the Git source.";
+          cx.notify();
+        }
+      }
+    });
   }
   chooseFactory(cx, destination = false) {
     const s = this.state;

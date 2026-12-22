@@ -36,7 +36,9 @@ import { readObject } from "../storage/artifacts.ts";
 import type { Manifest } from "../factory/resolve.ts";
 
 function promptSources(store: Store, manifest: Manifest) {
-  const config = manifest.files.find((f) => f.path === rootFile)!;
+  const config =
+    manifest.components?.effective.find((f) => f.path === rootFile) ??
+    manifest.files.find((f) => f.path === rootFile)!;
   return promptPaths(readObject(store.root, config.digest).toString("utf8"));
 }
 export function promptPaths(yaml: string) {
@@ -113,6 +115,7 @@ function blueprint(
     source: revisionSource(store, revision),
     revision,
     settings,
+    components: manifest.components,
     execution: manifest.execution,
     workerChecks,
     compatibility: workerChecks.slice(0, required.length),

@@ -17,7 +17,10 @@ function runner(file: string, data: RunnerFile) {
   const { platform: p, instanceShape: size } = data;
   return {
     file,
-    name: file.slice("runners/".length).replace(/\.ya?ml$/, ""),
+    name: file
+      .slice("runners/".length)
+      .replace(/\.ya?ml$/, "")
+      .replace(/^@/, ""),
     os: p.os ?? "linux",
     arch: p.arch,
     version: p.mac?.version,

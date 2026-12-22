@@ -159,7 +159,7 @@
                   "fontWeight": "500",
                   "letterSpacing": 1.1,
                   "lineHeight": 1.36,
-                  "content": "DESKTOP    /    DESIGN FILE    +    01–13"
+                  "content": "DESKTOP    /    DESIGN FILE    +    01–14"
                 }
               ]
             },
@@ -1057,6 +1057,62 @@
                           "fontWeight": "400",
                           "lineHeight": 1.36,
                           "content": "Requirements & permissions"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0001",
+                      "name": "14   Phase 45 · Shared components",
+                      "width": "fill_container",
+                      "height": 46,
+                      "stroke": "$line",
+                      "strokeWidth": {
+                        "bottom": 1
+                      },
+                      "gap": 18,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci0002",
+                          "name": "14",
+                          "fill": "$accent",
+                          "fontFamily": "$mono",
+                          "fontSize": 14,
+                          "fontWeight": "500",
+                          "lineHeight": 1.36,
+                          "content": "14"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci0003",
+                          "name": "Phase 45 · Imports",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": 16,
+                          "fontWeight": "550",
+                          "lineHeight": 1.36,
+                          "content": "Phase 45 · Imports"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0004",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1,
+                          "layout": "vertical"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci0005",
+                          "name": "Pinned shared components",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": 14,
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Pinned shared components"
                         }
                       ]
                     }
@@ -180300,6 +180356,3976 @@
             }
           ],
           "context": "Open Machines at the foot of the sidebar. Expand a linked host to reveal Compatibility and View snapshot. Compatibility opens R03 for that host, project and revision. Back restores this expanded row. The slot count reports availability separately from compatibility. Linking another checkout and viewing a snapshot remain independent actions."
+        }
+      ]
+    },
+    {
+      "type": "page",
+      "id": "phase45",
+      "name": "14   Phase 45 · Shared components",
+      "children": [
+        {
+          "type": "frame",
+          "id": "ci000b",
+          "name": "45.1  /  Connect a shared source",
+          "width": 2628,
+          "alignItems": "center",
+          "gap": 23,
+          "height": 64,
+          "padding": [
+            0,
+            24
+          ],
+          "x": 0,
+          "y": 0,
+          "fill": "$chrome",
+          "cornerRadius": 9,
+          "children": [
+            {
+              "type": "text",
+              "id": "ci0006",
+              "name": "45.1",
+              "fontFamily": "$mono",
+              "fontSize": 18,
+              "fill": "$accent",
+              "fontWeight": "400",
+              "lineHeight": 1.38,
+              "content": "45.1"
+            },
+            {
+              "type": "frame",
+              "id": "ci0007",
+              "name": "Divider",
+              "width": 1,
+              "height": 24,
+              "fill": "$line"
+            },
+            {
+              "type": "text",
+              "id": "ci0008",
+              "name": "Connect a shared source",
+              "fontFamily": "$ui",
+              "fontSize": 26,
+              "fill": "$ink",
+              "fontWeight": "600",
+              "lineHeight": 1.38,
+              "content": "Connect a shared source"
+            },
+            {
+              "type": "frame",
+              "id": "ci0009",
+              "name": "Flexible space",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "text",
+              "id": "ci000a",
+              "name": "C01   Imports      /      C02   Add import      /      C03   Aut",
+              "fontFamily": "$ui",
+              "fontSize": 19,
+              "fill": "$muted",
+              "fontWeight": "450",
+              "lineHeight": 1.38,
+              "content": "C01   Imports      /      C02   Add import      /      C03   Authorize folder"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "p45C01",
+          "name": "C01  /  Shared imports",
+          "x": 0,
+          "y": 100,
+          "width": 820,
+          "height": 700,
+          "context": "Factory → Settings → Imports. Read the active revision offline. Check for updates resolves the declarations on disk with fresh owner authorization.",
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "clip": true,
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "children": [
+            {
+              "id": "ci001y",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X5lhf": {
+                  "enabled": true,
+                  "fill": "$ghost"
+                },
+                "KYOh3": {
+                  "fill": "$muted"
+                },
+                "N3nIDC": {
+                  "fill": "$code",
+                  "fontWeight": "500"
+                },
+                "F9nbc": {
+                  "fill": "$raised"
+                },
+                "pp58m": {
+                  "fill": "$accent"
+                },
+                "rUG2D": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "ci0028",
+              "name": "Workspace",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 0,
+              "height": "fill_container",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ci001z",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 11,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ci0020",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci0021",
+                      "name": "Settings",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Settings"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci0022",
+                      "name": "Breadcrumb separator",
+                      "fill": "$dim",
+                      "fontFamily": "$ui",
+                      "fontSize": 18,
+                      "fontWeight": "normal",
+                      "lineHeight": 1.34,
+                      "content": "/"
+                    },
+                    {
+                      "id": "ci0023",
+                      "type": "ref",
+                      "ref": "Z93g61",
+                      "name": "Imports selector",
+                      "descendants": {
+                        "JqbBw": {
+                          "icon": "settings"
+                        },
+                        "UyHoe": {
+                          "content": "Imports"
+                        }
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0024",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "id": "ci0025",
+                      "type": "ref",
+                      "ref": "i27t5",
+                      "name": "View · visual"
+                    },
+                    {
+                      "id": "ci0026",
+                      "type": "ref",
+                      "ref": "hqttD",
+                      "name": "More actions",
+                      "variant": {
+                        "state": "default"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ci0027",
+                  "name": "Content",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 12,
+                  "height": "fill_container",
+                  "padding": [
+                    18,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ci000g",
+                      "name": "Shared imports",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci000e",
+                          "name": "Shared imports",
+                          "fontFamily": "$ui",
+                          "fontSize": 18,
+                          "fill": "$ink",
+                          "fontWeight": "600",
+                          "lineHeight": 1.38,
+                          "content": "Shared imports"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci000f",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "ref",
+                          "id": "ci000c",
+                          "ref": "w5aXL",
+                          "variant": {
+                            "state": "secondary"
+                          },
+                          "name": "Check for updates",
+                          "descendants": {
+                            "b3YJL5": {
+                              "content": "Check for updates"
+                            }
+                          }
+                        },
+                        {
+                          "type": "ref",
+                          "id": "ci000d",
+                          "ref": "w5aXL",
+                          "variant": {
+                            "state": "primary"
+                          },
+                          "name": "+ Add import",
+                          "descendants": {
+                            "vtvHt": {
+                              "content": "+ Add import"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci000h",
+                      "name": "Runs use the reviewed commits. Changes to a branch take effect a",
+                      "fontFamily": "$ui",
+                      "fontSize": 13,
+                      "fill": "$muted",
+                      "fontWeight": "400",
+                      "lineHeight": 1.38,
+                      "content": "Runs use the reviewed commits. Changes to a branch take effect after review and activation.",
+                      "width": "fill_container",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0018",
+                      "name": "Pinned files",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 13,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 8,
+                      "padding": [
+                        14,
+                        16
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "ci000o",
+                          "name": "Identity",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ci000i",
+                              "name": "git-branch",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "git-branch",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci000j",
+                              "name": "tools",
+                              "fontFamily": "$ui",
+                              "fontSize": 15,
+                              "fill": "$ink",
+                              "fontWeight": "600",
+                              "lineHeight": 1.38,
+                              "content": "tools"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci000k",
+                              "name": "github:acme/components",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$code",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "github:acme/components"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ci000l",
+                              "name": "Flexible space",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ci000n",
+                              "name": "main",
+                              "width": "fit_content",
+                              "alignItems": "center",
+                              "gap": 0,
+                              "fill": "$infoBg",
+                              "cornerRadius": 5,
+                              "padding": [
+                                4,
+                                8
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ci000m",
+                                  "name": "main",
+                                  "fontFamily": "$ui",
+                                  "fontSize": 12,
+                                  "fill": "$accent",
+                                  "fontWeight": "500",
+                                  "lineHeight": 1.38,
+                                  "content": "main"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci000r",
+                          "name": "Pinned commit",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci000p",
+                              "name": "Pinned commit",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$muted",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "Pinned commit",
+                              "width": 133,
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci000q",
+                              "name": "83a436cf2e  ·  library",
+                              "fontFamily": "$mono",
+                              "fontSize": 13,
+                              "fill": "$ink",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "83a436cf2e  ·  library",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci000s",
+                          "name": "Divider",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci000w",
+                          "name": "workers/builder/worker.md",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ci000t",
+                              "name": "file-code-2",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "file-code-2",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci000u",
+                              "name": "workers/builder/worker.md",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$code",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "workers/builder/worker.md",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci000v",
+                              "name": "7b14118920",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$muted",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "7b14118920"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0010",
+                          "name": "automations/nightly/automation.md",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ci000x",
+                              "name": "file-code-2",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "file-code-2",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci000y",
+                              "name": "automations/nightly/automation.md",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$code",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "automations/nightly/automation.md",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci000z",
+                              "name": "58ac291ab3",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$muted",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "58ac291ab3"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0014",
+                          "name": "warp-factory-component-exports.yaml",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ci0011",
+                              "name": "file-code-2",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "file-code-2",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci0012",
+                              "name": "warp-factory-component-exports.yaml",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$code",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "warp-factory-component-exports.yaml",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci0013",
+                              "name": "22af890ca0",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$muted",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "22af890ca0"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0017",
+                          "name": "Open imports/tools.yaml",
+                          "width": "fit_content",
+                          "alignItems": "center",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ci0015",
+                              "name": "file-code-2",
+                              "width": 14,
+                              "height": 14,
+                              "icon": "file-code-2",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci0016",
+                              "name": "Open imports/tools.yaml",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$accent",
+                              "fontWeight": "500",
+                              "lineHeight": 1.38,
+                              "content": "Open imports/tools.yaml"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci001d",
+                      "name": "Builder",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci001b",
+                          "name": "Builder",
+                          "fontFamily": "$ui",
+                          "fontSize": 15,
+                          "fill": "$ink",
+                          "fontWeight": "600",
+                          "lineHeight": 1.38,
+                          "content": "Builder"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci001c",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci001a",
+                          "name": "Local override",
+                          "width": "fit_content",
+                          "alignItems": "center",
+                          "gap": 0,
+                          "fill": "$infoBg",
+                          "cornerRadius": 5,
+                          "padding": [
+                            4,
+                            8
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci0019",
+                              "name": "Local override",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fill": "$accent",
+                              "fontWeight": "500",
+                              "lineHeight": 1.38,
+                              "content": "Local override"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci001g",
+                      "name": "From",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci001e",
+                          "name": "From",
+                          "fontFamily": "$ui",
+                          "fontSize": 13,
+                          "fill": "$muted",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "From",
+                          "width": 133,
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci001f",
+                          "name": "workers/tools/builder",
+                          "fontFamily": "$mono",
+                          "fontSize": 13,
+                          "fill": "$ink",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "workers/tools/builder",
+                          "width": "fill_container",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci001j",
+                      "name": "Effective values",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci001h",
+                          "name": "Effective values",
+                          "fontFamily": "$ui",
+                          "fontSize": 13,
+                          "fill": "$muted",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "Effective values",
+                          "width": 133,
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci001i",
+                          "name": "Implement  ·  gpt-5  ·  medium",
+                          "fontFamily": "$ui",
+                          "fontSize": 13,
+                          "fill": "$ink",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "Implement  ·  gpt-5  ·  medium",
+                          "width": "fill_container",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci001k",
+                      "name": "Divider",
+                      "width": "fill_container",
+                      "height": 1,
+                      "fill": "$line"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci001p",
+                      "name": "tools/nightly",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci001n",
+                          "name": "tools/nightly",
+                          "fontFamily": "$ui",
+                          "fontSize": 15,
+                          "fill": "$ink",
+                          "fontWeight": "600",
+                          "lineHeight": 1.38,
+                          "content": "tools/nightly"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci001o",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci001m",
+                          "name": "Enabled",
+                          "width": "fit_content",
+                          "alignItems": "center",
+                          "gap": 0,
+                          "fill": "$addBg",
+                          "cornerRadius": 5,
+                          "padding": [
+                            4,
+                            8
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci001l",
+                              "name": "Enabled",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fill": "$good",
+                              "fontWeight": "500",
+                              "lineHeight": 1.38,
+                              "content": "Enabled"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci001s",
+                      "name": "Trigger",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci001q",
+                          "name": "Trigger",
+                          "fontFamily": "$ui",
+                          "fontSize": 13,
+                          "fill": "$muted",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "Trigger",
+                          "width": 133,
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci001r",
+                          "name": "custom  ·  build.ready",
+                          "fontFamily": "$mono",
+                          "fontSize": 13,
+                          "fill": "$ink",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "custom  ·  build.ready",
+                          "width": "fill_container",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ci001x",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "alignItems": "center",
+                  "gap": 8,
+                  "height": 58,
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "fill": "$chrome",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ci001t",
+                      "name": "lock-keyhole",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "lock-keyhole",
+                      "library": "lucide",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci001u",
+                      "name": "Active revision  ·  e7c23f810b",
+                      "fontFamily": "$ui",
+                      "fontSize": 12,
+                      "fill": "$muted",
+                      "fontWeight": "450",
+                      "lineHeight": 1.38,
+                      "content": "Active revision  ·  e7c23f810b"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci001w",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "ref",
+                      "id": "ci001v",
+                      "ref": "w5aXL",
+                      "variant": {
+                        "state": "disabled"
+                      },
+                      "name": "Review changes",
+                      "descendants": {
+                        "VdVUz": {
+                          "content": "Review changes"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "p45C02",
+          "name": "C02  /  Add import",
+          "x": 904,
+          "y": 100,
+          "width": 820,
+          "height": 700,
+          "context": "The alias names the new file. Validate the YAML and pick a local Git folder before review. No files change while previewing.",
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "clip": true,
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "children": [
+            {
+              "id": "ci0033",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X5lhf": {
+                  "enabled": true,
+                  "fill": "$ghost"
+                },
+                "KYOh3": {
+                  "fill": "$muted"
+                },
+                "N3nIDC": {
+                  "fill": "$code",
+                  "fontWeight": "500"
+                },
+                "F9nbc": {
+                  "fill": "$raised"
+                },
+                "pp58m": {
+                  "fill": "$accent"
+                },
+                "rUG2D": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "ci003d",
+              "name": "Workspace",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 0,
+              "height": "fill_container",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ci0034",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 11,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ci0035",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci0036",
+                      "name": "Settings",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Settings"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci0037",
+                      "name": "Breadcrumb separator",
+                      "fill": "$dim",
+                      "fontFamily": "$ui",
+                      "fontSize": 18,
+                      "fontWeight": "normal",
+                      "lineHeight": 1.34,
+                      "content": "/"
+                    },
+                    {
+                      "id": "ci0038",
+                      "type": "ref",
+                      "ref": "Z93g61",
+                      "name": "Imports selector",
+                      "descendants": {
+                        "JqbBw": {
+                          "icon": "settings"
+                        },
+                        "UyHoe": {
+                          "content": "Imports"
+                        }
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0039",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "id": "ci003a",
+                      "type": "ref",
+                      "ref": "i27t5",
+                      "name": "View · visual"
+                    },
+                    {
+                      "id": "ci003b",
+                      "type": "ref",
+                      "ref": "hqttD",
+                      "name": "More actions",
+                      "variant": {
+                        "state": "default"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ci003c",
+                  "name": "Content",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 17,
+                  "height": "fill_container",
+                  "padding": [
+                    18,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ci002c",
+                      "name": "Add import",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci002a",
+                          "name": "Add import",
+                          "fontFamily": "$ui",
+                          "fontSize": 18,
+                          "fill": "$ink",
+                          "fontWeight": "600",
+                          "lineHeight": 1.38,
+                          "content": "Add import"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci002b",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci002d",
+                      "name": "The alias names the file under imports/. Choose the local Git fo",
+                      "fontFamily": "$ui",
+                      "fontSize": 13,
+                      "fill": "$muted",
+                      "fontWeight": "400",
+                      "lineHeight": 1.38,
+                      "content": "The alias names the file under imports/. Choose the local Git folder in the next step.",
+                      "width": "fill_container",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci002h",
+                      "name": "Alias",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci002e",
+                          "name": "Alias",
+                          "fontFamily": "$ui",
+                          "fontSize": 13,
+                          "fill": "$muted",
+                          "fontWeight": "500",
+                          "lineHeight": 1.38,
+                          "content": "Alias"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci002g",
+                          "name": "Field · tools",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 7,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "cornerRadius": 6,
+                          "fill": "$chrome",
+                          "padding": [
+                            10,
+                            11
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci002f",
+                              "name": "tools",
+                              "fontFamily": "$ui",
+                              "fontSize": 14,
+                              "fill": "$ink",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "tools",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci002i",
+                      "name": "Import YAML",
+                      "fontFamily": "$ui",
+                      "fontSize": 13,
+                      "fill": "$muted",
+                      "fontWeight": "500",
+                      "lineHeight": 1.38,
+                      "content": "Import YAML"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci002m",
+                      "name": "YAML",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 8,
+                      "padding": [
+                        14,
+                        16
+                      ],
+                      "fill": "$chrome",
+                      "height": 142,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci002j",
+                          "name": "source: acme/components@main",
+                          "fontFamily": "$mono",
+                          "fontSize": 12,
+                          "fill": "$code",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "source: acme/components@main"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci002k",
+                          "name": "path: library",
+                          "fontFamily": "$mono",
+                          "fontSize": 12,
+                          "fill": "$code",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "path: library"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci002l",
+                          "name": "bundles: [delivery]",
+                          "fontFamily": "$mono",
+                          "fontSize": 12,
+                          "fill": "$code",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "bundles: [delivery]"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci002s",
+                      "name": "Preview",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "ci002n",
+                          "name": "file-code-2",
+                          "width": 16,
+                          "height": 16,
+                          "icon": "file-code-2",
+                          "library": "lucide",
+                          "fill": "$muted"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci002o",
+                          "name": "imports/tools.yaml",
+                          "fontFamily": "$mono",
+                          "fontSize": 12,
+                          "fill": "$code",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "imports/tools.yaml"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci002p",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci002r",
+                          "name": "New file",
+                          "width": "fit_content",
+                          "alignItems": "center",
+                          "gap": 0,
+                          "fill": "$addBg",
+                          "cornerRadius": 5,
+                          "padding": [
+                            4,
+                            8
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci002q",
+                              "name": "New file",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fill": "$good",
+                              "fontWeight": "500",
+                              "lineHeight": 1.38,
+                              "content": "New file"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci002t",
+                      "name": "Divider",
+                      "width": "fill_container",
+                      "height": 1,
+                      "fill": "$line"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci002x",
+                      "name": "Actions",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "ci002u",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "ref",
+                          "id": "ci002v",
+                          "ref": "w5aXL",
+                          "variant": {
+                            "state": "secondary"
+                          },
+                          "name": "Cancel",
+                          "descendants": {
+                            "b3YJL5": {
+                              "content": "Cancel"
+                            }
+                          }
+                        },
+                        {
+                          "type": "ref",
+                          "id": "ci002w",
+                          "ref": "w5aXL",
+                          "variant": {
+                            "state": "primary"
+                          },
+                          "name": "Check source",
+                          "descendants": {
+                            "vtvHt": {
+                              "content": "Check source"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ci0032",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "alignItems": "center",
+                  "gap": 8,
+                  "height": 58,
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "fill": "$chrome",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ci002y",
+                      "name": "lock-keyhole",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "lock-keyhole",
+                      "library": "lucide",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci002z",
+                      "name": "Active revision  ·  e7c23f810b",
+                      "fontFamily": "$ui",
+                      "fontSize": 12,
+                      "fill": "$muted",
+                      "fontWeight": "450",
+                      "lineHeight": 1.38,
+                      "content": "Active revision  ·  e7c23f810b"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0031",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "ref",
+                      "id": "ci0030",
+                      "ref": "w5aXL",
+                      "variant": {
+                        "state": "disabled"
+                      },
+                      "name": "Review changes",
+                      "descendants": {
+                        "VdVUz": {
+                          "content": "Review changes"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "p45C03",
+          "name": "C03  /  Choose a local Git source",
+          "x": 1808,
+          "y": 100,
+          "width": 820,
+          "height": 700,
+          "context": "Use the same folder picker for setup, additions and refresh. Only the revision records the commit. Folder paths stay local.",
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "clip": true,
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "children": [
+            {
+              "id": "ci004j",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X5lhf": {
+                  "enabled": true,
+                  "fill": "$ghost"
+                },
+                "KYOh3": {
+                  "fill": "$muted"
+                },
+                "N3nIDC": {
+                  "fill": "$code",
+                  "fontWeight": "500"
+                },
+                "F9nbc": {
+                  "fill": "$raised"
+                },
+                "pp58m": {
+                  "fill": "$accent"
+                },
+                "rUG2D": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "ci004t",
+              "name": "Workspace",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 0,
+              "height": "fill_container",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ci004k",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 11,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ci004l",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci004m",
+                      "name": "Settings",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Settings"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci004n",
+                      "name": "Breadcrumb separator",
+                      "fill": "$dim",
+                      "fontFamily": "$ui",
+                      "fontSize": 18,
+                      "fontWeight": "normal",
+                      "lineHeight": 1.34,
+                      "content": "/"
+                    },
+                    {
+                      "id": "ci004o",
+                      "type": "ref",
+                      "ref": "Z93g61",
+                      "name": "Imports selector",
+                      "descendants": {
+                        "JqbBw": {
+                          "icon": "settings"
+                        },
+                        "UyHoe": {
+                          "content": "Imports"
+                        }
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci004p",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "id": "ci004q",
+                      "type": "ref",
+                      "ref": "i27t5",
+                      "name": "View · visual"
+                    },
+                    {
+                      "id": "ci004r",
+                      "type": "ref",
+                      "ref": "hqttD",
+                      "name": "More actions",
+                      "variant": {
+                        "state": "default"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ci004s",
+                  "name": "Content",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 17,
+                  "height": "fill_container",
+                  "padding": [
+                    18,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ci003h",
+                      "name": "Check for updates",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci003f",
+                          "name": "Check for updates",
+                          "fontFamily": "$ui",
+                          "fontSize": 18,
+                          "fill": "$ink",
+                          "fontWeight": "600",
+                          "lineHeight": 1.38,
+                          "content": "Check for updates"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci003g",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci003i",
+                      "name": "Choose a local Git checkout or mirror for each source. Only comm",
+                      "fontFamily": "$ui",
+                      "fontSize": 13,
+                      "fill": "$muted",
+                      "fontWeight": "400",
+                      "lineHeight": 1.38,
+                      "content": "Choose a local Git checkout or mirror for each source. Only committed files are read. No network access is needed.",
+                      "width": "fill_container",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci003x",
+                      "name": "Git source",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 13,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 8,
+                      "padding": [
+                        14,
+                        16
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "ci003p",
+                          "name": "Source",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ci003j",
+                              "name": "git-branch",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "git-branch",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci003k",
+                              "name": "tools",
+                              "fontFamily": "$ui",
+                              "fontSize": 15,
+                              "fill": "$ink",
+                              "fontWeight": "600",
+                              "lineHeight": 1.38,
+                              "content": "tools"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci003l",
+                              "name": "github:acme/components",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$code",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "github:acme/components"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ci003m",
+                              "name": "Flexible space",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ci003o",
+                              "name": "main",
+                              "width": "fit_content",
+                              "alignItems": "center",
+                              "gap": 0,
+                              "fill": "$infoBg",
+                              "cornerRadius": 5,
+                              "padding": [
+                                4,
+                                8
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ci003n",
+                                  "name": "main",
+                                  "fontFamily": "$ui",
+                                  "fontSize": 12,
+                                  "fill": "$accent",
+                                  "fontWeight": "500",
+                                  "lineHeight": 1.38,
+                                  "content": "main"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci003s",
+                          "name": "Directory",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci003q",
+                              "name": "Directory",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$muted",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "Directory",
+                              "width": 133,
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci003r",
+                              "name": "library",
+                              "fontFamily": "$mono",
+                              "fontSize": 13,
+                              "fill": "$ink",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "library",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci003t",
+                          "name": "Divider",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci003w",
+                          "name": "Access",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci003u",
+                              "name": "No Git folder selected",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$muted",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "No Git folder selected",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "ref",
+                              "id": "ci003v",
+                              "ref": "w5aXL",
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "name": "Choose folder",
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Choose folder"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0042",
+                      "name": "Approval required",
+                      "width": "fill_container",
+                      "alignItems": "start",
+                      "gap": 10,
+                      "padding": [
+                        13,
+                        14
+                      ],
+                      "fill": "$warnBg",
+                      "cornerRadius": 8,
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "ci003y",
+                          "name": "lock-keyhole",
+                          "width": 17,
+                          "height": 17,
+                          "icon": "lock-keyhole",
+                          "library": "lucide",
+                          "fill": "$warn"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0041",
+                          "name": "Detail",
+                          "layout": "vertical",
+                          "width": "fill_container",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci003z",
+                              "name": "Approval required",
+                              "fontFamily": "$ui",
+                              "fontSize": 14,
+                              "fill": "$warn",
+                              "fontWeight": "600",
+                              "lineHeight": 1.38,
+                              "content": "Approval required"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci0040",
+                              "name": "Choose a local Git checkout or mirror for github:acme/components",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$code",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "Choose a local Git checkout or mirror for github:acme/components.",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0044",
+                      "name": "Actions",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "ref",
+                          "id": "ci0043",
+                          "ref": "w5aXL",
+                          "variant": {
+                            "state": "secondary"
+                          },
+                          "name": "Cancel",
+                          "descendants": {
+                            "b3YJL5": {
+                              "content": "Cancel"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0045",
+                      "name": "Divider",
+                      "width": "fill_container",
+                      "height": 1,
+                      "fill": "$line"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci004a",
+                      "name": "Active import",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci0048",
+                          "name": "Active import",
+                          "fontFamily": "$ui",
+                          "fontSize": 15,
+                          "fill": "$ink",
+                          "fontWeight": "600",
+                          "lineHeight": 1.38,
+                          "content": "Active import"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0049",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0047",
+                          "name": "Pinned",
+                          "width": "fit_content",
+                          "alignItems": "center",
+                          "gap": 0,
+                          "fill": "$addBg",
+                          "cornerRadius": 5,
+                          "padding": [
+                            4,
+                            8
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci0046",
+                              "name": "Pinned",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fill": "$good",
+                              "fontWeight": "500",
+                              "lineHeight": 1.38,
+                              "content": "Pinned"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci004d",
+                      "name": "tools  ·  main",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci004b",
+                          "name": "tools  ·  main",
+                          "fontFamily": "$ui",
+                          "fontSize": 13,
+                          "fill": "$muted",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "tools  ·  main",
+                          "width": 133,
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci004c",
+                          "name": "83a436cf2e",
+                          "fontFamily": "$mono",
+                          "fontSize": 13,
+                          "fill": "$ink",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "83a436cf2e",
+                          "width": "fill_container",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ci004i",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "alignItems": "center",
+                  "gap": 8,
+                  "height": 58,
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "fill": "$chrome",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ci004e",
+                      "name": "lock-keyhole",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "lock-keyhole",
+                      "library": "lucide",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci004f",
+                      "name": "Active revision  ·  e7c23f810b",
+                      "fontFamily": "$ui",
+                      "fontSize": 12,
+                      "fill": "$muted",
+                      "fontWeight": "450",
+                      "lineHeight": 1.38,
+                      "content": "Active revision  ·  e7c23f810b"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci004h",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "ref",
+                      "id": "ci004g",
+                      "ref": "w5aXL",
+                      "variant": {
+                        "state": "disabled"
+                      },
+                      "name": "Review changes",
+                      "descendants": {
+                        "VdVUz": {
+                          "content": "Review changes"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "ci0050",
+          "name": "45.2  /  Validate and review",
+          "width": 2628,
+          "alignItems": "center",
+          "gap": 23,
+          "height": 64,
+          "padding": [
+            0,
+            24
+          ],
+          "x": 0,
+          "y": 854,
+          "fill": "$chrome",
+          "cornerRadius": 9,
+          "children": [
+            {
+              "type": "text",
+              "id": "ci004v",
+              "name": "45.2",
+              "fontFamily": "$mono",
+              "fontSize": 18,
+              "fill": "$accent",
+              "fontWeight": "400",
+              "lineHeight": 1.38,
+              "content": "45.2"
+            },
+            {
+              "type": "frame",
+              "id": "ci004w",
+              "name": "Divider",
+              "width": 1,
+              "height": 24,
+              "fill": "$line"
+            },
+            {
+              "type": "text",
+              "id": "ci004x",
+              "name": "Validate and review",
+              "fontFamily": "$ui",
+              "fontSize": 26,
+              "fill": "$ink",
+              "fontWeight": "600",
+              "lineHeight": 1.38,
+              "content": "Validate and review"
+            },
+            {
+              "type": "frame",
+              "id": "ci004y",
+              "name": "Flexible space",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "text",
+              "id": "ci004z",
+              "name": "C04   Inherited worker      /      C05   Resolution error      /",
+              "fontFamily": "$ui",
+              "fontSize": 19,
+              "fill": "$muted",
+              "fontWeight": "450",
+              "lineHeight": 1.38,
+              "content": "C04   Inherited worker      /      C05   Resolution error      /      C06   Review update"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "p45C04",
+          "name": "C04  /  Inherited worker",
+          "x": 0,
+          "y": 954,
+          "width": 820,
+          "height": 700,
+          "context": "Factory → Workers → Builder. Keep the effective prompt read-only. The local editor changes only the authored instructions.",
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "clip": true,
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "children": [
+            {
+              "id": "ci0066",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X5lhf": {
+                  "enabled": true,
+                  "fill": "$ghost"
+                },
+                "KYOh3": {
+                  "fill": "$muted"
+                },
+                "N3nIDC": {
+                  "fill": "$code",
+                  "fontWeight": "500"
+                },
+                "rRjHo": {
+                  "fill": "$raised"
+                },
+                "ruY1z": {
+                  "fill": "$accent"
+                },
+                "yTLFQ": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "ci006g",
+              "name": "Workspace",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 0,
+              "height": "fill_container",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ci0067",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ci0068",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci0069",
+                      "name": "Workers",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Workers"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci006a",
+                      "name": "Breadcrumb separator",
+                      "fill": "$dim",
+                      "fontFamily": "$ui",
+                      "fontSize": 18,
+                      "fontWeight": "normal",
+                      "lineHeight": 1.34,
+                      "content": "/"
+                    },
+                    {
+                      "id": "ci006b",
+                      "type": "ref",
+                      "ref": "Z2uqJM",
+                      "name": "Worker selector · Builder",
+                      "variant": {
+                        "state": "default"
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci006c",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "id": "ci006d",
+                      "type": "ref",
+                      "ref": "i27t5",
+                      "name": "View · visual"
+                    },
+                    {
+                      "id": "ci006e",
+                      "type": "ref",
+                      "ref": "hqttD",
+                      "name": "Worker and factory actions",
+                      "variant": {
+                        "state": "default"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ci006f",
+                  "name": "Content",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 13,
+                  "height": "fill_container",
+                  "padding": [
+                    18,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ci0056",
+                      "name": "File",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci0051",
+                          "name": "workers/builder/worker.md",
+                          "fontFamily": "$mono",
+                          "fontSize": 12,
+                          "fill": "$code",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "workers/builder/worker.md"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0052",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0055",
+                          "name": "Used in Build",
+                          "width": "fit_content",
+                          "alignItems": "center",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ci0053",
+                              "name": "arrow-up-right",
+                              "width": 14,
+                              "height": 14,
+                              "icon": "arrow-up-right",
+                              "library": "lucide",
+                              "fill": "$accent"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci0054",
+                              "name": "Used in Build",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$accent",
+                              "fontWeight": "500",
+                              "lineHeight": 1.38,
+                              "content": "Used in Build"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0057",
+                      "name": "Divider",
+                      "width": "fill_container",
+                      "height": 1,
+                      "fill": "$line"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci005i",
+                      "name": "Effective definition",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 13,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 8,
+                      "padding": [
+                        14,
+                        16
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "ci005c",
+                          "name": "Inherited from workers/tools/builder",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci005a",
+                              "name": "Inherited from workers/tools/builder",
+                              "fontFamily": "$ui",
+                              "fontSize": 15,
+                              "fill": "$ink",
+                              "fontWeight": "600",
+                              "lineHeight": 1.38,
+                              "content": "Inherited from workers/tools/builder"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ci005b",
+                              "name": "Flexible space",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ci0059",
+                              "name": "Read-only",
+                              "width": "fit_content",
+                              "alignItems": "center",
+                              "gap": 0,
+                              "fill": "$raised",
+                              "cornerRadius": 5,
+                              "padding": [
+                                4,
+                                8
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ci0058",
+                                  "name": "Read-only",
+                                  "fontFamily": "$ui",
+                                  "fontSize": 12,
+                                  "fill": "$muted",
+                                  "fontWeight": "500",
+                                  "lineHeight": 1.38,
+                                  "content": "Read-only"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci005d",
+                          "name": "Local overrides  ·  harness, body",
+                          "fontFamily": "$ui",
+                          "fontSize": 13,
+                          "fill": "$muted",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "Local overrides  ·  harness, body",
+                          "width": "fill_container",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci005e",
+                          "name": "Divider",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci005f",
+                          "name": "Effective instructions",
+                          "fontFamily": "$ui",
+                          "fontSize": 13,
+                          "fill": "$muted",
+                          "fontWeight": "500",
+                          "lineHeight": 1.38,
+                          "content": "Effective instructions"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci005g",
+                          "name": "Prefer small patches. Follow the local conventions.",
+                          "fontFamily": "$ui",
+                          "fontSize": 14,
+                          "fill": "$ink",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "Prefer small patches. Follow the local conventions.",
+                          "width": "fill_container",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci005h",
+                          "name": "implement  ·  gpt-5  ·  medium",
+                          "fontFamily": "$mono",
+                          "fontSize": 12,
+                          "fill": "$code",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "implement  ·  gpt-5  ·  medium"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci005x",
+                      "name": "Overrides",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 14,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "ci005m",
+                          "name": "Worker role",
+                          "layout": "vertical",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci005j",
+                              "name": "Worker role",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$muted",
+                              "fontWeight": "500",
+                              "lineHeight": 1.38,
+                              "content": "Worker role"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ci005l",
+                              "name": "Field · Implement",
+                              "width": "fill_container",
+                              "alignItems": "center",
+                              "gap": 7,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "cornerRadius": 6,
+                              "fill": "$chrome",
+                              "padding": [
+                                10,
+                                11
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ci005k",
+                                  "name": "Implement",
+                                  "fontFamily": "$ui",
+                                  "fontSize": 14,
+                                  "fill": "$ink",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.38,
+                                  "content": "Implement",
+                                  "width": "fill_container",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci005r",
+                          "name": "Model",
+                          "layout": "vertical",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci005n",
+                              "name": "Model",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$muted",
+                              "fontWeight": "500",
+                              "lineHeight": 1.38,
+                              "content": "Model"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ci005q",
+                              "name": "Field · Inherit",
+                              "width": "fill_container",
+                              "alignItems": "center",
+                              "gap": 7,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "cornerRadius": 6,
+                              "fill": "$raised",
+                              "padding": [
+                                10,
+                                11
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ci005o",
+                                  "name": "Inherit",
+                                  "fontFamily": "$ui",
+                                  "fontSize": 14,
+                                  "fill": "$ink",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.38,
+                                  "content": "Inherit",
+                                  "width": "fill_container",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "ci005p",
+                                  "name": "chevron-down",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-down",
+                                  "library": "lucide",
+                                  "fill": "$muted"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci005w",
+                          "name": "Reasoning",
+                          "layout": "vertical",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci005s",
+                              "name": "Reasoning",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$muted",
+                              "fontWeight": "500",
+                              "lineHeight": 1.38,
+                              "content": "Reasoning"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ci005v",
+                              "name": "Field · Medium",
+                              "width": "fill_container",
+                              "alignItems": "center",
+                              "gap": 7,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "cornerRadius": 6,
+                              "fill": "$raised",
+                              "padding": [
+                                10,
+                                11
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ci005t",
+                                  "name": "Medium",
+                                  "fontFamily": "$ui",
+                                  "fontSize": 14,
+                                  "fill": "$ink",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.38,
+                                  "content": "Medium",
+                                  "width": "fill_container",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "ci005u",
+                                  "name": "chevron-down",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-down",
+                                  "library": "lucide",
+                                  "fill": "$muted"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci005y",
+                      "name": "Local instructions",
+                      "fontFamily": "$ui",
+                      "fontSize": 13,
+                      "fill": "$muted",
+                      "fontWeight": "500",
+                      "lineHeight": 1.38,
+                      "content": "Local instructions"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0060",
+                      "name": "Override",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 6,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 8,
+                      "padding": [
+                        14,
+                        16
+                      ],
+                      "height": 90,
+                      "fill": "$chrome",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci005z",
+                          "name": "Follow the local conventions.",
+                          "fontFamily": "$ui",
+                          "fontSize": 14,
+                          "fill": "$ink",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "Follow the local conventions.",
+                          "width": "fill_container",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ci0065",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "alignItems": "center",
+                  "gap": 8,
+                  "height": 58,
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "fill": "$chrome",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ci0061",
+                      "name": "lock-keyhole",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "lock-keyhole",
+                      "library": "lucide",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci0062",
+                      "name": "Active revision  ·  e7c23f810b",
+                      "fontFamily": "$ui",
+                      "fontSize": 12,
+                      "fill": "$muted",
+                      "fontWeight": "450",
+                      "lineHeight": 1.38,
+                      "content": "Active revision  ·  e7c23f810b"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0064",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "ref",
+                      "id": "ci0063",
+                      "ref": "w5aXL",
+                      "variant": {
+                        "state": "disabled"
+                      },
+                      "name": "Review changes",
+                      "descendants": {
+                        "VdVUz": {
+                          "content": "Review changes"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "p45C05",
+          "name": "C05  /  Missing export",
+          "x": 904,
+          "y": 954,
+          "width": 820,
+          "height": 700,
+          "context": "Missing selectors block activation. Keep the active revision usable and show the exact import field and unmatched export.",
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "clip": true,
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "children": [
+            {
+              "id": "ci007p",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X5lhf": {
+                  "enabled": true,
+                  "fill": "$ghost"
+                },
+                "KYOh3": {
+                  "fill": "$muted"
+                },
+                "N3nIDC": {
+                  "fill": "$code",
+                  "fontWeight": "500"
+                },
+                "F9nbc": {
+                  "fill": "$raised"
+                },
+                "pp58m": {
+                  "fill": "$accent"
+                },
+                "rUG2D": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "ci007z",
+              "name": "Workspace",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 0,
+              "height": "fill_container",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ci007q",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 11,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ci007r",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci007s",
+                      "name": "Settings",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Settings"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci007t",
+                      "name": "Breadcrumb separator",
+                      "fill": "$dim",
+                      "fontFamily": "$ui",
+                      "fontSize": 18,
+                      "fontWeight": "normal",
+                      "lineHeight": 1.34,
+                      "content": "/"
+                    },
+                    {
+                      "id": "ci007u",
+                      "type": "ref",
+                      "ref": "Z93g61",
+                      "name": "Imports selector",
+                      "descendants": {
+                        "JqbBw": {
+                          "icon": "settings"
+                        },
+                        "UyHoe": {
+                          "content": "Imports"
+                        }
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci007v",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "id": "ci007w",
+                      "type": "ref",
+                      "ref": "i27t5",
+                      "name": "View · visual"
+                    },
+                    {
+                      "id": "ci007x",
+                      "type": "ref",
+                      "ref": "hqttD",
+                      "name": "More actions",
+                      "variant": {
+                        "state": "default"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ci007y",
+                  "name": "Content",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 15,
+                  "height": "fill_container",
+                  "padding": [
+                    18,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ci006k",
+                      "name": "Check for updates",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci006i",
+                          "name": "Check for updates",
+                          "fontFamily": "$ui",
+                          "fontSize": 18,
+                          "fill": "$ink",
+                          "fontWeight": "600",
+                          "lineHeight": 1.38,
+                          "content": "Check for updates"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci006j",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci006l",
+                      "name": "Choose a local Git checkout or mirror for each source. Only comm",
+                      "fontFamily": "$ui",
+                      "fontSize": 13,
+                      "fill": "$muted",
+                      "fontWeight": "400",
+                      "lineHeight": 1.38,
+                      "content": "Choose a local Git checkout or mirror for each source. Only committed files are read.",
+                      "width": "fill_container",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0070",
+                      "name": "Git source",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 13,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 8,
+                      "padding": [
+                        14,
+                        16
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "ci006s",
+                          "name": "Source",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ci006m",
+                              "name": "git-branch",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "git-branch",
+                              "library": "lucide",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci006n",
+                              "name": "tools",
+                              "fontFamily": "$ui",
+                              "fontSize": 15,
+                              "fill": "$ink",
+                              "fontWeight": "600",
+                              "lineHeight": 1.38,
+                              "content": "tools"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci006o",
+                              "name": "github:acme/components",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$code",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "github:acme/components"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ci006p",
+                              "name": "Flexible space",
+                              "width": "fill_container",
+                              "height": 1
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ci006r",
+                              "name": "main",
+                              "width": "fit_content",
+                              "alignItems": "center",
+                              "gap": 0,
+                              "fill": "$infoBg",
+                              "cornerRadius": 5,
+                              "padding": [
+                                4,
+                                8
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ci006q",
+                                  "name": "main",
+                                  "fontFamily": "$ui",
+                                  "fontSize": 12,
+                                  "fill": "$accent",
+                                  "fontWeight": "500",
+                                  "lineHeight": 1.38,
+                                  "content": "main"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci006v",
+                          "name": "Directory",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci006t",
+                              "name": "Directory",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$muted",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "Directory",
+                              "width": 133,
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci006u",
+                              "name": "library",
+                              "fontFamily": "$mono",
+                              "fontSize": 13,
+                              "fill": "$ink",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "library",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci006w",
+                          "name": "Divider",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci006z",
+                          "name": "Access",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci006x",
+                              "name": "~/Projects/components",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$code",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "~/Projects/components",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "ref",
+                              "id": "ci006y",
+                              "ref": "w5aXL",
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "name": "Change folder",
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Change folder"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0075",
+                      "name": "imports/tools.yaml  ·  /automations",
+                      "width": "fill_container",
+                      "alignItems": "start",
+                      "gap": 10,
+                      "padding": [
+                        13,
+                        14
+                      ],
+                      "fill": "$delBg",
+                      "cornerRadius": 8,
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "ci0071",
+                          "name": "circle-alert",
+                          "width": 17,
+                          "height": 17,
+                          "icon": "circle-alert",
+                          "library": "lucide",
+                          "fill": "$bad"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0074",
+                          "name": "Detail",
+                          "layout": "vertical",
+                          "width": "fill_container",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci0072",
+                              "name": "imports/tools.yaml  ·  /automations",
+                              "fontFamily": "$ui",
+                              "fontSize": 14,
+                              "fill": "$bad",
+                              "fontWeight": "600",
+                              "lineHeight": 1.38,
+                              "content": "imports/tools.yaml  ·  /automations"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci0073",
+                              "name": "No exported automations matched nightly in github:acme/component",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$code",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "No exported automations matched nightly in github:acme/components.",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0077",
+                      "name": "Actions",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "ref",
+                          "id": "ci0076",
+                          "ref": "w5aXL",
+                          "variant": {
+                            "state": "secondary"
+                          },
+                          "name": "Cancel",
+                          "descendants": {
+                            "b3YJL5": {
+                              "content": "Cancel"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0078",
+                      "name": "Divider",
+                      "width": "fill_container",
+                      "height": 1,
+                      "fill": "$line"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci007d",
+                      "name": "Active import",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci007b",
+                          "name": "Active import",
+                          "fontFamily": "$ui",
+                          "fontSize": 15,
+                          "fill": "$ink",
+                          "fontWeight": "600",
+                          "lineHeight": 1.38,
+                          "content": "Active import"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci007c",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci007a",
+                          "name": "Pinned",
+                          "width": "fit_content",
+                          "alignItems": "center",
+                          "gap": 0,
+                          "fill": "$addBg",
+                          "cornerRadius": 5,
+                          "padding": [
+                            4,
+                            8
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci0079",
+                              "name": "Pinned",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fill": "$good",
+                              "fontWeight": "500",
+                              "lineHeight": 1.38,
+                              "content": "Pinned"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci007g",
+                      "name": "tools  ·  main",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci007e",
+                          "name": "tools  ·  main",
+                          "fontFamily": "$ui",
+                          "fontSize": 13,
+                          "fill": "$muted",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "tools  ·  main",
+                          "width": 133,
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci007f",
+                          "name": "83a436cf2e",
+                          "fontFamily": "$mono",
+                          "fontSize": 13,
+                          "fill": "$ink",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "83a436cf2e",
+                          "width": "fill_container",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci007j",
+                      "name": "Open imports/tools.yaml",
+                      "width": "fit_content",
+                      "alignItems": "center",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "ci007h",
+                          "name": "file-code-2",
+                          "width": 14,
+                          "height": 14,
+                          "icon": "file-code-2",
+                          "library": "lucide",
+                          "fill": "$accent"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ci007i",
+                          "name": "Open imports/tools.yaml",
+                          "fontFamily": "$ui",
+                          "fontSize": 13,
+                          "fill": "$accent",
+                          "fontWeight": "500",
+                          "lineHeight": 1.38,
+                          "content": "Open imports/tools.yaml"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ci007o",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "alignItems": "center",
+                  "gap": 8,
+                  "height": 58,
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "fill": "$chrome",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ci007k",
+                      "name": "lock-keyhole",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "lock-keyhole",
+                      "library": "lucide",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci007l",
+                      "name": "Active revision  ·  e7c23f810b",
+                      "fontFamily": "$ui",
+                      "fontSize": 12,
+                      "fill": "$muted",
+                      "fontWeight": "450",
+                      "lineHeight": 1.38,
+                      "content": "Active revision  ·  e7c23f810b"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci007n",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "ref",
+                      "id": "ci007m",
+                      "ref": "w5aXL",
+                      "variant": {
+                        "state": "disabled"
+                      },
+                      "name": "Review changes",
+                      "descendants": {
+                        "VdVUz": {
+                          "content": "Review changes"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "p45C06",
+          "name": "C06  /  Review shared update",
+          "x": 1808,
+          "y": 954,
+          "width": 820,
+          "height": 700,
+          "context": "Review the pinned commit, source bytes and effective definitions together. Confirm against the reviewed comparison. Never publish virtual files.",
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "clip": true,
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "children": [
+            {
+              "id": "ci008z",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X5lhf": {
+                  "enabled": true,
+                  "fill": "$ghost"
+                },
+                "KYOh3": {
+                  "fill": "$muted"
+                },
+                "N3nIDC": {
+                  "fill": "$code",
+                  "fontWeight": "500"
+                },
+                "F9nbc": {
+                  "fill": "$raised"
+                },
+                "pp58m": {
+                  "fill": "$accent"
+                },
+                "rUG2D": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "ci0099",
+              "name": "Workspace",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 0,
+              "height": "fill_container",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ci0090",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 11,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ci0091",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci0092",
+                      "name": "Settings",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Settings"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci0093",
+                      "name": "Breadcrumb separator",
+                      "fill": "$dim",
+                      "fontFamily": "$ui",
+                      "fontSize": 18,
+                      "fontWeight": "normal",
+                      "lineHeight": 1.34,
+                      "content": "/"
+                    },
+                    {
+                      "id": "ci0094",
+                      "type": "ref",
+                      "ref": "Z93g61",
+                      "name": "Imports selector",
+                      "descendants": {
+                        "JqbBw": {
+                          "icon": "settings"
+                        },
+                        "UyHoe": {
+                          "content": "Imports"
+                        }
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci0095",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "id": "ci0096",
+                      "type": "ref",
+                      "ref": "i27t5",
+                      "name": "View · visual"
+                    },
+                    {
+                      "id": "ci0097",
+                      "type": "ref",
+                      "ref": "hqttD",
+                      "name": "More actions",
+                      "variant": {
+                        "state": "default"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ci0098",
+                  "name": "Content",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 12,
+                  "height": "fill_container",
+                  "padding": [
+                    18,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ci0085",
+                      "name": "Review shared update",
+                      "width": "fill_container",
+                      "alignItems": "center",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci0083",
+                          "name": "Review shared update",
+                          "fontFamily": "$ui",
+                          "fontSize": 18,
+                          "fill": "$ink",
+                          "fontWeight": "600",
+                          "lineHeight": 1.38,
+                          "content": "Review shared update"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0084",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0082",
+                          "name": "3 changes",
+                          "width": "fit_content",
+                          "alignItems": "center",
+                          "gap": 0,
+                          "fill": "$infoBg",
+                          "cornerRadius": 5,
+                          "padding": [
+                            4,
+                            8
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci0081",
+                              "name": "3 changes",
+                              "fontFamily": "$ui",
+                              "fontSize": 12,
+                              "fill": "$accent",
+                              "fontWeight": "500",
+                              "lineHeight": 1.38,
+                              "content": "3 changes"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ci0086",
+                      "name": "Only local files are saved to the checkout. Activation applies t",
+                      "fontFamily": "$ui",
+                      "fontSize": 13,
+                      "fill": "$muted",
+                      "fontWeight": "400",
+                      "lineHeight": 1.38,
+                      "content": "Only local files are saved to the checkout. Activation applies to future runs.",
+                      "width": "fill_container",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci008c",
+                      "name": "Shared/tools/revision",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 5,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 8,
+                      "padding": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci0087",
+                          "name": "Shared/tools/revision",
+                          "fontFamily": "$mono",
+                          "fontSize": 12,
+                          "fill": "$ink",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "Shared/tools/revision",
+                          "width": "fill_container",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci0089",
+                          "name": "Patch",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 4,
+                          "padding": [
+                            6,
+                            8
+                          ],
+                          "fill": "$delBg",
+                          "cornerRadius": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci0088",
+                              "name": "−  main  ·  83a436cf2e",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$bad",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "−  main  ·  83a436cf2e",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci008b",
+                          "name": "Patch",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 4,
+                          "padding": [
+                            6,
+                            8
+                          ],
+                          "fill": "$addBg",
+                          "cornerRadius": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci008a",
+                              "name": "+  main  ·  b38c76509e",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$good",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "+  main  ·  b38c76509e",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci008i",
+                      "name": "Shared/tools/source/workers/builder/worker.md",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 5,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 8,
+                      "padding": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci008d",
+                          "name": "Shared/tools/source/workers/builder/worker.md",
+                          "fontFamily": "$mono",
+                          "fontSize": 12,
+                          "fill": "$ink",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "Shared/tools/source/workers/builder/worker.md",
+                          "width": "fill_container",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci008f",
+                          "name": "Patch",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 4,
+                          "padding": [
+                            6,
+                            8
+                          ],
+                          "fill": "$delBg",
+                          "cornerRadius": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci008e",
+                              "name": "−  Prefer small patches. {{additional_instructions}}",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$bad",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "−  Prefer small patches. {{additional_instructions}}",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci008h",
+                          "name": "Patch",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 4,
+                          "padding": [
+                            6,
+                            8
+                          ],
+                          "fill": "$addBg",
+                          "cornerRadius": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci008g",
+                              "name": "+  Prefer tiny patches. {{additional_instructions}}",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$good",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "+  Prefer tiny patches. {{additional_instructions}}",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci008o",
+                      "name": "Effective/workers/builder/worker.md",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 5,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 8,
+                      "padding": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ci008j",
+                          "name": "Effective/workers/builder/worker.md",
+                          "fontFamily": "$mono",
+                          "fontSize": 12,
+                          "fill": "$ink",
+                          "fontWeight": "400",
+                          "lineHeight": 1.38,
+                          "content": "Effective/workers/builder/worker.md",
+                          "width": "fill_container",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci008l",
+                          "name": "Patch",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 4,
+                          "padding": [
+                            6,
+                            8
+                          ],
+                          "fill": "$delBg",
+                          "cornerRadius": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci008k",
+                              "name": "−  Prefer small patches. Follow the local conventions.",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$bad",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "−  Prefer small patches. Follow the local conventions.",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci008n",
+                          "name": "Patch",
+                          "width": "fill_container",
+                          "alignItems": "center",
+                          "gap": 4,
+                          "padding": [
+                            6,
+                            8
+                          ],
+                          "fill": "$addBg",
+                          "cornerRadius": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci008m",
+                              "name": "+  Prefer tiny patches. Follow the local conventions.",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fill": "$good",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "+  Prefer tiny patches. Follow the local conventions.",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci008t",
+                      "name": "No local files changed",
+                      "width": "fill_container",
+                      "alignItems": "start",
+                      "gap": 10,
+                      "padding": [
+                        13,
+                        14
+                      ],
+                      "fill": "$infoBg",
+                      "cornerRadius": 8,
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "ci008p",
+                          "name": "info",
+                          "width": 17,
+                          "height": 17,
+                          "icon": "info",
+                          "library": "lucide",
+                          "fill": "$accent"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ci008s",
+                          "name": "Detail",
+                          "layout": "vertical",
+                          "width": "fill_container",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ci008q",
+                              "name": "No local files changed",
+                              "fontFamily": "$ui",
+                              "fontSize": 14,
+                              "fill": "$accent",
+                              "fontWeight": "600",
+                              "lineHeight": 1.38,
+                              "content": "No local files changed"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ci008r",
+                              "name": "Existing runs keep their original commit.",
+                              "fontFamily": "$ui",
+                              "fontSize": 13,
+                              "fill": "$code",
+                              "fontWeight": "400",
+                              "lineHeight": 1.38,
+                              "content": "Existing runs keep their original commit.",
+                              "width": "fill_container",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ci008y",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "alignItems": "center",
+                  "gap": 8,
+                  "height": 58,
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "fill": "$chrome",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ci008w",
+                      "name": "Future runs only",
+                      "fontFamily": "$ui",
+                      "fontSize": 12,
+                      "fill": "$muted",
+                      "fontWeight": "400",
+                      "lineHeight": 1.38,
+                      "content": "Future runs only"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ci008x",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "ref",
+                      "id": "ci008u",
+                      "ref": "w5aXL",
+                      "variant": {
+                        "state": "secondary"
+                      },
+                      "name": "Back",
+                      "descendants": {
+                        "b3YJL5": {
+                          "content": "Back"
+                        }
+                      }
+                    },
+                    {
+                      "type": "ref",
+                      "id": "ci008v",
+                      "ref": "w5aXL",
+                      "variant": {
+                        "state": "primary"
+                      },
+                      "name": "Activate",
+                      "descendants": {
+                        "vtvHt": {
+                          "content": "Activate"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     }

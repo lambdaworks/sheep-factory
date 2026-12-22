@@ -33,4 +33,4 @@ Resolve runner references, platform settings, worker defaults and overrides. Eva
 
 [Execution tests](../../test/integration/execution.test.ts) cover admission, source trust and patch decisions. [Placement tests](../../test/integration/runner-queue.test.ts) cover missing reports, incompatible workers and capacity. [Desktop tests](../../test/live/panel-activity.ts) render R01–R08 in an isolated home. The existing [isolation](../../test/integration/isolation.test.ts), [preflight](../../test/integration/preflight.test.ts) and [factory](../../test/integration/factory.test.ts) tests cover the underlying sandbox, permissions and validation.
 
-Next proposed phase · [45 Resolve shared components and imports](45-components.md)
+Next phase · [45 Resolve shared components and imports](45-components.md)

@@ -1,3 +1,4 @@
+import type { Access } from "./shared-source.ts";
 import { relative } from "node:path";
 import { readObject, writeObject, validDigest } from "../storage/artifacts.ts";
 import { transaction } from "../storage/database.ts";
@@ -46,12 +47,28 @@ function record(store: Store, revision: string) {
       readObject(store.root, revision).toString("utf8"),
     );
     for (const file of manifest.files) readObject(store.root, file.digest);
+    if (!("inspection" in manifest) && manifest.components) {
+      const { pins, effective } = manifest.components;
+      for (const file of [...effective, ...pins.flatMap((p) => p.files)])
+        readObject(store.root, file.digest);
+    }
     return manifest;
   } catch {
     throw new RevisionError(
       "Revision evidence is missing or changed. Restore the original objects before using this revision.",
     );
   }
+}
+
+export function frozenSources(store: Store, revision: string): Access {
+  const manifest = record(store, revision);
+  if ("inspection" in manifest || !manifest.components) return {};
+  return {
+    frozen: {
+      pins: manifest.components.pins,
+      read: (digest) => readObject(store.root, digest),
+    },
+  };
 }
 
 export function ready(store: Store, revision: string) {
@@ -66,6 +83,7 @@ export function ready(store: Store, revision: string) {
             !!manifest.blueprint.plan,
             manifest.blueprint.stages.some((s) => s.gateOrder),
             !!manifest.execution,
+            !!manifest.components,
           ),
         ) &&
       manifest.settings.checks.every(
@@ -114,7 +132,10 @@ function select(store: Store, revision: string) {
     );
   if (!current.activeRevision) {
     const directory = importDirectory(store, revision);
-    if (resolveFactory(directory).revision !== revision)
+    if (
+      resolveFactory(directory, frozenSources(store, revision)).revision !==
+      revision
+    )
       throw new RevisionError(
         "The factory changed on disk. Review the current files before binding.",
       );
@@ -155,6 +176,23 @@ export function registerRevision(store: Store, input: Inspection, now: string) {
     store.db
       .prepare("INSERT OR IGNORE INTO factory_files VALUES (?,?,?,?)")
       .run(p, revision, path, digest);
+  }
+  if (!("inspection" in manifest) && manifest.components) {
+    const insert = store.db.prepare(
+      "INSERT OR IGNORE INTO factory_files VALUES (?,?,?,?)",
+    );
+    const remember = (
+      prefix: string,
+      files: { path: string; digest: string }[],
+    ) => {
+      for (const { path, digest } of files) {
+        writeObject(store.root, source.objects.get(digest)!, digest);
+        insert.run(p, revision, prefix + path, digest);
+      }
+    };
+    for (const pin of manifest.components.pins)
+      remember("@shared/" + pin.alias + "/", pin.files);
+    remember("@effective/", manifest.components.effective);
   }
   writeObject(store.root, Buffer.from(canonical(manifest)), revision);
 }

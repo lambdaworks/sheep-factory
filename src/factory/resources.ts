@@ -17,3 +17,11 @@ export type SchemaName = (typeof schemas)[number][0];
 export function resourceSchema(path: string) {
   return schemas.find(([, pattern]) => pattern.test(path))?.[0];
 }
+
+export function overrideParent(path: string) {
+  const match =
+    /^(workers|automations|scorers|runners)\/@([^/]+)\/([^/]+)/.exec(path);
+  if (!match || !resourceSchema(path)) return;
+  const name = match[1] === "runners" ? match[3]!.slice(0, -5) : match[3];
+  return match[2] + "/" + name;
+}

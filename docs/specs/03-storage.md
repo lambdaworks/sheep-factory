@@ -137,7 +137,11 @@ Schema version 5 adds append-only `quality_events`. Each entry references the de
 
 Schema version 4 adds a per-project delivery coordinator record. A refresh may wake a missing observer for a registered active delivery in the original store. Reading an old backup never starts work in the original directory.
 
+For shared imports, `previewImport` reports source identities and, after selection, pinned commits. The owner can supply a `repositories` mapping of identity to absolute Git directory and an optional `addition` containing an alias and import YAML. Repeat these inputs with the preview revision on `import`. Reject a changed result. The mapping is excluded from the manifest.
+
 ## DATA-3 Evidence lifecycle
+
+For [shared components](04-factory.md#shared-components), the manifest lists local files separately from pinned source and effective documents. Track the latter objects in `factory_files` under `@shared/<alias>/` and `@effective/` for backup and collection. These private keys are never checkout paths. Read and verify every referenced digest before using a revision.
 
 Write artifacts to private temporary files, verify hashes and rename atomically before publishing references. After interruption, collect only confirmed unreferenced files. Missing evidence blocks approval and replay. Keep retained metadata visible with an unavailable marker.
 

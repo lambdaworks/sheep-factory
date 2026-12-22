@@ -8,6 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { privateDesktop } from "../support/desktop.ts";
 import { panelData, improveQuality } from "../support/panel-data.ts";
 
+import { git } from "../../src/delivery/git.ts";
 import { branchFixture } from "../support/blueprint.ts";
 import { Store } from "../../src/storage/store.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
@@ -25,6 +26,7 @@ for (const [section, prefix, count] of [
   ["Blueprints", "P", 12],
   ["Gates", "G", 15],
   ["Runners", "R", 8],
+  ["Imports", "C", 6],
 ] as const)
   test(
     section + " renders distinct native frames without submitting work",
@@ -33,6 +35,7 @@ for (const [section, prefix, count] of [
       const path = prepare();
       let draft;
       if (
+        prefix === "C" ||
         prefix === "R" ||
         prefix === "F" ||
         prefix === "N" ||
@@ -73,7 +76,38 @@ workerDefaults:
               ),
             );
           }
-          const { revision } = importFactory(db, resolveFactory(folder), true);
+          const repositories: Record<string, string> = {};
+          if (prefix === "C") {
+            const repo = join(home, "shared");
+            mkdirSync(join(repo, "workers/builder"), { recursive: true });
+            mkdirSync(join(repo, "automations/nightly"), { recursive: true });
+            writeFileSync(
+              join(repo, "workers/builder/worker.md"),
+              "---\nworkerRole: implement\n---\nPrefer small patches. {{additional_instructions}}\n",
+            );
+            writeFileSync(
+              join(repo, "automations/nightly/automation.md"),
+              "---\ntriggers: [{provider: custom, event: build.ready}]\n---\nReview this build.\n",
+            );
+            git(repo, "init", "-qb", "main");
+            git(repo, "add", ".");
+            git(repo, "commit", "-qm", "Library");
+            repositories["github:acme/components"] = repo;
+            mkdirSync(join(folder, "imports"));
+            writeFileSync(
+              join(folder, "imports/tools.yaml"),
+              "source: acme/components@main\nworkers: {include: [builder]}\nautomations: {include: [nightly]}\n",
+            );
+            writeFileSync(
+              join(folder, "workers/builder/worker.md"),
+              "---\nextends: tools/builder\n---\nFollow the local conventions.\n",
+            );
+          }
+          const { revision } = importFactory(
+            db,
+            resolveFactory(folder, { repositories }),
+            true,
+          );
           draft = openEditor(db, { source: revision });
           assert.ok(draft.form);
         } finally {
@@ -103,7 +137,13 @@ workerDefaults:
             join(home, "mods/sheep-factory/capture-" + name + ".js"),
             copy(name),
           );
-      if (prefix === "R" || prefix === "N" || prefix === "P" || prefix === "G")
+      if (
+        prefix === "C" ||
+        prefix === "R" ||
+        prefix === "N" ||
+        prefix === "P" ||
+        prefix === "G"
+      )
         for (const name of ["factory", "work"])
           writeFileSync(
             join(home, "mods/sheep-factory/capture-" + name + ".js"),

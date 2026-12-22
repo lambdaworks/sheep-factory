@@ -172,6 +172,7 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 `src/activation/files.ts`
 
 - `combine`: Combine independent additions only. Overlapping replacements need an explicit choice.
+- `sharedFiles`: Review shared bytes separately. These labels are never repository write targets.
 
 `src/activation/manual.ts`
 
@@ -286,6 +287,12 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 - `factoryCommand`: Finish an interrupted Desktop save or starter publication before reading files from the checkout or changing the binding.
 
+`src/factory/components.ts`
+
+- `expand`: Build an in-memory tree. The original Source stays byte-for-byte editable. Only the merged documents enter the normal schema and execution checks.
+- `expand`: Dependency references can require a standalone instance even when a local worker also extends the same component.
+- `expand`: A virtual addition and a subsequent disk read must have the same order.
+
 `src/factory/destination.ts`
 
 - `folder`: Validate the original spelling before normalizing any path segments. Only the default .factory may be absent. A picked directory must already exist.
@@ -319,8 +326,13 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 - `workers`: An explicit empty collection on a worker replaces its default. Factory-wide restrictions are checked separately and cannot be cleared.
 - `inspectFactory`: An inspection snapshot deliberately has no adapters, check plan or dispatch graph.
 
+`src/factory/resources.ts`
+
+- `overrideParent`: A canonical override has an implicit parent even without an extends key.
+
 `src/factory/revisions.ts`
 
+- `registerRevision`: Keep shared objects reachable through backup and orphan collection. Only `manifest.files` is used for repository writes.
 - `registerRevision`: The caller holds the writer lock. Generated revisions have no external import path.
 
 `src/factory/route-validation.ts`
@@ -335,6 +347,16 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 `src/factory/schemas.ts`
 
 - `marker`: Editors that use yaml-language-server (VS Code, Zed, Neovim and others) read the first-line comment and resolve its path relative to the file.
+
+`src/factory/selections.ts`
+
+- `selectSources`: Excluded files were checked during import and have no frozen bytes.
+
+`src/factory/shared-source.ts`
+
+- `openGit`: The mapping is owner input. Authored source strings never become Git URLs, shell fragments, local paths or an instruction to contact a forge.
+- `openGit`: A branch has priority over a tag.
+- `openSource`: A skill can be selected by frontmatter name. Scanning the catalog must not add unrelated skill bodies to the revision or review.
 
 `src/factory/source.ts`
 

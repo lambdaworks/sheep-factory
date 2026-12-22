@@ -69,7 +69,9 @@ function inputs(cwd: string, task: Suite["tasks"][number]) {
 }
 
 function file(store: Store, m: Manifest, path: string) {
-  const entry = m.files.find((f) => f.path === path)!;
+  const entry =
+    m.components?.effective.find((f) => f.path === path) ??
+    m.files.find((f) => f.path === path)!;
   return readObject(store.root, entry.digest).toString("utf8");
 }
 function builder(store: Store, m: Manifest) {
@@ -102,7 +104,7 @@ function change(store: Store, a: Manifest, b: Manifest) {
       stages: Record<string, { prompt: string | { file: string } }>;
     };
   };
-  const prompt = factory.blueprint.stages[stage.name]!.prompt;
+  const prompt = factory.blueprint.stages[stage.name]?.prompt;
   const scoped =
     Object.values(worker.skills).includes(path) &&
     path.startsWith("workers/" + stage.worker + "/skills/");
@@ -116,7 +118,8 @@ function change(store: Store, a: Manifest, b: Manifest) {
     );
   } else {
     requireState(
-      typeof prompt !== "string" &&
+      prompt &&
+        typeof prompt !== "string" &&
         prompt.file === path &&
         path.startsWith("stages/"),
       "Only builder instructions or a scoped skill can change.",

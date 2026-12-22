@@ -1,3 +1,5 @@
+import { expand } from "./components.ts";
+import type { Access, Components } from "./shared-source.ts";
 import { executionRequirements } from "./requirements.ts";
 import { graph } from "./blueprint.ts";
 import { suites } from "../benchmark/suite.ts";
@@ -150,7 +152,7 @@ function workers(tree: ResolvedFactory) {
   const resolved = [...tree.workers].map(([name, { file, data: w, body }]) => {
     if (
       source
-        .entries("workers/" + name)
+        .entries(file.slice(0, -"/worker.md".length))
         .some((entry) => !["worker.md", "skills"].includes(entry))
     )
       unsupported(
@@ -167,7 +169,7 @@ function workers(tree: ResolvedFactory) {
       f.agentDefaults ? "/agentDefaults" : "/workerDefaults",
     );
     checkPermissions(file, w, "", true);
-    const local = skills(source, "workers/" + name + "/skills");
+    const local = skills(source, file.slice(0, -"worker.md".length) + "skills");
     return [
       name,
       {
@@ -222,7 +224,11 @@ function taskScorer(tree: ResolvedFactory) {
   return { ...resolved, version: hash(canonical(resolved)) };
 }
 export type TaskScorer = NonNullable<ReturnType<typeof taskScorer>>;
-function executionPlan(tree: ResolvedFactory) {
+function executionPlan(
+  tree: ResolvedFactory,
+  original: Source,
+  components?: Components,
+) {
   const { source, factory: f } = tree;
   const problem = blocking(tree.diagnostics);
   if (problem) fail(problem);
@@ -258,13 +264,15 @@ function executionPlan(tree: ResolvedFactory) {
 
   const execution = executionRequirements(tree);
   const manifest = {
-    ...identity(source),
+    ...identity(original),
+    ...(components ? { components } : {}),
     ...(execution ? { execution } : {}),
     adapters: workflowAdapters(
       blueprint.stages.length,
       !!blueprint.plan,
       blueprint.stages.some((s) => s.gateOrder),
       !!execution,
+      !!components,
     ),
     ...(tree.diagnostics.length ? { diagnostics: tree.diagnostics } : {}),
     name: f.name,
@@ -277,7 +285,12 @@ function executionPlan(tree: ResolvedFactory) {
     scorer,
     ...(benchmarks.length ? { benchmarks } : {}),
   };
-  return { source, manifest, revision: hash(canonical(manifest)) };
+  return {
+    source: original,
+    effective: source,
+    manifest,
+    revision: hash(canonical(manifest)),
+  };
 }
 
 function identity(source: Source) {
@@ -289,18 +302,46 @@ function identity(source: Source) {
 }
 export type Manifest = ReturnType<typeof executionPlan>["manifest"];
 
-export function inspectFactory(directory: string) {
+export function inspectFactory(
+  directory: string,
+  access: Access = {},
+  addition?: { alias: string; yaml: string },
+) {
   const source = new Source(directory);
   discover(source);
+  if (addition) {
+    const file = "imports/" + addition.alias + ".yaml";
+    if (
+      !/^[a-zA-Z0-9_-]{1,64}$/.test(addition.alias) ||
+      Buffer.byteLength(addition.yaml) > 65536
+    )
+      invalid(
+        "imports",
+        "/",
+        "Use a short alias with letters, digits, underscores or dashes and up to 64 KiB of YAML.",
+      );
+    if (
+      [...source.files.keys()].some(
+        (path) => path.toLowerCase() === file.toLowerCase(),
+      )
+    )
+      invalid(file, "/", "Choose a new import alias.");
+    source.files.set(file, Buffer.from(addition.yaml));
+  }
   let name = "Factory source";
   let diagnostics: Diagnostic[] = [];
   try {
-    const parsed = parseFactory(source);
+    const expansion = [...source.files.keys()].some((f) =>
+      f.startsWith("imports/"),
+    )
+      ? expand(source, access)
+      : undefined;
+    const parsed = parseFactory(expansion?.tree ?? source);
     name = parsed.factory.name;
-    const tree = resolveReferences(parsed);
+    const tree = resolveReferences(parsed, !!expansion);
     diagnostics = tree.diagnostics;
     diagnostics.push(...capabilityIssues(tree));
-    return executionPlan(tree);
+    return executionPlan(tree, source, expansion?.components);
   } catch (error) {
     if (!(error instanceof FactoryError)) throw error;
     const issue = error.diagnostic;
@@ -319,7 +360,12 @@ export function inspectFactory(directory: string) {
       inspection: true as const,
       diagnostics,
     };
-    return { source, manifest, revision: hash(canonical(manifest)) };
+    return {
+      source,
+      effective: source,
+      manifest,
+      revision: hash(canonical(manifest)),
+    };
   }
 }
 export type Inspection = ReturnType<typeof inspectFactory>;
@@ -337,8 +383,8 @@ export function compatibility(manifest: SnapshotManifest) {
   };
 }
 
-export function resolveFactory(directory: string) {
-  const result = inspectFactory(directory);
+export function resolveFactory(directory: string, access: Access = {}) {
+  const result = inspectFactory(directory, access);
   const { manifest } = result;
   if ("inspection" in manifest) fail(blocking(manifest.diagnostics)!);
   return { ...result, manifest };

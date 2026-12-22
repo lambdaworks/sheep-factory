@@ -60,13 +60,22 @@ function modelFields(doc: ReturnType<typeof parseDocument>, defaults: boolean) {
 }
 
 function project(resolved: Prepared) {
-  const { manifest, source } = resolved;
+  const { manifest, effective: source } = resolved;
   const { settings, blueprint } = manifest;
   const lineCounter = new LineCounter();
   const root = parseDocument(source.read(rootFile), {
     stringKeys: true,
     lineCounter,
   });
+  function workerFields(file: string, body: string) {
+    const bytes = resolved.source.files.get(file);
+    const part = documentFor(
+      file,
+      bytes?.toString("utf8") ?? source.read(file),
+    );
+    const inherited = manifest.components?.origins.some((o) => o.file === file);
+    return { doc: part.doc, instructions: inherited ? part.body.trim() : body };
+  }
   const paths = new Map<string, string[]>();
   const stageLines = new Map<string, number>();
   function visit(path: string[]) {
@@ -93,7 +102,7 @@ function project(resolved: Prepared) {
   const build = buildIndex(blueprint.stages);
   const stages = blueprint.stages.map((stage, index) => {
     const worker = manifest.workers[stage.worker]!;
-    const { doc } = documentFor(worker.file, source.read(worker.file));
+    const { doc, instructions } = workerFields(worker.file, worker.body);
     const config = modelFields(doc, false);
     const path = paths.get(stage.name)!;
     const file = root.getIn([...path, "prompt", "file"]);
@@ -102,7 +111,7 @@ function project(resolved: Prepared) {
     values[index + ".fallback"] =
       doc.getIn(["harness", "model"]) === "" ? "codex" : "inherit";
     values[index + ".reasoning"] = config.reasoning;
-    values[index + ".instructions"] = worker.body;
+    values[index + ".instructions"] = instructions;
     values[index + ".prompt"] = stage.prompt;
     values[index + ".outputs"] = stage.outputs ?? "";
     return {
@@ -158,6 +167,7 @@ function project(resolved: Prepared) {
   return {
     values,
     execution: manifest.execution,
+    components: manifest.components,
     stages,
     start: blueprint.start,
     branched:
@@ -179,20 +189,38 @@ function project(resolved: Prepared) {
       const assigned = stages.findIndex((stage) => stage.worker === name);
       const prefix = assigned < 0 ? "worker." + name + "." : assigned + ".";
       if (assigned < 0) {
-        const { doc } = documentFor(w.file, source.read(w.file));
+        const { doc, instructions } = workerFields(w.file, w.body);
         const settings = modelFields(doc, false);
         values[prefix + "model"] = settings.model;
         values[prefix + "reasoning"] = settings.reasoning;
         values[prefix + "fallback"] =
           doc.getIn(["harness", "model"]) === "" ? "codex" : "inherit";
-        values[prefix + "instructions"] = w.body;
+        values[prefix + "instructions"] = instructions;
       }
       const policy = manifest.execution?.workers[name];
       if (policy)
         values[prefix + "runner"] = policy.inherited
           ? ""
           : (policy.runner ?? "");
-      return { name, role: w.role, file: w.file, prefix };
+      const origin = manifest.components?.origins.find(
+        (o) => o.file === w.file,
+      );
+      return {
+        name,
+        role: w.role,
+        file: w.file,
+        prefix,
+        ...(origin
+          ? {
+              shared: {
+                ...origin,
+                body: w.body,
+                harness: w.harness,
+                local: resolved.source.files.has(w.file),
+              },
+            }
+          : {}),
+      };
     }),
     skills,
     scorer,
@@ -490,6 +518,10 @@ function changeFiles(
   const out = new Map<string, string | null>();
   const put = (path: string, value: string | null) => {
     requireState(
+      resolved.source.files.has(path) || !resolved.effective.files.has(path),
+      "Add a local override to change a shared component.",
+    );
+    requireState(
       !out.has(path) || out.get(path) === value,
       "Two edits target the same file. Edit the shared source in YAML.",
     );
@@ -503,8 +535,31 @@ function changeFiles(
       Object.hasOwn(form.values, key) && typeof value === "string",
       "Choose an editable factory field.",
     );
-  const read = (path: string) =>
-    resolved.source.files.get(path)!.toString("utf8");
+  const read = (path: string) => {
+    const source = resolved.source.files.get(path);
+    requireState(
+      source,
+      "This shared definition is read-only. Add a local override to edit it.",
+    );
+    return source.toString("utf8");
+  };
+  if (
+    form.components?.origins.some(
+      (o) =>
+        o.file === rootFile &&
+        o.parents.some((p) => p.startsWith("blueprints/")),
+    )
+  ) {
+    requireState(
+      !workflow &&
+        !Object.keys(changes).some(
+          (key) =>
+            changed(key) &&
+            (/^[0-9]+\.(inputs|outputs|prompt)$/.test(key) || key === "gate"),
+        ),
+      "Edit the shared blueprint at its source. Local worker overrides remain editable.",
+    );
+  }
   const root = documentFor(rootFile, read(rootFile));
   const { doc } = root;
   let dirty = false;

@@ -26,7 +26,7 @@ import {
   type Files,
 } from "./repository.ts";
 import { checkDirectory, safePath } from "./paths.ts";
-import { revisionSource } from "./revisions.ts";
+import { frozenSources, revisionSource } from "./revisions.ts";
 import { resolveFactory } from "./resolve.ts";
 
 type Entry = {
@@ -215,7 +215,8 @@ export function saveTree(
   }
   checkDirectory(store, directory);
   requireState(
-    resolveFactory(directory).revision === revision,
+    resolveFactory(directory, frozenSources(store, setupSource ?? revision))
+      .revision === revision,
     "Written files differ from the reviewed revision. Review the factory again.",
   );
 }

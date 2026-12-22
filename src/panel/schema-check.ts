@@ -1,7 +1,11 @@
 import { routeIssues } from "../factory/route-validation.ts";
 import type { Factory } from "../factory/portable.ts";
 import { automationIssues } from "../factory/automation.ts";
-import { resourceSchema, type SchemaName } from "../factory/resources.ts";
+import {
+  overrideParent,
+  resourceSchema,
+  type SchemaName,
+} from "../factory/resources.ts";
 import {
   LineCounter,
   isMap,
@@ -219,6 +223,18 @@ export function createChecker(validators: Validators, messages: Messages) {
           message: "Use one YAML mapping without aliases or custom tags.",
         },
       ];
+    }
+    const parent = overrideParent(path);
+    if (parent && data && typeof data === "object" && !Array.isArray(data)) {
+      if ("extends" in data && data.extends !== parent)
+        return [
+          {
+            line: offset + 1,
+            field: "/extends",
+            message: "The override must match its imported identity.",
+          },
+        ];
+      data = { ...data, extends: parent };
     }
     if (resourceSchema(path) === "automation") {
       const problems = automationIssues(data);

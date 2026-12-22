@@ -353,11 +353,38 @@ Run this demo in a subshell to keep the example binding separate from your usual
 )
 ```
 
+### Shared Git components
+
+Open **Factory → Settings → Imports → Add import**. Enter an alias such as `tools` and an import declaration like this one.
+
+```yaml
+source: acme/components@main
+path: library
+workers: {include: [builder]}
+automations: {include: [nightly]}
+```
+
+For an existing declaration, edit the file on disk and use **Check for updates** to resolve the new selection. Choose a trusted local checkout or bare mirror for the source. Sheep Factory reads committed files only. Review the pin and the effective definitions before activation. **Check for updates** repeats this process against the bound factory folder. Running work stays on its original revision.
+
+For a factory declaring `codeForges: [github]` and containing `imports/tools.yaml`, the equivalent commands use the following mapping. Repeat `--source` for each distinct repository. Use `--bind` only for initial setup.
+
+```sh
+source_dir="$HOME/Projects/components"
+node src/cli.ts factory validate .factory --source "github:acme/components=$source_dir"
+node src/cli.ts factory import .factory --source "github:acme/components=$source_dir" --bind
+node src/cli.ts factory refresh --source "github:acme/components=$source_dir"
+```
+
+Review the stored candidate in **Factory → History**. The owner maintains the local Git source. Sheep Factory never fetches from a forge. See [supported imports and overrides](docs/specs/04-factory.md#shared-components).
+
+### Factory commands
+
 | Factory command | Behavior |
 | --- | --- |
 | `validate DIR` | Check the tree offline. Read `valid`, `executable` and `diagnostics` separately. Invalid or unresolved trees exit with 1. A valid tree that needs another adapter exits with 0 and `executable: false`. Leave the store untouched. |
 | `schemas DIR` | Write the schema bundle to `DIR/.schemas/` and add a schema comment to supported factory, import, runner, webhook, settings and benchmark YAML files so editors can complete and check fields. See [editor schemas](docs/specs/04-factory.md#editor-schemas). |
 | `import DIR` | Save a valid tree, including a source-only snapshot. Use `--bind` for an executable initial revision in this checkout. |
+| `refresh --source ID=PATH` | Store a candidate from the bound folder and show the review diff. Keep the active revision unchanged. |
 | `bind DIGEST` | Bind an imported project folder after verifying its files still match the revision. Repeating the same binding is safe. |
 | `show [DIGEST]` | Read the saved manifest for the selected or active revision. |
 | `graph [DIGEST]` | Print the resolved stages, prompt text, gates and ordered transitions. |

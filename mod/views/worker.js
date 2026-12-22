@@ -53,6 +53,29 @@ export function workerView(v, body, modelSettings, addSkill, warning) {
     );
   else head.child(note("Unassigned"));
   body.gap(14).child(head).child(rule());
+  if (w.shared) {
+    const { parents, overrides, harness, body: instructions, local } = w.shared;
+    body
+      .child(title("Inherited from " + parents.join(" → "), 15))
+      .child(
+        note(
+          local
+            ? "Local overrides · " + (overrides.join(", ") || "None")
+            : "Read-only · Add an override to customize this worker.",
+        ),
+      )
+      .child(text("Effective instructions"))
+      .child(text(instructions))
+      .child(
+        note(
+          [w.role, harness.model, harness.reasoningLevel]
+            .filter(Boolean)
+            .join(" · "),
+        ),
+      )
+      .child(rule());
+    if (!local) return;
+  }
   if (executionTabs(v, body, w)) return;
   const role = stack()
     .gap(5)
@@ -76,7 +99,7 @@ export function workerView(v, body, modelSettings, addSkill, warning) {
   if (issue) body.child(issue);
   body.child(
     field(
-      "Worker instructions",
+      w.shared ? "Local instructions" : "Worker instructions",
       e.inputs[w.prefix + "instructions"],
       true,
       issue ? 148 : 177,

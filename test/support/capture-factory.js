@@ -330,10 +330,12 @@ export function frame(v, cx, i) {
       vals = form.values;
     vals["0.prompt"] = "Identify affected paths and checks.";
     vals["0.outputs"] = "A brief plan for reproducing and verifying the issue.";
-    vals["1.model"] = i === 14 ? "example-lite" : "gpt-6.2-sol";
-    vals["1.reasoning"] = i === 3 ? "high" : i === 14 ? "medium" : "inherit";
-    vals["1.instructions"] =
-      "Keep the patch small. Preserve unrelated behavior and add tests where they help.\n\n## Verification\n\n- Record the command you ran and its result.\n- Call out any checks you could not run.";
+    if (!form.components) {
+      vals["1.model"] = i === 14 ? "example-lite" : "gpt-6.2-sol";
+      vals["1.reasoning"] = i === 3 ? "high" : i === 14 ? "medium" : "inherit";
+      vals["1.instructions"] =
+        "Keep the patch small. Preserve unrelated behavior and add tests where they help.\n\n## Verification\n\n- Record the command you ran and its result.\n- Call out any checks you could not run.";
+    }
     vals["2.instructions"] =
       "Inspect the candidate independently. Verify blocking defects and cite evidence. Return findings in severity order.\n\n## Checks\n\n- Compare the patch with the acceptance criteria.\n- Identify missing evidence.";
     form.skills.push({

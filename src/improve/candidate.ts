@@ -6,7 +6,7 @@ import { readObject } from "../storage/artifacts.ts";
 import { requireState } from "../delivery/git.ts";
 import { canonical } from "../factory/profile.ts";
 import { resolveFactory } from "../factory/resolve.ts";
-import { showFactory } from "../factory/revisions.ts";
+import { frozenSources, showFactory } from "../factory/revisions.ts";
 import type { Store } from "../storage/store.ts";
 
 export const nextThreshold = (base: number) =>
@@ -59,12 +59,26 @@ export function resolveThreshold(store: Store, revision: string) {
       }
       writeFileSync(path, bytes, { mode: 0o600, flag: "wx" });
     }
-    const resolved = resolveFactory(dir);
+    const resolved = resolveFactory(dir, frozenSources(store, revision));
     const { manifest, revision: candidate } = resolved;
     const expected = {
       ...base,
       sourceDigest: manifest.sourceDigest,
       files: manifest.files,
+      ...(base.components
+        ? {
+            components: {
+              ...base.components,
+              effective: base.components.effective.map((file) =>
+                file.path === "factory.yaml"
+                  ? manifest.components?.effective.find(
+                      (f) => f.path === file.path,
+                    )
+                  : file,
+              ),
+            },
+          }
+        : {}),
       settings: { ...base.settings, shadowThreshold: target },
     };
     requireState(

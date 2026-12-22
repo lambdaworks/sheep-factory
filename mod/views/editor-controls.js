@@ -91,9 +91,11 @@ export function sourceSelector(v) {
         if (f.worker) s.worker = f.worker;
         if (sectionOf(v) === "Skills") s.skill = f.path;
         if (sectionOf(v) === "Settings") {
+          s.importSettings = f.path.startsWith("imports/");
           s.runnerSettings = f.path.startsWith("runners/");
           if (s.runnerSettings) s.runnerDefinition = f.path;
-          s.scoring = !s.runnerSettings && f.path !== "factory.yaml";
+          s.scoring =
+            !s.importSettings && !s.runnerSettings && f.path !== "factory.yaml";
         }
       }
       v.editFactory(cx, f.path);
@@ -132,8 +134,14 @@ function scopePicker(v, section, raw) {
     return workerSelector(v);
   if (raw) return sourceSelector(v);
   if (section === "Settings") {
-    const selected = s.runnerSettings ? 2 : s.scoring ? 1 : 0;
-    const items = ["Defaults", "Owner & scoring", "Runners"].map(
+    const selected = s.importSettings
+      ? 3
+      : s.runnerSettings
+        ? 2
+        : s.scoring
+          ? 1
+          : 0;
+    const items = ["Defaults", "Owner & scoring", "Runners", "Imports"].map(
       (label, i) => ({
         label,
         id: "settings-" + i,
@@ -142,6 +150,7 @@ function scopePicker(v, section, raw) {
         pick(cx) {
           s.scoring = i === 1;
           s.runnerSettings = i === 2;
+          s.importSettings = i === 3;
           factoryDestination(v, cx, "Settings");
         },
       }),
@@ -197,6 +206,16 @@ export function openSource(v, cx) {
     d.visual.form.execution?.runners.some((r) => r.file === s.runnerDefinition)
   )
     path = s.runnerDefinition;
+  if (section === "Settings" && s.importSettings)
+    path = d.files.find((f) => f.path.startsWith("imports/"))?.path ?? path;
+  if (!d.files.some((f) => f.path === path)) {
+    const alias = path.split("/")[1]?.slice(1);
+    path =
+      d.visual.form.components?.pins.find((p) => p.alias === alias)?.file ??
+      "factory.yaml";
+    s.factorySection = "Settings";
+    s.importSettings = true;
+  }
   v.editFactory(cx, path);
 }
 export function editorControls(v, head, toggle, raw) {

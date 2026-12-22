@@ -112,7 +112,7 @@ export function scheduleCounts(store: Store) {
 function hasAutomationFiles(store: Store, revision: string) {
   return store.db
     .prepare(
-      "SELECT 1 FROM factory_files WHERE project_id=? AND revision=? AND path GLOB 'automations/*/automation.md' LIMIT 1",
+      "SELECT 1 FROM factory_files WHERE project_id=? AND revision=? AND (path GLOB 'automations/*/automation.md' OR path GLOB 'imports/*') LIMIT 1",
     )
     .get(store.projectId, revision);
 }
@@ -127,7 +127,9 @@ export function* automationPlans(store: Store) {
   const { manifest, revision, generation } = showFactory(store);
   const options = entryOptions(manifest);
   for (const a of manifest.automations ?? []) {
-    const file = manifest.files.find((f) => f.path === a.file)!;
+    const file =
+      manifest.components?.effective.find((f) => f.path === a.file) ??
+      manifest.files.find((f) => f.path === a.file)!;
     const raw = readObject(store.root, file.digest)
       .toString("utf8")
       .replace(/\r\n?/g, "\n");

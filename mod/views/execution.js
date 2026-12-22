@@ -211,6 +211,7 @@ export function executionTabs(v, body, w) {
     head.child(
       link("view-runner", "View definition", (cx) => {
         s.runnerDefinition = runner.file;
+        s.importSettings = false;
         s.runnerSettings = true;
         s.scoring = false;
         factoryDestination(v, cx, "Settings");

@@ -44,15 +44,26 @@ The [resource matcher](../../src/factory/resources.ts) selects the single-file s
 | `webhooks/*.yaml` | Ingress definitions | Source | Blocked pending adapters |
 | `runners/*.yaml` | Platform requirements and worker overrides | Settings → Runners, Workers → Execution, Source | [Machine check before launch](02-runtime.md#runner-and-hook-requirements) |
 | Hooks, network and credential requirements | Preserve declarations and check local references | Source | Blocked if effective requirements cannot be enforced |
-| `imports/*.{yaml,yml}` and shared components | Preserve selectors, overrides, settings and export manifests | Source | Shared references remain unresolved offline |
+| `imports/*.{yaml,yml}` and shared components | Preserve selectors, overrides, settings and export manifests | Settings → Imports and Source | [Pinned local Git exports](#shared-components) |
 | `scorers/*/scorer.md` | Names, targets, labels and rubrics | Source, plus Visual for local scoring | One optional task scorer with independent defaults |
 | Benchmark suites and tasks | Validate target, task inventory and named configurations | Source for YAML | [Paired offline suites](#offline-benchmark-suites) with a frozen builder and local controls |
+
+### Shared components
+
+The [local Git policy](../adr/0050-shared-components.md) implements a subset of [Open Factory 0.2.0 shared components](https://github.com/warpdotdev/open-factory-spec/blob/131a6e04ef01c287967a0470a55a9cf48b05b907/SPEC.md#41-shared-factory-components). Use **Factory → Settings → Imports** or the setup import preview. Supply a trusted local checkout or bare mirror for each repository identity. Unresolved imports block execution, including unreferenced automations. An import cannot authorize network access or supply its own local path.
+
+- Name the alias with `imports/<alias>.yaml` or `.yml`. Reserve `warp` and `team`. Use a shorthand or structured Git source. A single declared forge supplies the default. Resolve a full lowercase 40-digit commit, branch, tag or the selected repository's HEAD. A branch wins over an equally named tag. Select a relative subdirectory with `path`. Reject traversal, links and non-regular selected files.
+- Choose bundles from `warp-factory-component-exports.yaml`, per-kind `include` names or globs, and optional exclusions. Reject missing bundles, unmatched includes, empty selections and ambiguous identities. Keep shared documents within 1 MiB each and selected content within 8 MiB. Select shared skills as standalone exports. Embedded skill directories inside a shared worker block resolution. Worker-local skills in the factory take precedence.
+- Reference a selected component with `alias/name`. A same-source parent uses a plain name. A structured cross-source parent must identify one explicit import with a matching revision selector and directory. Reject cycles. Workers, runners, automations and scorers materialize under `@alias/name` unless extended locally. A direct reference still requires the standalone instance. A file at the canonical override path inherits that same component.
+- An extending worker keeps the shared prompt. Text parameters fill `{{name}}` slots. The local body fills `{{additional_instructions}}`. Reject unknown or missing required slots. Merge compatible worker harness fields. Switching harness type resets inherited fields. Inherit omitted automation triggers and recheck the effective target, permissions and runner.
+- Apply settings in order, replacing each authored top-level key. A shared blueprint at `blueprints/<name>.yaml` supplies an inline graph with optional staffing. Recheck the expanded graph with the normal local rules. Shared prompt files, blueprint parameter and gate patches, hosted components and routers are outside this profile.
+- Pin each selected commit and the exact documents it contributes. The editor separates local instructions from effective instructions and shows inherited automation triggers. Changing a declaration requires resolving it again. **Check for updates** reads the bound folder and selected Git sources. Review the commit and source and effective diffs before activation. A stored revision never follows a branch.
 
 ### Automation definitions
 
 Each `automations/<name>/automation.md` identifies an automation by its folder. The frontmatter holds its optional display label, enabled flag (default true), triggers and target. Markdown after the closing fence supplies the run prompt. Preserve original bytes through import and review. A folder rename appears as a removal and addition in the diff. A display label change keeps the same identity.
 
-Require one or more triggers. Only a resolved shared definition may supply inherited triggers. Imports remain unresolved offline. Use `schedule` with `cron_fired` and a UTC cron expression. Each schedule name must be unique and at most one may omit a name. Event triggers accept a provider, event and optional mapping of filters that must all match. Preserve unrecognized providers and show a warning. A custom event uses `provider: custom` and a user-defined event name. Match the name exactly and require every filter to match an own top-level field with the same scalar value and type. A missing required field fails even when the expected value is null. Extra fields are ignored. Unsupported predicates block delivery for that trigger. See [local event intake](09-expansion.md#local-event-intake).
+Require one or more triggers. Only a resolved shared definition may supply inherited triggers. Use `schedule` with `cron_fired` and a UTC cron expression. Each schedule name must be unique and at most one may omit a name. Event triggers accept a provider, event and optional mapping of filters that must all match. Preserve unrecognized providers and show a warning. A custom event uses `provider: custom` and a user-defined event name. Match the name exactly and require every filter to match an own top-level field with the same scalar value and type. A missing required field fails even when the expected value is null. Extra fields are ignored. Unsupported predicates block delivery for that trigger. See [local event intake](09-expansion.md#local-event-intake).
 
 A worker target defaults to the foreman. Inherit the worker’s effective harness and runner, replace declared secret lists and MCP server maps, and combine required repositories. A stage target must exist in the blueprint and excludes worker selection and per-run overrides. Before switching, show any settings the user would remove.
 
@@ -65,7 +76,7 @@ The enabled flag travels with the file. Import, editing, review and activation n
 | Diagnostic | Meaning | Next action |
 | --- | --- | --- |
 | `invalid` | Syntax, schema or cross-file failure | Correct the file or reference |
-| `unresolved` | Required dependency unavailable offline | Preserve the reference and wait for a resolver or provide local definitions |
+| `unresolved` | A required source or export could not be resolved | Select the matching local Git repository, check the ref and selectors or supply local definitions |
 | `unsupported` | Runtime limitation or unsupported schema version | Inspect the source. A version with no validator cannot be declared valid. |
 | `warning` | Advisory such as the deprecated `agentDefaults` alias | Review before editing. Execution can proceed if no blocker remains. |
 

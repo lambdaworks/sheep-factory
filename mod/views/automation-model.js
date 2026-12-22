@@ -58,7 +58,22 @@ export function definitions(d) {
           : [],
       };
     }
-    files.push({ ...file.parsedAutomation, file });
+    const inherited = d.form?.components?.origins.some(
+      (o) => o.file === file.path,
+    );
+    const effective =
+      inherited && d.form.automations.find((a) => a.file === file.path);
+    files.push({
+      ...file.parsedAutomation,
+      file,
+      ...(effective
+        ? {
+            editable: false,
+            events: effective.triggers,
+            meta: { ...file.parsedAutomation.meta, enabled: effective.enabled },
+          }
+        : {}),
+    });
   }
   return files.sort((a, b) => a.name.localeCompare(b.name));
 }

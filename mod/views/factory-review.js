@@ -55,7 +55,19 @@ export function reviewChanges(v, body, r) {
   if (repo) {
     body.child(note(repo.directory));
     if (repo.conflicts.length) return repositoryConflict(v, body, r);
-    if (!repo.writes)
+    if (
+      r.changes.some(
+        (c) => c.path.startsWith("Shared/") || c.path.startsWith("Effective/"),
+      )
+    ) {
+      body
+        .child(heading("Review shared update"))
+        .child(
+          notice(
+            "Check the pinned commits, shared definitions and effective values. Only local files are saved to the checkout. Activation applies to future runs.",
+          ),
+        );
+    } else if (!repo.writes)
       body.child(
         notice(
           "Files on disk · " +
@@ -75,8 +87,10 @@ export function reviewChanges(v, body, r) {
     );
   renderChanges(body, r.changes, r.candidate);
   if (
-    [...r.changes, ...(repo?.activation ?? [])].some((change) =>
-      change.path.startsWith("automations/"),
+    [...r.changes, ...(repo?.activation ?? [])].some(
+      (change) =>
+        change.path.startsWith("automations/") ||
+        change.path.startsWith("Effective/automations/"),
     )
   )
     body.child(

@@ -14,6 +14,7 @@ export function showPane(v, cx, pane, index = v.factoryEdit.visual.index) {
   const e = v.factoryEdit.visual;
   e.index = index;
   if (!pane && index === e.form.stages.length && v.state.data.activeRevision) {
+    v.state.importSettings = false;
     v.state.runnerSettings = false;
     v.state.scoring = true;
     pane = "scoring";

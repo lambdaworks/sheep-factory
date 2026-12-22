@@ -1,3 +1,5 @@
+import { readObject } from "../storage/artifacts.ts";
+import type { Components } from "../factory/shared-source.ts";
 import { CommandError } from "../contract.ts";
 import { requireState } from "../delivery/git.ts";
 import { hash } from "../digest.ts";
@@ -21,6 +23,8 @@ import { saveTree } from "../factory/save.ts";
 import { resolveFactory } from "../factory/resolve.ts";
 import {
   active,
+  frozenSources,
+  showFactory,
   ready,
   registerRevision,
   revisionSource,
@@ -83,6 +87,27 @@ function decisionCandidate(store: Store, decision: Input, base: string) {
   ).resolved;
 }
 
+export function sharedFiles(
+  components: Components | undefined,
+  read: (digest: string) => Buffer,
+) {
+  const result = new Map<string, Buffer>();
+  for (const p of components?.pins ?? []) {
+    const prefix = "Shared/" + p.alias + "/";
+    result.set(
+      prefix + "revision",
+      Buffer.from(
+        [p.identity, p.path || ".", p.ref || "HEAD", p.commit, ""].join("\n"),
+      ),
+    );
+    for (const file of p.files)
+      result.set(prefix + "source/" + file.path, read(file.digest));
+  }
+  for (const file of components?.effective ?? [])
+    result.set("Effective/" + file.path, read(file.digest));
+  return result;
+}
+
 function plan(store: Store, input: Input, root: Bound) {
   assertCheckout(store);
   const { activeRevision: base, generation } = active(store);
@@ -135,7 +160,9 @@ function plan(store: Store, input: Input, root: Bound) {
   const prepared = decision
     ? { resolved: decisionCandidate(store, decision, base) }
     : onDisk
-      ? { resolved: resolveFactory(directory) }
+      ? {
+          resolved: resolveFactory(directory, frozenSources(store, root.saved)),
+        }
       : prepareDraft(store, input, false);
   if (!prepared.resolved) {
     requireState("diagnostic" in prepared, "The candidate is unavailable.");
@@ -202,7 +229,13 @@ function plan(store: Store, input: Input, root: Bound) {
       }
     }
     if (!conflicts.length) {
-      const merged = prepareFiles(next, []);
+      const merged = prepareFiles(
+        next,
+        [],
+        undefined,
+        undefined,
+        frozenSources(store, source),
+      );
       if (!merged.resolved) return { diagnostic: merged.diagnostic };
       for (const path of changesOutside) {
         if (
@@ -241,7 +274,16 @@ function plan(store: Store, input: Input, root: Bound) {
       ? compareFiles(current, files)
       : [];
   const changes =
-    conflict || writes.length ? writes : compareFiles(current, files);
+    conflict || writes.length ? [...writes] : compareFiles(current, files);
+  const before = showFactory(store, base).manifest.components;
+  const after = resolved.manifest.components;
+  if (!conflict && (before || after))
+    changes.push(
+      ...compareFiles(
+        sharedFiles(before, (d) => readObject(store.root, d)),
+        sharedFiles(after, (d) => resolved.source.objects.get(d)!),
+      ),
+    );
   const comparison = hash(
     canonical({
       project: store.projectId,
