@@ -87,7 +87,12 @@ function blueprint(
   const required = workflowWorkers(manifest);
   const workerChecks = assess(manifest, store.projectRoot, base, [
     ...new Set([...required, ...Object.keys(workers)]),
-  ]).map((row) => ({ ...row, reason: row.issue && issues[row.issue] }));
+  ]).map((row) => ({
+    ...row,
+    reason:
+      row.issue &&
+      issues[row.issue] + (row.hookPath ? " (" + row.hookPath + ")" : ""),
+  }));
   const prompts = inspecting ? promptSources(store, manifest) : null;
   const stages = blueprint.stages.map((stage) => {
     const role = workers[stage.worker]!;

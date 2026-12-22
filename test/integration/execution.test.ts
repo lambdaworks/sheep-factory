@@ -209,7 +209,11 @@ test("untrusted, missing, linked and deferred hook sources fail closed", (t) => 
   assert.throws(() => resolveFactory(tree), /non-deferred/);
   put("factory.yaml", source);
   const { manifest, base } = bind();
-  assert.equal(assess(manifest, project, base)[0]?.issue, "hook");
+  assert.equal(assess(manifest, project, base)[0]?.issue, "missing");
+  assert.equal(
+    assess(manifest, project, base)[0]?.hookPath,
+    "rules/policy.json",
+  );
   mkdirSync(join(project, "rules"));
   symlinkSync("../reminders.mjs", join(project, "rules/policy.json"));
   git(project, "add", "rules");

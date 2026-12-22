@@ -15,6 +15,8 @@ export const issues = {
   gui: "Computer use is unavailable.",
   setup: "Setup commands are disabled.",
   hook: "Cannot load a valid policy.json from the pinned commit.",
+  missing:
+    "A hook's policy.json is not in the commit this run starts from. Commit it, then start the run.",
   timeout: "Policy loading timed out.",
 } as const;
 export type Issue = keyof typeof issues;
@@ -93,6 +95,7 @@ function readPolicy(
     "--",
     ":(literal)" + path + "/policy.json",
   );
+  if (!entry.trim()) throw Error("missing");
   const match = /^100644 blob ([0-9a-f]{40,64}) +([0-9]+)\t/.exec(entry);
   if (!match || Number(match[2]) > 16384) throw Error("Invalid source");
   return parse(read("cat-file", "blob", match[1]!));
@@ -114,7 +117,13 @@ function loader(root: string, base: string) {
         performance.now() >= deadline ||
         (e as NodeJS.ErrnoException).code === "ETIMEDOUT" ||
         (e as Error).message === "timeout";
-      return { issue: timeout ? ("timeout" as const) : ("hook" as const) };
+      return {
+        issue: timeout
+          ? ("timeout" as const)
+          : (e as Error).message === "missing"
+            ? ("missing" as const)
+            : ("hook" as const),
+      };
     }
   };
 }
@@ -143,11 +152,13 @@ export function assess(
     let issue = runner
       ? runnerIssue(execution.runners.find((r) => r.name === runner)!)
       : undefined;
+    let hookPath: string | undefined;
     for (const hook of w.hooks) {
       if (issue) break;
       issue = load(hook).issue;
+      if (issue) hookPath = hook.path + "/policy.json";
     }
-    return { worker, runner, issue };
+    return { worker, runner, issue, hookPath };
   });
 }
 
@@ -169,7 +180,8 @@ export function requireExecution(
       blocked.worker +
         (blocked.runner ? " · " + blocked.runner : "") +
         " · " +
-        issues[blocked.issue!],
+        issues[blocked.issue!] +
+        (blocked.hookPath ? " (" + blocked.hookPath + ")" : ""),
     );
 }
 
@@ -200,7 +212,7 @@ export function beforeWrite(
     if (policy?.paths && !policy.paths.some((path) => paths.includes(path)))
       continue;
     const outcome =
-      issue ??
+      (issue === "missing" ? "hook" : issue) ??
       (policy!.action === "ask"
         ? "unanswered"
         : policy!.action === "deny"

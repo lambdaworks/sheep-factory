@@ -317,7 +317,11 @@ export function intake(v, body) {
           (f.copiedFrom.reason
             ? ", which failed: " + f.copiedFrom.reason.replace(/\.?$/, ".")
             : ".") +
-          " Edit the task or raise the time per stage in Advanced settings before you start.",
+          (/\b(seconds?|time ?limit|timed out|timeout)\b/i.test(
+            f.copiedFrom.reason ?? "",
+          )
+            ? " Edit the task or raise the time per stage in Advanced settings before you start."
+            : " Fix that first, then edit the task if needed."),
       ),
     );
   body.child(options);
