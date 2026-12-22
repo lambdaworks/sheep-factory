@@ -278,8 +278,8 @@ export function quality(
  AND (? IS NOT NULL OR json_extract(s.snapshot,'$.draftFactory') IS NULL) ORDER BY s.occurred DESC,d.run_id`,
     )
     .all(p, selected ?? null, selected ?? null, selected ?? null);
-  const gates = store.db
-    .prepare(`SELECT version,event,occurred,json_extract(snapshot,'$.check.exit') as checkExit,json_extract(snapshot,'$.gate') as gate,
+  const gates =
+    store.db.prepare(`SELECT version,event,occurred,json_extract(snapshot,'$.check.exit') as checkExit,json_extract(snapshot,'$.gate') as gate,
  json_extract(snapshot,'$.attempt') as attempt,json_extract(snapshot,'$.decision') as decision
  FROM delivery_events WHERE project_id=? AND run_id=? AND (event='review_completed' OR event IN ('owner_accept','owner_discard','owner_rework')) ORDER BY version`);
   const events = store.db.prepare(

@@ -73,8 +73,9 @@ async function main() {
   try {
     if (action === "remote") {
       if (name === "queue" || name === "tick" || name === "queued") {
-        const { queueRunner, refreshRunners, runnerQueue } =
-          await import("./machine/runner-queue.ts");
+        const { queueRunner, refreshRunners, runnerQueue } = await import(
+          "./machine/runner-queue.ts"
+        );
         if (name === "queued" && !option) return runnerQueue(store);
         if (name === "tick" && !option) return refreshRunners(store, core);
         if (name === "queue" && !option)

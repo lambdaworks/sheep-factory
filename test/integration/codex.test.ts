@@ -93,20 +93,19 @@ test("missing Core credential is distinct from an absent executable and cannot q
   );
 });
 
-test(
-  "Codex selects an exact isolated session and verifies the returned thread ID",
-  { skip: process.platform !== "darwin" },
-  async (t) => {
-    const { execFileSync } = await import("node:child_process");
-    const { codexJson } = await import("../../src/delivery/codex-json.ts");
-    const { sessionSupport } = await import("../../src/delivery/isolation.ts");
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), "hf-session-")));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
-    const binary = join(dir, "codex");
-    const key = "1472e87e-4fb7-4c9e-a496-158597ca6632";
-    const thread = "afa6d03c-404e-4918-857a-32fe2ab384cc";
-    execFileSync("/usr/bin/cc", ["-x", "c", "-", "-o", binary], {
-      input: `
+test("Codex selects an exact isolated session and verifies the returned thread ID", {
+  skip: process.platform !== "darwin",
+}, async (t) => {
+  const { execFileSync } = await import("node:child_process");
+  const { codexJson } = await import("../../src/delivery/codex-json.ts");
+  const { sessionSupport } = await import("../../src/delivery/isolation.ts");
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "hf-session-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const binary = join(dir, "codex");
+  const key = "1472e87e-4fb7-4c9e-a496-158597ca6632";
+  const thread = "afa6d03c-404e-4918-857a-32fe2ab384cc";
+  execFileSync("/usr/bin/cc", ["-x", "c", "-", "-o", binary], {
+    input: `
  #include <stdio.h>
  #include <stdlib.h>
  #include <string.h>
@@ -128,58 +127,56 @@ test(
    puts(getchar()=='!'?"{\\"type\\":\\"thread.started\\",\\"thread_id\\":\\"${key}\\"}":"{\\"type\\":\\"thread.started\\",\\"thread_id\\":\\"${thread}\\"}");
    return 0;
  }`,
-    });
-    assert.equal(sessionSupport(binary), true);
-    assert.equal(sessionSupport(process.execPath), false);
-    // An older executable may run ephemeral calls but lack session support.
-    const legacy = join(dir, "old-cli");
-    execFileSync("/usr/bin/cc", ["-x", "c", "-", "-o", legacy], {
-      input:
-        '#include <stdio.h>\nint main(void){puts("codex-cli 0");return 0;}',
-    });
-    const project = join(dir, "project");
-    seed(project, { factory: true });
-    const { factory } = branchFixture(project);
-    const store = new Store(join(dir, "state"), Date.now, project);
-    t.after(() => store.close());
-    importFactory(store, resolveFactory(factory), true);
-    assert.throws(
-      () =>
-        create(store, "unavailable", demoTask, {
-          binary: legacy,
-          auth: "api-key",
-        }),
-      /cannot confirm and resume/,
+  });
+  assert.equal(sessionSupport(binary), true);
+  assert.equal(sessionSupport(process.execPath), false);
+  // An older executable may run ephemeral calls but lack session support.
+  const legacy = join(dir, "old-cli");
+  execFileSync("/usr/bin/cc", ["-x", "c", "-", "-o", legacy], {
+    input: '#include <stdio.h>\nint main(void){puts("codex-cli 0");return 0;}',
+  });
+  const project = join(dir, "project");
+  seed(project, { factory: true });
+  const { factory } = branchFixture(project);
+  const store = new Store(join(dir, "state"), Date.now, project);
+  t.after(() => store.close());
+  importFactory(store, resolveFactory(factory), true);
+  assert.throws(
+    () =>
+      create(store, "unavailable", demoTask, {
+        binary: legacy,
+        auth: "api-key",
+      }),
+    /cannot confirm and resume/,
+  );
+  assert.equal(
+    store.db.prepare("SELECT count(*) AS n FROM deliveries").get()?.n,
+    0,
+  );
+  const previous = process.env.CODEX_API_KEY;
+  process.env.CODEX_API_KEY = "fixture";
+  t.after(() => {
+    if (previous === undefined) delete process.env.CODEX_API_KEY;
+    else process.env.CODEX_API_KEY = previous;
+  });
+  let actual = "";
+  const turn = (prompt: string, id?: string) =>
+    codexJson(
+      {
+        binary,
+        model: "",
+        reasoning: null,
+        seconds: 5,
+        auth: "api-key",
+        session: { key, id },
+      },
+      dir,
+      {},
+      prompt,
+      (value) => (actual = value),
     );
-    assert.equal(
-      store.db.prepare("SELECT count(*) AS n FROM deliveries").get()?.n,
-      0,
-    );
-    const previous = process.env.CODEX_API_KEY;
-    process.env.CODEX_API_KEY = "fixture";
-    t.after(() => {
-      if (previous === undefined) delete process.env.CODEX_API_KEY;
-      else process.env.CODEX_API_KEY = previous;
-    });
-    let actual = "";
-    const turn = (prompt: string, id?: string) =>
-      codexJson(
-        {
-          binary,
-          model: "",
-          reasoning: null,
-          seconds: 5,
-          auth: "api-key",
-          session: { key, id },
-        },
-        dir,
-        {},
-        prompt,
-        (value) => (actual = value),
-      );
-    assert.equal(turn("scope"), 1);
-    assert.equal(actual, thread);
-    assert.equal(turn("plan", actual), 2);
-    assert.throws(() => turn("!", actual), /expected session/);
-  },
-);
+  assert.equal(turn("scope"), 1);
+  assert.equal(actual, thread);
+  assert.equal(turn("plan", actual), 2);
+  assert.throws(() => turn("!", actual), /expected session/);
+});

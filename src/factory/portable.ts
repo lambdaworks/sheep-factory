@@ -581,13 +581,14 @@ export function resolveReferences(
         [
           ...(spec?.requiredRepos ?? defaults.requiredRepos ?? []),
           ...(data.requiredRepos ?? []),
-        ].map((ref) =>
-          repositories.find(
-            (r) =>
-              r.owner === ref.owner &&
-              r.name === ref.name &&
-              (!ref.codeForge || r.codeForge === ref.codeForge),
-          )!,
+        ].map(
+          (ref) =>
+            repositories.find(
+              (r) =>
+                r.owner === ref.owner &&
+                r.name === ref.name &&
+                (!ref.codeForge || r.codeForge === ref.codeForge),
+            )!,
         ),
       );
       automations.push({

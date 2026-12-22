@@ -186,7 +186,8 @@ function plan(store: Store, input: Input, root: Bound) {
   const conflicts = [];
   const changesOutside = differences(original, disk);
   const resolution = input.resolution as
-    { fingerprint: string; choices: Record<string, string> } | undefined;
+    | { fingerprint: string; choices: Record<string, string> }
+    | undefined;
   if (resolution && resolution.fingerprint !== diskKey)
     throw new CommandError("stale", stale);
   const pending = root.decision && root.saved === resolved.revision;

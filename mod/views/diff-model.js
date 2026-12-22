@@ -97,7 +97,7 @@ export function patchFiles(diff) {
 
 export function patchBlocks(rows, start = 0) {
   const blocks = [];
-  for (let i = start; i < rows.length;) {
+  for (let i = start; i < rows.length; ) {
     const kind = rows[i].kind;
     const lines = [];
     while (rows[i]?.kind === kind && lines.length < 48)

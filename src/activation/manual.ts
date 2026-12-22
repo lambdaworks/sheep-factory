@@ -49,8 +49,9 @@ function prepare(store: Store, input: Record<string, unknown>) {
     changes.push(
       ...compareFiles(
         new Map(),
-        sharedFiles(resolved.manifest.components, (digest) =>
-          resolved.source.objects.get(digest)!,
+        sharedFiles(
+          resolved.manifest.components,
+          (digest) => resolved.source.objects.get(digest)!,
         ),
       ),
     );

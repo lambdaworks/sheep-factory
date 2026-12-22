@@ -153,6 +153,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0053 Limit live comparisons by trials and tokens](adr/0053-live-trials.md)
 - [0054 Activate committed factory changes](adr/0054-committed-factory.md)
 - [0055 Dismiss ended runs instead of deleting them](adr/0055-dismiss-runs.md)
+- [0056 Check formatting and source rules with Biome and Oxc](adr/0056-biome.md)
 
 ## Integration checks
 

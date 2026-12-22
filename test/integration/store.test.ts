@@ -112,33 +112,31 @@ async function race(
   ).filter(Boolean);
 }
 
-test(
-  "concurrent claims dispatch once, two replacements race after expiry",
-  { timeout: 15000 },
-  async (t) => {
-    const root = directory(t);
-    assert.deepEqual(await race(t, root, 6, 1000), [
-      { generation: 1, dispatch: true },
-    ]);
-    assert.deepEqual(await race(t, root, 2, 50000), [
-      { generation: 2, dispatch: false },
-    ]);
-    const store = open(t, root, () => 50001);
-    assert.deepEqual(
-      store.history("demo").map((row) => row.type),
-      ["dispatch_claimed", "observer_claimed"],
-    );
-    assert.equal(
-      readdirSync(root).filter((f) => f.startsWith("fixture-")).length,
-      1,
-    );
-    assert.throws(() => store.show("../unsafe"));
-    assert.throws(() =>
-      store.begin({ ...create, runId: "missing", command: "cancel" }),
-    );
-    assert.throws(() => store.rebuild(), /leases/);
-  },
-);
+test("concurrent claims dispatch once, two replacements race after expiry", {
+  timeout: 15000,
+}, async (t) => {
+  const root = directory(t);
+  assert.deepEqual(await race(t, root, 6, 1000), [
+    { generation: 1, dispatch: true },
+  ]);
+  assert.deepEqual(await race(t, root, 2, 50000), [
+    { generation: 2, dispatch: false },
+  ]);
+  const store = open(t, root, () => 50001);
+  assert.deepEqual(
+    store.history("demo").map((row) => row.type),
+    ["dispatch_claimed", "observer_claimed"],
+  );
+  assert.equal(
+    readdirSync(root).filter((f) => f.startsWith("fixture-")).length,
+    1,
+  );
+  assert.throws(() => store.show("../unsafe"));
+  assert.throws(() =>
+    store.begin({ ...create, runId: "missing", command: "cancel" }),
+  );
+  assert.throws(() => store.rebuild(), /leases/);
+});
 
 test("stale observer cannot renew, publish or repeat dispatch", (t) => {
   let now = 0;

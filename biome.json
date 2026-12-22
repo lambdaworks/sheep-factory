@@ -1,0 +1,124 @@
+{
+  "files": {
+    "includes": [
+      "src/**",
+      "mod/**",
+      "test/**",
+      "scripts/**",
+      "examples/herdr-panes/**",
+      "examples/webhook-relay/**",
+      "schemas/**",
+      "biome.json",
+      "package.json",
+      "tsconfig.json",
+      "!!mod/check.js"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 80,
+    "includes": ["**/*.{js,mjs,ts,json}"]
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "includes": ["**/*.ts", "**/*.mjs", "**/*.js"],
+    "rules": {
+      "preset": "none",
+      "correctness": {
+        "noUnsafeFinally": "error",
+        "noUnreachable": "error"
+      },
+      "suspicious": {
+        "noDebugger": "error",
+        "noAsyncPromiseExecutor": "error",
+        "noConstantBinaryExpressions": "error",
+        "noFallthroughSwitchClause": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["mod/**/*.js"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedVariables": "error",
+            "noUnusedImports": "error",
+            "noUndeclaredVariables": "error"
+          },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["node:*", "**/src/**", "**/test/**"],
+                    "message": "Keep Node, application and test imports out of Desktop."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**/*.ts", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/test/**", "**/*.test.ts"],
+                    "message": "Keep test helpers out of production code."
+                  },
+                  {
+                    "group": ["**/mod/**"],
+                    "message": "Use the panel protocol to communicate with Desktop."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/{delivery,machine,projects,runtime,storage}/**/*.ts",
+        "!**/*.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/test/**", "**/*.test.ts"],
+                    "message": "Keep test helpers out of production code."
+                  },
+                  {
+                    "group": ["**/mod/**"],
+                    "message": "Use the panel protocol to communicate with Desktop."
+                  },
+                  {
+                    "group": ["**/panel/**"],
+                    "message": "Keep core operations independent of the panel."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

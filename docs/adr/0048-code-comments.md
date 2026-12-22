@@ -10,7 +10,7 @@ Comments in the code mixed restatements, workarounds and real decisions. Nothing
 
 Record non-obvious decisions here or in a focused ADR. Delete comments that repeat the code. Fix a workaround, or track it as an issue, instead of explaining it in place.
 
-ESLint rejects new comments with `local/no-comments`. Tool directives such as `@ts-expect-error` are allowed. `eslint-suppressions.json` holds the number of comments still permitted per file. Lint fails when a file gains a comment, and also when it loses one until `npm run lint:prune` lowers its count. The first pass left the notes in tests. SQL migrations, generated code and vendored files are outside the rule.
+The [source check](../../scripts/check-source.mjs) rejects new comments. Tool directives such as `@ts-expect-error` and `biome-ignore` are allowed. [Comment counts](../../scripts/comment-counts.json) track the comments still permitted per file. Lint fails when a file gains a comment, and also when it loses one until `npm run lint:prune` lowers its count. The first pass left the notes in tests. SQL migrations, generated code and vendored files are outside the rule. See [ADR 0056](0056-biome.md) for the change in tooling.
 
 ## Consequences
 

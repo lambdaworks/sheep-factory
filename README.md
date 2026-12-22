@@ -111,7 +111,9 @@ npm run verify
 
 | Command | Coverage |
 | --- | --- |
-| `npm run check` | Prettier, documentation, ESLint and TypeScript. Use `npm run format` to apply formatting. |
+| `npm run check` | Biome, source rules, documentation, generated files and TypeScript. |
+| `npm run lint` | Check Biome rules, duplicate imports and the [comment policy](docs/adr/0048-code-comments.md). |
+| `npm run format:check` | Check formatting with Biome. Use `npm run format` to apply it. |
 | `npm run test:unit` | Focused tests beside the source modules. |
 | `npm run test:integration` | Temporary repositories, SQLite, worker isolation and the Desktop controller. |
 | `npm test` | Both offline groups. Use `node --test test/integration/delivery.test.ts` to run just one file. |

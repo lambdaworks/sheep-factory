@@ -40,7 +40,7 @@ Paths in the last column are relative to `test/integration/` unless they start w
 - Put focused tests beside the module as `*.test.ts`. Use `test/integration/` for
   cross-feature tests and `test/support/` for isolated checkout and Core fixtures.
 - `npm run test:unit` and `npm run test:integration` run those groups separately.
-  `npm run verify` runs Prettier, the docs check, ESLint, TypeScript and all offline tests.
+  `npm run verify` runs Biome, source and docs checks, TypeScript and all offline tests.
 - For Core changes run `npm run test:live`. For native views or installation run
   `npm run test:desktop` in a graphical macOS session. It opens an isolated window.
   SSH, external TLS and paid model checks are separate opt-ins. See [verification](README.md#verify).

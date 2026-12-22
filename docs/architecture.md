@@ -57,7 +57,7 @@ The [scope stage](../src/delivery/scope.ts) ranks committed names for the forema
 after launch. The coordinator validates the selection before reading text for
 the builder. Neither the panel nor the launch command takes a list of files.
 
-Keep feature code independent of the panel. ESLint checks imports in delivery,
+Keep feature code independent of the panel. [Biome](../biome.json) checks imports in delivery,
 machine, projects, runtime and storage. The [installer](../src/panel/install.ts)
 copies the entry files, `check.js` and direct JavaScript files under `mod/views/`, writes
 the Node and CLI paths, then checks the staged mod before replacing a managed install.

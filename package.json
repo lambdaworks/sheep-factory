@@ -22,20 +22,19 @@
     "test:visual": "node scripts/visual.mjs",
     "test:screenshots": "node --test test/live/panel-screenshots.ts",
     "doctor": "node scripts/doctor.mjs",
-    "lint": "eslint src mod test scripts examples/herdr-panes examples/webhook-relay eslint.config.js",
-    "lint:prune": "npm run lint -- --prune-suppressions",
-    "format": "prettier --write src mod test scripts examples/herdr-panes examples/webhook-relay schemas eslint.config.js package.json tsconfig.json",
-    "format:check": "prettier --check src mod test scripts examples/herdr-panes examples/webhook-relay schemas eslint.config.js package.json tsconfig.json",
+    "lint": "biome lint && node scripts/check-source.mjs",
+    "lint:prune": "npm run lint -- --prune",
+    "format": "biome format --write",
+    "format:check": "biome format",
     "check:docs": "node scripts/check-docs.mjs",
-    "check": "npm run format:check && npm run check:docs && node scripts/build-mod-check.mjs --check && node scripts/third-party-notices.mjs --check && npm run lint && npm run typecheck",
+    "check": "biome check && node scripts/check-source.mjs && npm run check:docs && node scripts/build-mod-check.mjs --check && node scripts/third-party-notices.mjs --check && npm run typecheck",
     "verify": "npm run check && npm test"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@types/node": "26.6.12",
-    "@typescript-eslint/parser": "8.76.0",
     "esbuild": "0.28.2",
-    "eslint": "10.17.0",
-    "prettier": "3.10.3",
+    "oxc-parser": "0.164.0",
     "typescript": "5.9.3"
   },
   "dependencies": {
