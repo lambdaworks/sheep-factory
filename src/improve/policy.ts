@@ -1,4 +1,3 @@
-// Only a fixed instruction can cross from discovery into a worker prompt.
 const rules = [
   {
     kind: "duplicates",

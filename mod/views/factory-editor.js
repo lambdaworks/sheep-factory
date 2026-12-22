@@ -68,8 +68,6 @@ import {
   text,
 } from "./shared.js";
 
-// Schema problems for one file, checked locally after a short pause in typing.
-// Parsing takes 10-20 ms in Desktop, so it never runs on each keystroke.
 const checkDelay = 250;
 function checkNow(file) {
   const text = value(file);
@@ -80,7 +78,6 @@ function checkNow(file) {
   return true;
 }
 
-// Desktop reports no event when only the caret moves, so poll its line.
 const cursorPoll = 200;
 function lineAt(text, offset) {
   let line = 1;
@@ -109,8 +106,6 @@ function trackCursor(v, cx) {
     file.cursorEnd = range.end;
     file.showIssue = null;
   }
-  // A native edit can reach autosave before its change callback. Reconcile
-  // stale diagnostics on the existing caret poll once the debounce expires.
   const checked =
     (!file.pendingCheck || Date.now() >= file.checkDue) && checkNow(file);
   const focused = pollAlerts(v, file, cx);
@@ -225,8 +220,6 @@ function mergeEdits(draft, edits) {
   }
 }
 
-// The form the CLI last built, keyed by the file edits it describes. Visual
-// reuses it while those edits are unchanged instead of asking the CLI again.
 const editsKey = (d) => JSON.stringify(draftInput(d).edits);
 
 function rawView(v, cx, form) {
@@ -297,7 +290,6 @@ function applyVisual(v, cx, action, workflow) {
   });
 }
 
-// Apply what a visit to Visual asked for once its form exists.
 function visualIntents(v, cx, form, next) {
   const s = v.state,
     d = v.factoryEdit;
@@ -464,7 +456,6 @@ export function openEditor(v, cx, file, index, draft) {
   const s = v.state;
   if (s.pending || s.picker || !s.data?.graph || v.sync(cx)) return;
   if (v.factoryEdit?.validating) {
-    // validate() opens the editor once the reply settles.
     v.factoryEdit.reopen = [file, index];
     return;
   }
@@ -678,7 +669,6 @@ export function editorAction(v, cx, action, revision) {
   });
 }
 
-// The snapshot poll never replaces native editors or their undo stacks.
 export function editorReply(v, cx, request, result) {
   const s = v.state;
   const { command } = request;
@@ -806,8 +796,6 @@ export function editorReply(v, cx, request, result) {
   return true;
 }
 
-// Local checks update while typing. Saved diagnostics also cover references
-// between files, which the per-file schema check cannot resolve.
 function sourceProblems(d, file) {
   if (!file.pendingCheck) checkNow(file);
   const issues =
@@ -847,8 +835,6 @@ function fileHeading(file, controls, full) {
   if (controls) line.child(controls);
   return line;
 }
-// Keep the saved diagnostic for review gating. The visible field owns the
-// message and its timing, even when autosave replies before the first blur.
 function inlineAttemptsIssue(v) {
   const { visual: e, diagnostic } = v.factoryEdit;
   if (!e || e.preview || !diagnostic) return false;
@@ -1168,7 +1154,6 @@ export function editorFooter(v) {
               : d.diagnostic
                 ? "Source only"
                 : "Ready to bind";
-  // Both setup controls are disabled while the preview owns the actions.
   if (setup && d.visual?.preview && (v.compactWorkflow || v.panelHeight < 680))
     return null;
   const preview = !!d.visual?.preview || d.visual?.pane === "delete";

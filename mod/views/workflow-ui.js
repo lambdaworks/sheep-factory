@@ -1,8 +1,9 @@
-import { theme } from "herdr";
+import * as host from "herdr";
 import { row, stack, text, button, icon, field } from "./shared.js";
 import { invalidAttempts } from "../model.js";
 
 export { icon } from "./shared.js";
+const { theme } = host;
 export const label = (title) => text(title, theme().muted, 13);
 export const title = (name, size = 21) =>
   text(name, theme().foreground, size).font_semibold();
@@ -42,7 +43,16 @@ export const inset = (v) =>
       : v.compactWorkflow
         ? 20
         : 36;
-// The drawer can leave more workspace than the rail just above its breakpoint.
+export const zoom = () => Number(host.settings?.()?.zoom) || 1;
+export function measure(v, key, element) {
+  return element.on_size_change((size, cx) => {
+    const heights = (v.heights ??= {}),
+      height = size.height / zoom();
+    if (Math.abs((heights[key] ?? 0) - height) < 1) return;
+    heights[key] = height;
+    cx.notify();
+  });
+}
 export const stackFields = (v) =>
   (v.workspaceWidth ?? v.panelWidth ?? 820) < 460;
 export const split = (v, left, right) =>

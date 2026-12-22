@@ -25,7 +25,6 @@ export function finishAcceptance(store: Store, r: Run) {
   try {
     publish(r.root, r.branch!, r.candidate!.commit);
   } catch (error) {
-    // Keep the gate so the owner can clear the branch and accept again, or discard.
     return stop(
       store,
       r,
@@ -187,7 +186,6 @@ export function decide(
     save(store, r, "owner_" + action);
     if (r.state === "running") {
       r.stage = "build";
-      // The enclosing Foreman continues. The writer and reviewer each get a fresh child session.
       if (r.cursor) r.cursor = routes.rework.to;
       r.attempt++;
       r.feedback = reason;

@@ -75,8 +75,6 @@ function publish(j: Journal, index: number, content: Buffer) {
   linkSync(temp, safePath(j.directory, entry.path));
 }
 
-// The journal is durable before the first checkout change. A missing receipt
-// rolls back only bytes we wrote. An intervening owner's edit always wins.
 export function recoverSave(store: Store) {
   const path = journal(store);
   if (!existsSync(path)) return;

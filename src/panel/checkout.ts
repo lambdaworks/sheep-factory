@@ -8,7 +8,6 @@ import { scheduleRows } from "../machine/schedule-list.ts";
 export function openPanelStore(home: string) {
   const root = projectRoot();
   try {
-    // One process checks both. It fails when HEAD has no commit.
     const [top] = git(root, "rev-parse", "--show-toplevel", "HEAD").split("\n");
     if (top !== root) throw Error();
   } catch {
@@ -20,8 +19,6 @@ export function openPanelStore(home: string) {
   return new Store(home, Date.now, root);
 }
 
-// This route is imported directly by the CLI. Keep delivery, editor and model
-// dependencies out of the schedule read path.
 export function panelSchedules(home: string) {
   try {
     const store = openPanelStore(home);

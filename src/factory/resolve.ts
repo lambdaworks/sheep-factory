@@ -39,7 +39,6 @@ type Controls = {
   shadowSamplingRate?: number;
 };
 
-// The rules live in schemas/sheep-factory.schema.json, shared with editors.
 function controls(value: unknown = { version: 1 }) {
   const check = herdrControls<Controls>("factory");
   if (!check(value)) controlIssue(rootFile, "/x-herdr", check.errors![0]!);
@@ -153,8 +152,6 @@ function workers(tree: ResolvedFactory) {
         "/",
         "Use worker.md and a local skills directory only.",
       );
-    // An explicit empty collection on a worker replaces its default.
-    // Factory-wide restrictions are checked separately and cannot be cleared.
     checkPermissions(
       rootFile,
       {
@@ -285,7 +282,6 @@ function identity(source: Source) {
 }
 export type Manifest = ReturnType<typeof executionPlan>["manifest"];
 
-// An inspection snapshot deliberately has no adapters, check plan or dispatch graph.
 export function inspectFactory(directory: string) {
   const source = new Source(directory);
   discover(source);

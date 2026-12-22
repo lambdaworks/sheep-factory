@@ -624,7 +624,6 @@ test("a late shadow score cannot count or block a discard, even with a replayed 
   const { store, core } = setup(t);
   create(store, "late");
 
-  // Simulate an unavailable score store when the candidate arrives.
   store.db.exec(
     "CREATE TRIGGER fail_score BEFORE INSERT ON quality_events WHEN NEW.kind='shadow' BEGIN SELECT RAISE(ABORT,'offline'); END;",
   );

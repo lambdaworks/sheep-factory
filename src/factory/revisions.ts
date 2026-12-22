@@ -133,7 +133,6 @@ export function bindFactory(store: Store, revision: string) {
   return transaction(store.db, () => select(store, revision));
 }
 
-// The caller holds the writer lock. Generated revisions have no external import path.
 export function registerRevision(store: Store, input: Inspection, now: string) {
   if (!store.db.isTransaction)
     throw new RevisionError("Register a revision inside a transaction.");

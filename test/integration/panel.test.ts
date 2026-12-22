@@ -1573,7 +1573,6 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.state.visualIndex = 4;
   editorReply(view, cx, { command: "openFactoryDraft" }, opened);
   const draft = view.factoryEdit;
-  // Opening a file runs the local schema check before any save.
   assert.deepEqual(draft.files[0].issues, [
     { line: 1, field: "/", message: "This value must be object." },
   ]);

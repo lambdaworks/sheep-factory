@@ -306,6 +306,7 @@ test("onboarding databases gain runner support without replaying factory migrati
   const original = new Store(home);
   const { revision } = importFactory(original, resolveFactory(example));
   original.db.exec(`
+    ALTER TABLE occurrences DROP COLUMN pid;
     DROP TABLE machine_identity;
     DROP TABLE event_deliveries; DROP TABLE event_intake; DROP TABLE event_grants; DROP TABLE IF EXISTS factory_checkout;
     DROP TABLE runner_queue;
@@ -346,7 +347,7 @@ test("opening a phase 2 store backs it up before migrating", (t) => {
   db.close();
   const store = new Store(home);
   t.after(() => store.close());
-  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 22);
+  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 23);
   assert.equal(active(store).activeRevision, null);
   const dir = readdirSync(home).find((name) =>
     name.startsWith("pre-migration-"),
@@ -581,7 +582,6 @@ test("factory schemas writes a self-contained bundle and editor comments", (t) =
   );
   assert.deepEqual(writeSchemas(tree).annotated, []);
 
-  // An editor resolves every reference from the written folder alone.
   const folder = join(tree, first.directory);
   const ajv = new Ajv2020({ strict: false });
   for (const name of readdirSync(folder))

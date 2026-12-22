@@ -116,7 +116,6 @@ function results(v, b, item, test) {
       automation: item.name,
       draft: true,
     },
-    // Sibling triggers of this automation are alternatives in real routing.
     ...rows.filter(
       (r) =>
         r.automation !== item.name ||

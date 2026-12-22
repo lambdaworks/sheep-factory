@@ -37,7 +37,6 @@ export function readObject(root: string, digest: string) {
   }
 }
 
-// Call under the same writer lock as reference insertion and orphan collection.
 export function putObject(
   root: string,
   bytes: Buffer,

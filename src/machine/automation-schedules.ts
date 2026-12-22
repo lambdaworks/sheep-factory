@@ -88,8 +88,6 @@ function delivery(prompt: string, value: unknown) {
   };
 }
 
-// Snapshot polls need only the number of active definitions. Avoid computing
-// calendars, opening task files or prefetching private conversion previews.
 export function scheduleCounts(store: Store) {
   const { activeRevision: revision, generation } = active(store);
   const row = store.db
@@ -163,8 +161,6 @@ export function* automationPlans(store: Store) {
   }
 }
 
-// A preview never creates a grant. The stable key deliberately excludes the
-// revision so a reauthorization keeps history and cannot replay an instant.
 export function automationSchedules(store: Store) {
   const rows: {
     id: string;

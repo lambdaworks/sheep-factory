@@ -57,7 +57,6 @@ export function herdrCore(binary = "hc"): Core {
   }
   return {
     codexCredential() {
-      // Check the worker environment. Only a status word crosses the Core API.
       try {
         const result = json(
           "exec",

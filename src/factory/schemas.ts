@@ -9,8 +9,6 @@ import { join, posix, resolve } from "node:path";
 import { resourceSchema } from "./resources.ts";
 import { invalid, rootFile, schemaFiles, upstream } from "./source.ts";
 
-// Editors that use yaml-language-server (VS Code, Zed, Neovim and others)
-// read the first-line comment and resolve its path relative to the file.
 const marker = /^#\s*yaml-language-server:.*\n?/;
 export const schemaFolder = ".schemas/open-factory-" + upstream.version;
 
@@ -22,7 +20,6 @@ function directory(path: string) {
   return lstatSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
 }
 
-// The YAML documents this profile reads, each with its schema.
 function documents(root: string) {
   const found: [string, string][] = [];
   if (file(join(root, rootFile)))
@@ -62,8 +59,6 @@ export function modeline(document: string, schema: string) {
   return "# yaml-language-server: $schema=" + target + "\n";
 }
 
-// Writes the schema bundle into the factory and points each YAML file at it.
-// Rerunning replaces the bundle and the first-line comments in place.
 export function writeSchemas(target: string) {
   const root = resolve(target);
   if (!directory(root) || !file(join(root, rootFile)))

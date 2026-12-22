@@ -61,7 +61,6 @@ export function resolveThreshold(store: Store, revision: string) {
     }
     const resolved = resolveFactory(dir);
     const { manifest, revision: candidate } = resolved;
-    // File bytes and source hashes change. No other effective setting may change.
     const expected = {
       ...base,
       sourceDigest: manifest.sourceDigest,

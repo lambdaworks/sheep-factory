@@ -9,8 +9,6 @@ const coordinatorId = id(process.argv[3]);
 const store = new Store(process.env.SHEEP_FACTORY_HOME!);
 const core = herdrCore();
 
-// Bound the lifetime of this fixture observer. A later reconcile can resume
-// from its last committed observation without allocating a second worker.
 try {
   for (let poll = 0; poll < 10; poll++) {
     if (poll) await delay(Math.min(250 * 2 ** (poll - 1), 2000));

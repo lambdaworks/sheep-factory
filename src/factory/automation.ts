@@ -1,5 +1,3 @@
-// These constraints are shared with Desktop. Structural checks stay in the
-// pinned schema. A reference to a shared component still needs resolution.
 export type Trigger = {
   provider: string;
   event: string;

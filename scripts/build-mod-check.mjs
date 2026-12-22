@@ -1,7 +1,3 @@
-// Builds mod/check.js: precompiled schema validators, the YAML parser and
-// src/panel/schema-check.ts in one module that Desktop can load without Node.
-// Run `npm run build:mod-check` after changing schemas/, the pinned upstream
-// schemas or src/panel/schema-check.ts. `--check` fails when the file is stale.
 import { Ajv2020 } from "ajv/dist/2020.js";
 import standalone from "ajv/dist/standalone/index.js";
 import { build } from "esbuild";
@@ -25,7 +21,6 @@ for (const [name, bytes] of schemaFiles()) {
     ajv.addSchema(JSON.parse(bytes.toString("utf8")), name);
 }
 
-// Desktop has no require(): import the two ajv runtime helpers instead.
 const validators = (standalone.default ?? standalone)(ajv, {
   factory: "sheep-factory.schema.json",
   worker: "worker.schema.json",
@@ -49,7 +44,6 @@ const header = runtime
   .map((n) => `import * as runtime_${n} from "ajv/dist/runtime/${n}.js";\n`)
   .join("");
 
-// errorMessage annotations reachable from the factory root, by field pattern.
 function messages(schema) {
   const found = {};
   const resolve = (node) =>
@@ -118,9 +112,7 @@ const code = result.outputFiles[0].text;
 let current = "";
 try {
   current = readFileSync(output, "utf8");
-} catch {
-  // A first build has nothing to compare.
-}
+} catch {}
 if (process.argv.includes("--check")) {
   if (current !== code) {
     console.error("mod/check.js is out of date. Run npm run build:mod-check.");

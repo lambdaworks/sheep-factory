@@ -30,8 +30,6 @@ const item = (
   insert = label,
 ): Item => ({ label, detail, hint, icon, insert });
 
-// Only offer the local profile. Imported scopes, for example, are legal in
-// upstream YAML but the delivery engine cannot execute them.
 const keys = {
   enabled: [
     "Enable this definition independently of machine permission.",
@@ -308,9 +306,6 @@ function choices(
   }
 }
 
-// Parse a temporary valid token at the caret. The YAML tree supplies the
-// enclosing mapping, including flow syntax and any siblings below the edit.
-// Never resolve aliases, serialize the document or patch hidden sections.
 export function completeYaml(
   source: string,
   cursor: number,
@@ -327,7 +322,6 @@ export function completeYaml(
   }
   const lineStart = source.lastIndexOf("\n", cursor - 1) + 1;
   const before = source.slice(lineStart, cursor);
-  // A manual request immediately after the colon also inserts the YAML separator.
   const separator =
     before.endsWith(":") && /^[ \t]*(?:$|[\r\n#},])/.test(source.slice(cursor))
       ? " "
@@ -409,7 +403,6 @@ export function completeYaml(
       });
     return { start, end, cursor, prefix, kind: result.kind, items };
   } catch {
-    // Incomplete YAML must never interrupt editing or the normal diagnostics.
     return;
   }
 }

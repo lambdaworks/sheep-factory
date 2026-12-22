@@ -62,8 +62,6 @@ function readRecord<T>(file: string): T | undefined {
   }
 }
 
-// Only called inside the store's dispatch transaction. Old file claims are
-// imported as dispatched even when the previous CLI lost its launch reply.
 export function prepareJob(
   base: string,
   requestId: string,

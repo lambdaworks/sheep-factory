@@ -83,7 +83,6 @@ export function eligible(row: Observation) {
   );
 }
 
-// Inputs are newest first. The cohort includes all eligible first candidates, including holds.
 export function patterns(rows: Observation[], threshold: number) {
   const groups = new Map<string, Observation[]>();
   const seen = new Set<string>();
@@ -263,7 +262,6 @@ export function compare(
   };
 }
 
-// Both examples have the same nine scores. Swap which tasks fall below the higher threshold.
 export function examples() {
   return [0, 2].map((offset) =>
     compare(

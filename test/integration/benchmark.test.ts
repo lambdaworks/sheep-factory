@@ -364,7 +364,6 @@ test("cancel interrupts only its own sandbox and keeps prior trials", async (t) 
     assert.equal(canceled.trials[0]?.status, "complete");
     assert.equal(canceled.trials[1]?.status, "canceled");
     assert.deepEqual(cancelBenchmark(other, "stop"), canceled);
-    // Identical plans still get one decision each.
     const ended = showBenchmark(other, "keep");
     assert.equal(ended.planDigest, canceled.planDigest);
     assert.notEqual(ended.decisionKey, canceled.decisionKey);

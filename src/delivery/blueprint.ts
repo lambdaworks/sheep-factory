@@ -19,7 +19,6 @@ export function named(b: Blueprint, name: string) {
 
 function roles(b: Blueprint) {
   if (b.plan) return b.plan;
-  // Old manifests encode the writer in the reviewed rework destination.
   const gate = b.stages.find((s) => s.gates?.disposition)!;
   requireState(Array.isArray(gate.to), "Missing review routes.");
   return { build: gate.to[0]!.stage, review: gate.name };
@@ -67,8 +66,6 @@ export function routeEdges(b: Blueprint, r: Run) {
   return edges;
 }
 
-// A container owns its child session until the validated result is returned.
-// A leaf child always gets a fresh session, even when the same worker recurs.
 export function claimSession(b: Blueprint, r: Run, stage: PlannedStage) {
   let scope =
     r.stage === "route" && !r.routing!.entry
@@ -138,8 +135,6 @@ function pause(r: Run, message: string) {
   r.reason = message;
 }
 
-// Consume the edge and set the next cursor in the same transaction as the
-// completed job. A restart never needs a second call to select a saved edge.
 export function follow(
   b: Blueprint,
   r: Run,
@@ -193,7 +188,6 @@ export function follow(
       frame && named(b, from).parent === frame.name,
       "Only an owner decision may finish the root workflow.",
     );
-    // The enclosing worker summarizes the scope before returning its result.
     r.cursor = frame.name;
     r.stage = "analysis";
     r.analysisIndex = b.stages.findIndex((s) => s.name === frame.name);

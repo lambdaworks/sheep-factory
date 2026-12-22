@@ -29,7 +29,6 @@ export function append(
     ).changes;
 }
 
-// The gate is already committed. A racing owner decision wins by delivery version.
 export function seal(store: Store, r: Run, result: object) {
   const gate = r.gate!;
   transaction(store.db, () => {
@@ -69,9 +68,7 @@ export function predict(store: Store, r: Run) {
       status: latencyMs > 1000 ? "timeout" : "scored",
       latencyMs,
     });
-  } catch {
-    // A missing record becomes a coverage gap. Never change delivery state on a scoring error.
-  }
+  } catch {}
 }
 
 export function completed(store: Store, r: Run) {
@@ -120,7 +117,6 @@ export function completed(store: Store, r: Run) {
   if (r.adapter !== "codex" || process.env.SHEEP_FACTORY_MODEL_SCORES !== "1")
     return save({ status: "disabled" });
   if (!append(store, r, "requested", r.runId, meta)) return;
-  // Launch after the enclosing decision and receipt transaction has returned.
   queueMicrotask(() => {
     try {
       const child = spawn(
@@ -135,8 +131,6 @@ export function completed(store: Store, r: Run) {
       );
       child.on("error", () => {});
       child.unref();
-    } catch {
-      /* Expired requests surface as timeouts. */
-    }
+    } catch {}
   });
 }

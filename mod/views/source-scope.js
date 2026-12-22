@@ -1,7 +1,5 @@
 import { blueprintOffset } from "../check.js";
 
-// A native editor owns only the visible text. The draft always owns the
-// complete file, including the other section's pending changes.
 export function scopeFor(file, text, section) {
   if (
     file.path !== "factory.yaml" ||

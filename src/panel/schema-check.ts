@@ -2,9 +2,6 @@ import { routeIssues } from "../factory/route-validation.ts";
 import type { Factory } from "../factory/portable.ts";
 import { automationIssues } from "../factory/automation.ts";
 import { resourceSchema, type SchemaName } from "../factory/resources.ts";
-// Instant schema checks for the Desktop editor. scripts/build-mod-check.mjs
-// bundles this module with precompiled validators into mod/check.js, which
-// runs inside Desktop without Node. The complete check still runs on save.
 import {
   LineCounter,
   isMap,
@@ -36,8 +33,6 @@ export type Validators = Record<
   | "task",
   Validate
 >;
-// Corrective text from the local schemas, keyed by field pattern such as
-// /x-herdr/checks/*.
 export type Messages = Record<string, string>;
 export type Issue = { line: number; field: string; message: string };
 
@@ -71,8 +66,6 @@ function segments(pointer: string) {
     : [];
 }
 
-// The deepest node on the path. A mapping entry reports its key's line, so a
-// nested block points at its heading.
 function locate(root: unknown, parts: string[]) {
   let node = root as Node | null | undefined;
   let found = node;
@@ -124,10 +117,6 @@ function phrase(error: SchemaError, key: string | undefined) {
 const isChoice = (e: SchemaError) =>
   e.keyword === "oneOf" || e.keyword === "anyOf";
 
-// A failed oneOf reports the errors of every alternative. Keep only the
-// alternative with the fewest errors, the form the owner most likely meant.
-// Alternatives behind a $ref carry another file's schema path, so the type
-// merge in reduce() covers those.
 function closestAlternative(errors: SchemaError[]) {
   let remaining = errors;
   for (const choice of errors.filter(isChoice)) {
@@ -149,8 +138,6 @@ function closestAlternative(errors: SchemaError[]) {
   return remaining;
 }
 
-// Keeps the errors an owner can act on: the closest oneOf alternative, or a
-// single list of accepted types when every alternative failed on type.
 function reduce(errors: SchemaError[]) {
   const byPath = new Map<string, SchemaError[]>();
   for (const e of closestAlternative(errors)) {
@@ -211,7 +198,6 @@ export function createChecker(validators: Validators, messages: Messages) {
       prettyErrors: false,
     });
     const line = (at: number) => counter.linePos(at).line + offset;
-    // Later syntax errors usually follow from the first one.
     const syntax = doc.errors[0];
     if (syntax)
       return [
@@ -262,8 +248,6 @@ export function createChecker(validators: Validators, messages: Messages) {
       const field = "/" + [...parts, ...(key ? [key] : [])].join("/");
       const pattern = (list: string[]) =>
         "/" + list.map((s) => (/^\d+$/.test(s) ? "*" : s)).join("/");
-      // An unknown key reads best as a removal; other failures use the
-      // schema's corrective text when it has one.
       const message =
         (error.keyword === "required" && key
           ? messages[pattern([...parts, key])]
@@ -287,8 +271,6 @@ export function createChecker(validators: Validators, messages: Messages) {
   };
 }
 
-// Keep comments and formatting intact. Only split where both views can be
-// represented by contiguous ranges of the original document.
 export function blueprintOffset(text: string) {
   const doc = parseDocument(text, { stringKeys: true });
   const root = doc.contents;

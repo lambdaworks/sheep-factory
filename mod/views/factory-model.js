@@ -1,5 +1,3 @@
-// A restore can activate the same digest twice. The binding and the switch
-// events are authoritative for generations, independently of import order.
 export function generations({ activeRevision, generation, history = [] }) {
   const byNumber = new Map();
   if (activeRevision)

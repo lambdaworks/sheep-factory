@@ -26,7 +26,6 @@ function request<T extends object>(store: Store, action: T) {
   return { ...data, requestId: digestOf(data) };
 }
 
-// One decision per experiment. Also honor a decision recorded under the plan digest.
 function undecidedBenchmark(
   store: Store,
   item: ReturnType<typeof showBenchmark>,
@@ -151,7 +150,6 @@ function reviewItems(
     .map((row) => {
       const item = showBenchmark(store, String(row.experiment)),
         target = benchmarkTarget(item);
-      // Decisions made before decision keys used the plan digest and the experiment ID.
       const resolved = history.find(
         (e) =>
           e.kind !== "undo" &&
@@ -186,8 +184,6 @@ function reviewItems(
   return { proposals, benchmarks };
 }
 
-// Polling Work needs the same eligibility checks as review, without running
-// production discovery or computing follow-up metrics for past approvals.
 export function pendingChanges(
   store: Store,
   items?: ReturnType<typeof review>,
@@ -254,7 +250,6 @@ function verifyThreshold(
       d.candidate === change.candidate,
     "The proposed threshold or patch changed.",
   );
-  // Rebuild the cohort and verify every pinned gate, score and artifact under the writer lock.
   requireState(
     replay(store, key).comparison === comparison,
     "Evidence changed. Compare again before approval.",
@@ -325,16 +320,12 @@ export function switchRevision(
   const root = checkout(store);
   requireState(root, "Activation requires a factory folder in this checkout.");
   if (requestId) {
-    // Direct JSON approvals already identify the exact reviewed change. Keep
-    // other disk changes and pending Desktop decisions out of that approval.
     const original = pinned(store, base),
       next = pinned(store, revision);
     const disk = readTree(store, root.directory, [
       ...original.keys(),
       ...next.keys(),
     ]);
-    // A saved Desktop decision is pending only while its files are on disk.
-    // Files back at the active revision leave nothing to protect.
     requireState(
       !differences(original, disk).length ||
         (!root.decision && !differences(next, disk).length),
@@ -362,8 +353,6 @@ export function switchRevision(
       "stale",
       "Active revision changed. Refresh before deciding.",
     );
-  // Retire grants in the activation transaction, including the local source
-  // of a converted schedule. Already submitted deliveries retain their run.
   store.db
     .prepare("DELETE FROM event_grants WHERE project_id=?")
     .run(store.projectId);

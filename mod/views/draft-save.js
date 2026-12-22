@@ -27,8 +27,6 @@ function snapshot(d) {
 export const saveKey = (d) => JSON.stringify(snapshot(d));
 export const unsaved = (d) => d.savedKey !== saveKey(d);
 
-// A save owns its original checkout and controls even after navigation.
-// Never replace focused inputs, including when a newer edit overtakes a reply.
 export function flushDraft(v, cx, after = null, immediate = true) {
   const d = v.factoryEdit,
     s = v.state;

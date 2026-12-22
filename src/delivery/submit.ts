@@ -64,7 +64,6 @@ export function checkCore(core: Core) {
   );
 }
 
-// The caller wakes the coordinator after the outermost transaction commits.
 export function submit(
   store: Store,
   core: Core,
@@ -83,8 +82,6 @@ export function submit(
   );
 }
 
-// A definitive rejection must survive a lost reply, just like a start receipt.
-// A delayed duplicate of this attempt must never start after placement moves.
 export function submitRemote(
   store: Store,
   core: Core,

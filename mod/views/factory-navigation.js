@@ -114,8 +114,6 @@ export function restoreDestination(v) {
   }
 }
 
-// An invalid saved draft reopens without a visual form. Use the draft's
-// paths for navigation until it validates again, including new definitions.
 function sourceResources(v, files) {
   const workers = [],
     skills = [];

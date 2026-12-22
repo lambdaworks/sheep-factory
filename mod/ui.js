@@ -1,6 +1,11 @@
 import { eventPage } from "./views/event-deliveries.js";
 import { showingConflict } from "./views/factory-model.js";
-import { setupStep, setupProgress, inset } from "./views/workflow-ui.js";
+import {
+  setupStep,
+  setupProgress,
+  inset,
+  measure,
+} from "./views/workflow-ui.js";
 import { ready } from "./views/setup.js";
 import { sidebar, toolbar, drawer, shellLayout } from "./views/sidebar.js";
 import { automationSection } from "./views/automation-model.js";
@@ -11,6 +16,7 @@ import { theme } from "herdr";
 import { overview } from "./model.js";
 import {
   row,
+  stack,
   text,
   note,
   heading,
@@ -274,7 +280,6 @@ export function renderPanel(v, cx) {
             ? 24
             : 14,
     );
-  // Native editors own the scroll offset. Keep the page header outside it.
   if (sourceView || (!switching && !s.factoryReview && s.source && s.revision))
     body.overflow_hidden();
   else body.overflow_y_scrollbar();
@@ -288,8 +293,11 @@ export function renderPanel(v, cx) {
           "Choose a local Herdr space with a Git checkout and at least one commit.",
         ),
       );
+  measure(v, "workspace", body);
+  const notices = s.editing && !step ? measure(v, "notices", stack()) : body;
+  if (notices !== body) notices.id("panel-notices").gap(14);
   if (s.error && !offline && !machines)
-    body
+    notices
       .child(notice(s.error, "error"))
       .child(
         note(
@@ -301,7 +309,8 @@ export function renderPanel(v, cx) {
         ),
       );
   if (s.notice && !s.picker?.remote && !machines)
-    body.child(notice(s.notice, "warning"));
+    notices.child(notice(s.notice, "warning"));
+  if (notices !== body && (s.error || s.notice)) body.child(notices);
   if (switching) {
     projectList(v, body);
     panel.child(body);

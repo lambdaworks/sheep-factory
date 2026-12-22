@@ -8,7 +8,6 @@ function classify(lines, hunk) {
   });
 }
 
-// Factory reviews and threshold proposals supply one unified diff per file.
 export function unifiedRows(diff) {
   const lines = diff.split("\n");
   if (
@@ -20,7 +19,6 @@ export function unifiedRows(diff) {
   return classify(lines, 2);
 }
 
-// Experiments store two complete versions instead of a unified patch.
 export function instructionRows({ before, after }) {
   const a = before.split("\n"),
     b = after.split("\n");
@@ -37,7 +35,6 @@ export function instructionRows({ before, after }) {
   for (let i = start; i < endA; i++) removed.add(i);
   for (let j = start; j < endB; j++) added.add(j);
 
-  // Align unchanged lines between edits. Bound the table for large rewrites.
   const width = endB - start + 1;
   const size = (endA - start + 1) * width;
   if (removed.size && added.size && size <= 250000) {
@@ -71,7 +68,6 @@ export function instructionRows({ before, after }) {
   };
 }
 
-// Group only unambiguous Git text patches. Unrecognized output opens verbatim.
 export function patchFiles(diff) {
   if (!diff?.startsWith("diff --git ")) return [];
   const files = [];
@@ -99,7 +95,6 @@ export function patchFiles(diff) {
   return files;
 }
 
-// Group consecutive lines to keep long patches cheap to lay out in the page.
 export function patchBlocks(rows, start = 0) {
   const blocks = [];
   for (let i = start; i < rows.length;) {

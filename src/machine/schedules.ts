@@ -254,13 +254,9 @@ function alive(pid: number) {
 export async function tick(store: Store, core: Core, dispatch = wake) {
   try {
     tickEvents(store, core, dispatch);
-  } catch {
-    /* Events keep their pending rows. Schedules still run this tick. */
-  }
+  } catch {}
   const p = store.projectId,
     db = store.db;
-  // Reuse a verified immutable plan for all triggers in this tick. Check the
-  // binding inside each claim transaction in case activation interleaves.
   let plan:
     | {
         generation: number;
@@ -269,33 +265,25 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
       }
     | undefined;
   const batch = 2048;
-  // A benchmark claim names the process running it. Close claims whose process
-  // is gone, so a killed tick neither stays claimed nor blocks a rebind.
   for (const row of db
     .prepare(
-      "SELECT id,instant,detail,run_id FROM occurrences WHERE project_id=? AND status='claimed'",
+      "SELECT id,instant,pid,run_id FROM occurrences WHERE project_id=? AND status='claimed'",
     )
     .all(p)) {
-    const pid = Number(/process (\d+)/.exec(String(row.detail))?.[1]);
-    if (pid && alive(pid)) continue;
+    if (row.pid && alive(Number(row.pid))) continue;
     let status = "failed",
       detail = "Interrupted before the benchmark finished.";
     try {
-      // A benchmark that finished before the crash keeps its own result.
       const { report } = cancelBenchmark(store, String(row.run_id));
       if (report.state !== "canceled") {
         status = report.state === "complete" ? "completed" : report.state;
         detail = report.verdict;
       }
-    } catch {
-      /* The tick stopped before the benchmark recorded a plan. */
-    }
+    } catch {}
     db.prepare(
-      "UPDATE occurrences SET status=?,detail=? WHERE project_id=? AND id=? AND instant=? AND status='claimed'",
+      "UPDATE occurrences SET status=?,detail=?,pid=NULL WHERE project_id=? AND id=? AND instant=? AND status='claimed'",
     ).run(status, detail, p, String(row.id), Number(row.instant));
   }
-  // Claim every schedule at this tick's time before a benchmark runs, so a
-  // long benchmark cannot turn later slots into missed ones.
   const benchmarks: {
     spec: Extract<Spec | CronSpec, { adapter: "benchmark" }>;
     runId: string;
@@ -317,7 +305,6 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
         now = minute(store.now()),
         cursor = Number(row.cursor);
       if (now < cursor) {
-        // The clock moved back. Occurrence keys stop a slot running twice.
         db.prepare(
           "UPDATE schedules SET cursor=? WHERE project_id=? AND id=?",
         ).run(now, p, key);
@@ -359,7 +346,7 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
         const status =
           when < now ? "missed" : pending ? "coalesced" : "pending";
         db.prepare(
-          "INSERT OR IGNORE INTO occurrences VALUES(?,?,?,?,?,NULL)",
+          "INSERT OR IGNORE INTO occurrences(project_id,id,instant,status,detail) VALUES(?,?,?,?,?)",
         ).run(p, key, when, status, "");
       }
       db.prepare(
@@ -377,9 +364,17 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
       const record = (status: string, detail = "", run: string | null = null) =>
         db
           .prepare(
-            "UPDATE occurrences SET status=?,detail=?,run_id=? WHERE project_id=? AND id=? AND instant=?",
+            "UPDATE occurrences SET status=?,detail=?,run_id=?,pid=? WHERE project_id=? AND id=? AND instant=?",
           )
-          .run(status, detail, run, p, key, stamp);
+          .run(
+            status,
+            detail,
+            run,
+            status === "claimed" ? process.pid : null,
+            p,
+            key,
+            stamp,
+          );
       const legacy = legacyScope(spec);
       if (
         legacy ||
@@ -408,7 +403,7 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
         return;
       }
       if (spec.adapter === "benchmark") {
-        record("claimed", "Benchmark running in process " + process.pid, runId);
+        record("claimed", "Benchmark running.", runId);
         return { spec, runId };
       }
       try {
@@ -438,14 +433,12 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
     });
     if (launch) benchmarks.push(launch);
   }
-  // Recover the commit-to-wake window without issuing a second start.
   for (const row of db
     .prepare(
       "SELECT run_id FROM occurrences JOIN deliveries USING(project_id,run_id) WHERE project_id=? AND status='submitted' AND state IN ('running','canceling','accepting')",
     )
     .all(p))
     dispatch(store, String(row.run_id));
-  // A stop signal cancels the running benchmark. Do not start the next one.
   let stopping = false;
   const stop = () => {
     stopping = true;
@@ -458,7 +451,7 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
         detail = "";
       if (stopping) {
         db.prepare(
-          "UPDATE occurrences SET status='failed',detail=? WHERE project_id=? AND run_id=?",
+          "UPDATE occurrences SET status='failed',detail=?,pid=NULL WHERE project_id=? AND run_id=?",
         ).run("Stopped before the benchmark started.", p, runId);
         continue;
       }
@@ -477,7 +470,7 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
         detail = e instanceof CommandError ? e.message : "Benchmark failed.";
       }
       db.prepare(
-        "UPDATE occurrences SET status=?,detail=? WHERE project_id=? AND run_id=?",
+        "UPDATE occurrences SET status=?,detail=?,pid=NULL WHERE project_id=? AND run_id=?",
       ).run(status, detail, p, runId);
     }
   } finally {

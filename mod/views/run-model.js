@@ -1,6 +1,5 @@
 import { patchFiles } from "./diff-model.js";
 
-// Identity for local view state. Only the server decides whether a gate is open.
 export function reviewKey(r) {
   if (!r) return null;
   return JSON.stringify([

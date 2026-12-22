@@ -1,5 +1,3 @@
-// Desktop exposes UTF-16 ranges but no line rectangles. Keep completion,
-// diagnostics and the scroll rail on the same 13px Menlo display grid.
 export const margin = 12,
   pitch = 21,
   advance = 7.83;
@@ -52,7 +50,6 @@ export function direction(row, offset, height) {
   return null;
 }
 
-// Group by logical line, keeping even a single error visible in a long file.
 export function segments(rows, offset, height, issues) {
   const count = Math.max(1, Math.min(rows.length, Math.floor(height / 5)));
   const parts = [];

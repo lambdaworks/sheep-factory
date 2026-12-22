@@ -114,8 +114,6 @@ export function reviewFactory(store: Store, input: Record<string, unknown>) {
   };
 }
 
-// Called inside the panel receipt transaction. Rebuild from the frozen source
-// and the submitted edits so a review cannot authorize different bytes.
 export function activateFactory(
   store: Store,
   input: Record<string, unknown>,

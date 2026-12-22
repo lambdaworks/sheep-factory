@@ -29,8 +29,6 @@ import { mapping, rootFile } from "../factory/source.ts";
 import { readObject } from "../storage/artifacts.ts";
 import type { Manifest } from "../factory/resolve.ts";
 
-// The manifest resolves prompts to text. Recover their origins from the same
-// immutable import, without changing the revision hash or reading the checkout.
 function promptSources(store: Store, manifest: Manifest) {
   const config = manifest.files.find((f) => f.path === rootFile)!;
   return promptPaths(readObject(store.root, config.digest).toString("utf8"));
@@ -211,8 +209,6 @@ export function snapshot(
   recoverPublication(store);
   const interruptedSave = recoverSave(store);
   const root = store.projectRoot;
-  // The panel reads on every refresh. One status call reports both the
-  // commit and whether the checkout has changes.
   const status = git(root, "status", "--porcelain=v2", "--branch").split("\n");
   const base = status
     .find((line) => line.startsWith("# branch.oid "))

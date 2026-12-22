@@ -79,8 +79,6 @@ export function entryOptions(manifest: Manifest) {
   };
 }
 
-// Direct starts execute one read-only report. They never enter the delivery
-// graph with an invented scope, session, candidate or owner decision.
 export function resolveEntry(
   store: Store,
   manifest: Manifest,

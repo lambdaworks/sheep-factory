@@ -139,8 +139,6 @@ function route(rows: Row[], event: string, payload: Payload) {
   for (const row of rows) {
     const { automation, trigger } = row.spec;
     if (!matchEvent(trigger, event, payload).matched) continue;
-    // Two overlapping triggers in one automation are alternatives. Prefer a
-    // matching grant but never submit a second run for the same automation.
     if (
       !matched.has(automation) ||
       (!matched.get(automation)?.enabled && row.enabled)
@@ -167,7 +165,6 @@ function drain(store: Store, core: Core, rows: Row[]) {
       db.prepare(
         "UPDATE event_deliveries SET status=?,detail=?,run_id=? WHERE project_id=? AND rowid=?",
       ).run(status, detail, run, p, item.rowid!);
-      // Retries received while the event waited link to the run it started.
       if (run)
         db.prepare(
           "UPDATE event_deliveries SET run_id=? WHERE project_id=? AND delivery_id=? AND automation=? AND status='duplicate' AND run_id IS NULL",
@@ -186,8 +183,6 @@ function drain(store: Store, core: Core, rows: Row[]) {
       if (error instanceof CommandError && error.code === "busy") break;
       throw error;
     }
-    // Core, credentials and isolation can recover. Keep the event queued and
-    // let the next tick retry instead of spending its delivery ID.
     try {
       checkCore(core);
       const codex = requireCodex(store, core);
@@ -247,7 +242,6 @@ function drain(store: Store, core: Core, rows: Row[]) {
   }
 }
 
-// Recover a lost wake only after the claim, start receipt and history commit.
 function recover(store: Store, dispatch: typeof wake) {
   for (const row of store.db
     .prepare(
@@ -307,7 +301,6 @@ export function emitEvent(
             id: r.id,
             authorized: r.enabled,
             ...matchEvent(r.spec.trigger, event, payload),
-            // One run per automation: only the routed trigger submits work.
             routed: routed.has(r.id),
             issue: r.issue,
           })),
@@ -374,7 +367,6 @@ export function emitEvent(
   return result;
 }
 
-// Pin authority before waiting on stdin without holding a write lock.
 export function intakeState(store: Store) {
   return new Map(
     store.db
@@ -400,9 +392,7 @@ async function readPayload() {
       new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)),
     );
     if (payloadObject(value)) return value;
-  } catch {
-    /* Never quote input in diagnostics. */
-  }
+  } catch {}
   throw new CommandError("invalid", "Provide a JSON object on stdin.");
 }
 

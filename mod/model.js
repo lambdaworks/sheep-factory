@@ -137,8 +137,6 @@ export function initial() {
     epoch: 0,
   };
 }
-// A failed read leaves the shown data in place. A cached run detail the owner
-// keeps reading is no longer a placeholder, so later changes to it are reported.
 export function readFailed(state, message) {
   state.online = false;
   state.error = message || "Factory bridge unavailable.";
@@ -331,7 +329,6 @@ export function workflowSections(form) {
   ];
 }
 
-// Keep the original indices for revision reads and draft selection.
 export function fileGroups(paths) {
   const groups = new Map(
     [

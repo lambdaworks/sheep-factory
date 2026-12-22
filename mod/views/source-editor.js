@@ -11,8 +11,8 @@ import {
   segments,
   sourceLayout,
 } from "./source-layout.js";
+import { zoom } from "./workflow-ui.js";
 
-const zoom = () => Number(host.settings?.()?.zoom) || 1;
 const clamp = (x, max) => Math.max(0, Math.min(x, max));
 
 function viewport(v, file) {
@@ -90,7 +90,6 @@ function hint(p) {
 
 export function diagnostics(v, file, problems, select) {
   const view = file.current === null ? null : viewport(v, file);
-  // While typing, keep Review locked but never paint a stale row over new text.
   const local =
     file.pendingCheck && file.issues?.length && Date.now() < file.checkDue
       ? []
@@ -265,8 +264,6 @@ function callout(v, view, p, line, x) {
     .child(text(message));
 }
 
-// FocusHandles must be created from an event, never while building a frame.
-// Reuse the small set of handles for the visible inline buttons.
 export function pollAlerts(v, file, cx) {
   const handles = (v.alertFocus ??= []);
   const lines = file.alertLines ?? [];
@@ -281,8 +278,6 @@ export function pollAlerts(v, file, cx) {
   return changed;
 }
 
-// Repaint only simple single-line tokens. The native text stays selectable
-// and the caret and selection background remain visible through the glyphs.
 function errorInk(body, view, line, n, y, color) {
   const ink = (value, left) =>
     body.child(
@@ -418,7 +413,6 @@ export function sourceEditor(v, file, info) {
     scroll(file, view, file.offset - delta.y / zoom(), cx);
     cx.stop_propagation();
   }
-  // Receive wheel gestures before the full-height native editor can eat them.
   body.child(
     stack().absolute().top(0).left(0).size_full().on_scroll_wheel(wheel),
   );

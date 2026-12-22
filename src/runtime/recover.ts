@@ -42,7 +42,6 @@ export function start(
   try {
     address = core.launch(job);
   } catch {
-    // A failed reply cannot tell us whether the server accepted the job.
     return reconcile(core, job, "recover", checkpoint);
   }
   if (loseReply) return { state: "pending", reason: "simulated response loss" };

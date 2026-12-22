@@ -6,8 +6,6 @@ export function payloadObject(value: unknown): value is Payload {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-// Desktop and the owner CLI use the same strict, top-level equality checks.
-// A predicate we cannot evaluate must never turn into a wildcard.
 export function eventIssue(trigger: Trigger) {
   if (!trigger.event.trim() || /[\r\n\0]/.test(trigger.event))
     return "Use a single-line event name.";

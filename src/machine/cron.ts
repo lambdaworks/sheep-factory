@@ -1,4 +1,3 @@
-// Keep this evaluator independent of Node so Desktop previews and ticks agree.
 const aliases = new Map([
   ["@hourly", "0 * * * *"],
   ["@daily", "0 0 * * *"],
@@ -75,7 +74,6 @@ export function cronTimes(
 
 export function cronPreview(cron: string, now: number) {
   try {
-    // Include five leap days even across a non-leap century.
     const next = cronTimes(cron, now, now + day * 366 * 28, 5).map((t) =>
       new Date(t).toISOString(),
     );

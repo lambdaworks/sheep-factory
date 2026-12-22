@@ -10,7 +10,6 @@ export function dismissMenu(v, cx) {
   cx.notify();
 }
 
-// The toolbar navigates a draft. Stage assignment has a separate control.
 export function selector(v, id, label, symbol, items, options = {}) {
   const s = v.state,
     t = theme(),
@@ -178,7 +177,6 @@ export function selector(v, id, label, symbol, items, options = {}) {
     }
   }
   if (!count) list.child(note(options.empty ?? "No matching files").p(12));
-  // Pinned actions stay accessible below long search results.
   menu.child(list);
   if (pinned.length) menu.child(rule());
   for (const choice of pinned) menu.child(choice);

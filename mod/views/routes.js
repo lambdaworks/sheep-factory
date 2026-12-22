@@ -9,8 +9,6 @@ function destination(stages, name) {
   return index < 0 ? "End scope" : stageTitle(stages, index);
 }
 
-// Draw the actual destinations. A sibling's position in the list does not
-// imply an edge, and disconnected stages stay selectable.
 export function branchMap(v, form, index, choose, locked) {
   const nav = stack().gap(6);
   if (!v.narrow && !v.compactWorkflow)

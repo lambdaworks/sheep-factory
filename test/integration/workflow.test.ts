@@ -488,7 +488,6 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   await click("event-preview");
   render();
   assert.ok(labels.has('Expected "production", received "staging"'));
-  // A sibling trigger of the edited automation is an alternative route.
   (Reflect.get(view.state.data, "eventTriggers") as object[]).push({
     automation: "nightly-review",
     label: "Reminders service",
@@ -917,6 +916,29 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
     gestures.get("factory-panel-on_size_change")!({ width, height: 698 }, cx);
     render();
   }
+  const load = (name: string) =>
+    import(new URL("../../mod/views/" + name, import.meta.url).href);
+  const { optionsHeight } = await load("model-picker.js");
+  const { measure } = await load("workflow-ui.js");
+  const sizing = {
+    state: { error: "", notice: "" },
+    panelHeight: 700,
+    workspaceWidth: 632,
+    heights: undefined as Record<string, number> | undefined,
+  };
+  assert.equal(optionsHeight(sizing), 434);
+  let sized: Gesture = () => {};
+  const target = { on_size_change: (fn: Gesture) => (sized = fn) };
+  measure(sizing, "workspace", target);
+  sized({ width: 632, height: 500 }, cx);
+  assert.equal(optionsHeight(sizing), 356);
+  measure(sizing, "notices", target);
+  sized({ width: 632, height: 60 }, cx);
+  assert.equal(optionsHeight(sizing), 356);
+  sizing.state.notice = "Draft restored.";
+  assert.equal(optionsHeight(sizing), 282);
+  sizing.workspaceWidth = 388;
+  assert.equal(optionsHeight(sizing), 158);
   for (const width of [768, 767, 700, 699, 520, 519]) {
     resize(width);
     assert.equal(labels.has("Workers"), width >= 768);

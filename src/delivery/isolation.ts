@@ -302,8 +302,6 @@ export function probe(binary?: string) {
   }
 }
 
-// The bundled catalog is public metadata. Never give this command the login
-// profile, a worker credential, a project directory or outbound network access.
 export function bundledModels(binary: string) {
   const cwd = scratch();
   try {

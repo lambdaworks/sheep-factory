@@ -154,8 +154,6 @@ export default class Factory extends View {
         this.rowFocus.set(r.runId, cx.focus_handle());
     }
   }
-  // A background poll leaves controls enabled. Locking them for each poll
-  // made the panel flash disabled every few seconds while runs were active.
   refresh(cx, mutation = null, restore = null, background = false) {
     const s = this.state;
     if (!s.location.cwd || s.pending) return;
@@ -391,8 +389,6 @@ export default class Factory extends View {
           return;
         }
         if (opening) {
-          // Keep the current setup step intact until the next one can render.
-          // A bare Blueprint would briefly show the configured app shell.
           if (s.page === "Setup" && editableGraph({ ...next, data })) {
             draft = await send(cwd, {
               command: "openFactoryDraft",
@@ -1096,8 +1092,6 @@ export default class Factory extends View {
       return;
     this.submit(cx, { command: "bind", revision });
   }
-  // Checking a draft for Visual locks only the editor. The CLI replies in a
-  // few hundred milliseconds, and a panel-wide lock flashed every control.
   validate(cx, action) {
     const s = this.state,
       d = this.factoryEdit;
@@ -1350,7 +1344,6 @@ export default class Factory extends View {
         if (this.state !== s) return;
         this.updateRunnerStatus(s, result);
       } catch {
-        // A failed refresh leaves the last observed runner statuses intact.
       } finally {
         s.remotePoll = false;
         if (this.state === s) cx.notify();
@@ -1498,7 +1491,6 @@ export default class Factory extends View {
       this.reason.set_value("");
       this.reasonKind = "other";
       this.state.expanded = null;
-      // Quality measures the first reviewed candidate, even after rework.
       const first = r?.quality?.gates[0];
       if (this.state.page === "Quality" && first?.action) {
         if (

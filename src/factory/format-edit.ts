@@ -1,7 +1,5 @@
 import { parseDocument, visit } from "yaml";
 
-// A whole-document YAML render normalizes unrelated quotes and spacing.
-// Replace only changed scalar ranges when the surrounding structure is intact.
 export function formatEdit(original: string, rendered: string) {
   const source = parseDocument(original, { stringKeys: true });
   const updated = parseDocument(rendered, { stringKeys: true });

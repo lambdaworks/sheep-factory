@@ -18,7 +18,6 @@ export function canonical(value: unknown): string {
   );
 }
 
-// Owner rework identifies the sole stage allowed to produce a patch.
 export function buildIndex(
   stages: {
     name: string;

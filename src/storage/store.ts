@@ -366,8 +366,6 @@ export class Store {
           outcome: { state: "pending" },
         };
       }
-      // The JSON bridge returns a durable receipt before waking the coordinator.
-      // A retry of the receipt never repeats the wake or the worker launch.
       if (command === "create" && expectedVersion === 0 && s.version === 0) {
         const wake = randomUUID();
         s.coordinatorId = wake;
@@ -403,7 +401,6 @@ export class Store {
         this.append(s, "dispatch_blocked", requestId);
         return { result: this.saveReceipt(requestId, this.view(s)) };
       }
-      // Nothing launched until here, so a blocked dispatch stays cancelable.
       s.unclaimed = false;
       const owner = randomUUID();
       s.generation++;

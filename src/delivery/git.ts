@@ -48,7 +48,6 @@ export function git(root: string, ...args: string[]) {
 }
 
 export function pathFor(root: string, path: string) {
-  // Check each component before joining so ".." can never disappear during normalization.
   const local = path.startsWith(root + "/")
     ? path.slice(root.length + 1)
     : path;
@@ -117,14 +116,11 @@ export function apply(root: string, edits: Edit[], allow: string[]) {
   }
 }
 
-// Return a factory-owned worktree to the recorded commit.
 export function restoreWork(work: string, head: string) {
   git(work, "reset", "-q", "--hard", head);
   git(work, "clean", "-qfdx");
 }
 
-// After a crash between applying a build and committing it, the worktree holds
-// either exactly these edits or someone else's changes. Only the first is ours.
 export function onlyEdits(work: string, head: string, edits: Edit[]) {
   git(work, "add", "-f", "-A", "--", ".");
   const changed = git(
@@ -252,7 +248,6 @@ export function materialize(
   regression: boolean,
 ) {
   const ref = regression ? candidate.base : candidate.tree;
-  // Checkout through an isolated index. No Git metadata enters the test directory.
   const index = join(dirname(dest), "check.index");
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")),

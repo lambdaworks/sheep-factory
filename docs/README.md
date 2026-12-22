@@ -144,6 +144,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0045 Authorize custom events per checkout](adr/0045-local-events.md)
 - [0046 Commit the selected route and verify session identity](adr/0046-blueprint-routing.md)
 - [0047 Keep stage answers separate from patch authority](adr/0047-ordered-gates.md)
+- [0048 Keep decisions out of code comments](adr/0048-code-comments.md)
 
 ## Integration checks
 

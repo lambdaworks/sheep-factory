@@ -384,8 +384,6 @@ export function workerDialog(v) {
     .border_1()
     .border_color(theme().border)
     .shadow_lg();
-  // The native scrollbar consumes the full height of its parent. Keep
-  // short confirmations intrinsic and bound the list on smaller windows.
   if ((v.panelHeight ?? 700) < 470) dialog.max_h("90%").overflow_y_scrollbar();
   removeWorkerView(v, dialog, (cx) =>
     startPreview(v, cx, control, "newWorker", 0),
@@ -482,7 +480,6 @@ export function visualEditor(v, body) {
       );
   } else if (editor.preview) previewPane(v, pane, control);
   else workflowPane(v, pane);
-  // Keep the open form in view when the diagram stacks above the editor.
   const formFirst =
     (v.narrow || v.compactWorkflow) && (editor.preview || editor.pane);
   body.child(formFirst ? split(v, pane, nav) : split(v, nav, pane));

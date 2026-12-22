@@ -38,10 +38,10 @@ const migrations = [
   new URL("../machine/events.sql", import.meta.url),
   new URL("../projects/machine.sql", import.meta.url),
   new URL("../delivery/entry.sql", import.meta.url),
+  new URL("../machine/claim-pid.sql", import.meta.url),
 ];
 
 export function transaction<T>(db: DatabaseSync, work: () => T): T {
-  // A bridge receipt and its domain mutation share the outer write lock.
   const nested = db.isTransaction;
   db.exec(nested ? "SAVEPOINT mutation" : "BEGIN IMMEDIATE");
   try {
@@ -64,8 +64,6 @@ function version(db: DatabaseSync) {
 
 function pendingMigrations(db: DatabaseSync) {
   const current = version(db);
-  // The onboarding branch numbered its factory migrations from 13 before
-  // runner migrations 13–15 landed. Preserve the factory steps already applied.
   if (
     current >= 13 &&
     current <= 16 &&
@@ -130,8 +128,6 @@ function copyObjects(db: DatabaseSync, source: string, destination: string) {
   }
 }
 
-// A second connection copies the committed snapshot while the writer lock
-// excludes migrations, dispatch claims and artifact collection.
 function snapshot(root: string, destination: string) {
   const path = join(destination, filename);
   const reader = new DatabaseSync(join(root, filename), { readOnly: true });

@@ -30,7 +30,6 @@ export type Run = {
   adapter: "demo" | "codex";
   binary?: string;
   auth?: import("./codex.ts").CodexAdapter["auth"];
-  // Older snapshots retain the original ceiling on worker access.
   task: Task & { files?: string[] };
   taskType?: string;
   measurement?: { threshold?: number; rate: number; version: string };
@@ -138,8 +137,6 @@ export function history(store: Store, runId: string) {
     .all(store.projectId, id(runId));
 }
 
-// All mutations take place under the store writer lock. A late observer cannot
-// advance a canceled run or consume the same stage twice.
 export function save(store: Store, r: Run, event: string) {
   const p = store.projectId,
     at = new Date().toISOString();
@@ -163,9 +160,7 @@ export function save(store: Store, r: Run, event: string) {
   if (event === "branch_retained" || event === "owner_discard") {
     try {
       transaction(store.db, () => completed(store, r));
-    } catch {
-      /* Task scoring is independent of the owner receipt. */
-    }
+    } catch {}
   }
 }
 

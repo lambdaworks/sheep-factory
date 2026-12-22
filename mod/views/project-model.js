@@ -1,4 +1,3 @@
-// Keep navigation for this panel lifetime. Rebuild data and inputs on every switch.
 export function projectKey(d) {
   return JSON.stringify([d.projectId, d.root]);
 }

@@ -76,8 +76,6 @@ export function button(id, title, click, style = "", disabled = false) {
     })
     .child(title);
 }
-// Attach once when the native control is created. A new form gets fresh
-// controls, so closing a preview also resets its validation history.
 const interactions = new WeakMap();
 export function setFieldFocus(state, focused) {
   const interaction = interactions.get(state);

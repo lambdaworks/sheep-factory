@@ -43,14 +43,9 @@ export async function catalog(cwd, projectId) {
     const { result } = await invoke(cwd, ["models"], 7000);
     if (result.projectId === projectId && Array.isArray(result.models))
       return result;
-  } catch {
-    // Discovery is optional. Preserve manual entry when Codex is unavailable.
-  }
+  } catch {}
   return { source: "unavailable", models: [] };
 }
-// Each request needs its own private directory, and allocating one starts the
-// CLI. Allocate the next directory after a write so the following write starts
-// the CLI once. The CLI removes directories left unused for an hour.
 const spareAge = 10 * 60 * 1000;
 let spare = null;
 function allocate(cwd) {

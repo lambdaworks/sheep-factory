@@ -10,8 +10,6 @@ function sameBinding(a, b) {
   );
 }
 
-// The controller creates a new state on every checkout switch. Share a
-// speculative read with the first click, but never reuse it after a write.
 function fetchRows(s) {
   if (!s.scheduleRead) {
     const request = read(s.location.cwd, null, null, null, "Schedules").finally(
@@ -43,10 +41,7 @@ export function warmSchedules(s, cx) {
       const result = await fetchRows(s);
       if (epoch === s.epoch && sameBinding(result, data))
         s.schedules = result.schedules;
-    } catch {
-      // Speculative failures must not take the current page offline.
-      // Opening Schedules retries and reports any error normally.
-    }
+    } catch {}
   });
 }
 
@@ -58,8 +53,6 @@ export async function schedulePage(s) {
     throw Error("Unable to read schedules. Check the Factory CLI version.");
   if (result.projectId !== base.projectId || result.root !== base.root)
     return result;
-  // Keep automatic refresh of the Inbox count and active runs while this
-  // page stays open. A normal click needs only the lightweight read.
   const interval = base.runs.some(active) ? 2200 : 12000;
   const refresh =
     !sameBinding(result, base) ||

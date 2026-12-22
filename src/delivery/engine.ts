@@ -82,9 +82,7 @@ export function drive(store: Store, core: Core, runId: string) {
       let address: string | undefined;
       try {
         address = core.launch(r.job!);
-      } catch {
-        /* Resolve uncertain dispatch by the immutable execution label. */
-      }
+      } catch {}
       if (address && localAddress(address))
         update(store, r, () => {
           r.job!.address = address;
@@ -195,7 +193,6 @@ export function cancel(store: Store, core: Core, runId: string) {
   return r.state === "canceling" ? drive(store, core, runId) : r;
 }
 
-// RUN-2: the owner closes an unresolved attempt once Core shows no live worker.
 export function close(
   store: Store,
   core: Core,

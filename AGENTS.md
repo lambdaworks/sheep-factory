@@ -40,6 +40,9 @@ Paths in the last column are relative to `test/integration/` unless they start w
 - For Core changes run `npm run test:live`. For native views or installation run
   `npm run test:desktop` in a graphical macOS session. It opens an isolated window.
   SSH, external TLS and paid model checks are separate opt-ins. See [verification](README.md#verify).
+- Do not add code comments. Lint rejects them. Record a non-obvious decision in `docs/adr/`,
+  and check [ADR 0048](docs/adr/0048-code-comments.md) for notes on the symbols you change.
+  After removing a comment run `npm run lint:prune`.
 - When a contract changes, update its specification and tests. Record a changed
   architectural decision in `docs/adr/`. Keep private task data out of evidence.
 

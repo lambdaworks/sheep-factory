@@ -16,7 +16,6 @@ export function validateRequest(store: Store, data: Record<string, unknown>) {
   return requestId;
 }
 
-// Preserve the version 1 payload digest for existing panel, scheduler and remote retries.
 export function withReceipt<T>(
   store: Store,
   data: Record<string, unknown>,

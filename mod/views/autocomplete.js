@@ -3,9 +3,6 @@ import { theme } from "herdr";
 import { completeYaml } from "../check.js";
 import { icon, row, stack, text, note } from "./shared.js";
 
-// GPUI ranks bindings by the deepest matching context. The native text
-// control adds its own context below our wrapper. Include that descendant
-// so its newline, indent and movement bindings can't win on depth.
 const editorContext = (scope) => `(${scope} || (${scope} > !${scope}))`;
 const choices = editorContext("FactoryChoices");
 const popupOpen = choices + " || " + editorContext("FactoryPopup");

@@ -326,8 +326,6 @@ export function consume(store: Store, r: Run, job: Job) {
       routes.discard.to !== edges[1]!.stage
     ) {
       r.state = "inspection";
-      // No edge was selected. Keep the rejected proposal in this event and
-      // retry only Scope on an explicit resume, without trusting its file list.
       delete r.scope;
       r.reason =
         "Foreman routes conflict with the pinned blueprint. Resume to request a fresh scope proposal.";

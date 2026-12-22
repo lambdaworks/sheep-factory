@@ -28,14 +28,11 @@ export function checkAvailability(store: Store, core: Core, runId: string) {
   }
 }
 
-// A preview grants no authority. Start and schedule still validate independently.
 export function preflight(
   store: Store,
   core: Core,
   data: Record<string, unknown>,
 ) {
-  // A preview may refer to a source-only import. Surface its blocker before
-  // looking up the active plan or contacting Core.
   if (
     typeof data.revision === "string" &&
     /^[a-f0-9]{64}$/.test(data.revision) &&

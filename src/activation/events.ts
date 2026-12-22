@@ -49,8 +49,6 @@ export function record(store: Store, change: Change) {
       digest,
       JSON.stringify(data),
     );
-  // A decision saved to the checkout without activating stays pending only
-  // while its proposal is undecided and the generation is unchanged.
   const saved = store.db
     .prepare("SELECT decision FROM factory_checkout WHERE project_id=?")
     .get(store.projectId)?.decision;

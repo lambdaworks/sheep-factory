@@ -1,4 +1,4 @@
-import { label, link, rule, icon, stackFields } from "./workflow-ui.js";
+import { label, link, rule, icon, stackFields, zoom } from "./workflow-ui.js";
 import { Button, Popover } from "gpui-base";
 import { theme } from "herdr";
 import {
@@ -174,6 +174,16 @@ function thinkingChoices(
     menu.child(note("Higher levels can take longer and use more tokens."));
 }
 
+export function optionsHeight(v) {
+  const s = v.state;
+  const workspace =
+    v.heights?.workspace ?? (v.panelHeight ?? 700) / zoom() - 122;
+  const notices = s.error || s.notice ? (v.heights?.notices ?? 0) + 14 : 0;
+  const selector = (v.workspaceWidth ?? 820) < 560 ? 50 : 0;
+  const form = (stackFields(v) ? 218 : 144) + selector;
+  return Math.max(150, workspace - notices - form);
+}
+
 export function modelField(v, title, input, settings, options = {}) {
   const s = v.state,
     t = theme();
@@ -256,9 +266,9 @@ export function modelField(v, title, input, settings, options = {}) {
     })
     .trigger(trigger);
   if (open) {
-    const menu = stack()
+    const menu = stack().gap(5);
+    const frame = stack()
       .w(stackFields(v) ? 316 : options.workerProfile ? 370 : 392)
-      .gap(5)
       .p(12)
       .rounded(10)
       .bg(t.popover)
@@ -266,12 +276,9 @@ export function modelField(v, title, input, settings, options = {}) {
       .border_color(t.border)
       .shadow_lg();
     if (options.workerProfile && !options.inline) {
-      // Reserve space for the toolbar, worker header and trigger. Longer
-      // catalogs and validation messages can scroll inside the popover.
-      const above = stackFields(v) ? 340 : 266;
-      menu
+      frame
         .id("worker-model-options")
-        .max_h(Math.max(150, (v.panelHeight ?? 700) - above))
+        .max_h(optionsHeight(v))
         .overflow_y_scrollbar();
     }
     const head = row().justify_between().child(text("Model").font_semibold());
@@ -354,7 +361,7 @@ export function modelField(v, title, input, settings, options = {}) {
     if (reasoning) thinkingChoices(v, menu, settings, options, issue);
     if (issue) menu.child(text(issue, t.blocked, 12));
     if (info) menu.child(note(info));
-    picker.content(menu);
+    picker.content(frame.child(menu));
   }
   const pane = stack().gap(5);
   if (title) {

@@ -3,7 +3,6 @@ import type { Edge, Factory } from "./portable.ts";
 export const targets = (edges: Edge) =>
   typeof edges === "string" ? [edges] : edges.map((edge) => edge.stage);
 
-// Run after structural schema validation, in both Source and the importer.
 export function routeIssues(root: Factory["blueprint"]) {
   const issues: { field: string; message: string }[] = [];
   const names = new Set<string>();
@@ -59,7 +58,6 @@ export function routeIssues(root: Factory["blueprint"]) {
           scope.worker,
         ]);
     }
-    // A cycle with an exit is legal. A reachable dead end is not.
     const exits = new Set(["end"]);
     for (const key of exits)
       for (const name of incoming.get(key) ?? []) exits.add(name);

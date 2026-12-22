@@ -1,4 +1,3 @@
-// Shared by the offline importer and the bundled Desktop checker.
 const schemas = [
   ["factory", /^factory\.yaml$/],
   ["import", /^imports\/[^/]+\.ya?ml$/],

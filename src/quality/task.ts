@@ -47,7 +47,6 @@ export function scoreTask(store: Store, runId: string, dispatch: boolean) {
     });
     return;
   }
-  // Claim once, even if Core delivers a duplicate launch.
   if (!append(store, run, "started", runId, {})) return;
   let result: object;
   try {

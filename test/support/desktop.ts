@@ -15,7 +15,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { install } from "../../src/panel/install.ts";
 import { seed } from "../../src/delivery/demo.ts";
 
-// Share the private app, project and model catalog between native tests.
 export function privateDesktop(t: TestContext) {
   const home = mkdtempSync("/private/tmp/hf-window-");
   const project = join(home, "reminders"),

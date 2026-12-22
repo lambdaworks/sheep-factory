@@ -7,8 +7,6 @@ import { assertCheckout } from "../projects/identity.ts";
 import type { Store } from "../storage/store.ts";
 import { resolveFactory } from "./resolve.ts";
 
-// Validate the original spelling before normalizing any path segments. Only
-// the default .factory may be absent. A picked directory must already exist.
 function folder(store: Store, directory: unknown) {
   const root = store.projectRoot;
   requireState(
@@ -73,9 +71,7 @@ export function discoverFactories(store: Store) {
       if (directory !== root && !folder(store, directory).identity) continue;
       if (lstatSync(file, { throwIfNoEntry: false })?.isFile())
         found.push(directory);
-    } catch {
-      // Unsafe, unreadable and missing paths are never offered as imports.
-    }
+    } catch {}
   }
   return found;
 }

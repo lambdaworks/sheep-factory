@@ -29,8 +29,6 @@ export function factoryCommand(root: string, args: string[]) {
       return writeSchemas(target);
     const store = new Store(root);
     try {
-      // Finish an interrupted Desktop save or starter publication before
-      // reading files from the checkout or changing the binding.
       if (command === "import" || command === "bind") {
         recoverPublication(store);
         recoverSave(store);

@@ -88,7 +88,6 @@ export type Scorer = Permissions & {
   labels: Label[];
   model?: string;
 };
-// The JSON schemas check each document before any of these fields are read.
 type Resource = Worker & {
   name?: string;
   worker?: string;
@@ -126,8 +125,6 @@ const roots = new Set([
   "settings",
 ]);
 
-// Enumerate the authored tree before checking capabilities. Never traverse
-// unrelated checkout folders or follow links, including inside skill bundles.
 export function discover(source: Source) {
   source.read(rootFile);
   discoverResources(source);

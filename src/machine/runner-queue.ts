@@ -329,8 +329,6 @@ function dispatch(
         core,
         ["start", assignment.name],
         (target, message) => {
-          // Commit before entering transport. An older row with no marker or
-          // any second send must assume an earlier request reached the runner.
           const claimed = store.db
             .prepare(
               `UPDATE runner_queue SET
@@ -372,7 +370,6 @@ function dispatch(
           !transmission ||
           (transmission === "first" && error.code === "start_refused"));
       if (canRelease) {
-        // A late duplicate may encounter a newer assignment or a receipt.
         const released = store.db
           .prepare(
             `UPDATE runner_queue SET assignment=NULL,transmission=NULL,updated=?
@@ -464,9 +461,7 @@ function fresh(
         snapshots.set(entry.name, status);
         continue;
       }
-    } catch {
-      // Keep the last known snapshot and record this attempt for rotation.
-    }
+    } catch {}
     store.db
       .prepare(
         "UPDATE destinations SET cached=json_set(cached,'$.checked',?) WHERE machine=? AND name=? AND identity=?",

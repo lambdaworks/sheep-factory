@@ -3,9 +3,6 @@ import { hostname } from "node:os";
 
 const names = new WeakMap<DatabaseSync, string>();
 
-// macOS can rename the host when the network changes. The store keeps the name
-// it first used, so projects, capacity and remote links stay on one machine.
-// An existing store adopts the name its projects already use.
 export function machineName(db: DatabaseSync) {
   const cached = names.get(db);
   if (cached) return cached;

@@ -6,7 +6,6 @@ import { transaction } from "../storage/database.ts";
 import { CommandError, id } from "../contract.ts";
 import { type Store } from "../storage/store.ts";
 
-// A machine summary releases only fixed categories, never owner text or task IDs.
 function sharedPatterns(store: Store) {
   const rows = store.db
     .prepare(

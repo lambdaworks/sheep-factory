@@ -22,7 +22,6 @@ import { hash } from "../digest.ts";
 
 export const rootFile = "factory.yaml";
 const vendor = new URL("../../vendor/open-factory/0.2.0/", import.meta.url);
-// Herdr's x-herdr extensions, layered over the pinned upstream schemas.
 export const localSchemas = new URL("../../schemas/", import.meta.url);
 export const localSchemaNames = [
   "sheep-factory.schema.json",
@@ -78,7 +77,6 @@ function validators() {
   return ajv;
 }
 
-// The verified upstream schemas, their license and the local extensions.
 export function schemaFiles() {
   const files = new Map<string, Buffer>();
   for (const [path, digest] of Object.entries(pin.sha256)) {
@@ -97,7 +95,6 @@ export function schemaFiles() {
   return files;
 }
 
-// Validates only the x-herdr mapping of a factory, suite or task.
 export function herdrControls<T>(
   name: "factory" | "benchmark-suite" | "benchmark-task",
 ) {
@@ -114,7 +111,6 @@ export function schemaErrors(errors: ErrorObject[] | null | undefined) {
   return validators().errorsText(errors);
 }
 
-// Values outside the local profile are unsupported; malformed values are invalid.
 const profileKeywords = new Set([
   "additionalProperties",
   "const",

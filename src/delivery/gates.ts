@@ -55,8 +55,6 @@ function evidence(r: Run) {
   );
 }
 
-// Conditions in plain language use the same worker assessment as branches.
-// Structured comparisons created by Visual are evaluated by the coordinator.
 export function comparison(condition: string, answers: Response[]) {
   const ref = gateComparison(condition);
   if (!ref) return;

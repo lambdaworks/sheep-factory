@@ -163,8 +163,6 @@ export function replaceDraft(v) {
   );
 }
 
-// Local preview only. Source edits are against the pinned bytes. Unconverted
-// form inputs are compared to their original values, never serialized as YAML.
 export function draftConflict(v, body, edits, patch) {
   const d = v.factoryEdit,
     form = d.visual?.form;

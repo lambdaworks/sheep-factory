@@ -72,8 +72,6 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
     const run = () => exclusive(store, runId, () => drive(store, core, runId));
     if (command === "resume") return run();
     if (command === "answer" && option && reason && extra.length === 1) {
-      // Recover the exact original question for a lost-reply retry. Only the
-      // receipt check can replay an answer to a question that has since closed.
       const row = store.db
         .prepare(
           "SELECT version,json_extract(snapshot,'$.pendingGate') AS question FROM delivery_events WHERE project_id=? AND run_id=? AND json_extract(snapshot,'$.state')='await_gate' AND json_extract(snapshot,'$.pendingGate.gateId')=? ORDER BY version DESC LIMIT 1",
@@ -98,7 +96,6 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
         runId,
         () => cancel(store, core, runId),
         () => {
-          // The owning coordinator stops the worker when it next checks the run.
           const r = load(store, runId);
           if (["running", "await_gate", "inspection"].includes(r.state))
             requestCancel(store, r);

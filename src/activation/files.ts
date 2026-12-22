@@ -39,7 +39,6 @@ function equal(a: Buffer | undefined, b: Buffer | undefined) {
   return a === b || !!(b && a?.equals(b));
 }
 
-// Combine independent additions only. Overlapping replacements need an explicit choice.
 function combine(original?: Buffer, disk?: Buffer, draft?: Buffer) {
   if (!original || !disk || !draft) return null;
   const old = original.toString(),

@@ -48,8 +48,6 @@ export function modelCatalog(root: string, project: string): Catalog {
     if (!binary) return { source: "missing", models: [] };
     const models = readModels(bundledModels(binary));
     if (models.length) return { source: "bundled", models };
-  } catch {
-    // Keep diagnostics private, including raw catalog output and CLI errors.
-  }
+  } catch {}
   return { source: "unavailable", models: [] };
 }

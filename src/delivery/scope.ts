@@ -56,8 +56,6 @@ export function inventory({
   return { paths, tracked };
 }
 
-// A worker can choose existing files only from the committed inventory it saw.
-// New paths must be unoccupied and pass the same exclusions.
 export function validateScope(
   run: Pick<Run, "work" | "base" | "task">,
   files: string[],

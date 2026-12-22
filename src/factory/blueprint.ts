@@ -11,8 +11,6 @@ export type PlannedStage = Omit<Stage, "stages" | "prompt"> & {
   offPath?: boolean;
   gateOrder?: string[];
 };
-// This narrow form is the exact-answer shortcut offered in Visual.
-// All other conditions retain their natural-language semantics.
 export function gateComparison(condition: string) {
   const parts = /^Gate ("(?:[^"\\]|\\.)*") = ("(?:[^"\\]|\\.)*")$/.exec(
     condition,
@@ -74,8 +72,6 @@ export function graph(
     return reject(
       "Start with Foreman scope and keep a separate builder and independent reviewer.",
     );
-  // Check every possible route in both phases. A model can never choose to skip
-  // checks, repeat a writer, return to Scope or end without the owner gate.
   const pending = starts.map((name) => ({ name, built: false }));
   const checked = new Set<string>();
   for (const { name, built } of pending) {
@@ -97,8 +93,6 @@ export function graph(
     }
   }
   const stages: PlannedStage[] = [];
-  // Objects are sorted in canonical manifests. Keep the declaration order separately,
-  // including keys that JavaScript would otherwise enumerate as integer indices.
   const yaml = parseDocument(tree.source.read(rootFile), { stringKeys: true });
   function conditions(to: Stage["to"], field: string) {
     if (Array.isArray(to) && to.some((e) => !e.when.trim()))
@@ -194,7 +188,6 @@ export function graph(
     }
   }
   add(b, at);
-  // Keep the legacy presentation order and digest for the original fixture.
   const index = stages.findIndex((s) => s.name === review);
   stages.push(...stages.splice(index, 1));
   const extended =

@@ -46,12 +46,10 @@ export function wake(store: Store, runId: string) {
       detached: true,
     },
   );
-  child.on("error", () => {}); // The next refresh retries a missing observer.
+  child.on("error", () => {});
   child.unref();
 }
 
-// One process drives a run at a time. While another live process owns the
-// run, `busy` answers instead, so two drivers never race between claim and launch.
 export function exclusive(
   store: Store,
   runId: string,

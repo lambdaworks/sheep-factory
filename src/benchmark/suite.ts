@@ -54,7 +54,6 @@ function task(source: Source, dir: string, id: string, repo: Repo) {
     "x-herdr"?: unknown;
   }>(file, "benchmark-task", mapping(file, source.read(file)));
   const opts = data["x-herdr"];
-  // The rules live in schemas/herdr-benchmark-task.schema.json.
   const settings = herdrControls<TaskSettings>("benchmark-task");
   if (!settings(opts)) invalid(file, "/x-herdr", schemaErrors(settings.errors));
   if (
@@ -141,7 +140,6 @@ export function suites(
       invalid(file, "/name", "Choose a unique suite name.");
     names.add(key);
     const config = suite["x-herdr"];
-    // The rules live in schemas/herdr-benchmark-suite.schema.json.
     const limits = herdrControls<Limits>("benchmark-suite");
     if (!limits(config)) invalid(file, "/x-herdr", schemaErrors(limits.errors));
     if (

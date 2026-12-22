@@ -25,8 +25,6 @@ export function locations(home = homedir()) {
   ];
 }
 
-// Desktop can have a minimal PATH. Never search project-controlled PATH entries
-// or fall back to another installation when the owner specified a binary.
 export function findCodex(
   storeRoot: string,
   root = projectRoot(),

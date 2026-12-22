@@ -121,7 +121,6 @@ export function showBenchmark(store: Store, key: string) {
     id: key,
     created: rows[0]!.occurred,
     planDigest: digestOf(plan),
-    // Reruns can freeze an identical plan. Each experiment gets its own decision.
     decisionKey: digestOf({ plan: digestOf(plan), experiment: key }),
     plan,
     trials,

@@ -21,8 +21,6 @@ export function automationData(text: string) {
   return { meta: doc.toJS({ maxAliasCount: 0 }), prompt: match[4]!.trim() };
 }
 
-// Edit the original YAML nodes, retaining comments and extension fields.
-// Only a deliberate prompt change rewrites the Markdown below the fence.
 export function updateAutomation(
   text: string,
   patch: Record<string, unknown>,

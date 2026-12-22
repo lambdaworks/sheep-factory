@@ -32,8 +32,6 @@ export function openEditor(store: Store, input: Input) {
   };
 }
 
-// Only incomplete form input needs an overlay. Converted fields use the
-// same file edits as YAML, so switching views cannot fork a second draft.
 export function autosave(store: Store, input: Input) {
   const { visual } = input;
   let edits = input.edits;

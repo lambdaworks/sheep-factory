@@ -47,7 +47,6 @@ function remove(entry: Entry, scratch = false) {
     )
       unlinkSync(path);
   } catch (error) {
-    // Missing, moved or now occupied by the owner.
     if (
       !["ENOENT", "ENOTEMPTY", "ENOTDIR", "ELOOP"].includes(
         String((error as NodeJS.ErrnoException).code),
@@ -57,8 +56,6 @@ function remove(entry: Entry, scratch = false) {
   }
 }
 
-// The journal survives SQLite rollback. Take the same writer lock as the
-// receipt, so a concurrent reader never undoes an in-flight publication.
 export function recoverPublication(store: Store) {
   const file = journal(store);
   if (!existsSync(file)) return;
@@ -66,7 +63,6 @@ export function recoverPublication(store: Store) {
     if (!existsSync(file)) return;
     assertCheckout(store);
     const lines = readFileSync(file, "utf8").split("\n");
-    // A torn final append cannot have published its link yet.
     lines.pop();
     const header = lines.shift();
     if (header) {
@@ -172,8 +168,6 @@ export function publishFiles(
       } finally {
         closeSync(fd);
       }
-      // Publish only a complete file. link fails if another writer claimed
-      // the final name, and the journal already identifies our inode.
       check(directory);
       requireState(identity(temporary) === key, "The temporary file changed.");
       check(parent);

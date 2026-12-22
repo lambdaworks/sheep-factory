@@ -6,8 +6,6 @@ export function minute(t: number) {
   return Math.floor(t / 60000) * 60000;
 }
 
-// Resolve each wall time against both offsets on a transition day. A gap
-// has no match, a fold has two. The earlier UTC instant wins.
 export function calendar(
   { time, zone }: Daily,
   after: number,

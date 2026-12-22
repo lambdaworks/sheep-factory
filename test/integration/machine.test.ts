@@ -170,7 +170,7 @@ test("the schedule-only panel read scopes rows and bounds history without a proj
   configure(b.store, "private", "add", daily);
   for (let i = 1; i <= 8; i++)
     a.store.db
-      .prepare("INSERT INTO occurrences VALUES(?,?,?,?,?,NULL)")
+      .prepare("INSERT INTO occurrences VALUES(?,?,?,?,?,NULL,NULL)")
       .run(a.store.projectId, "daily", i * 60000, "missed", "event " + i);
   open(a.repo);
   const read = () => panelCommand(a.store.root, core, "schedules").result;
@@ -859,7 +859,6 @@ test("custom event previews, grants and receipts stay local through retries and 
   assert.ok(!preview.stdout.includes(payload.token));
   const previewed = JSON.parse(preview.stdout).results;
   assert.equal(previewed.length, 2);
-  // Both triggers match, but one automation starts one run.
   assert.equal(
     previewed.filter((r: { routed: boolean }) => r.routed).length,
     1,
@@ -1002,14 +1001,15 @@ test("a benchmark claim left by a killed scheduler is closed on the next tick", 
   const gone = spawnSync(process.execPath, ["-e", ""]).pid;
   const claim = (instant: number, pid: number) =>
     store.db
-      .prepare("INSERT INTO occurrences VALUES(?,?,?,?,?,?)")
+      .prepare("INSERT INTO occurrences VALUES(?,?,?,?,?,?,?)")
       .run(
         store.projectId,
         "nightly",
         instant,
         "claimed",
-        "Benchmark running in process " + pid,
+        "Benchmark running.",
         "experiment-" + instant,
+        pid,
       );
   claim(1, gone);
   claim(2, process.pid);
@@ -1019,7 +1019,7 @@ test("a benchmark claim left by a killed scheduler is closed on the next tick", 
   assert.deepEqual(
     rows.map((r) => [r.status, r.detail]),
     [
-      ["claimed", "Benchmark running in process " + process.pid],
+      ["claimed", "Benchmark running."],
       ["failed", "Interrupted before the benchmark finished."],
     ],
   );
@@ -1155,4 +1155,32 @@ test("a stop signal during a tick cancels the running benchmark and starts no ot
   assert.ok(
     outcomes.some(([, d]) => d === "Stopped before the benchmark started."),
   );
+});
+
+test("upgrading from schema 22 keeps the owner of a running benchmark claim", (t) => {
+  const { project, open } = fixture(t);
+  const { store, repo } = project("claims");
+  configure(store, "nightly", "add", {
+    zone: "UTC",
+    time: "12:01",
+    adapter: "demo",
+  });
+  store.db.exec(
+    "ALTER TABLE occurrences DROP COLUMN pid; PRAGMA user_version=22",
+  );
+  const insert = store.db.prepare(
+    "INSERT INTO occurrences VALUES(?,?,?,?,?,NULL)",
+  );
+  const add = (instant: number, status: string, detail: string) =>
+    insert.run(store.projectId, "nightly", instant, status, detail);
+  add(1, "claimed", "Benchmark running in process 4321");
+  add(2, "completed", "eligible");
+  const rows = open(repo)
+    .db.prepare("SELECT status,detail,pid FROM occurrences ORDER BY instant")
+    .all()
+    .map((r) => ({ ...r }));
+  assert.deepEqual(rows, [
+    { status: "claimed", detail: "Benchmark running.", pid: 4321 },
+    { status: "completed", detail: "eligible", pid: null },
+  ]);
 });

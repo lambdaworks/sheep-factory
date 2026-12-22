@@ -65,9 +65,7 @@ export function bridgeFailure(stdout: string) {
         reply.error.message.trim()
       )
         return new CommandError(reply.error.code, reply.error.message);
-    } catch {
-      // Older bridges and SSH failures can produce no structured response.
-    }
+    } catch {}
   }
   return new CommandError(
     "forbidden",
@@ -94,8 +92,6 @@ export function ssh(
   timeout = sshTimeout,
 ) {
   requireState(validTarget(target), "Invalid SSH target.");
-  // A temporary installation may live outside the destination's login PATH.
-  // The only remote command is the bridge executable. Requests use stdin.
   requireState(
     bridge === "sheep-factory-bridge" ||
       /^\/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\/)*sheep-factory-bridge$/.test(
@@ -206,8 +202,6 @@ function reviewDetail(store: Store, runId: string) {
   return detail;
 }
 
-// A refused invocation cannot prove what happened to an earlier transmission.
-// Reject expired or invalid bindings without reading or writing their receipts.
 function placementRefusal(
   message: Message,
   error: CommandError,
@@ -397,9 +391,7 @@ export function serve(
       try {
         const { binary } = requireCodex(store, core);
         if (probe(binary)) result.runner.adapters.push("codex");
-      } catch {
-        // Keep demo available when the Codex executable or login is missing.
-      }
+      } catch {}
     }
   }
   return result;
@@ -472,7 +464,6 @@ export function serveMachine(home: string, core: Core) {
     store.close();
   }
 }
-// A local association never grants access or makes an SSH request.
 export function linkDestination(
   store: Store,
   name: string,
