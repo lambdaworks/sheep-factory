@@ -34,6 +34,8 @@ export function timedGit(root: string, timeout: number, ...args: string[]) {
       "-c",
       "core.fsmonitor=false",
       "-c",
+      "maintenance.auto=false",
+      "-c",
       "user.name=Sheep Factory",
       "-c",
       "user.email=herdr@localhost",

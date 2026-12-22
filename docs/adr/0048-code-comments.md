@@ -250,6 +250,7 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 `src/delivery/git.ts`
 
+- `timedGit`: Git starts a detached maintenance process after a commit. It writes inside `.git` after the command returns, so removing a repository right away can fail with `ENOTEMPTY`. Keep automatic maintenance off.
 - `pathFor`: Check each component before joining so ".." can never disappear during normalization.
 - `onlyEdits`: After a crash between applying a build and committing it, the worktree holds either exactly these edits or someone else's changes. Only the first is ours.
 - `materialize`: Checkout through an isolated index. No Git metadata enters the test directory.
