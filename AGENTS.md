@@ -15,6 +15,7 @@ Paths in the last column are relative to `test/integration/` unless they start w
 | Transactions, leases, backup, migrations | `src/storage/` | `store.test.ts` |
 | Identity, rebinding, machine capacity | `src/projects/` | `machine.test.ts` |
 | Schedules or SSH destinations | `src/machine/` | `machine.test.ts` |
+| Custom events or GitHub webhooks | `src/machine/events.ts`, `webhooks.ts` | `machine.test.ts`, `webhooks.test.ts` |
 | Factory validation, starter, revision import | `src/factory/` | `factory.test.ts`, `panel.test.ts` |
 | Supported Open Factory declarations | `docs/compatibility.md`, `src/factory/portable.ts` | `conformance.test.ts` |
 | Delivery, cancellation or review | `src/delivery/engine.ts` | `delivery.test.ts` |

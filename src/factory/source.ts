@@ -225,6 +225,7 @@ export function markdown(file: string, text: string, allowEmpty = false) {
 export class Source {
   root: string;
   files = new Map<string, Buffer>();
+  readonly skipped: string[] = [];
   private total = 0;
   readonly objects = new Map<string, Buffer>();
   private original?: Source;

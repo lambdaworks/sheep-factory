@@ -1166,7 +1166,7 @@ test("upgrading from schema 22 keeps the owner of a running benchmark claim", (t
     adapter: "demo",
   });
   store.db.exec(
-    "ALTER TABLE occurrences DROP COLUMN pid; PRAGMA user_version=22",
+    "DROP TABLE webhook_receipts; ALTER TABLE occurrences DROP COLUMN pid; PRAGMA user_version=22",
   );
   const insert = store.db.prepare(
     "INSERT INTO occurrences VALUES(?,?,?,?,?,NULL)",

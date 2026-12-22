@@ -342,6 +342,37 @@ test("missing local references are invalid even when the resource has no adapter
   assert.equal(check().diagnostics[0]?.field, "/deliveryIdHeader");
 });
 
+test("a misnamed definition is reported without changing the revision", (t) => {
+  const { tree, put, inspect, open, project } = fixture(t);
+  const before = inspect().revision;
+  put("webhooks/alerts.yml", "secretName: ALERT");
+  put("automations/check.md", "Check.");
+  put("workers/README.md", "Notes.");
+  put("webhooks/data.json", "{}");
+  const { revision, manifest, source } = inspect();
+  assert.equal(revision, before);
+  assert.deepEqual(manifest.diagnostics ?? [], []);
+  const status = compatibility(manifest, source);
+  assert.equal(status.executable, true);
+  assert.deepEqual(
+    status.diagnostics.map((d) => [d.file, d.code]),
+    [
+      ["automations/check.md", "warning"],
+      ["webhooks/alerts.yml", "warning"],
+    ],
+  );
+  assert.match(status.diagnostics[1]!.message, /webhooks\/<name>\.yaml/);
+
+  seed(project, { factory: true });
+  const store = open(project);
+  importFactory(store, resolveFactory(join(project, ".factory")), true);
+  mkdirSync(join(project, ".factory/webhooks"));
+  writeFileSync(join(project, ".factory/webhooks/alerts.yml"), "x: 1");
+  const { repository } = snapshot(store);
+  assert.deepEqual(repository?.skipped, ["webhooks/alerts.yml"]);
+  assert.deepEqual(repository?.changed, []);
+});
+
 test("the portable graph and scorer rules apply before the local delivery profile", (t) => {
   const { put, read, check } = fixture(t);
   const yaml = read("factory.yaml");

@@ -1,4 +1,5 @@
 import type { Trigger } from "../factory/automation.ts";
+import { githubIssue } from "../factory/github-events.ts";
 
 export type Payload = Record<string, unknown>;
 
@@ -20,9 +21,16 @@ export function eventIssue(trigger: Trigger) {
     )
       return "Use named fields with exact string, boolean, safe numeric or null values.";
   }
+  if (trigger.provider === "github")
+    return githubIssue(trigger.event, trigger.filter ?? {});
 }
 
-export function matchEvent(trigger: Trigger, event: string, payload: Payload) {
+export function matchEvent(
+  trigger: Trigger,
+  event: string,
+  payload: Payload,
+  provider = "custom",
+) {
   const issue = eventIssue(trigger);
   const fields = Object.entries(trigger.filter ?? {}).map(
     ([key, expected]) => ({
@@ -33,7 +41,7 @@ export function matchEvent(trigger: Trigger, event: string, payload: Payload) {
   return {
     matched:
       !issue &&
-      trigger.provider === "custom" &&
+      trigger.provider === provider &&
       trigger.event === event &&
       fields.every((f) => f.matched),
     fields,

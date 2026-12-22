@@ -40,6 +40,10 @@ List each schedule from the active immutable factory, including disabled definit
 
 Accept a custom event from the local owner CLI. Bind a grant to the checkout, active generation, automation, trigger, reviewed task and target. For a direct stage also bind the selected source run. Treat the payload only as untrusted matching data. Commit the original delivery decision once per project and delivery ID, with at most one run per matching automation. A rejected or unmatched delivery cannot be replayed under a later grant. Queue eligible work when busy and verify the grant again before submission. Preserve the original run link for retries. See [ADR 0045](../adr/0045-local-events.md) and [commands](../operations.md#local-custom-events).
 
+### GitHub webhook intake
+
+Accept one HTTP request as an envelope from the local owner CLI. The [relay](../webhook-relay.md) is owned by the user and untrusted. Verify `X-Hub-Signature-256` over the exact body before parsing it or writing anything. Signatures do not cover headers, so the signed body must have the shape of the event named in the header. Derive the project delivery ID from the body digest. A replay under another delivery header is therefore a duplicate, and a delivery header reused with another body is refused. Store the sender's delivery ID for tracing. Match only the listed scalar fields and discard the rest. Trigger grants, admission and retries follow local event intake. See [ADR 0052](../adr/0052-github-webhooks.md) and [commands](../operations.md#github-webhooks).
+
 ## EXT-3 Remote execution
 
 Require explicit enrollment, authenticated machine identity, compatible bridge version, capabilities and an existing remote project binding. Send structured commands over the trusted machine connection. Keep raw artifacts, secrets, jobs and approval records on that machine. Display machine identity on every decision. Authorize the owner at the destination.
@@ -64,7 +68,7 @@ The owner can stop retrying an unresolved start after acknowledging that a deliv
 
 ## Deferred scope
 
-Automatic merges, public webhooks, unrestricted external tasks, cross-machine failover and distributed policy updates require new decisions. Additional coding agents must pass the [runtime contract](02-runtime.md) and capability tests before selection.
+Automatic merges, a hosted webhook relay, unrestricted external tasks, cross-machine failover and distributed policy updates require new decisions. Additional coding agents must pass the [runtime contract](02-runtime.md) and capability tests before selection.
 
 ## Implemented local contract
 

@@ -50,6 +50,46 @@ node "$cli" event tick
 node "$cli" event pause "$id" "$review"
 ```
 
+## GitHub webhooks
+
+A verified GitHub event can start an authorized automation. Sheep Factory does not listen on the network or fetch events. You, or a [relay you set up](webhook-relay.md), pass each request to the CLI. That page has a prompt for building one with an agent in Herdr.
+
+1. Add `webhooks/github.yaml` to the factory folder.
+
+```yaml
+authMode: signature
+signatureScheme: github
+secretName: GITHUB_WEBHOOK
+```
+
+2. Add a trigger with `provider: github` to an automation. Use `push`, or `pull_request_` or `issues_` followed by a GitHub action, such as `pull_request_opened` or `issues_labeled`. Then save and activate.
+
+| Event | Filters |
+| --- | --- |
+| `pull_request_*` | `repository`, `sender`, `action`, `number`, `author`, `label`, `base`, `head`, `draft`, `merged` |
+| `issues_*` | `repository`, `sender`, `action`, `number`, `author`, `label` |
+| `push` | `repository`, `sender`, `ref`, `branch` |
+
+Filters compare exact values. Set `repository` to `owner/name` when the webhook covers more than one repository.
+
+3. Save the webhook secret from a file or password manager. It must be 16 to 4096 bytes. It is stored in a file only you can read and is not included in backups.
+
+```sh
+node "$cli" webhook secret GITHUB_WEBHOOK < secret.txt
+node "$cli" webhook list
+```
+
+4. Open **Work → Runs → Event deliveries → Review access** and authorize the trigger, as for a custom event.
+5. Set the content type of the GitHub webhook to `application/json`. Pass each request as JSON with all its headers and the exact body in base64. See the [relay contract](webhook-relay.md#contract). Preview first.
+
+```sh
+node "$cli" webhook receive github --dry-run < request.json
+```
+
+`request.json` has the form `{"headers": {"X-GitHub-Event": "push"}, "body": "<base64>"}`. The body limit is 1 MiB. A redelivered body returns the original result and never starts a second run. Pings and events outside the table are verified and ignored. Payloads stay out of history and worker prompts.
+
+Run `webhook forget GITHUB_WEBHOOK` to delete the secret. Save it again after moving to another Mac or restoring a backup.
+
 ## Repository schedules
 
 Choose **Factory → Automations**, add a schedule and a run prompt, choose **Foreman** or a read-only report target and choose **Save & activate**. An enabled file makes the schedule eligible for review. Under **Work → Schedules**, open **Review access** for the intended trigger. Verify the generation, prompt, acceptance criteria, costs and next three UTC times before choosing **Authorize on this Mac**. Every clone and every new generation needs separate permission.

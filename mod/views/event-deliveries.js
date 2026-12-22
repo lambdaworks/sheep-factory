@@ -92,7 +92,9 @@ function review(v, b, r) {
     .child(
       row()
         .child(icon("zap", theme().accent))
-        .child(title("Custom event", 15).flex_1())
+        .child(
+          title(spec.sources ? "GitHub event" : "Custom event", 15).flex_1(),
+        )
         .child(text(spec.trigger.event).font_family("Menlo")),
     )
     .child(rule())
@@ -104,7 +106,10 @@ function review(v, b, r) {
         short(spec.revision) + "  ·  generation " + spec.generation,
       ),
     )
-    .child(fact(v, "Required filters", filters(spec.trigger)))
+    .child(fact(v, "Required filters", filters(spec.trigger)));
+  if (spec.sources)
+    card.child(fact(v, "Webhook source", spec.sources.join(", ")));
+  card
     .child(rule())
     .child(
       fact(

@@ -28,7 +28,7 @@ Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Facto
 | Capability | Current coverage | Proposed treatment |
 | --- | --- | --- |
 | Configuration and workers | One local repository, Codex, worker defaults and worker overrides | Check the declared schema and resolved references independently of machine support. Preserve namespaced extensions. |
-| Automations | Visual and Source editing, review, activation and authorized UTC schedules and local events | Local custom events are available. Decide webhook transport and authentication. |
+| Automations | Visual and Source editing, review, activation and authorized UTC schedules and local events | Local custom events and [GitHub verification](adr/0052-github-webhooks.md) are available. The owner [sets up the relay](webhook-relay.md). |
 | Skills and prompts | Shared and worker-local standalone skills, inline and file prompts | Preserve precedence, files and relative references through edits. Report unsupported auxiliary resources. |
 | Runners and governance | One machine per delivery, native macOS requirements and repository-backed write policies | [Capability table](specs/02-runtime.md#runner-and-hook-requirements). Additional platforms, setup and custom network policies need enforceable adapters. |
 | Shared imports | [Owner-selected Git sources](adr/0050-shared-components.md), pinned definitions, local overrides and reviewed refresh | Hosted components and model routers still require adapters. |

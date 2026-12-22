@@ -101,7 +101,7 @@ function sameFilter(a = {}, b = {}) {
 function results(v, b, item, test) {
   const { trigger, payload } = test;
   const rows = (v.state.data.eventTriggers ?? []).filter(
-    (r) => r.trigger.event === trigger.event,
+    (r) => r.trigger.event === trigger.event && r.trigger.provider !== "github",
   );
   const active = rows.find(
     (r) =>

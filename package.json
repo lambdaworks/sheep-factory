@@ -19,10 +19,10 @@
     "test:visual": "node scripts/visual.mjs",
     "test:screenshots": "node --test test/live/panel-screenshots.ts",
     "doctor": "node scripts/doctor.mjs",
-    "lint": "eslint src mod test scripts eslint.config.js",
+    "lint": "eslint src mod test scripts examples/webhook-relay eslint.config.js",
     "lint:prune": "npm run lint -- --prune-suppressions",
-    "format": "prettier --write src mod test scripts schemas eslint.config.js package.json tsconfig.json",
-    "format:check": "prettier --check src mod test scripts schemas eslint.config.js package.json tsconfig.json",
+    "format": "prettier --write src mod test scripts examples/webhook-relay schemas eslint.config.js package.json tsconfig.json",
+    "format:check": "prettier --check src mod test scripts examples/webhook-relay schemas eslint.config.js package.json tsconfig.json",
     "check": "npm run format:check && node scripts/build-mod-check.mjs --check && npm run lint && npm run typecheck",
     "verify": "npm run check && npm test"
   },

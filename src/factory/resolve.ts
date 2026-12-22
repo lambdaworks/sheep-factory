@@ -32,6 +32,8 @@ import {
   type ResolvedFactory,
   type Permissions,
   capabilityIssues,
+  skippedIssues,
+  webhookSources,
   type Harness,
 } from "./portable.ts";
 type Controls = {
@@ -224,6 +226,7 @@ function executionPlan(
   });
 
   const execution = executionRequirements(tree);
+  const webhooks = webhookSources(tree);
   const manifest = {
     ...identity(original),
     ...(components ? { components } : {}),
@@ -241,6 +244,7 @@ function executionPlan(
     settings,
     workers: staff,
     ...(tree.automations.length ? { automations: tree.automations } : {}),
+    ...(webhooks.length ? { webhooks } : {}),
     blueprint,
     scorerDefaults: f.scorerDefaults ?? {},
     ...scoring,
@@ -332,8 +336,11 @@ export function inspectFactory(
 export type Inspection = ReturnType<typeof inspectFactory>;
 export type SnapshotManifest = Inspection["manifest"];
 
-export function compatibility(manifest: SnapshotManifest) {
-  const diagnostics = manifest.diagnostics ?? [];
+export function compatibility(manifest: SnapshotManifest, source?: Source) {
+  const diagnostics = [
+    ...(manifest.diagnostics ?? []),
+    ...(source ? skippedIssues(source) : []),
+  ];
   const blocker = blocking(diagnostics);
   return {
     valid:

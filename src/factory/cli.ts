@@ -7,6 +7,7 @@ import { draftSummary } from "./editor.ts";
 import { Store } from "../storage/store.ts";
 import { FactoryError } from "./source.ts";
 import { inspectFactory, compatibility } from "./resolve.ts";
+import { skippedIssues } from "./portable.ts";
 import { writeSchemas } from "./schemas.ts";
 import {
   bindFactory,
@@ -44,8 +45,10 @@ export function factoryCommand(root: string, args: string[]) {
   }
   try {
     if (command === "validate" && target) {
-      const { revision, manifest } = inspectFactory(target, { repositories });
-      const status = compatibility(manifest);
+      const { revision, manifest, source } = inspectFactory(target, {
+        repositories,
+      });
+      const status = compatibility(manifest, source);
       if (!status.valid) process.exitCode = 1;
       return { ...status, revision, manifest };
     }
@@ -91,12 +94,14 @@ export function factoryCommand(root: string, args: string[]) {
           ? inspectFactory(target, { repositories })
           : undefined;
       if (input) {
-        const status = compatibility(input.manifest);
+        const status = compatibility(input.manifest, input.source);
         if (!status.valid || (flag === "--bind" && !status.executable)) {
           process.exitCode = 1;
           return status;
         }
-        return importFactory(store, input, flag === "--bind");
+        const result = importFactory(store, input, flag === "--bind");
+        const warnings = skippedIssues(input.source);
+        return warnings.length ? { ...result, warnings } : result;
       }
       if (command === "bind" && target && args.length === 2)
         return bindFactory(store, target);

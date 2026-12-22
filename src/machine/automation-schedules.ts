@@ -159,7 +159,15 @@ export function* automationPlans(store: Store) {
               : "issue" in job
                 ? job.issue
                 : undefined;
-    yield { a, job, problem, revision, generation, target };
+    yield {
+      a,
+      job,
+      problem,
+      revision,
+      generation,
+      target,
+      webhooks: manifest.webhooks ?? [],
+    };
   }
 }
 

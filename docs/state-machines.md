@@ -88,6 +88,7 @@ Entities: `event_grants`, `event_intake` and `event_deliveries` (`src/machine/ev
 
 - A grant binds one trigger to the review digest of its checkout, revision, generation and task. Authorize writes it. Pause, activation, rebind and backup restore delete it and reject pending deliveries in the same transaction.
 - Intake reserves a delivery ID once per project in the routing transaction. A dry run never reserves. A reused ID with a different event is refused. A retry of the same event records a `duplicate` row.
+- A verified GitHub request uses the same intake with a delivery ID derived from its body digest. `webhook_receipts` binds the sender's delivery ID to it. A request that fails verification, a ping, an unsupported event and a dry run write nothing.
 - Routing submits at most one run per automation. Overlapping triggers in one automation are alternatives, and an authorized one wins. The CLI dry run marks the trigger each automation would use as `routed`, and the Desktop test preview treats sibling triggers the same way.
 - A delivery moves from `pending` to `dispatched` or `rejected`. It stays `pending` while the slot is busy and while Core, credentials or worker isolation are unavailable, so a transient failure never spends its delivery ID. A changed grant or review and any other admission error rejects it.
 - When a pending delivery starts its run, duplicates received while it waited link to that run.

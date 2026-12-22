@@ -38,17 +38,26 @@ export function eventTriggers(store: Store) {
     revision,
     generation,
     target,
+    webhooks,
   } of automationPlans(store)) {
     for (const trigger of a.triggers) {
-      if (trigger.provider !== "custom") continue;
+      const github = trigger.provider === "github" && !!webhooks.length;
+      if (trigger.provider !== "custom" && !github) continue;
+      const sources = webhooks.filter((w) => w.enabled).map((w) => w.name);
       const key = hash(
-        canonical([a.name, trigger.event, trigger.filter ?? {}]),
+        canonical([
+          a.name,
+          trigger.event,
+          trigger.filter ?? {},
+          ...(github ? [trigger.provider] : []),
+        ]),
       );
       if (seen.has(key)) continue;
       seen.add(key);
       const grant = grants.get(key);
       const spec = {
         ...(target ? { target } : {}),
+        ...(github ? { sources } : {}),
         automation: a.name,
         label: a.displayName,
         trigger,
@@ -63,7 +72,12 @@ export function eventTriggers(store: Store) {
       const sourceRun =
         typeof grant?.source_run === "string" ? grant.source_run : undefined;
       const proof = sourceRun ? hash(canonical([review, sourceRun])) : review;
-      const issue = problem ?? eventIssue(trigger);
+      const issue =
+        problem ??
+        eventIssue(trigger) ??
+        (github && !sources.length
+          ? "Enable a GitHub webhook source in the factory."
+          : undefined);
       rows.push({
         id: key,
         spec,
@@ -134,11 +148,11 @@ export function eventAccess(
   });
 }
 
-function route(rows: Row[], event: string, payload: Payload) {
+function route(rows: Row[], event: string, payload: Payload, provider: string) {
   const matched = new Map<string, Row>();
   for (const row of rows) {
     const { automation, trigger } = row.spec;
-    if (!matchEvent(trigger, event, payload).matched) continue;
+    if (!matchEvent(trigger, event, payload, provider).matched) continue;
     if (
       !matched.has(automation) ||
       (!matched.get(automation)?.enabled && row.enabled)
@@ -276,12 +290,15 @@ export function emitEvent(
   dryRun = false,
   dispatch = wake,
   intake?: ReturnType<typeof intakeState>,
+  webhook?: { provider: string; source: string; senderId: string },
 ) {
   id(deliveryId);
+  const provider = webhook?.provider ?? "custom";
   requireState(
     payloadObject(payload) && !eventIssue({ provider: "custom", event }),
     "Provide a custom event name and JSON object.",
   );
+  const recorded = webhook ? provider + "/" + event : event;
   const { db, projectId: p } = store;
   const result = transaction(db, () => {
     assertCheckout(store);
@@ -291,22 +308,39 @@ export function emitEvent(
     );
     const rows = eventTriggers(store);
     if (dryRun) {
-      const routed = new Set(route(rows, event, payload).map((r) => r.id));
+      const routed = new Set(
+        route(rows, event, payload, provider).map((r) => r.id),
+      );
       return {
         dryRun: true as const,
         results: rows
-          .filter((r) => r.spec.trigger.event === event)
+          .filter(
+            ({ spec: { trigger } }) =>
+              trigger.event === event && trigger.provider === provider,
+          )
           .map((r) => ({
             automation: r.spec.automation,
             id: r.id,
             authorized: r.enabled,
-            ...matchEvent(r.spec.trigger, event, payload),
+            ...matchEvent(r.spec.trigger, event, payload, provider),
             routed: routed.has(r.id),
             issue: r.issue,
           })),
       };
     }
     const now = store.now();
+    const received =
+      webhook &&
+      db
+        .prepare(
+          "SELECT delivery_id FROM webhook_receipts WHERE project_id=? AND source=? AND sender_id=?",
+        )
+        .get(p, webhook.source, webhook.senderId);
+    if (received && received.delivery_id !== deliveryId)
+      throw new CommandError(
+        "refused",
+        "Delivery ID already used for a different body.",
+      );
     const prior = db
       .prepare(
         "SELECT event FROM event_intake WHERE project_id=? AND delivery_id=?",
@@ -314,7 +348,7 @@ export function emitEvent(
       .get(p, deliveryId);
     if (prior) {
       requireState(
-        prior.event === event,
+        prior.event === recorded,
         "Delivery ID already used for a different event.",
       );
       db.prepare(
@@ -326,10 +360,10 @@ export function emitEvent(
       db.prepare("INSERT INTO event_intake VALUES(?,?,?)").run(
         p,
         deliveryId,
-        event,
+        recorded,
       );
       const grants = intake && intakeState(store);
-      const matches = route(rows, event, payload);
+      const matches = route(rows, event, payload, provider);
       let queued = false;
       for (const row of matches) {
         const changed =
@@ -356,6 +390,14 @@ export function emitEvent(
       }
       if (queued) drain(store, core, rows);
     }
+    if (webhook && !received)
+      db.prepare("INSERT INTO webhook_receipts VALUES(?,?,?,?,?)").run(
+        p,
+        webhook.source,
+        webhook.senderId,
+        deliveryId,
+        now,
+      );
     const results = db
       .prepare(
         "SELECT automation,status,detail,run_id AS runId FROM event_deliveries WHERE project_id=? AND delivery_id=? AND status!='duplicate' ORDER BY automation",
@@ -378,18 +420,26 @@ export function intakeState(store: Store) {
   );
 }
 
-async function readPayload() {
+export async function readInput(
+  limit: number,
+  message: string,
+  code = "invalid",
+) {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const part of process.stdin) {
     size += part.length;
-    if (size > 65536)
-      throw new CommandError("invalid", "Limit the event payload to 64 KiB.");
+    if (size > limit) throw new CommandError(code, message);
     chunks.push(part);
   }
+  return Buffer.concat(chunks);
+}
+
+async function readPayload() {
+  const input = await readInput(65536, "Limit the event payload to 64 KiB.");
   try {
     const value = JSON.parse(
-      new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)),
+      new TextDecoder("utf-8", { fatal: true }).decode(input),
     );
     if (payloadObject(value)) return value;
   } catch {}

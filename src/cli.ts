@@ -87,6 +87,10 @@ async function main() {
       const { eventCommand } = await import("./machine/events.ts");
       return await eventCommand(store, core, process.argv.slice(3));
     }
+    if (action === "webhook") {
+      const { webhookCommand } = await import("./machine/webhooks.ts");
+      return await webhookCommand(store, core, process.argv.slice(3));
+    }
     if (action === "schedule") {
       const { scheduleCommand } = await import("./machine/schedules.ts");
       return await scheduleCommand(store, core, process.argv.slice(3));
@@ -206,5 +210,8 @@ try {
   if (jsonMode || bridgeMode)
     print({ ok: false, requestId: null, error: detail });
   else console.error(JSON.stringify({ error: detail }));
-  process.exitCode = 1;
+  if (action === "webhook" && name === "receive") {
+    const { receiveStatus } = await import("./machine/webhooks.ts");
+    process.exitCode = receiveStatus(error);
+  } else process.exitCode = 1;
 }

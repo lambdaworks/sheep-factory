@@ -39,6 +39,7 @@ const migrations = [
   new URL("../projects/machine.sql", import.meta.url),
   new URL("../delivery/entry.sql", import.meta.url),
   new URL("../machine/claim-pid.sql", import.meta.url),
+  new URL("../machine/webhooks.sql", import.meta.url),
 ];
 
 export function transaction<T>(db: DatabaseSync, work: () => T): T {

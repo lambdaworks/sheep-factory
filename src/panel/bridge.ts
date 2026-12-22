@@ -203,7 +203,7 @@ export function mutate(
     if ("inspection" in manifest)
       return {
         revision,
-        ...compatibility(manifest),
+        ...compatibility(manifest, data.addition ? undefined : source),
         ...grants,
         files: manifest.files.map((f) => f.path),
       };
@@ -215,7 +215,7 @@ export function mutate(
     prompts.delete("factory.yaml");
     return {
       revision,
-      ...compatibility(manifest),
+      ...compatibility(manifest, data.addition ? undefined : source),
       ...grants,
       ...(manifest.components ? { pins: manifest.components.pins } : {}),
       workers: Object.keys(manifest.workers).length,

@@ -530,7 +530,14 @@ const declarations: Record<string, Edits> = {
   "Triggers from other providers": automation(
     "{provider: github, event: pull_request.opened}",
   ),
-  "Webhook sources": { "webhooks/alerts.yaml": "secretName: ALERTS\n" },
+  "GitHub webhook sources and triggers": {
+    "webhooks/github.yaml":
+      "authMode: signature\nsignatureScheme: github\nsecretName: GITHUB\n",
+    ...automation("{provider: github, event: pull_request_opened}"),
+  },
+  "Other webhook sources": {
+    "webhooks/alerts.yaml": "secretName: ALERTS\n",
+  },
   "Native macOS runner": {
     "runners/mac.yaml": "platform: {os: macos}\n",
     ...builder("runner: mac"),

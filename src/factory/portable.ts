@@ -1,5 +1,6 @@
 import { routeIssues } from "./route-validation.ts";
 import { automationIssues, type Trigger } from "./automation.ts";
+import { githubIssue } from "./github-events.ts";
 import { resourceSchema, type SchemaName } from "./resources.ts";
 import {
   FactoryError,
@@ -104,6 +105,9 @@ type Resource = Worker & {
   workers?: string[];
   stages?: string[];
   deliveryIdHeader?: string;
+  authMode?: string;
+  signatureScheme?: string;
+  secretName?: string;
   triggers?: Trigger[];
   enabled?: boolean;
   displayName?: string | null;
@@ -179,10 +183,40 @@ export function discoverResources(source: Source) {
         /^benchmarks\/[^/]+\/builder\.mjs$/.test(path)
       ) {
         source.capture(path);
+      } else if (/\.(ya?ml|md)$/i.test(name) && !/^(\.|readme\.)/i.test(name)) {
+        source.skipped.push(path);
       }
     }
   }
   visit("", 0);
+}
+
+const layouts: Record<string, string> = {
+  imports: "imports/<alias>.yaml",
+  workers: "workers/<name>/worker.md",
+  stages: "stages/<name>.md",
+  runners: "runners/<name>.yaml",
+  automations: "automations/<name>/automation.md",
+  webhooks: "webhooks/<name>.yaml",
+  scorers: "scorers/<name>/scorer.md",
+  benchmarks: "benchmarks/<suite>/suite.yaml or tasks/<task>.yaml",
+  routers: "routers/@<alias>/<name>.yaml",
+  settings: "settings/<name>.yaml",
+};
+
+export function skippedIssues(source: Source): Diagnostic[] {
+  return source.skipped
+    .filter((file) => !source.files.has(file))
+    .map((file) => ({
+      file,
+      field: "/",
+      code: "warning",
+      severity: "warning",
+      message:
+        "This file is not read as a definition. Use " +
+        layouts[file.split("/")[0]!] +
+        ".",
+    }));
 }
 
 function componentName(file: string) {
@@ -506,6 +540,7 @@ export function resolveReferences(
       invalid(file, field, "Reference an existing blueprint stage.");
   }
   const automations = [];
+  const receiver = [...documents.values()].some(githubSource);
   for (const { file, kind, data, body } of documents.values()) {
     references(file, data);
     if (kind === "automation" || kind === "benchmark-suite") {
@@ -575,7 +610,11 @@ export function resolveReferences(
             }),
       });
       for (const [i, t] of data.triggers.entries()) {
-        if (t.provider !== "schedule" && t.provider !== "custom")
+        if (receiver && t.provider === "github") {
+          const problem = githubIssue(t.event, t.filter ?? {});
+          if (problem)
+            report(file, "/triggers/" + i + "/event", "warning", problem);
+        } else if (t.provider !== "schedule" && t.provider !== "custom")
           report(
             file,
             "/triggers/" + i + "/provider",
@@ -654,6 +693,27 @@ export function resolveReferences(
 }
 export type ResolvedFactory = ReturnType<typeof resolveReferences>;
 
+function githubSource({ kind, data }: Document) {
+  return (
+    kind === "webhook" &&
+    data.authMode === "signature" &&
+    data.signatureScheme === "github"
+  );
+}
+
+export function webhookSources(tree: ResolvedFactory) {
+  return [...tree.documents.values()]
+    .filter(githubSource)
+    .map(({ file, data }) => ({
+      name: file.slice("webhooks/".length, -".yaml".length),
+      secretName: data.secretName!,
+      enabled: data.enabled !== false,
+      ...(data.deliveryIdHeader
+        ? { deliveryIdHeader: data.deliveryIdHeader }
+        : {}),
+    }));
+}
+
 export function capabilityIssues(tree: ResolvedFactory) {
   const issues: Diagnostic[] = [];
   function report(
@@ -664,15 +724,14 @@ export function capabilityIssues(tree: ResolvedFactory) {
   ) {
     issues.push({ file, field, code, severity: "error", message });
   }
-  for (const { file, kind, data } of tree.documents.values()) {
-    if (kind === "webhook")
+  for (const document of tree.documents.values()) {
+    const { file, kind, data } = document;
+    if (kind === "webhook" && !githubSource(document))
       report(
         file,
         "/",
         "unsupported",
-        "This runtime cannot execute " +
-          kind +
-          " definitions. Open Source to inspect the file.",
+        "Only GitHub signatures are supported. Use authMode: signature and signatureScheme: github.",
       );
     if (kind === "benchmark-suite" && data["x-herdr"] === undefined)
       report(

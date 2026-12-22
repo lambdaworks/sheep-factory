@@ -35,6 +35,15 @@ export function repositoryNotice(v, body, draft, compact = false) {
         : notice(message, "warning"),
     );
   } else if (repo.issue) body.child(notice(repo.issue, "warning"));
+  else if (repo.skipped?.length)
+    body.child(
+      notice(
+        repo.skipped.join(", ") +
+          (repo.skipped.length === 1 ? " is" : " are") +
+          " not read as a definition. Check the file name and folder.",
+        "warning",
+      ),
+    );
   else if (
     repo.saved === draft.source &&
     repo.saved !== v.state.data.activeRevision

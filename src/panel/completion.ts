@@ -1,3 +1,4 @@
+import { githubEventNames } from "../factory/github-events.ts";
 import {
   isMap,
   isPair,
@@ -165,7 +166,9 @@ function choices(
           ? ["cron_fired"]
           : provider === "webhook"
             ? ["received"]
-            : ["pull_request_opened", "issue_created"],
+            : provider === "github"
+              ? githubEventNames
+              : ["pull_request_opened", "issue_created"],
         "bell",
       );
     }

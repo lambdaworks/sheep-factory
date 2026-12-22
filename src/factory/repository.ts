@@ -4,7 +4,7 @@ import { checkDirectory, safePath } from "./paths.ts";
 import type { Store } from "../storage/store.ts";
 import { hash } from "../digest.ts";
 import { canonical } from "./profile.ts";
-import { discoverResources } from "./portable.ts";
+import { discoverResources, skippedIssues } from "./portable.ts";
 import { Source, rootFile } from "./source.ts";
 import { pinned, draftInfo } from "./editor.ts";
 import { frozenSources } from "./revisions.ts";
@@ -76,12 +76,12 @@ export function repositoryStatus(store: Store, active: string | null) {
     ]);
     const changed = differences(baseline, disk);
     let revision: string | null = null,
-      issue = "";
+      issue = "",
+      skipped: string[] = [];
     try {
-      revision = resolveFactory(
-        directory,
-        frozenSources(store, saved),
-      ).revision;
+      const resolved = resolveFactory(directory, frozenSources(store, saved));
+      revision = resolved.revision;
+      skipped = skippedIssues(resolved.source).map((d) => d.file);
     } catch (e) {
       issue = e instanceof Error ? e.message : "Review the files on disk.";
     }
@@ -95,6 +95,7 @@ export function repositoryStatus(store: Store, active: string | null) {
       activeChanges: differences(pinned(store, active), disk),
       fingerprint: fingerprint(disk),
       issue,
+      skipped,
       pending: !!root.decision && saved === revision,
     };
   } catch (error) {

@@ -62,6 +62,10 @@ test("Runs reviews exact event access, filters receipts and links retries to the
   actions.get("access-trigger")!();
   render();
   assert.ok(labels.includes("Check failures"));
+  assert.ok(labels.includes("Custom event"));
+  Object.assign(event.spec, { sources: ["github"] });
+  render();
+  assert.ok(labels.includes("GitHub event") && labels.includes("github"));
   actions.get("authorize-event")!();
   assert.deepEqual(request, {
     command: "eventAccess",

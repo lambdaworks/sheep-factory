@@ -38,8 +38,19 @@ const open =
     prepareAutomation(v);
     cx.notify();
   };
-const warning = (item) =>
-  item.events.some((t) => t.provider !== "schedule" && t.provider !== "custom");
+const receiver = (v) =>
+  (v.factoryEdit.files ?? []).some(
+    (f) =>
+      /^webhooks\/[^/]+\.yaml$/.test(f.path) &&
+      /^signatureScheme:\s*["']?github\b/m.test(f.current ?? ""),
+  );
+const warning = (v, item) =>
+  item.events.some(
+    (t) =>
+      t.provider !== "schedule" &&
+      t.provider !== "custom" &&
+      !(t.provider === "github" && receiver(v)),
+  );
 const state = (item) =>
   item.issues.length
     ? "Invalid"
@@ -156,7 +167,7 @@ function library(v, b, h, a, files, choose) {
           12,
         ),
       );
-    if (warning(item))
+    if (warning(v, item))
       line.child(
         icon("warning", theme().ansi3, 15).tooltip("Unsupported provider"),
       );
@@ -465,7 +476,7 @@ export function automationView(v, b, toolbar, select) {
       },
     ]),
   );
-  if (warning(item))
+  if (warning(v, item))
     b.child(
       notice(
         "Some providers cannot run on this Mac. You can still edit and save their provider, event and filters.",

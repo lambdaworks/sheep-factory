@@ -31,8 +31,9 @@ The [conformance test](../test/integration/conformance.test.ts) checks every row
 | Scorers for tasks, stages and workers | Runs | Disk | Names must be unique. Scores never approve a patch. |
 | UTC schedule triggers | Runs | Desktop or disk | Each trigger needs permission on each Mac and for each generation. |
 | Local `custom` event triggers | Runs | Desktop or disk | Sent with `event emit` on the same Mac. The same permission rules apply. |
-| Triggers from other providers | Kept, never started | Desktop or disk | There is no receiver for GitHub or other provider events. |
-| Webhook sources | Blocked at import | Disk | The receiver is the open part of [phase 41](plans/41-events.md). |
+| GitHub webhook sources and triggers | Runs | Disk | Pull requests, issues and pushes with a verified signature. You supply each request to `webhook receive`. You [set up the relay](webhook-relay.md). |
+| Triggers from other providers | Kept, never started | Desktop or disk | Includes GitHub triggers in a factory without a GitHub webhook source. |
+| Other webhook sources | Blocked at import | Disk | Bearer tokens, URL tokens and other signature schemes. |
 | Native macOS runner | Runs | Disk | Architecture must match when declared. |
 | Linux container runner | Blocked at launch | Disk | |
 | Windows runner | Blocked at launch | Disk | |
@@ -50,6 +51,8 @@ The [conformance test](../test/integration/conformance.test.ts) checks every row
 | Benchmark suites without local limits | Blocked at import | Disk | Add the [`x-herdr` limits and frozen builder](specs/04-factory.md#offline-benchmark-suites). |
 | Another schema version | Rejected | Desktop or disk | |
 | Missing references | Rejected | Desktop or disk | |
+
+A YAML or Markdown file in a resource folder that matches no upstream path, such as `webhooks/alerts.yml`, has no effect. `factory validate`, the import preview and the Factory page name the file and the expected path. The warning never changes the revision.
 
 Three supported features have their own suites.
 
@@ -93,8 +96,8 @@ Follow [Convert a UTC daily task](operations.md#convert-a-utc-daily-task). The o
 
 ## Known gaps
 
+- No live GitHub delivery has been received through a relay. The checks use synthetic signed requests.
 - A paid Codex run has not exercised branches, gates or automations. The offline checks use a stand-in program for Codex.
 - The two-machine checks in [Run projects across Herdr machines](plans/36-remote-control.md) are still open.
 - One unsupported declaration in the **Blocked at import** group stops the whole factory, even if nothing uses it.
-- Files in a resource folder that match no upstream path, such as `webhooks/alerts.yml` or `automations/check.md`, are ignored without a warning.
 - Comparing configurations with live models is only [proposed](plans/48-live-trials.md).
