@@ -32,7 +32,7 @@ Verified on 2026-12-16 with [machine tests](../../test/integration/machine.test.
 
 ## Exit criteria
 
-Implemented on 2026-12-16. The [walkthrough](../../README.md#compare-builder-behavior) compares two imports with a single skill edit. The [suite profile](../specs/04-factory.md#offline-benchmark-suites) defines a pinned offline Node builder. [ADR 0008](../adr/0008-experiments.md) explains the scope of the result. The CLI retains the comparison manifest, trial outcomes and per-task report. Improve displays results and can cancel an experiment. Activation remains disabled.
+Implemented on 2026-12-16. The [walkthrough](../guide.md#compare-builder-behavior) compares two imports with a single skill edit. The [suite profile](../specs/04-factory.md#offline-benchmark-suites) defines a pinned offline Node builder. [ADR 0008](../adr/0008-experiments.md) explains the scope of the result. The CLI retains the comparison manifest, trial outcomes and per-task report. Improve displays results and can cancel an experiment. Activation remains disabled.
 
 ## Verification
 

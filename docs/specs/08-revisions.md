@@ -48,7 +48,7 @@ Queue run A on revision 1. Approve revision 2 and create run B. Undo and create 
 
 ## Iteration 09 execution contract
 
-The [walkthrough](../../README.md#approve-and-undo-a-local-change) covers Desktop and JSON. [Decision envelopes](03-storage.md#panel-bridge) carry the reviewed digests. A threshold proposal digest covers the exact patch and protocol. A benchmark uses its plan digest as the proposal and the full result digest as the comparison. Compare the expected generation even when rollback has restored an earlier digest.
+The [walkthrough](../guide.md#approve-and-undo-a-local-change) covers Desktop and JSON. [Decision envelopes](03-storage.md#panel-bridge) carry the reviewed digests. A threshold proposal digest covers the exact patch and protocol. A benchmark uses its plan digest as the proposal and the full result digest as the comparison. Compare the expected generation even when rollback has restored an earlier digest.
 
 ```mermaid
 flowchart TD

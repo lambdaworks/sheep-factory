@@ -175,7 +175,7 @@ Use [the CLI](../../README.md) to compare the latest imported paths with the act
 
 ## Offline benchmark suites
 
-See the [working generator](../../src/benchmark/demo.ts) and [walkthrough](../../README.md#compare-builder-behavior). The importer applies both pinned Open Factory schemas, then validates these local restrictions.
+See the [working generator](../../src/benchmark/demo.ts) and [walkthrough](../guide.md#compare-builder-behavior). The importer applies both pinned Open Factory schemas, then validates these local restrictions.
 
 - Put `suite.yaml`, `builder.mjs` and `tasks/<slug>.yaml` under `benchmarks/<suite>/`. Use distinct suite names. Slugs start with a lowercase letter or digit and contain up to 64 lowercase letters, digits, underscores or dashes.
 - Target the builder through `worker` or its blueprint `stage`. Whole-task scope and alternate correctness scorers need another adapter. See [named configurations](#named-configurations) for model and harness variants. List every task exactly once in `tasks` in execution order, with 1–100 entries.

@@ -14,7 +14,7 @@ Requirements cover UI-1, DATA-1, EXT-1.
 
 ## Initial setup
 
-The [setup decision](../adr/0011-setup.md) covers one confirmed checkout. See the [walkthrough](../../README.md#set-up-an-unbound-checkout) and [starter profile](../specs/04-factory.md#local-starter).
+The [setup decision](../adr/0011-setup.md) covers one confirmed checkout. See the [walkthrough](../guide.md#set-up-an-unbound-checkout) and [starter profile](../specs/04-factory.md#local-starter).
 
 - [x] Offer creation, import and synthetic replays when no revision is bound.
 - [x] Keep starter files outside the checkout, validate the settings and return the original receipt on retry.

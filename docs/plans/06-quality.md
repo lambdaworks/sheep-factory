@@ -28,7 +28,7 @@ Requirements cover UI-2, DATA-3, CFG-1, QA-1, QA-2, QA-3.
 
 ## Exit criteria
 
-Implemented on 2026-12-16. The [Quality walkthrough](../../README.md#inspect-quality) covers evidence filters, owner reasons, corrections, costs and opt-in scoring. [ADR 0007](../adr/0007-shadow.md) records the blinding and retry rules.
+Implemented on 2026-12-16. The [Quality walkthrough](../guide.md#inspect-quality) covers evidence filters, owner reasons, corrections, costs and opt-in scoring. [ADR 0007](../adr/0007-shadow.md) records the blinding and retry rules.
 
 ## Verification
 

@@ -28,7 +28,7 @@ Requirements cover UI-3, DATA-2, IMP-4, REV-1, REV-2, REV-3.
 
 ## Exit criteria
 
-Implemented on 2026-12-16. The [owner walkthrough](../../README.md#approve-and-undo-a-local-change) covers review, approval, observation and undo. [ADR 0009](../adr/0009-activation.md) records the decision. The CLI and panel use the same transaction for an approval or undo. All experiments and deliveries keep their original evidence.
+Implemented on 2026-12-16. The [owner walkthrough](../guide.md#approve-and-undo-a-local-change) covers review, approval, observation and undo. [ADR 0009](../adr/0009-activation.md) records the decision. The CLI and panel use the same transaction for an approval or undo. All experiments and deliveries keep their original evidence.
 
 ## Verification
 

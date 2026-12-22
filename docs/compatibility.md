@@ -92,7 +92,7 @@ Follow [Convert a UTC daily task](operations.md#convert-a-utc-daily-task). The o
 | An approval or answer is out of date | It is refused and the run stays as it was. | Refresh and decide on the current evidence. |
 | An activation was a mistake | History keeps earlier revisions. | Restore one under **Factory → History**. Authorize its triggers again. |
 
-[Back up the private store](../README.md#back-up-and-inspect-a-copy) before an upgrade. Opening an older store also saves a copy before migrating it.
+[Back up the private store](guide.md#back-up-and-inspect-a-copy) before an upgrade. Opening an older store also saves a copy before migrating it.
 
 ## Known gaps
 

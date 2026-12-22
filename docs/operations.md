@@ -104,7 +104,7 @@ Run `webhook forget GITHUB_WEBHOOK` to delete the secret. Save it again after mo
 
 Choose **Factory → Automations**, add a schedule and a run prompt, choose **Foreman** or a read-only report target and choose **Save & activate**. An enabled file makes the schedule eligible for review. Under **Work → Schedules**, open **Review access** for the intended trigger. Verify the generation, prompt, acceptance criteria, costs and next three UTC times before choosing **Authorize on this Mac**. Every clone and every new generation needs separate permission.
 
-Install the [checkout timer](#a-daily-task) once and [configure Codex](../README.md#optional-codex-adapter). Authorization alone does not install or start a timer. A tick uses the latest committed HEAD and the authorized factory. A default run has 120 seconds per stage, task type `Automation` and acceptance criteria to complete the prompt and verify the result. Runs may incur charges. **Pause and clear pending** revokes permission and leaves submitted runs visible.
+Install the [checkout timer](#a-daily-task) once and [configure Codex](guide.md#optional-codex-adapter). Authorization alone does not install or start a timer. A tick uses the latest committed HEAD and the authorized factory. A default run has 120 seconds per stage, task type `Automation` and acceptance criteria to complete the prompt and verify the result. Runs may incur charges. **Pause and clear pending** revokes permission and leaves submitted runs visible.
 
 Use five numeric fields in UTC for minute, hour, day of month, month and weekday (Sunday 0 or 7). Wildcards, comma lists, inclusive ranges and positive steps work. When both day fields are restricted, either may match. For example, `0 8 * * 1-5` means weekdays at 08:00 UTC. Supported descriptors are `@hourly`, `@daily`, `@midnight`, `@weekly`, `@monthly`, `@yearly` and `@annually`. Interval expressions such as `@every 5m`, named weekdays, schedule filters and run overrides remain unavailable for dispatch. Apart from the Foreman, a schedule can target only a [read-only worker or stage](#ordered-questions-and-report-targets).
 
@@ -136,7 +136,7 @@ node "$cli" schedule preview morning
 node "$cli" schedule list
 ```
 
-For a Codex schedule supply `adapter` as `codex`, a `taskType` and a `task` object with the same fields as [Start run](../README.md#optional-codex-adapter). Each schedule saves paused. Install one timer per checkout when ready for automatic dispatch. The timer inherits the paths and state directory used to generate it. Regenerate it after relocating Node or Factory.
+For a Codex schedule supply `adapter` as `codex`, a `taskType` and a `task` object with the same fields as [Start run](guide.md#optional-codex-adapter). Each schedule saves paused. Install one timer per checkout when ready for automatic dispatch. The timer inherits the paths and state directory used to generate it. Regenerate it after relocating Node or Factory.
 
 ```sh
 agent=$(node "$cli" schedule agent)
@@ -158,7 +158,7 @@ launchctl bootout "gui/$(id -u)/$label"
 
 ## Generate and measure a change
 
-Start in a fresh checkout with the [offline benchmark](../README.md#compare-builder-behavior). Stop the walkthrough after binding `baseline`. These commands use the suite's discovery cases to choose one scoped instruction and compare both revisions on the frozen evaluation cases.
+Start in a fresh checkout with the [offline benchmark](guide.md#compare-builder-behavior). Stop the walkthrough after binding `baseline`. These commands use the suite's discovery cases to choose one scoped instruction and compare both revisions on the frozen evaluation cases.
 
 ```sh
 node "$cli" improve suggestions

@@ -28,7 +28,7 @@ Requirements cover UI-2, QA-2, QA-3, IMP-1, IMP-2, IMP-3, IMP-4.
 
 ## Exit criteria
 
-Implemented on 2026-12-16. The [Improve walkthrough](../../README.md#investigate-a-threshold-change) shows both histories, protocol selection, replay and rejection. [ADR 0008](../adr/0008-experiments.md) records the evidence split. No model, new delivery or activation is required for replay.
+Implemented on 2026-12-16. The [Improve walkthrough](../guide.md#investigate-a-threshold-change) shows both histories, protocol selection, replay and rejection. [ADR 0008](../adr/0008-experiments.md) records the evidence split. No model, new delivery or activation is required for replay.
 
 ## Verification
 
