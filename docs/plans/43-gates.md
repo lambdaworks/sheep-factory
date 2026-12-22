@@ -35,4 +35,4 @@ The [gate tests](../../test/integration/gates.test.ts) exercise ordered decision
 
 The offline demo and isolated Desktop captures require no model credentials. The live Core suite checks the existing delivery, recovery and review paths. A paid Codex run of the new workflow remains unverified.
 
-Next proposed phase · [44 Enforce runner and hook requirements](44-runners.md)
+Next phase · [44 Enforce runner and hook requirements](44-runners.md)

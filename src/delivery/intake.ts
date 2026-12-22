@@ -1,3 +1,4 @@
+import { requireExecution } from "../delivery/policy.ts";
 import { resolveEntry } from "./entry.ts";
 import { assertCheckout } from "../projects/identity.ts";
 import { capacity } from "../projects/registry.ts";
@@ -161,6 +162,7 @@ export function create(
   return transaction(store.db, () => {
     const { revision, manifest, generation } = checkPlan(store);
     const entry = resolveEntry(store, manifest, submission?.target);
+    requireExecution(manifest, root, base, entry);
     if (!entry) checkSessions(manifest, binary);
     if (
       submission &&

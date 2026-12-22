@@ -7,7 +7,8 @@ import { CommandError, id } from "../contract.ts";
 import { Store } from "../storage/store.ts";
 import { requireState, git } from "../delivery/git.ts";
 import { localAddress } from "../runtime/core.ts";
-import { active } from "../factory/revisions.ts";
+import { assess, hostArch, issues, type Issue } from "../delivery/policy.ts";
+import { active, showFactory, ready } from "../factory/revisions.ts";
 import { submit, submitRemote } from "../delivery/submit.ts";
 import { register, wake } from "../delivery/coordinator.ts";
 import { openDatabase, transaction } from "../storage/database.ts";
@@ -18,7 +19,7 @@ import { envelope } from "../commands.ts";
 import { withReceipt } from "../storage/receipts.ts";
 import { finishAcceptance, passesReview } from "../delivery/decision.ts";
 import { assertCheckout } from "../projects/identity.ts";
-import { probe } from "../delivery/isolation.ts";
+import { probe, sessionSupport } from "../delivery/isolation.ts";
 import { requireCodex } from "../delivery/codex.ts";
 import { checkLinuxRunnerDirectories } from "../delivery/intake.ts";
 
@@ -177,6 +178,7 @@ function reviewDetail(store: Store, runId: string) {
   }
   const detail = {
     ...summary(run),
+    policyEvents: run.policyEvents,
     task: run.task.task,
     acceptance: run.task.acceptance,
     attempt: run.attempt,
@@ -343,6 +345,15 @@ export function serve(
  FROM deliveries d JOIN delivery_events e USING(project_id,run_id,version) WHERE d.project_id=? ORDER BY d.updated DESC LIMIT 100`,
       )
       .all(p);
+    const revision = active(store).activeRevision;
+    const base = git(store.projectRoot, "rev-parse", "HEAD");
+    const manifest =
+      start && revision && ready(store, revision)
+        ? showFactory(store, revision).manifest
+        : undefined;
+    const checks = manifest?.execution
+      ? assess(manifest, store.projectRoot, base)
+      : undefined;
     return {
       version: 1,
       projectId: p,
@@ -357,6 +368,9 @@ export function serve(
         runner: {
           path: store.projectRoot,
           platform: process.platform,
+          arch: hostArch,
+          policy: checks?.map((c) => c.issue ?? "ready"),
+          needsSessions: !!manifest?.blueprint.plan,
           adapters: [] as string[],
           ...capacity(store),
           busy: runs.some(
@@ -371,8 +385,8 @@ export function serve(
           ),
         },
       }),
-      revision: active(store).activeRevision,
-      base: git(store.projectRoot, "rev-parse", "HEAD"),
+      revision,
+      base,
       runs,
       receipt,
       at: new Date(store.now()).toISOString(),
@@ -390,7 +404,11 @@ export function serve(
     if (process.platform === "darwin") {
       try {
         const { binary } = requireCodex(store, core);
-        if (probe(binary)) result.runner.adapters.push("codex");
+        if (
+          probe(binary) &&
+          (!result.runner.needsSessions || sessionSupport(binary))
+        )
+          result.runner.adapters.push("codex");
       } catch {}
     }
   }
@@ -681,6 +699,19 @@ export function remote(
           ? reply.runner.path
           : null,
       platform: String(reply.runner.platform),
+      arch: ["aarch64", "x86_64"].includes(reply.runner.arch)
+        ? String(reply.runner.arch)
+        : "unknown",
+      policy:
+        Array.isArray(reply.runner.policy) && reply.runner.policy.length <= 1024
+          ? reply.runner.policy.map((code: unknown) =>
+              code === "ready"
+                ? null
+                : typeof code === "string" && Object.hasOwn(issues, code)
+                  ? issues[code as Issue]
+                  : "Unsupported policy check.",
+            )
+          : undefined,
       adapters: Array.isArray(reply.runner.adapters)
         ? reply.runner.adapters.filter(
             (item: unknown) => item === "demo" || item === "codex",

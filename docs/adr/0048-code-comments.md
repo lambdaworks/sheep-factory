@@ -243,6 +243,10 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 - `modelCatalog`: Keep diagnostics private, including raw catalog output and CLI errors.
 
+`src/delivery/policy.ts`
+
+- `readPolicy`: Read only regular blobs from the pinned commit. No checkout, symlink, replacement ref, shell, prompt or hook program is involved.
+
 `src/delivery/records.ts`
 
 - `Run`: Older snapshots retain the original ceiling on worker access.
@@ -305,6 +309,10 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 - `recoverPublication`: The journal survives SQLite rollback. Take the same writer lock as the receipt, so a concurrent reader never undoes an in-flight publication.
 - `recoverPublication`: A torn final append cannot have published its link yet.
 - `publishFiles`: Publish only a complete file. link fails if another writer claimed the final name, and the journal already identifies our inode.
+
+`src/factory/requirements.ts`
+
+- `runner`: Only project requirements. Setup text, registry keys and extension data stay in the authored source, never in dispatch messages or policy evidence.
 
 `src/factory/resolve.ts`
 

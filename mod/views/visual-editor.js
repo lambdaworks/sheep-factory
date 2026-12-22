@@ -1,3 +1,4 @@
+import { runnerSettings } from "./execution.js";
 import { gateEditor } from "./gates.js";
 import { routeEditor } from "./routes.js";
 import { workerView, skillView, removeWorkerView } from "./worker.js";
@@ -414,7 +415,10 @@ export function visualEditor(v, body) {
         return issue ? notice(issue, "warning") : null;
       });
     if (section === "Skills") return skillView(v, body, addSkill, changed);
-    if (section === "Settings") return workflowPane(v, body);
+    if (section === "Settings")
+      return v.state.runnerSettings
+        ? runnerSettings(v, body)
+        : workflowPane(v, body);
   }
   if (editor.preview?.kind === "gates")
     return gateEditor(v, body, control, showPane);

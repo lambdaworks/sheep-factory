@@ -65,6 +65,7 @@ export function ready(store: Store, revision: string) {
             manifest.blueprint.stages.length,
             !!manifest.blueprint.plan,
             manifest.blueprint.stages.some((s) => s.gateOrder),
+            !!manifest.execution,
           ),
         ) &&
       manifest.settings.checks.every(

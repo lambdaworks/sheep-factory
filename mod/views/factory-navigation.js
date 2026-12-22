@@ -196,9 +196,15 @@ export function sectionFiles(v, section = sectionOf(v)) {
     label: section === "Settings" ? "Defaults" : "Blueprint",
   };
   if (section === "Settings")
-    return form.scorer
-      ? [root, { path: form.scorer, label: "Delivery scoring" }]
-      : [root];
+    return [
+      root,
+      ...(form.scorer
+        ? [{ path: form.scorer, label: "Delivery scoring" }]
+        : []),
+      ...d.files
+        .filter((f) => f.path.startsWith("runners/") && f.current !== null)
+        .map((f) => ({ path: f.path, label: f.path })),
+    ];
   if (form.prompts) return [root, ...form.prompts];
   const items = [root];
   for (const [index, stage] of form.stages.entries()) {
@@ -220,7 +226,17 @@ export function sectionPath(v) {
     const name = currentWorker(v)?.name ?? v.state.worker;
     return (files.find((f) => f.worker === name) ?? files[0])?.path;
   }
-  if (section === "Settings" && v.state.scoring && files[1])
+  if (
+    section === "Settings" &&
+    v.state.runnerSettings &&
+    files.some((f) => f.path === v.state.runnerDefinition)
+  )
+    return v.state.runnerDefinition;
+  if (
+    section === "Settings" &&
+    v.state.scoring &&
+    files[1]?.label === "Delivery scoring"
+  )
     return files[1].path;
   return files[0]?.path;
 }

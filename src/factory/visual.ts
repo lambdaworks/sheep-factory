@@ -157,6 +157,7 @@ function project(resolved: Prepared) {
   }
   return {
     values,
+    execution: manifest.execution,
     stages,
     start: blueprint.start,
     branched:
@@ -186,6 +187,11 @@ function project(resolved: Prepared) {
           doc.getIn(["harness", "model"]) === "" ? "codex" : "inherit";
         values[prefix + "instructions"] = w.body;
       }
+      const policy = manifest.execution?.workers[name];
+      if (policy)
+        values[prefix + "runner"] = policy.inherited
+          ? ""
+          : (policy.runner ?? "");
       return { name, role: w.role, file: w.file, prefix };
     }),
     skills,
@@ -555,18 +561,25 @@ function changeFiles(
       changed(prefix + k),
     );
     const instructions = changed(prefix + "instructions");
-    if (fields || instructions) {
+    const assignment = changed(prefix + "runner");
+    if (fields || instructions || assignment) {
       const original = read(file);
       let content = original;
-      if (fields) {
+      if (fields || assignment) {
         const worker = documentFor(file, original);
-        updateModel(
-          worker.doc,
-          [],
-          val(prefix + "model"),
-          val(prefix + "reasoning"),
-          val(prefix + "fallback"),
-        );
+        if (assignment) {
+          const runner = val(prefix + "runner");
+          if (runner) worker.doc.set("runner", runner);
+          else worker.doc.delete("runner");
+        }
+        if (fields)
+          updateModel(
+            worker.doc,
+            [],
+            val(prefix + "model"),
+            val(prefix + "reasoning"),
+            val(prefix + "fallback"),
+          );
         content = worker.write();
       }
       put(

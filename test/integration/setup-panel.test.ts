@@ -134,5 +134,11 @@ test("Setup imports the reviewed revision and links only the selected enrollment
   assert.ok(!actions.has("link-machine"));
   actions.get("refreshHelp")!();
   assert.match(render(), /remote status studio/);
+  picker.remote = null;
+  render();
+  actions.get("expand-machine-studio")!();
+  assert.match(render(), /Compatibility/);
+  actions.get("machine-compatibility-studio")!();
+  assert.match(render(), /Machine compatibility.*Incompatible/);
   assert.deepEqual(requests, []);
 });

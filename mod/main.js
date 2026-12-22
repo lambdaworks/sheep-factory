@@ -22,6 +22,7 @@ import {
   canGoBack,
   currentChange,
   executionRunner,
+  placement,
   launchInput,
   draftIssue,
   startRunners,
@@ -668,6 +669,9 @@ export default class Factory extends View {
     } else if (!s.data && s.previous) {
       this.reset(s.previous);
       this.refresh(cx);
+    } else if (s.picker?.compatibility) {
+      s.picker.compatibility = null;
+      cx.notify();
     } else if (s.picker?.remote) {
       s.picker.remote = null;
       if (!s.picker.machines) this.search.focus();
@@ -1392,6 +1396,12 @@ export default class Factory extends View {
       return;
     }
     if (!input.daily && runner !== undefined && s.remotePoll) return;
+    const blocked = placement(s.data, this.draft).issue;
+    if (blocked) {
+      s.notice = blocked;
+      cx.notify();
+      return;
+    }
     const issue =
       !input.daily &&
       runner === undefined &&

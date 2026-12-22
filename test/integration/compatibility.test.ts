@@ -334,10 +334,7 @@ test("missing local references are invalid even when the resource has no adapter
   );
   assert.equal(check().diagnostics[0]?.code, "invalid");
   put("runners/local.yaml", "platform: {os: macos}");
-  assert.deepEqual(
-    check().diagnostics.map((d) => [d.file, d.code]),
-    [["runners/local.yaml", "unsupported"]],
-  );
+  assert.equal(check().executable, true);
   put(
     "webhooks/sample.yaml",
     "secretName: KEY\ndeliveryIdHeader: Authorization",

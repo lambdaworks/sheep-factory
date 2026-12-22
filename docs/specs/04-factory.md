@@ -41,7 +41,8 @@ The [resource matcher](../../src/factory/resources.ts) selects the single-file s
 | `workers/*/worker.md` | Worker roles, defaults, instructions and overrides | Source and Visual | Local Codex workers with one foreman |
 | Shared and worker-local skills | Preserve files including auxiliary bytes | Source for YAML and Markdown, Visual for standalone skills | Standalone skills with local precedence |
 | `automations/*/automation.md` | Frontmatter, trigger declarations, target references and prompt | Source and Visual | UTC schedules require a separate machine grant |
-| `webhooks/*.yaml` and `runners/*.yaml` | Ingress and platform definitions | Source | Blocked pending adapters |
+| `webhooks/*.yaml` | Ingress definitions | Source | Blocked pending adapters |
+| `runners/*.yaml` | Platform requirements and worker overrides | Settings → Runners, Workers → Execution, Source | [Machine check before launch](02-runtime.md#runner-and-hook-requirements) |
 | Hooks, network and credential requirements | Preserve declarations and check local references | Source | Blocked if effective requirements cannot be enforced |
 | `imports/*.{yaml,yml}` and shared components | Preserve selectors, overrides, settings and export manifests | Source | Shared references remain unresolved offline |
 | `scorers/*/scorer.md` | Names, targets, labels and rubrics | Source, plus Visual for local scoring | One optional task scorer with independent defaults |

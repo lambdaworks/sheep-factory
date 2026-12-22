@@ -1,4 +1,5 @@
 import { runOverrides } from "../factory/automation.ts";
+import { requireExecution } from "../delivery/policy.ts";
 import { resolveEntry } from "../delivery/entry.ts";
 import { active, showFactory } from "../factory/revisions.ts";
 import { CommandError } from "../contract.ts";
@@ -53,6 +54,7 @@ export function preflight(
       "Remove per-run overrides from direct starts.",
     );
   const entry = resolveEntry(store, manifest, data.target);
+  requireExecution(manifest, store.projectRoot, base, entry);
   const summary = {
     entry,
     base,

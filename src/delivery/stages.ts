@@ -1,3 +1,5 @@
+import { canonical } from "../factory/profile.ts";
+import { beforeWrite, requireExecution } from "./policy.ts";
 import { comparison, nextGate, visitAnswers } from "./gates.ts";
 import { sourceEvidence } from "./entry.ts";
 import { machineName } from "../projects/machine.ts";
@@ -47,6 +49,7 @@ export function prepare(store: Store, r: Run) {
     "Check the pinned factory and adapter configuration.",
   );
   const { manifest } = showFactory(store, r.revision);
+  requireExecution(manifest, r.root, r.base, r.entry);
   const { stage, attempt } = r;
   const dir = mkdtempSync(join(store.root, "stage-"));
   const context: Record<string, unknown> = {
@@ -261,7 +264,8 @@ export function consume(store: Store, r: Run, job: Job) {
     return payload as import("./protocol.ts").Results[S];
   };
   const stage = r.stage;
-  const b = showFactory(store, r.revision).manifest.blueprint;
+  const { manifest } = showFactory(store, r.revision);
+  const b = manifest.blueprint;
   const item = currentStage(b, r);
   const review = b.stages.find((s) => s.gates?.disposition)!;
   const advance = () => nextGate(b, r, item);
@@ -362,6 +366,27 @@ export function consume(store: Store, r: Run, job: Job) {
       clean(),
       "Unexpected worktree edits. Preserve them for inspection.",
     );
+    const hooks = manifest.execution?.workers[item.worker]?.hooks;
+    if (hooks?.length) {
+      const result = beforeWrite(
+        hooks,
+        r.root,
+        r.base,
+        r.work,
+        build.edits,
+        item.worker,
+        r.attempt,
+      );
+      (r.policyEvents ??= []).push(...result.events);
+      retain(store, r, "policy", Buffer.from(canonical(r.policyEvents)));
+      if (result.reason) {
+        r.reason = result.reason;
+        r.state = result.fail ? "failed" : "inspection";
+        delete r.job;
+        save(store, r, "write_denied");
+        return;
+      }
+    }
     try {
       apply(r.work, build.edits, r.scope!.files);
       r.candidate = freeze(r.work, r.base, r.attempt, r.scope!.files);

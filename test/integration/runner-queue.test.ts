@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { demoTask, seed } from "../../src/delivery/demo.ts";
@@ -27,11 +28,25 @@ import { Store } from "../../src/storage/store.ts";
 import { workspace } from "../support/checkout.ts";
 import { localCore } from "../support/core.ts";
 
-function setup(t: TestContext) {
+function setup(t: TestContext, policy = false) {
   const { cwd, root, open } = workspace(t);
   const { core } = localCore();
   const client = join(root, "client");
-  const { base } = seed(client, { factory: true });
+  let { base } = seed(client, { factory: true });
+  if (policy) {
+    mkdirSync(join(client, "rules"));
+    writeFileSync(
+      join(client, "rules/policy.json"),
+      '{"event":"beforeWrite","action":"log"}',
+    );
+    appendFileSync(
+      join(client, ".factory/factory.yaml"),
+      "\nhooks: [{format: sheep-paths-v1, repository: {owner: example, name: reminders}, path: rules}]\n",
+    );
+    git(client, "add", ".");
+    git(client, "commit", "-qm", "Mandatory hook");
+    base = git(client, "rev-parse", "HEAD");
+  }
   const store = open(client);
   const factory = resolveFactory(join(client, ".factory"));
   importFactory(store, factory, true);
@@ -447,4 +462,44 @@ test("refresh stops submitting before the remaining time cannot cover a start", 
   assert.deepEqual(offline, []);
   assert.deepEqual(unchecked, []);
   assert.equal(now, 90000);
+});
+
+test("placement requires a complete report from one host and waits for compatible capacity", (t) => {
+  const { core, store, request, runner } = setup(t, true);
+  const a = runner("alpha"),
+    b = runner("beta");
+  const starts: string[] = [];
+  let omit = true;
+  const send: Transport = (name, message) => {
+    if (message.action === "start") starts.push(name);
+    const result = serve(name === "alpha" ? a : b, core, message, () => {});
+    if (
+      message.action === "status" &&
+      "runner" in result &&
+      result.runner &&
+      name === "alpha"
+    ) {
+      result.runner.policy = omit
+        ? undefined
+        : ["ready", "architecture", "ready"];
+    }
+    return result;
+  };
+  create(b, "busy");
+  refreshRunners(store, core, send);
+  assert.throws(
+    () => queueRunner(store, core, request("manual", "alpha"), send),
+    /No compatible machine/,
+  );
+  omit = false;
+  const queued = queueRunner(store, core, request("automatic"), send);
+  assert.equal(queued.assignment, null);
+  assert.ok("issue" in queued);
+  assert.match(String(queued.issue), /capacity/);
+  assert.deepEqual(starts, []);
+  cancel(b, core, "busy");
+  clean(b, "busy");
+  const [result] = refreshRunners(store, core, send).queue;
+  assert.equal(result?.assignment?.name, "beta");
+  assert.deepEqual(starts, ["beta"]);
 });

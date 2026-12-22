@@ -97,3 +97,49 @@ The benchmark coordinator checks the macOS sandbox before dispatch. Read regular
 All three invocations share one trial deadline and use the read-only sandbox and Node permissions. They have no Git metadata, API credentials, network, child process access or control channel. Empty or inconsistent test totals cannot pass. Only run trusted suites. The adapter executes the solution and its tests in one Node process, so a hostile solution could interfere with the test harness.
 
 The foreground CLI polls cancellation for the current project and experiment. An interrupt records cancellation. The coordinator kills its own active child, waits for exit, removes its temporary directories and skips remaining slots. A hard coordinator crash leaves a partial history. Inspect it and use `benchmark cancel ID` to close the record. There is no automatic redispatch.
+
+## Runner and hook requirements
+
+[ADR 0049](../adr/0049-runner-requirements.md) defines placement. Resolve the foreman, nested workers and every possible conditional route before launch. An off-path worker only constrains a run that targets it. Checks, sessions and rework stay on that machine. Admission uses the pinned factory and project commit and repeats before every stage.
+
+| Requirement | First adapter |
+| --- | --- |
+| Runtime default | Existing macOS demo and Codex profiles. Linux retains the isolated offline demo. |
+| Named macOS runner | Native macOS with the host architecture. An explicit `aarch64` or `x86_64` must match the Node process. |
+| Linux container, Windows, pinned OS version, reserved CPU or memory | Preserve the definition and block affected runs. The Linux demo cannot satisfy a container request. |
+| Computer use, registry credentials, setup commands | Block affected runs. Never pull an image, fetch a secret or run setup. |
+| Repository | One local, non-deferred repository. Builder proposes edits within the approved scope. Other workers have no write authority. |
+| Network, secrets, MCP, custom authentication | Existing sandbox and local credential checks only. Unsupported effective declarations prevent creating an execution plan. |
+| Hooks | Repository-backed `sheep-paths-v1` at the proposed patch boundary. Other formats and absolute sources prevent execution even when non-strict. |
+| Benchmarks | Separate execution path. Decline revisions with execution policies. |
+
+### Before-write policies
+
+Set `runner: backend` in worker frontmatter or under `workerDefaults`. Define `runners/backend.yaml` with `platform: {os: macos}`. A missing or null worker runner inherits the default. A missing referenced file is invalid.
+
+For the reminders fixture, place this top-level block in `factory.yaml`.
+
+```yaml
+hooks:
+  - format: sheep-paths-v1
+    repository: {owner: example, name: reminders}
+    path: rules/release
+    strict: true
+    onAsk: deny
+```
+
+Commit `rules/release/policy.json` under the project root.
+
+```json
+{"event":"beforeWrite","action":"deny","paths":["config/release.json"]}
+```
+
+The optional nonempty `paths` list matches exact project-relative file names, case-insensitively. Omitting it matches every patch. The coordinator checks edits, additions and deletions before applying any file. A match affects the entire patch. The first denial stops evaluation. A policy cannot change the scope or access credentials.
+
+- `log` records a match and continues to the next hook.
+- `deny` withholds the patch and pauses for inspection. Resume requests a new proposal subject to the same rules.
+- `ask` has no interactive responder. The default `onAsk: deny` denies the action. `onAsk: fail_run` ends the run as failed.
+
+Worker hooks replace inherited hooks, including an explicit empty list. Factory hooks always follow them. The source must be a regular, non-executable Git blob of at most 16 KiB in the pinned base. The loader shares a two-second budget per assessment. Reject missing, linked, oversized, malformed and timed-out sources, including non-strict ones. `allowDeferred` grants no permission to fetch a checkout. Only an already attached repository qualifies.
+
+Keep hook origin, order, attempt, worker, digest and result in policy evidence. Include it in the reviewed evidence digest. Never copy local grants, environment values or command text into the report. The owner-authored source is preserved, so it must contain no secret values.

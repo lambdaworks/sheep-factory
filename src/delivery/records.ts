@@ -70,6 +70,7 @@ export type Run = {
   entry?: import("./entry.ts").Entry;
   pendingGate?: import("./gates.ts").Question;
   answers?: import("./gates.ts").Response[];
+  policyEvents?: import("./policy.ts").PolicyEvent[];
   routeBlocked?: boolean;
   routeLog?: {
     from: string;
@@ -192,6 +193,11 @@ export function openGate(r: Run) {
 }
 
 export function verifyEvidence(store: Store, r: Run) {
+  if (
+    (r.policyEvents || r.evidence.policy) &&
+    (!r.policyEvents || hash(canonical(r.policyEvents)) !== r.evidence.policy)
+  )
+    throw new CommandError("conflict", "Changed hook evidence.");
   const keys = ["scope", "build", "check", "review", "patch"];
   if (r.candidate?.tests.length || r.task.files) keys.push("regression");
   for (const report of r.reports ?? [])

@@ -9,6 +9,7 @@ import {
   intakeAction,
   launchInput,
   startRunners,
+  placement,
 } from "../model.js";
 import {
   button,
@@ -229,7 +230,7 @@ export function intake(v, body) {
       ),
   );
   body.child(options);
-  const runners = startRunners(d);
+  const { runners, match, issue: machineIssue } = placement(d, f);
   if (!f.replaces && !f.daily && (runners.length || f.runner !== undefined)) {
     const targets = [
       { key: undefined, label: "This Mac" },
@@ -239,7 +240,10 @@ export function intake(v, body) {
       ...runners.map((runner) => ({
         key: runner.name,
         label: runner.name,
-        meta: runner.snapshot.runner?.path,
+        meta:
+          runner.label +
+          " · " +
+          (runner.issue ?? runner.snapshot.runner?.path ?? ""),
       })),
     ];
     body.child(
@@ -256,9 +260,42 @@ export function intake(v, body) {
           selected: f.runner === key,
           pick: (cx) => toggle(v, cx, "runner", key),
         })),
-        { field: true, disabled: s.pending },
+        { field: true, disabled: s.pending, max: 260 },
       ),
     );
+  }
+  if (machineIssue) {
+    body.child(notice(machineIssue, "warning"));
+    if (match && !f.daily && !f.replaces && !f.target)
+      body.child(
+        button("automatic-placement", "Switch to automatic", (cx) =>
+          toggle(v, cx, "runner", null),
+        ),
+      );
+  } else if (!f.daily && f.runner !== undefined) {
+    const selected =
+      f.runner === null ? match : runners.find((r) => r.name === f.runner);
+    if (selected) {
+      const card = section("EXECUTION MACHINE")
+        .child(
+          text(
+            (selected.busy ? "Queued when started · " : "Current match · ") +
+              selected.name,
+          ),
+        )
+        .child(
+          note("One machine runs every stage, including checks and rework."),
+        );
+      if (f.runner === null)
+        for (const entry of runners)
+          card.child(
+            row()
+              .justify_between()
+              .child(text(entry.name))
+              .child(note(entry.label)),
+          );
+      body.child(card);
+    }
   }
   if (!f.daily && !f.replaces && f.runner === undefined && b.entryOptions)
     startingPoint(v, body, b.entryOptions);
@@ -447,13 +484,15 @@ export function intakeActions(v) {
       ? "Session support unavailable"
       : invalidRunner
         ? "Choose an available runner or This Mac."
-        : refreshing
-          ? "Runner refresh in progress."
-          : unavailable
-            ? "Codex unavailable"
-            : busy
-              ? "Project busy"
-              : draftIssue(launchInput(f, d));
+        : placement(d, f).issue
+          ? "Launch blocked"
+          : refreshing
+            ? "Runner refresh in progress."
+            : unavailable
+              ? "Codex unavailable"
+              : busy
+                ? "Project busy"
+                : draftIssue(launchInput(f, d));
   const blocked =
     !controls(v) ||
     s.loading ||

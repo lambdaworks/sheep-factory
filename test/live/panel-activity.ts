@@ -1,7 +1,7 @@
 import { captureDirectory, verifyPanelSize } from "../support/visual.ts";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -24,6 +24,7 @@ for (const [section, prefix, count] of [
   ["Events", "E", 5],
   ["Blueprints", "P", 12],
   ["Gates", "G", 15],
+  ["Runners", "R", 8],
 ] as const)
   test(
     section + " renders distinct native frames without submitting work",
@@ -32,6 +33,7 @@ for (const [section, prefix, count] of [
       const path = prepare();
       let draft;
       if (
+        prefix === "R" ||
         prefix === "F" ||
         prefix === "N" ||
         prefix === "T" ||
@@ -44,6 +46,33 @@ for (const [section, prefix, count] of [
           const folder = join(project, ".factory");
           cpSync("examples/reminders", folder, { recursive: true });
           if (prefix === "P" || prefix === "G") branchFixture(project);
+          if (prefix === "R") {
+            mkdirSync(join(folder, "runners"));
+            writeFileSync(
+              join(folder, "runners/backend.yaml"),
+              "platform: {os: macos, arch: aarch64}",
+            );
+            const config = join(folder, "factory.yaml"),
+              builder = join(folder, "workers/builder/worker.md");
+            const source =
+              "format: sheep-paths-v1, repository: {owner: example, name: reminders}";
+            writeFileSync(
+              config,
+              readFileSync(config, "utf8").replace(
+                "workerDefaults:",
+                `hooks: [{${source}, path: protect, strict: true}]
+workerDefaults:
+  hooks: [{${source}, path: audit}]`,
+              ),
+            );
+            writeFileSync(
+              builder,
+              readFileSync(builder, "utf8").replace(
+                "workerRole:",
+                "runner: backend\nworkerRole:",
+              ),
+            );
+          }
           const { revision } = importFactory(db, resolveFactory(folder), true);
           draft = openEditor(db, { source: revision });
           assert.ok(draft.form);
@@ -74,7 +103,7 @@ for (const [section, prefix, count] of [
             join(home, "mods/sheep-factory/capture-" + name + ".js"),
             copy(name),
           );
-      if (prefix === "N" || prefix === "P" || prefix === "G")
+      if (prefix === "R" || prefix === "N" || prefix === "P" || prefix === "G")
         for (const name of ["factory", "work"])
           writeFileSync(
             join(home, "mods/sheep-factory/capture-" + name + ".js"),

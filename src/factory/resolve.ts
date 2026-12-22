@@ -1,3 +1,4 @@
+import { executionRequirements } from "./requirements.ts";
 import { graph } from "./blueprint.ts";
 import { suites } from "../benchmark/suite.ts";
 import {
@@ -73,8 +74,13 @@ function skills(source: Source, dir: string) {
   return Object.fromEntries(entries) as Record<string, string>;
 }
 
-function checkPermissions(file: string, p: Permissions, path = "") {
-  if (p.runner != null)
+function checkPermissions(
+  file: string,
+  p: Permissions,
+  path = "",
+  worker = false,
+) {
+  if (!worker && p.runner != null)
     unsupported(
       file,
       path + "/runner",
@@ -86,7 +92,7 @@ function checkPermissions(file: string, p: Permissions, path = "") {
       path + "/networkPolicy",
       "This adapter cannot enforce network policies, including deny-all.",
     );
-  if (p.hooks?.length)
+  if (!worker && p.hooks?.length)
     unsupported(file, path + "/hooks", "This adapter cannot enforce hooks.");
   if (p.secrets?.length)
     unsupported(file, path + "/secrets", "Secret provisioning is unavailable.");
@@ -155,14 +161,12 @@ function workers(tree: ResolvedFactory) {
     checkPermissions(
       rootFile,
       {
-        runner: w.runner == null ? defaults.runner : null,
         secrets: w.secrets === undefined ? defaults.secrets : [],
         mcpServers: w.mcpServers === undefined ? defaults.mcpServers : {},
-        hooks: w.hooks === undefined ? defaults.hooks : [],
       },
       f.agentDefaults ? "/agentDefaults" : "/workerDefaults",
     );
-    checkPermissions(file, w);
+    checkPermissions(file, w, "", true);
     const local = skills(source, "workers/" + name + "/skills");
     return [
       name,
@@ -239,7 +243,7 @@ function executionPlan(tree: ResolvedFactory) {
       "Declare one local, non-deferred repository and at most one forge.",
     );
   const repository = f.repositories[0]!;
-  checkPermissions(rootFile, f);
+  checkPermissions(rootFile, { ...f, hooks: [] });
   if (f.scorerDefaults)
     checkPermissions(rootFile, f.scorerDefaults, "/scorerDefaults");
   const settings = controls(f["x-herdr"]);
@@ -252,12 +256,15 @@ function executionPlan(tree: ResolvedFactory) {
     blueprint.stages[buildIndex(blueprint.stages)]!,
   );
 
+  const execution = executionRequirements(tree);
   const manifest = {
     ...identity(source),
+    ...(execution ? { execution } : {}),
     adapters: workflowAdapters(
       blueprint.stages.length,
       !!blueprint.plan,
       blueprint.stages.some((s) => s.gateOrder),
+      !!execution,
     ),
     ...(tree.diagnostics.length ? { diagnostics: tree.diagnostics } : {}),
     name: f.name,

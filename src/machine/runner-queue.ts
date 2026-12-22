@@ -1,3 +1,4 @@
+import { workflowWorkers } from "../delivery/policy.ts";
 import { machineName } from "../projects/machine.ts";
 import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
@@ -5,7 +6,7 @@ import { CommandError, id } from "../contract.ts";
 import { git, requireState } from "../delivery/git.ts";
 import { checkDescription } from "../delivery/intake.ts";
 import type { Task } from "../delivery/protocol.ts";
-import { active } from "../factory/revisions.ts";
+import { active, showFactory } from "../factory/revisions.ts";
 import { canonical } from "../factory/profile.ts";
 import type { Core } from "../runtime/core.ts";
 import { transaction } from "../storage/database.ts";
@@ -244,9 +245,18 @@ function requireLink(
   return entry;
 }
 
-function compatible(snapshot: Snapshot, request: Request) {
+function policyWorkers(store: Store, revision: string) {
+  const { manifest } = showFactory(store, revision);
+  if (!manifest.execution) return 0;
+  return workflowWorkers(manifest).length;
+}
+
+function compatible(snapshot: Snapshot, request: Request, count: number) {
   return (
     !snapshot.stale &&
+    (!count ||
+      (snapshot.runner?.policy?.length === count &&
+        snapshot.runner.policy.every((issue: unknown) => issue === null))) &&
     snapshot.capabilities.includes("start") &&
     snapshot.runner?.adapters?.includes(request.adapter) &&
     snapshot.revision === request.revision &&
@@ -284,9 +294,10 @@ function dispatch(
   let rejection: string | undefined;
   while (performance.now() + sshTimeout <= deadline) {
     if (!queued.assignment) {
+      const count = policyWorkers(store, String(request.revision));
       const matching = [...snapshots].filter(
         ([name, snapshot]) =>
-          (!choice || name === choice) && compatible(snapshot, request),
+          (!choice || name === choice) && compatible(snapshot, request, count),
       );
       const selected = matching
         .filter(([, snapshot]) => available(snapshot))
@@ -533,7 +544,7 @@ export function queueRunner(
   const { choice, command, ...rest } = data;
   const runId = id(data.runId);
   const chosen = choice === null ? null : id(choice);
-  const request = { ...rest, command: "start" };
+  const request: Request = { ...rest, command: "start" };
   const fields = [
     "version",
     "requestId",
@@ -580,6 +591,16 @@ export function queueRunner(
       "Project commit or factory changed. Review the run settings.",
     );
     checkDescription(store, data.task as Task);
+    const count = policyWorkers(store, String(request.revision));
+    if (count)
+      requireState(
+        linkedRunners(store).some(
+          ({ name, snapshot }) =>
+            (!chosen || chosen === name) &&
+            compatible(snapshot, request, count),
+        ),
+        "No compatible machine for every worker. Refresh Machines and check compatibility.",
+      );
     requireState(
       linkedRunners(store).some(
         ({ name, snapshot }) =>

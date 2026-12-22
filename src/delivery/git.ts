@@ -19,6 +19,10 @@ export function requireState(ok: unknown, message: string): asserts ok {
 }
 
 export function git(root: string, ...args: string[]) {
+  return timedGit(root, 30000, ...args);
+}
+
+export function timedGit(root: string, timeout: number, ...args: string[]) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
   );
@@ -40,7 +44,7 @@ export function git(root: string, ...args: string[]) {
     {
       cwd: root,
       encoding: "utf8",
-      timeout: 30000,
+      timeout,
       stdio: ["ignore", "pipe", "pipe"],
       env,
     },

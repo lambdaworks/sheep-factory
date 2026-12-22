@@ -211,6 +211,96 @@ export function startRunners(data) {
   );
 }
 
+export function platformName(profile) {
+  const os = profile.os ?? profile.platform;
+  const system =
+    { macos: "macOS", darwin: "macOS", linux: "Linux", windows: "Windows" }[
+      os
+    ] ?? os;
+  const arch =
+    profile.arch === "aarch64"
+      ? "ARM64"
+      : profile.arch === "x86_64"
+        ? "x86-64"
+        : profile.arch;
+  return [system, profile.version, arch].filter(Boolean).join(" · ");
+}
+
+export function machineStatus(data, entry, adapter) {
+  const { snapshot: s } = entry,
+    r = s.runner,
+    checks = data.graph?.compatibility ?? [];
+  let issue;
+  if (!data.activeRevision || !data.graph?.ready)
+    issue = "Review the active factory.";
+  else if (!s.capabilities.includes("start")) issue = "Read-only access.";
+  else if (s.stale || !r) issue = "Refresh the machine snapshot.";
+  else if (entry.checkout && entry.checkout !== r.path)
+    issue = "Linked checkout changed.";
+  else if (s.revision !== data.activeRevision)
+    issue = "Factory revision differs.";
+  else if (s.base !== data.base) issue = "Base commit differs.";
+  else if (checks.length && r.policy?.length !== checks.length)
+    issue = "Machine has not verified this policy.";
+  else {
+    const index = checks.findIndex((_, i) => r.policy[i] !== null);
+    if (index >= 0) {
+      const check = checks[index],
+        required = data.graph.execution?.runners?.find(
+          (p) => p.name === check.runner,
+        );
+      issue = check.worker + " · " + r.policy[index];
+      if (required)
+        issue +=
+          "  Requires " +
+          platformName(required) +
+          ". " +
+          entry.name +
+          " has " +
+          platformName(r) +
+          ".";
+    } else if (adapter ? !r.adapters?.includes(adapter) : !r.adapters?.length)
+      issue = (adapter ?? "Worker") + " unavailable.";
+  }
+  const busy = r?.busy || r?.used >= r?.limit;
+  return {
+    issue,
+    busy,
+    label: issue ? "Incompatible" : busy ? "Busy" : "Ready",
+  };
+}
+
+export function placement(data, draft) {
+  const runners = startRunners(data).map((entry) => ({
+    ...entry,
+    ...machineStatus(data, entry, draft.adapter),
+  }));
+  const available = runners
+    .filter((r) => !r.issue)
+    .sort(
+      (a, b) =>
+        Number(a.busy) - Number(b.busy) ||
+        a.snapshot.runner.used - b.snapshot.runner.used,
+    );
+  const choice = draft.daily ? undefined : draft.runner;
+  let issue;
+  if (choice === undefined) {
+    const target = !draft.daily && draft.target;
+    const worker =
+      target &&
+      (target.worker ??
+        data.graph?.stages?.find((stage) => stage.name === target.stage)
+          ?.worker);
+    const blocked = (
+      worker ? data.graph?.workerChecks : data.graph?.compatibility
+    )?.find((row) => (!worker || row.worker === worker) && row.reason);
+    if (blocked) issue = blocked.worker + " · " + blocked.reason;
+  } else if (choice === null) {
+    if (!available.length) issue = "No linked machine can run every worker.";
+  } else issue = runners.find((r) => r.name === choice)?.issue;
+  return { runners, match: available[0], issue };
+}
+
 export function executionRunner(choice, runners) {
   if (choice === null) return runners.length ? null : undefined;
   return runners.some(({ name }) => name === choice) ? choice : undefined;

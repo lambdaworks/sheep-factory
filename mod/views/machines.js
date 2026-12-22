@@ -1,6 +1,6 @@
 import { theme } from "herdr";
 import { cli } from "../config.js";
-import { label } from "../model.js";
+import { label, machineStatus, platformName } from "../model.js";
 import { cacheAge, destinationKey } from "./project-model.js";
 import {
   row,
@@ -15,7 +15,7 @@ import {
   field,
 } from "./shared.js";
 import { rule, link, title } from "./workflow-ui.js";
-import { record, runTime, status } from "./work-ui.js";
+import { record, runTime, status, fact } from "./work-ui.js";
 import { selector } from "./selector.js";
 
 function disclosure(v, card, key, caption, ...lines) {
@@ -156,7 +156,133 @@ function machineRow(name, subtitle, action) {
     )
     .child(action);
 }
-const caption = (d) => d.snapshot.machine + "  ·  " + d.name;
+const caption = (d) =>
+  d.snapshot.machine === d.name
+    ? d.name
+    : d.snapshot.machine + "  ·  " + d.name;
+function compatibility(v, dialog, entry) {
+  const s = v.state,
+    data = s.data;
+  const card = stack().p(22).gap(14);
+  dialog
+    .child(
+      row()
+        .px(22)
+        .h(58)
+        .justify_between()
+        .child(
+          link("back-compatibility", "Machines", (cx) => v.back(cx), "back"),
+        )
+        .child(title("Machine compatibility", 17)),
+    )
+    .child(rule());
+  if (!entry)
+    return dialog.child(card.child(note("Machine no longer linked.")));
+  const snap = entry.snapshot,
+    r = snap.runner;
+  const { issue, label: state, busy } = machineStatus(data, entry);
+  card
+    .child(
+      row()
+        .justify_between()
+        .child(title(entry.name, 17))
+        .child(status(state, issue ? "failed" : busy ? "waiting" : "done")),
+    )
+    .child(note(entry.checkout ?? r?.path ?? snap.machine));
+  if (issue) card.child(notice(issue, "warning"));
+  if (r)
+    card
+      .child(fact(v, "Platform", platformName(r)))
+      .child(fact(v, "Capacity", r.used + " of " + r.limit + " slots in use"))
+      .child(fact(v, "Adapters", r.adapters.join(", ") || "None"));
+  card
+    .child(
+      fact(
+        v,
+        "Factory revision",
+        short(snap.revision) +
+          (snap.revision === data.activeRevision
+            ? " · Matches"
+            : " · Expected " + short(data.activeRevision)),
+      ),
+    )
+    .child(
+      fact(
+        v,
+        "Base commit",
+        short(snap.base) +
+          (snap.base === data.base
+            ? " · Matches"
+            : " · Expected " + short(data.base)),
+      ),
+    )
+    .child(rule())
+    .child(title("Workflow requirements", 15));
+  for (const [i, row] of (data.graph?.compatibility ?? []).entries()) {
+    const runner = data.graph.execution.runners.find(
+      (d) => d.name === row.runner,
+    );
+    const verdict =
+      snap.revision !== data.activeRevision ||
+      snap.base !== data.base ||
+      !r?.policy ||
+      i >= r.policy.length
+        ? "Unverified"
+        : (r.policy[i] ?? "Verified");
+    const count = data.graph.execution.workers[row.worker].hooks.length;
+    card.child(
+      fact(
+        v,
+        row.worker,
+        [
+          row.runner ?? "Runtime default",
+          runner && platformName(runner),
+          count ? count + " hooks" : null,
+          verdict,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ),
+    );
+  }
+  if (!data.graph?.compatibility?.length)
+    card.child(note("Runtime defaults for all workers."));
+  card.child(
+    note(
+      "Updated " +
+        cacheAge(snap.at, s.picker.data.refreshed) +
+        " · One machine runs every stage.",
+    ),
+  );
+  dialog
+    .child(card)
+    .child(rule())
+    .child(
+      row()
+        .px(22)
+        .py(14)
+        .justify_between()
+        .child(
+          button(
+            "check-compatibility",
+            "Check again",
+            (cx) => v.submit(cx, { command: "remoteRefresh" }),
+            "",
+            s.pending || !s.online || !snap.capabilities.includes("start"),
+          ),
+        )
+        .child(
+          button(
+            "done-compatibility",
+            "Done",
+            (cx) => v.back(cx),
+            "primary",
+            s.pending,
+          ),
+        ),
+    );
+}
+
 function directory(v, dialog, project, dir) {
   const s = v.state,
     p = s.picker,
@@ -212,23 +338,51 @@ function directory(v, dialog, project, dir) {
     )
     .child(rule());
   for (const d of entries.filter((d) => d.linked)) {
-    card
-      .child(
-        machineRow(
-          caption(d),
-          (d.checkout ?? d.snapshot.runner?.path ?? project) +
-            "  ·  Updated " +
-            cacheAge(d.snapshot.at, p.data.refreshed),
-          link(
-            "snapshot-" + d.name,
-            v.narrow ? "View" : "View snapshot   ›",
-            (cx) => v.showRemote(cx, d),
-            null,
-            s.pending,
-          ),
+    card.child(
+      machineRow(
+        caption(d),
+        (d.checkout ?? d.snapshot.runner?.path ?? project) +
+          "  ·  Updated " +
+          cacheAge(d.snapshot.at, p.data.refreshed),
+        link(
+          "expand-machine-" + d.name,
+          p.expanded === destinationKey(d) ? "Hide details" : "Details",
+          (cx) => {
+            p.expanded =
+              p.expanded === destinationKey(d) ? null : destinationKey(d);
+            cx.notify();
+          },
+          p.expanded === destinationKey(d) ? "down" : "right",
         ),
-      )
-      .child(rule());
+      ),
+    );
+    if (p.expanded === destinationKey(d))
+      card.child(
+        row()
+          .justify_end()
+          .child(
+            link(
+              "snapshot-" + d.name,
+              v.narrow ? "View" : "View snapshot   ›",
+              (cx) => v.showRemote(cx, d),
+              null,
+              s.pending,
+            ),
+          )
+          .child(
+            button(
+              "machine-compatibility-" + d.name,
+              "Compatibility",
+              (cx) => {
+                p.compatibility = destinationKey(d);
+                cx.notify();
+              },
+              "",
+              s.pending,
+            ),
+          ),
+      );
+    card.child(rule());
   }
   const registered = (dir.herdrMachines ?? []).filter(
     (machine) => machine.enabled,
@@ -370,7 +524,7 @@ export function machineDialog(v) {
     dir = p.data?.directory;
   const project = s.data.root.split("/").pop();
   const entry = dir?.destinations?.find(
-    (d) => d.linked && destinationKey(d) === p.remote,
+    (d) => d.linked && destinationKey(d) === (p.compatibility ?? p.remote),
   );
   const dialog = stack()
     .w(Math.min(570, (v.panelWidth ?? 820) - 32))
@@ -389,6 +543,8 @@ export function machineDialog(v) {
     height < estimate + (v.narrow ? 64 : 0) ||
     s.error ||
     s.notice ||
+    p.compatibility ||
+    p.expanded ||
     p.enrollHelp ||
     p.refreshHelp
   )
@@ -398,7 +554,8 @@ export function machineDialog(v) {
       .overflow_y_scrollbar();
   if (s.error || s.notice)
     dialog.child(notice(s.error || s.notice, s.error ? "error" : "warning"));
-  if (p.remote) snapshot(v, dialog, project, entry);
+  if (p.compatibility) compatibility(v, dialog, entry);
+  else if (p.remote) snapshot(v, dialog, project, entry);
   else directory(v, dialog, project, dir);
   return stack()
     .absolute()

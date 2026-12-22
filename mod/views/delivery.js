@@ -189,6 +189,27 @@ function timeline(v, body, r) {
   answers(body, r);
   if (r.replaces) body.child(fact(v, "Replaces", r.replaces));
   if (pathEvidence(v, body, r)) return;
+  if (r.policyEvents?.length) {
+    const panel = section("BEFORE FILE WRITES");
+    for (const e of r.policyEvents) {
+      panel.child(
+        fact(
+          v,
+          label(e.outcome),
+          label(e.origin) +
+            " hook " +
+            e.order +
+            " · " +
+            e.worker +
+            " · Attempt " +
+            e.attempt,
+        ),
+      );
+    }
+    if (r.policyEvents.at(-1).outcome !== "logged")
+      panel.child(note("Write blocked before any files were changed."));
+    body.child(panel);
+  }
   body
     .child(fact(v, "Factory revision", short(r.revision)))
     .child(fact(v, "Base commit", short(r.base)));

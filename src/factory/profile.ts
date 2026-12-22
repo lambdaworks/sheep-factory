@@ -30,8 +30,22 @@ export function buildIndex(
   return stages.findIndex((stage) => stage.name === routes[0]!.stage);
 }
 
-export function workflowAdapters(count: number, graph = false, gates = false) {
-  if (gates) return { ...adapters, blueprint: "ordered-gates-v1" };
-  if (graph) return { ...adapters, blueprint: "ordered-sessions-v1" };
-  return count === 3 ? adapters : { ...adapters, analysis: "read-only-v1" };
+export function workflowAdapters(
+  count: number,
+  graph = false,
+  gates = false,
+  policy = false,
+): Record<string, string> {
+  const pinned: Record<string, string> = gates
+    ? { blueprint: "ordered-gates-v1" }
+    : graph
+      ? { blueprint: "ordered-sessions-v1" }
+      : count !== 3
+        ? { analysis: "read-only-v1" }
+        : {};
+  return {
+    ...adapters,
+    ...pinned,
+    ...(policy ? { execution: "native-paths-v1" } : {}),
+  };
 }

@@ -90,7 +90,11 @@ export function sourceSelector(v) {
         if (f.index !== undefined) s.stageIndex = f.index;
         if (f.worker) s.worker = f.worker;
         if (sectionOf(v) === "Skills") s.skill = f.path;
-        if (sectionOf(v) === "Settings") s.scoring = f.path !== "factory.yaml";
+        if (sectionOf(v) === "Settings") {
+          s.runnerSettings = f.path.startsWith("runners/");
+          if (s.runnerSettings) s.runnerDefinition = f.path;
+          s.scoring = !s.runnerSettings && f.path !== "factory.yaml";
+        }
       }
       v.editFactory(cx, f.path);
     },
@@ -128,20 +132,24 @@ function scopePicker(v, section, raw) {
     return workerSelector(v);
   if (raw) return sourceSelector(v);
   if (section === "Settings") {
-    const items = ["Defaults", "Owner & scoring"].map((label, i) => ({
-      label,
-      id: "settings-" + i,
-      icon: "settings",
-      selected: !!s.scoring === !!i,
-      pick(cx) {
-        s.scoring = !!i;
-        factoryDestination(v, cx, "Settings");
-      },
-    }));
+    const selected = s.runnerSettings ? 2 : s.scoring ? 1 : 0;
+    const items = ["Defaults", "Owner & scoring", "Runners"].map(
+      (label, i) => ({
+        label,
+        id: "settings-" + i,
+        icon: "settings",
+        selected: selected === i,
+        pick(cx) {
+          s.scoring = i === 1;
+          s.runnerSettings = i === 2;
+          factoryDestination(v, cx, "Settings");
+        },
+      }),
+    );
     return selector(
       v,
       "settings-selector",
-      items[s.scoring ? 1 : 0].label,
+      items[selected].label,
       "settings",
       items,
     );
@@ -183,6 +191,12 @@ export function openSource(v, cx) {
   }
   if (section === "Settings" && s.scoring && d.visual.form.scorer)
     path = d.visual.form.scorer;
+  if (
+    section === "Settings" &&
+    s.runnerSettings &&
+    d.visual.form.execution?.runners.some((r) => r.file === s.runnerDefinition)
+  )
+    path = s.runnerDefinition;
   v.editFactory(cx, path);
 }
 export function editorControls(v, head, toggle, raw) {

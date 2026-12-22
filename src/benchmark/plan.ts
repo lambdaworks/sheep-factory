@@ -176,6 +176,10 @@ export function prepare(
     ready(store, baseline) && ready(store, candidate),
     "Verify the pinned factory adapters.",
   );
+  requireState(
+    !a.execution && !b.execution,
+    "Benchmark workers do not support execution requirements.",
+  );
   const patch = change(store, a, b);
   const suite = a.benchmarks?.find((s) => s.id === suiteId);
   requireState(suite, "Choose a benchmark suite in the baseline revision.");

@@ -1,3 +1,9 @@
+import {
+  assess,
+  issues,
+  hostArch,
+  workflowWorkers,
+} from "../delivery/policy.ts";
 import { entryOptions } from "../delivery/entry.ts";
 import { machineName } from "../projects/machine.ts";
 import { discoverFactories } from "../factory/destination.ts";
@@ -53,7 +59,12 @@ export function promptPaths(yaml: string) {
   return paths;
 }
 
-function blueprint(store: Store, revision: string, inspecting: boolean) {
+function blueprint(
+  store: Store,
+  revision: string,
+  inspecting: boolean,
+  base: string,
+) {
   const { manifest } = showSnapshot(store, revision);
   if ("inspection" in manifest)
     return {
@@ -67,6 +78,10 @@ function blueprint(store: Store, revision: string, inspecting: boolean) {
       sources: manifest.files.map((f) => f.path),
     };
   const { settings, workers, blueprint } = manifest;
+  const required = workflowWorkers(manifest);
+  const workerChecks = assess(manifest, store.projectRoot, base, [
+    ...new Set([...required, ...Object.keys(workers)]),
+  ]).map((row) => ({ ...row, reason: row.issue && issues[row.issue] }));
   const prompts = inspecting ? promptSources(store, manifest) : null;
   const stages = blueprint.stages.map((stage) => {
     const role = workers[stage.worker]!;
@@ -98,6 +113,10 @@ function blueprint(store: Store, revision: string, inspecting: boolean) {
     source: revisionSource(store, revision),
     revision,
     settings,
+    execution: manifest.execution,
+    workerChecks,
+    compatibility: workerChecks.slice(0, required.length),
+    host: { platform: process.platform, arch: hostArch },
     entryOptions: entryOptions(manifest),
     needsSessions: !!blueprint.plan,
     start: blueprint.start,
@@ -195,6 +214,7 @@ function detail(store: Store, id: string) {
       tree: candidate.tree,
     },
     canAccept: !issue && run.state === "await_owner" && passesReview(run),
+    policyEvents: run.policyEvents,
     events: history(store, id),
     quality: qualityDetail(store, id),
   };
@@ -222,7 +242,7 @@ export function snapshot(
     diagnostic = "";
   if (revision) {
     try {
-      graph = blueprint(store, String(revision), inspect !== undefined);
+      graph = blueprint(store, String(revision), inspect !== undefined, base);
       if (graph.inspection) {
         const issue = graph.diagnostics.find((d) => d.severity === "error")!;
         diagnostic = issue.file + " " + issue.field + " · " + issue.message;

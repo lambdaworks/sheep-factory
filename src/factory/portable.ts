@@ -37,7 +37,14 @@ export type Permissions = {
   networkPolicy?: unknown;
   runner?: string | null;
   secrets?: string[];
-  hooks?: { repository?: Repo; path: string }[];
+  hooks?: {
+    repository?: Repo;
+    path: string;
+    format: string;
+    strict?: boolean;
+    allowDeferred?: boolean;
+    onAsk?: "deny" | "fail_run";
+  }[];
   mcpServers?: Record<string, unknown>;
 };
 export type Worker = Permissions & {
@@ -304,7 +311,10 @@ export function resolveReferences({ factory, documents, source }: Parsed) {
       continue;
     }
     if (kind === "worker") workers.set(file.split("/")[1]!, document);
-    if (kind === "runner") runners.add(id);
+    if (kind === "runner") {
+      if (runners.has(id)) invalid(file, "/", "Choose a unique runner name.");
+      runners.add(id);
+    }
     if (kind === "scorer" || kind === "benchmark-suite") {
       const names = kind === "scorer" ? scorers : suites;
       if (names.has(data.name!))
@@ -633,7 +643,7 @@ export function capabilityIssues(tree: ResolvedFactory) {
     issues.push({ file, field, code, severity: "error", message });
   }
   for (const { file, kind, data } of tree.documents.values()) {
-    if (kind === "webhook" || kind === "runner")
+    if (kind === "webhook")
       report(
         file,
         "/",

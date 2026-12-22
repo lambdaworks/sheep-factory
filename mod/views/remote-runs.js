@@ -56,6 +56,21 @@ function review(v, body) {
   );
   body.child(text(run.task));
   body.child(note(run.acceptance));
+  for (const event of run.policyEvents ?? [])
+    body.child(
+      note(
+        "Attempt " +
+          event.attempt +
+          " · " +
+          label(event.origin) +
+          " hook " +
+          event.order +
+          " · " +
+          event.worker +
+          " · " +
+          label(event.outcome),
+      ),
+    );
   if (run.branch) body.child(path(run.branch, v.narrow));
   for (const [title, content] of [
     ["Patch", run.diff],

@@ -565,6 +565,13 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   assert.ok(
     labels.has("Worker instructions") && labels.has("Model & thinking"),
   );
+  await click("worker-execution");
+  render();
+  assert.ok(
+    labels.has("EFFECTIVE ACCESS") &&
+      labels.has("Runtime default  ·  All stages stay on one machine."),
+  );
+  await click("worker-instructions");
   await click("worker-stage");
   await click("stage-skill-retry");
   assert.equal(editor().selectedSkill.worker, "builder");
@@ -595,6 +602,10 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   await click("decision-details");
   render();
   assert.ok(labels.has("Choose accept, rework with feedback, or discard."));
+  await click("settings-selector-popover");
+  await click("settings-2");
+  render();
+  assert.ok(labels.has("Runner definitions") && labels.has("FACTORY HOOKS"));
   await click("settings-selector-popover");
   await click("settings-0");
   const attempts = editor().inputs.attempts;

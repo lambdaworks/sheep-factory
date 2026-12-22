@@ -1,3 +1,4 @@
+import { executionTabs } from "./execution.js";
 import { theme } from "herdr";
 import { text, button, note, field, row, stack, notice } from "./shared.js";
 import { title, label, link, rule, icon, stackFields } from "./workflow-ui.js";
@@ -52,6 +53,7 @@ export function workerView(v, body, modelSettings, addSkill, warning) {
     );
   else head.child(note("Unassigned"));
   body.gap(14).child(head).child(rule());
+  if (executionTabs(v, body, w)) return;
   const role = stack()
     .gap(5)
     .child(label("Worker role"))
