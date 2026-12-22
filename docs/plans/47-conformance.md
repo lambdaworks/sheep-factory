@@ -43,6 +43,16 @@ Run on macOS 26.5.2 (Apple silicon) with Node 26.9.0, Herdr Core 0.1.16, Herdr D
 | `npm run test:live` | 6 of 6 passed |
 | `npm run test:desktop` | 16 of 16 passed |
 
-`npm run test:visual` was not run because no screen changed. The SSH, external TLS and paid model checks were not run. A real Codex run through branches, gates and automations remains unverified.
+`npm run test:visual` was not run because no screen changed. The SSH, external TLS and paid model checks were not run.
+
+### Real Codex runs on 2026-12-22
+
+A local event started one run in a disposable project with Codex 0.179.0, `gpt-6.3-astra` and a ChatGPT sign-in. Scope and Plan ran in the foreman's session. The owner answered a gate with Investigate, which selected that branch. Build changed one file and added a test. The test failed on the original code and passed on the patch. Review had no findings, and the owner accepted the patch. The local check score was 10 of 10 and the task scorer recorded `clean`. The run made five Codex calls.
+
+Codex recorded no cost. The task did not name the request ID field, and Codex chose `requestId`. The checks could not detect a wrong guess.
+
+A second run, started from the CLI, replaced the gate with conditions for Codex to evaluate. Codex chose Implement and recorded its reason. The coordinator was killed during Build. `delivery resume` picked up the same Build terminal without launching it again. The owner then sent the patch back with the correct field name. The second attempt used `id`, its test failed on the original code and passed on the patch, and review had no findings. The owner discarded the test patch.
+
+Neither run covered a Codex stage that fails or a GitHub event.
 
 Return to the [implementation guide](../README.md).

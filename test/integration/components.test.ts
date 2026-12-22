@@ -463,7 +463,10 @@ test("shared defaults and an inline blueprint use the normal effective graph che
   const input = resolve();
   assert.equal(input.manifest.blueprint.stages[1]?.worker, "builder");
   assert.equal(input.manifest.blueprint.stages[0]?.worker, "tools/foreman");
-  assert.equal(input.manifest.workers["tools/foreman"]?.harness.model, "gpt-5");
+  assert.equal(
+    input.manifest.workers["tools/foreman"]?.harness.model,
+    "gpt-6.2-sol",
+  );
   importFactory(store, input, true);
   assert.ok(openEditor(store, { source: input.revision }).form);
   assert.ok(snapshot(store).graph?.ready);

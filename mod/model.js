@@ -16,6 +16,17 @@ export function context(spaces, focus, panes) {
     remote: !!space?.machine,
   };
 }
+export function projectHint(remote) {
+  return remote
+    ? [
+        "This space is on another computer",
+        "The panel works only with projects on the computer it is installed on. Open it in Herdr on that computer, or choose a local space.",
+      ]
+    : [
+        "Open a project",
+        "Choose a local Herdr space with a Git checkout and at least one commit.",
+      ];
+}
 const priority = ["inspection", "await_gate", "await_owner", "exhausted"];
 export function inbox(runs) {
   return runs
@@ -365,7 +376,7 @@ export function starterIssues(f) {
   if (!name || name.length > 120 || /[\x00-\x1f]/.test(name))
     issues.name = "Enter a factory name of up to 120 characters.";
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(f.model.value().trim()))
-    issues.model = "Enter a Codex model ID such as gpt-5.";
+    issues.model = "Enter a Codex model ID such as gpt-6.2-sol.";
   if (invalidAttempts(f.attempts))
     issues.attempts = "Use a positive whole number of attempts.";
   const threshold = Number(f.threshold.value());

@@ -557,7 +557,7 @@ test("two named configurations run on the same pinned tasks and record their pro
         revision,
         harness: {
           type: "codex",
-          model: first ? "gpt-5" : "gpt-5-mini",
+          model: first ? "gpt-6.2-sol" : "gpt-5-mini",
           reasoningLevel: first ? "medium" : null,
         },
       },

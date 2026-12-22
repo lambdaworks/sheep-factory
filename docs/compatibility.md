@@ -7,7 +7,7 @@ Sheep Factory reads [Open Factory 0.2.0](https://github.com/warpdotdev/open-fact
 | Pinned input | SHA-256 |
 | --- | --- |
 | Upstream schema bundle | `800e048e4ad2baa24dd4906866eec6c6405b8ea615e3273e7f9c3a29196b1625` |
-| [Reminders example](../examples/reminders/factory.yaml) revision | `58d69580ca80a7a561c14ff14d363defdc3d7903e8f28934e00a94829dbb7110` |
+| [Reminders example](../examples/reminders/factory.yaml) revision | `6a36091eed946ec8a23a20a62c7ab4e487ddc886ff21fa659b597b0687cac871` |
 
 ## Supported declarations
 
@@ -97,7 +97,8 @@ Follow [Convert a UTC daily task](operations.md#convert-a-utc-daily-task). The o
 ## Known gaps
 
 - No live GitHub delivery has been received through a relay. The checks use synthetic signed requests.
-- A paid Codex run has not exercised branches, gates or automations. The offline checks use a stand-in program for Codex.
+- Two [real Codex runs](plans/47-conformance.md#real-codex-runs-on-2026-12-22) have exercised an event, branches chosen at a gate and by Codex, recovery of a stopped coordinator, rework, review and scoring. Recovery of a Codex stage that itself fails has only run against a stand-in program.
+- Codex runs on a ChatGPT subscription record no cost.
 - The two-machine checks in [Run projects across Herdr machines](plans/36-remote-control.md) are still open.
 - One unsupported declaration in the **Blocked at import** group stops the whole factory, even if nothing uses it.
 - Comparing configurations with live models is only [proposed](plans/48-live-trials.md).

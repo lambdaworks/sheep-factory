@@ -59,7 +59,7 @@ test("offline example resolves the same manifest in two directories", (t) => {
     "workers/builder/skills/retry/SKILL.md",
   );
   assert.equal(m.workers.foreman?.skills.retry, "skills/retry/SKILL.md");
-  assert.equal(m.workers.reviewer?.harness.model, "gpt-5");
+  assert.equal(m.workers.reviewer?.harness.model, "gpt-6.2-sol");
   assert.equal(m.workers.reviewer?.harness.reasoningLevel, "high");
   assert.deepEqual(
     m.blueprint.stages.map((s) => s.mode),
@@ -85,7 +85,7 @@ test("offline example resolves the same manifest in two directories", (t) => {
   const next = resolveFactory(tree);
   assert.notEqual(next.revision, a.revision);
   assert.equal(next.manifest.workers.builder?.harness.reasoningLevel, null);
-  assert.equal(next.manifest.workers.builder?.harness.model, "gpt-5");
+  assert.equal(next.manifest.workers.builder?.harness.model, "gpt-6.2-sol");
   assert.equal(next.manifest.scorerDefaults.model, "another");
 });
 
@@ -440,7 +440,7 @@ test("task scorer defaults stay independent of workers and pin the complete rubr
   edit(root, "x-herdr:", "scorerDefaults: {model: judge}\nx-herdr:");
   const a = resolveFactory(tree).manifest;
   assert.equal(a.scorer?.model, "judge");
-  assert.equal(a.workers.reviewer?.harness.model, "gpt-5");
+  assert.equal(a.workers.reviewer?.harness.model, "gpt-6.2-sol");
   edit(file, "Mark clean", "Only mark clean");
   assert.notEqual(
     a.scorer?.version,

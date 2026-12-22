@@ -330,7 +330,7 @@ test("Visual scalar edits preserve comments, line endings and unrelated YAML spa
   const { send, read, file, review, base } = fixture(t);
   const text = read(yaml)
     .replace("maxAttempts: 3", "maxAttempts:   3  # attempts")
-    .replace("model: gpt-5", "model:    'gpt-5'")
+    .replace("model: gpt-6.2-sol", "model:    'gpt-6.2-sol'")
     .replaceAll("\n", "\r\n");
   writeFileSync(file(yaml), text);
   const disk = review({ mode: "disk", edits: [] });

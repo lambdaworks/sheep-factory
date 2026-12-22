@@ -37,7 +37,7 @@ test("live Codex scope, patch, review and scoring on disposable reminders", asyn
   if (branches) branchFixture(repo);
   const model = "gpt-6.2-sol";
   const config = join(source, "factory.yaml");
-  writeFileSync(config, readFileSync(config, "utf8").replace("gpt-5", model));
+  assert.ok(readFileSync(config, "utf8").includes("model: " + model));
   const path = join(source, "scorers/delivery/scorer.md");
   writeFileSync(
     path,

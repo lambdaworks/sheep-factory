@@ -50,6 +50,16 @@ node "$cli" event tick
 node "$cli" event pause "$id" "$review"
 ```
 
+## Watch a run in Herdr panes
+
+To see each step of a run in its own pane, start the viewer in a Herdr space on the target checkout. Use the run ID from **Work → Runs** or the command that started the run.
+
+```sh
+herdr-app do tab.new --name run --folder "$PWD" --argv "[\"node\",\"$factory/examples/herdr-panes/follow.mjs\",\"--run\",\"$run\"]"
+```
+
+Set `factory` to the Sheep Factory folder and `run` to the run ID. The first pane lists the steps and shows when the run needs a decision. Every other pane shows one step and its result and stays open. The panes only read the run, so closing one never stops it. Answer gates and review the patch in the panel or the CLI. If the run uses another state directory, add `--home` and its path.
+
 ## GitHub webhooks
 
 A verified GitHub event can start an authorized automation. Sheep Factory does not listen on the network or fetch events. You, or a [relay you set up](webhook-relay.md), pass each request to the CLI. That page has a prompt for building one with an agent in Herdr.

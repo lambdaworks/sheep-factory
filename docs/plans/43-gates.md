@@ -33,6 +33,6 @@ Resolve direct targets using the activated blueprint. Validate prerequisites eve
 
 The [gate tests](../../test/integration/gates.test.ts) exercise ordered decisions, nested scopes, restart, stale receipts, report targets and local authorization. [Work](../../test/integration/work.test.ts) checks the Inbox and answer action. The [Desktop fixture](../../test/support/capture-gates.js) renders G01–G15 in the isolated test window.
 
-The offline demo and isolated Desktop captures require no model credentials. The live Core suite checks the existing delivery, recovery and review paths. A paid Codex run of the new workflow remains unverified.
+The offline demo and isolated Desktop captures require no model credentials. The live Core suite checks the existing delivery, recovery and review paths. A later [real Codex run](47-conformance.md#real-codex-runs-on-2026-12-22) answered one gate and followed its branch.
 
 Next phase · [44 Enforce runner and hook requirements](44-runners.md)

@@ -67,7 +67,10 @@ export function createStarter(store: Store, input: Record<string, unknown>) {
     typeof model !== "string" ||
     !/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(model)
   )
-    throw new CommandError("invalid", "Enter a Codex model ID, such as gpt-5.");
+    throw new CommandError(
+      "invalid",
+      "Enter a Codex model ID, such as gpt-6.2-sol.",
+    );
   if (
     typeof maxAttempts !== "number" ||
     !Number.isSafeInteger(maxAttempts) ||

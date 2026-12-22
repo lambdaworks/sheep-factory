@@ -1811,3 +1811,8 @@ test("a review changed after an offline gap is reported even when it was first s
   model.applySnapshot(fresh, { detail: detail(2) });
   assert.equal(fresh.notice, "", "A cache refresh alone stays quiet");
 });
+
+test("the empty panel explains a space on another computer", () => {
+  assert.match(model.projectHint(true).join(" "), /on another computer/);
+  assert.match(model.projectHint(false).join(" "), /at least one commit/);
+});

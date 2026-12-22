@@ -7,7 +7,7 @@ repositories:
 workerDefaults:
   harness:
     type: codex
-    model: gpt-5
+    model: gpt-6.2-sol
     reasoningLevel: medium
 x-herdr:
   version: 1

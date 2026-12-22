@@ -13,7 +13,7 @@ import { factoryEditor, editorFooter } from "./views/factory-editor.js";
 import { workerDialog } from "./views/visual-editor.js";
 import { v_flex } from "gpui-base";
 import { theme } from "herdr";
-import { overview } from "./model.js";
+import { overview, projectHint } from "./model.js";
 import {
   row,
   stack,
@@ -283,16 +283,10 @@ export function renderPanel(v, cx) {
   if (sourceView || (!switching && !s.factoryReview && s.source && s.revision))
     body.overflow_hidden();
   else body.overflow_y_scrollbar();
-  if (!s.location.cwd)
-    body
-      .child(
-        heading(s.location.remote ? "Local projects only" : "Open a project"),
-      )
-      .child(
-        note(
-          "Choose a local Herdr space with a Git checkout and at least one commit.",
-        ),
-      );
+  if (!s.location.cwd) {
+    const [title, hint] = projectHint(s.location.remote);
+    body.child(heading(title)).child(note(hint));
+  }
   measure(v, "workspace", body);
   const notices = s.editing && !step ? measure(v, "notices", stack()) : body;
   if (notices !== body) notices.id("panel-notices").gap(14);

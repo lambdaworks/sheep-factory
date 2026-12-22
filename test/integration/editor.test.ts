@@ -50,7 +50,7 @@ function fixture(t: TestContext, bound = true) {
   const edits = [
     {
       path: "factory.yaml",
-      content: yaml.replace("model: gpt-5", "model: experiment"),
+      content: yaml.replace("model: gpt-6.2-sol", "model: experiment"),
     },
     {
       path: "stages/implement.md",
@@ -173,7 +173,7 @@ test("manual activation binds exact reviewed bytes, preserves history and restor
   );
   assert.equal(
     showFactory(store, revision).manifest.workers.builder?.harness.model,
-    "gpt-5",
+    "gpt-6.2-sol",
   );
   assert.equal(
     send("openFactoryDraft", { source: revision }).result.token,
@@ -190,7 +190,7 @@ test("manual activation binds exact reviewed bytes, preserves history and restor
     token: null,
     edits: [],
   });
-  assert.match(rollback.changes[0].patch, /\+.*model: gpt-5/);
+  assert.match(rollback.changes[0].patch, /\+.*model: gpt-6\.2-sol/);
   assert.ok(send("activateFactory", rollback.activate).ok);
   assert.deepEqual(active(store), { activeRevision: revision, generation: 3 });
   assert.deepEqual(
@@ -538,7 +538,7 @@ test("review returns the resolved candidate models without changing the active s
     {
       path: "factory.yaml",
       content: yaml
-        .replace("model: gpt-5", "model: future")
+        .replace("model: gpt-6.2-sol", "model: future")
         .replace("reasoningLevel: medium", "reasoningLevel: low"),
     },
     {
@@ -564,7 +564,7 @@ test("review returns the resolved candidate models without changing the active s
   assert.equal(showFactory(store).revision, revision);
   assert.equal(
     showFactory(store).manifest.workers.builder?.harness.model,
-    "gpt-5",
+    "gpt-6.2-sol",
   );
 });
 

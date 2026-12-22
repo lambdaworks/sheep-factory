@@ -61,11 +61,15 @@ function fixture(t: TestContext) {
 }
 
 test("the selected bundle covers every vendored schema and leaves the previous snapshot readable", (t) => {
-  const { tree, root } = fixture(t);
+  const { tree, root, put, read } = fixture(t);
   const files = schemaFiles();
   for (const file of readdirSync("vendor/open-factory/0.2.0/schemas"))
     assert.ok(files.has(file));
   assert.equal(upstream.commit, "131a6e04ef01c287967a0470a55a9cf48b05b907");
+  put(
+    "factory.yaml",
+    read("factory.yaml").replace("model: gpt-6.2-sol", "model: gpt-5"),
+  );
   const current = resolveFactory(tree);
   const manifest = {
     ...current.manifest,
@@ -244,7 +248,7 @@ test("new worker defaults inherit per worker and warn on the deprecated alias", 
   assert.equal(check().diagnostics[0]?.code, "warning");
   assert.equal(
     resolveFactory(tree).manifest.workers.builder?.harness.model,
-    "gpt-5",
+    "gpt-6.2-sol",
   );
   put(
     "factory.yaml",
