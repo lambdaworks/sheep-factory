@@ -220,7 +220,7 @@ Only for an explicitly authorized start test, grant `start` on the destination. 
 
 ### Configure project runners in Desktop
 
-1. Save the machine in Herdr. On the runner, prepare the project's checkout at the desired commit and bind the same factory revision. Install Node, Git and Herdr Core under the runner account.
+1. Add the machine over SSH in Herdr Desktop. The same inventory is available in `hc machine ls`; an existing TUI registration needs to be added to Desktop. On the runner, prepare the project's checkout at the desired commit and bind the same factory revision. Install Node, Git and Herdr Core under the runner account.
 2. Give Sheep Factory a dedicated SSH key and pin the runner's host key. On the runner, restrict the public key to the bridge with `restrict,command="/absolute/path/to/sheep-factory-bridge"` in `authorized_keys`. Use an unprivileged runner account. Configure a separate SSH alias on your Mac that selects this key with `IdentityFile` and `IdentitiesOnly yes`. Herdr itself uses its normal SSH login for the registered machine.
 3. In the runner checkout, run `node "$cli" remote grant manage`. In Desktop, open **Machines → Configure a Herdr runner** and enter the dedicated SSH alias, remote checkout path, project ID and enrollment identity. Repeat for each checkout. Existing linked enrollments with a start grant also support dispatch. The manage grant adds remote review and run control.
 4. Open **Machines → Details → Compatibility** for the linked checkout. Verify the base, revision, adapter and [runner requirements](specs/02-runtime.md#runner-and-hook-requirements). Use **Check again** to refresh linked runners and advance the remote queue.

@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { labels, type Job } from "./jobs.ts";
+import { herdrBinary } from "./herdr-binary.ts";
 
 export type Terminal = {
   address: string;
@@ -42,7 +43,7 @@ export function localAddress(address: string) {
   return typeof address === "string" && /^t[a-z0-9]+$/.test(address);
 }
 
-export function herdrCore(binary = "hc"): Core {
+export function herdrCore(binary = herdrBinary("hc")): Core {
   function invoke(args: string[]) {
     return execFileSync(binary, args, {
       encoding: "utf8",

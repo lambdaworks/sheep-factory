@@ -9,7 +9,6 @@ import { join } from "node:path";
 import {
   existsSync,
   readFileSync,
-  mkdirSync,
   mkdtempSync,
   rmSync,
   writeFileSync,
@@ -17,6 +16,7 @@ import {
 import { setTimeout as delay } from "node:timers/promises";
 import { Store } from "../../src/storage/store.ts";
 import { herdrCore, localAddress } from "../../src/runtime/core.ts";
+import { herdrMachines } from "../../src/machine/herdr-machines.ts";
 import { remote, ssh } from "../../src/machine/remote.ts";
 import { demoTask } from "../../src/delivery/demo.ts";
 import { git } from "../../src/delivery/git.ts";
@@ -27,6 +27,7 @@ import {
   queueRunner,
   refreshRunners,
 } from "../../src/machine/runner-queue.ts";
+import { useCoreMachineInventory } from "../support/core-machines.ts";
 
 const alias =
   process.env.SHEEP_FACTORY_LIVE_SSH ??
@@ -119,7 +120,6 @@ test(
     assert.match(dir, /^(?:\/private)?\/tmp\/hf-remote-[A-Za-z0-9]{8}$/);
     const client = mkdtempSync(join(tmpdir(), "hf-ssh-client-"));
     let local: Store | undefined;
-    const originalState = process.env.XDG_STATE_HOME;
     const runId = randomUUID();
     const base =
       environment +
@@ -132,8 +132,6 @@ test(
     const bridge = dir + "/sheep-factory-bridge";
     t.after(() => {
       local?.close();
-      if (originalState === undefined) delete process.env.XDG_STATE_HOME;
-      else process.env.XDG_STATE_HOME = originalState;
       rmSync(client, { recursive: true, force: true });
       // Only remove terminals belonging to this test, and never erase live evidence.
       command(
@@ -209,25 +207,17 @@ JS
       checkout,
     ));
     importFactory(store, resolveFactory(join(checkout, ".factory")), true);
-    process.env.XDG_STATE_HOME = client;
-    const catalog = join(client, "herdr", "client");
-    const machineId = randomUUID().replaceAll("-", "");
-    mkdirSync(catalog, { recursive: true });
-    writeFileSync(
-      join(catalog, "endpoints.json"),
-      JSON.stringify({
-        version: 1,
-        ssh: [
-          {
-            id: machineId,
-            label: "Runner fixture",
-            target: "administration-fixture",
-            session: "default",
-            enabled: true,
-          },
-        ],
-      }),
-    );
+    const core = herdrCore();
+    const coreId = randomUUID();
+    useCoreMachineInventory(t, client, [
+      {
+        id: coreId,
+        name: "Runner fixture",
+        target: "administration-" + coreId,
+      },
+    ]);
+    const [profile] = herdrMachines();
+    assert.ok(profile);
     // Disconnect only this test connection. The destination still commits the
     // request and dispatches through its normal coordinator.
     command(
@@ -243,7 +233,6 @@ fi
 exec ${cli} remote serve-machine
 `,
     );
-    const core = herdrCore();
     let loseStart = false;
     const transport: Parameters<typeof remote>[3] = (target, message) => {
       const result = ssh(target, message, bridge, config);
@@ -282,7 +271,7 @@ exec ${cli} remote serve-machine
         requestId: randomUUID(),
         projectId: store.projectId,
         command: "configureRunner",
-        machine: machineId,
+        machine: profile.id,
         name: "lab",
         bridge: alias,
         checkout: dir + "/reminders",

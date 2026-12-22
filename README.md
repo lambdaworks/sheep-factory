@@ -14,6 +14,8 @@ See [what is supported](docs/compatibility.md) before using an existing Open Fac
 
 ## Install the Desktop panel
 
+See [Herdr Desktop releases](HERDR.md) for installing a versioned package and setting up a remote runner. The steps below install directly from a development checkout.
+
 Use a trusted local checkout on macOS with Node 24.12 or newer, Git, Herdr Desktop, Herdr Core and `sandbox-exec`. Make `herdr-app` and `hc` available on PATH. Run these commands from the factory repository.
 
 ```sh
@@ -21,7 +23,7 @@ npm ci
 npm run panel:install
 ```
 
-Open **Sheep Factory** in the Desktop command palette. You can also toggle the overlay with `herdr-app do mod.open '{"name":"sheep-factory"}'`. The installer uses `$HERDR_APP_HOME/mods/sheep-factory`, defaulting to `~/.config/herdr-app/mods/sheep-factory`. It records absolute Node and CLI paths. Rerun the installer after moving the checkout or changing Node. Installation preserves Desktop layouts and global shortcuts.
+Open **Sheep Factory** in the Desktop command palette. You can also toggle the overlay with `herdr-app do mod.open '{"name":"sheep-factory"}'`. The installer follows Herdr Desktop’s configuration directory. It uses `$HERDR_APP_HOME/mods/sheep-factory` when set, otherwise `$XDG_CONFIG_HOME/herdr-app/mods/sheep-factory` when set, or `~/.config/herdr-app/mods/sheep-factory` by default. It records absolute Node and CLI paths. Rerun the installer after moving the checkout or changing Node. Installation preserves Desktop layouts and global shortcuts. See [moving from the old default directory](HERDR.md#move-from-the-old-default-directory) if you previously installed with `XDG_CONFIG_HOME` set.
 
 ### Switch projects and use the keyboard
 
@@ -512,3 +514,7 @@ charges. These three checks require explicit selection.
 See the [task map](AGENTS.md) for focused tests, the [architecture guide](docs/architecture.md)
 for request handling and the [implementation guide](docs/README.md) for plans,
 specifications and decisions.
+
+## License
+
+Sheep Factory is licensed under [Apache-2.0](LICENSE). [Third-party notices](THIRD-PARTY-NOTICES) cover the bundled dependencies and schemas.

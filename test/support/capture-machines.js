@@ -17,8 +17,8 @@ export function frame(v, cx, i) {
     snapshot: {
       machine: j ? "MacBook Pro" : "Mac mini",
       identity: name,
-      capabilities: ["read"],
       at: runs[0].updated,
+      capabilities: ["status"],
       runs,
     },
   }));

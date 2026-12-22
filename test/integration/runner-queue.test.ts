@@ -20,13 +20,16 @@ import {
 import {
   abandonQueuedRunner,
   cancelQueuedRunner,
+  configureRunner,
   queueRunner,
   refreshRunners,
 } from "../../src/machine/runner-queue.ts";
+import { herdrMachines } from "../../src/machine/herdr-machines.ts";
 import { mutate } from "../../src/panel/bridge.ts";
 import { Store } from "../../src/storage/store.ts";
 import { workspace } from "../support/checkout.ts";
 import { localCore } from "../support/core.ts";
+import { useCoreMachineInventory } from "../support/core-machines.ts";
 
 function setup(t: TestContext, policy = false) {
   const { cwd, root, open } = workspace(t);
@@ -89,8 +92,57 @@ function setup(t: TestContext, policy = false) {
     );
     return runner;
   }
-  return { core, store, request, enroll, runner, base, revision, cwd };
+  return { core, store, request, enroll, runner, base, revision, cwd, root };
 }
+
+test("a configured Desktop Core runner can reconcile a lost start reply", (t) => {
+  const { core, store, request, runner, root } = setup(t);
+  const alpha = runner("alpha");
+  const [enrollment] = destinations(store);
+  assert.ok(enrollment);
+  useCoreMachineInventory(t, root, [
+    { id: "fixture-core", name: "Studio", target: "studio-admin" },
+  ]);
+  const [profile] = herdrMachines();
+  assert.ok(profile);
+  let loseStart = true;
+  const send: Transport = (_, message) => {
+    const reply = serve(alpha, core, message, () => {});
+    if (message.action === "start" && loseStart) {
+      loseStart = false;
+      return null;
+    }
+    return reply;
+  };
+  configureRunner(
+    store,
+    core,
+    {
+      version: 1,
+      requestId: "configure",
+      projectId: store.projectId,
+      command: "configureRunner",
+      machine: profile.id,
+      name: enrollment.name,
+      bridge: enrollment.target,
+      checkout: alpha.projectRoot,
+      destinationProject: alpha.projectId,
+      identity: enrollment.snapshot.identity,
+    },
+    send,
+  );
+  assert.equal(destinations(store)[0]?.herdrId, profile.id);
+  const attempt = queueRunner(store, core, request("remote"), send);
+  assert.equal(attempt.assignment?.name, "alpha");
+  assert.equal(attempt.receipt, null);
+  const [reconciled] = refreshRunners(store, core, send).queue;
+  assert.deepEqual(reconciled?.assignment, attempt.assignment);
+  assert.equal(reconciled?.receipt?.state, "running");
+  assert.equal(
+    alpha.db.prepare("SELECT count(*) AS n FROM deliveries").get()?.n,
+    1,
+  );
+});
 
 test("a lost capacity rejection stays pinned until reconciled, then relocates safely", (t) => {
   const { core, store, request, runner } = setup(t);

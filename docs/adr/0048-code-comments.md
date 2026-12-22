@@ -163,6 +163,10 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 - `validators`: Desktop has no require(): import the two ajv runtime helpers instead.
 - `messages`: errorMessage annotations reachable from the factory root, by field pattern.
 
+`scripts/release-herdr.mjs`
+
+- `COPYFILE_DISABLE`: Apple's tar otherwise writes extended attributes as `._` files, which other extractors leave beside the actual files in the factory.
+
 ### src/activation
 
 `src/activation/events.ts`
@@ -431,6 +435,10 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 - `intakeState`: Pin authority before waiting on stdin without holding a write lock.
 - `readPayload`: Never quote input in diagnostics.
 
+`src/machine/herdr-machines.ts`
+
+- `herdrMachines`: One Core can have more than one SSH address. Keep the address pinned, and leave the editable display name out of the resulting identity.
+
 `src/machine/remote.ts`
 
 - `bridgeFailure`: Older bridges and SSH failures can produce no structured response.
@@ -482,6 +490,10 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 - `preflight`: A preview grants no authority. Start and schedule still validate independently.
 - `preflight`: A preview may refer to a source-only import. Surface its blocker before looking up the active plan or contacting Core.
+
+`src/panel/release.ts`
+
+- `stageRuntime`: A concurrent install can have already published this version.
 
 `src/panel/schema-check.ts`
 

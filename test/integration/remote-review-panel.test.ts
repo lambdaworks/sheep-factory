@@ -66,6 +66,11 @@ test("a remote review reply cannot fill another project, and an outage disables 
   Object.assign(globalThis, { __factoryTest: host });
   const hooks = registerHooks({
     resolve(spec, ctx, next) {
+      if (spec === "./config.js" && ctx.parentURL?.endsWith("/mod/bridge.js"))
+        return {
+          shortCircuit: true,
+          url: 'data:text/javascript,export const node="/fixture/node", cli="/fixture/cli.ts";',
+        };
       return Object.hasOwn(modules, spec)
         ? {
             shortCircuit: true,
