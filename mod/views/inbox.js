@@ -176,20 +176,76 @@ function runRow(v, r) {
     action,
   );
 }
+function dismissedRuns(v, body, runs) {
+  const s = v.state,
+    t = theme();
+  body.child(
+    button(
+      "toggle-dismissed",
+      row()
+        .gap(8)
+        .child(icon(v.showDismissed ? "down" : "right", t.muted, 14))
+        .child(note("Dismissed  ·  " + runs.length)),
+      (cx) => {
+        v.showDismissed = !v.showDismissed;
+        cx.notify();
+      },
+      "link",
+    ).px(0),
+  );
+  if (!v.showDismissed) return;
+  body.child(
+    workList(
+      runs.map((r) =>
+        record(
+          v,
+          r.title,
+          [r.runId, runTime(r.updated, s.data.refreshed), label(r.state)].join(
+            "  ·  ",
+          ),
+          badge("dismissed"),
+          button(
+            "again-" + r.runId,
+            "Run again",
+            (cx) => v.runAgain(cx, r),
+            "",
+            s.pending,
+          ),
+          button(
+            "open-" + r.runId,
+            "Open",
+            (cx) => v.navigate(cx, s.page, r.runId),
+            "",
+            s.pending,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 export function listing(v, body, work) {
   const s = v.state,
     d = s.data;
   if (s.page === "Work" && remoteRuns(v, body)) return;
   if (s.page === "Runs") {
     eventList(v, body);
+    const shown = d.runs.filter((r) => !r.dismissed),
+      hidden = d.runs.filter((r) => r.dismissed);
     if (!d.runs.length)
       body.child(note("Your first delivery will appear here."));
-    else
-      body
-        .child(workList(d.runs.map((r) => runRow(v, r))))
-        .child(
-          note("Each run keeps its original factory revision and decisions."),
-        );
+    else {
+      if (shown.length) body.child(workList(shown.map((r) => runRow(v, r))));
+      if (hidden.length) dismissedRuns(v, body, hidden);
+      body.child(
+        note(
+          "Each run keeps its original factory revision and decisions." +
+            (hidden.length
+              ? " Dismissed runs stay out of the list, not out of history."
+              : ""),
+        ),
+      );
+    }
     return;
   }
   if (

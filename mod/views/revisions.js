@@ -71,6 +71,7 @@ export function revisionFiles(v, body) {
 
 const captions = {
   manual: "Manual edit",
+  commit: "From commit",
   restore: "Restored",
   undo: "Undone",
   approve: "Approved",
@@ -278,9 +279,11 @@ export function revisionView(v, body, data, locked) {
       )
       .child(
         note(
-          ["manual", "restore"].includes(item.kind)
-            ? "Reviewed diff " + short(item.proposal)
-            : "Proposal " +
+          item.kind === "commit"
+            ? "Commit " + short(item.source)
+            : ["manual", "restore"].includes(item.kind)
+              ? "Reviewed diff " + short(item.proposal)
+              : "Proposal " +
                 short(item.proposal) +
                 (item.comparison
                   ? " · Comparison " + short(item.comparison)

@@ -180,13 +180,18 @@ test("external edits and deletions share comparison, retain private edits and re
   );
   unlinkSync(file(prompt));
   assert.throws(() => send("activateFactory", combined.request));
-  assert.deepEqual(snapshot(store).repository?.deleted, [prompt]);
-  const deleted = review({ token });
+  const view = snapshot(store);
+  assert.equal(view.committed.status, "activated");
+  assert.equal(view.generation, 2);
+  assert.deepEqual(view.repository?.deleted, [prompt]);
+  const followed = { base: view.activeRevision, generation: 2 };
+  const deleted = review({ token, ...followed });
   assert.equal(deleted.repository.conflicts[0].disk, null);
   assert.equal(send("openFactoryDraft", { source: base }).token, token);
   assert.equal(existsSync(file(prompt)), false);
   const recreate = review({
     token,
+    ...followed,
     resolution: {
       fingerprint: deleted.repository.fingerprint,
       choices: { [prompt]: "draft" },

@@ -20,6 +20,7 @@ export type Run = {
   priorBuilds?: number;
   version: number;
   revision: string;
+  draftFactory?: boolean;
   factoryGeneration?: number;
   attempt: number;
   limit: number;
@@ -113,6 +114,7 @@ export type Run = {
   gate?: { gateId: string; candidateDigest: string; evidenceDigest: string };
   branch?: string;
   cleaned?: boolean;
+  dismissed?: { at: string; kept: boolean };
   closed?: { actor: string; reason: string; at: string };
 };
 
@@ -243,7 +245,10 @@ export function inboxRuns(store: Store) {
    json_extract(e.snapshot,'$.candidate.fileCount') AS fileCount,
    json_extract(e.snapshot,'$.pendingGate.name') AS question,
    json_extract(e.snapshot,'$.pendingGate.stage') AS gateStage,
-   json_extract(e.snapshot,'$.branch') AS branch,c.run_id AS managed
+   json_extract(e.snapshot,'$.branch') AS branch,c.run_id AS managed,
+   json_extract(e.snapshot,'$.dismissed') IS NOT NULL AS dismissed,
+   json_extract(e.snapshot,'$.task') AS taskJson,json_extract(e.snapshot,'$.taskType') AS taskType,
+   json_extract(e.snapshot,'$.adapter') AS adapter,json_extract(e.snapshot,'$.reason') AS reason
    FROM deliveries d JOIN delivery_events e USING(project_id,run_id,version)
    JOIN delivery_events start ON start.project_id=d.project_id AND start.run_id=d.run_id AND start.version=1
    LEFT JOIN delivery_coordinators c ON c.project_id=d.project_id AND c.run_id=d.run_id

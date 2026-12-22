@@ -45,7 +45,7 @@ export function active(run) {
 export function overview({ runs, changes }) {
   const decisions = inbox(runs);
   const running = runs.filter((r) => active(r) && !priority.includes(r.state));
-  const recent = runs.filter((r) => !active(r)).slice(0, 3);
+  const recent = runs.filter((r) => !active(r) && !r.dismissed).slice(0, 3);
   return {
     decisions,
     running,

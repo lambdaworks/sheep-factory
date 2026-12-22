@@ -1,6 +1,10 @@
 import { machineName } from "../projects/machine.ts";
 import { id, CommandError } from "../contract.ts";
-import { projectRoot, registerProject } from "../projects/identity.ts";
+import {
+  owningProject,
+  projectRoot,
+  registerProject,
+} from "../projects/identity.ts";
 import { active, ready } from "../factory/revisions.ts";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, realpathSync, existsSync } from "node:fs";
@@ -56,17 +60,20 @@ export class Store {
   db: DatabaseSync;
   readonly root: string;
   readonly projectRoot: string;
+  readonly worktree?: string;
   private readonly directoryAtOpen: string;
   projectId: string;
   now: () => number;
 
   constructor(root: string, now = Date.now, directory = process.cwd()) {
     this.directoryAtOpen = realpathSync(directory);
-    this.projectRoot = projectRoot(this.directoryAtOpen);
     this.now = now;
     mkdirSync(root, { recursive: true, mode: 0o700 });
     this.root = realpathSync(root);
     this.db = openDatabase(this.root);
+    const checkout = projectRoot(this.directoryAtOpen);
+    this.projectRoot = owningProject(this.db, checkout, this.root);
+    if (this.projectRoot !== checkout) this.worktree = checkout;
     try {
       this.projectId = registerProject(this.db, this.projectRoot);
     } catch (e) {

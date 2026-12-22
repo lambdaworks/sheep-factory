@@ -8,6 +8,9 @@ import { entryOptions } from "../delivery/entry.ts";
 import { machineName } from "../projects/machine.ts";
 import { discoverFactories } from "../factory/destination.ts";
 import { recoverSave } from "../factory/save.ts";
+import { followCommit, type Follow } from "../factory/follow.ts";
+import { existsSync } from "node:fs";
+import { basename } from "node:path";
 import { repositoryStatus } from "../factory/repository.ts";
 import { recoverPublication } from "../factory/publication.ts";
 import { passesReview } from "../delivery/decision.ts";
@@ -183,6 +186,13 @@ function detail(store: Store, id: string) {
     task: run.task,
     taskType: run.taskType,
     revision: run.revision,
+    draftFactory: run.draftFactory,
+    dismissed: run.dismissed,
+    workName: basename(run.work),
+    worktree:
+      existsSync(run.work) && !["accepted", "discarded"].includes(run.state)
+        ? run.work
+        : null,
     stage: run.stage,
     reports: run.reports?.filter((report) => !report.parent),
     gateEvidence:
@@ -232,6 +242,19 @@ function detail(store: Store, id: string) {
   };
 }
 
+function changedPaths(status: string[]) {
+  const paths = [];
+  for (const line of status) {
+    const parts = line.split(" ");
+    if (line.startsWith("1 ")) paths.push(parts.slice(8).join(" "));
+    else if (line.startsWith("2 "))
+      paths.push(parts.slice(9).join(" ").split("\t")[0]!);
+    else if (line.startsWith("u ")) paths.push(parts.slice(10).join(" "));
+    else if (line.startsWith("? ")) paths.push(line.slice(2));
+  }
+  return paths.slice(0, 50);
+}
+
 export function snapshot(
   store: Store,
   selected?: string,
@@ -240,6 +263,16 @@ export function snapshot(
 ) {
   recoverPublication(store);
   const interruptedSave = recoverSave(store);
+  let committed: Follow;
+  try {
+    committed = followCommit(store);
+  } catch (error) {
+    committed = {
+      status: "invalid",
+      commit: "",
+      message: error instanceof Error ? error.message : "Unavailable.",
+    };
+  }
   const root = store.projectRoot;
   const status = git(root, "status", "--porcelain=v2", "--branch").split("\n");
   const base = status
@@ -275,10 +308,13 @@ export function snapshot(
       wake(store, String(run.runId));
   return {
     root,
+    ...(store.worktree ? { worktree: store.worktree } : {}),
     projectId: store.projectId,
     machine: machineName(store.db),
     base,
     dirty: status.some((line) => line && !line.startsWith("#")),
+    dirtyFiles: changedPaths(status),
+    committed,
     revisions,
     repository: repositoryStatus(store, activeRevision),
     ...(interruptedSave ? { interruptedSave } : {}),

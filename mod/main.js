@@ -1274,6 +1274,40 @@ export default class Factory extends View {
       cx.notify();
     }
   }
+  runAgain(cx, r) {
+    if (this.sync(cx)) return;
+    const task =
+      r.task ??
+      (typeof r.taskJson === "string" ? JSON.parse(r.taskJson) : null);
+    if (!task) return;
+    if (this.draft) {
+      this.navigate(cx, "New run");
+      this.state.notice =
+        "A New run draft is already open. Start or clear it before copying another run.";
+      cx.notify();
+      return;
+    }
+    this.navigate(cx, "New run");
+    if (this.state.page !== "New run") return;
+    this.newDraft(r.adapter === "demo" ? "demo" : "codex");
+    this.draft.copiedFrom = {
+      runId: r.runId,
+      title: task.task.split("\n")[0],
+      reason: r.reason,
+    };
+    this.fillDraft(r.taskType, task);
+    cx.notify();
+  }
+  fillDraft(type, task) {
+    for (const [key, value] of Object.entries({
+      type,
+      task: task.task,
+      acceptance: task.acceptance,
+      seconds: task.seconds,
+      bugId: task.bugId,
+    }))
+      this.draft[key].set_value(String(value ?? ""));
+  }
   replacement(cx, r) {
     if (this.draft || this.sync(cx)) return;
     this.navigate(cx, "New run");
@@ -1446,6 +1480,18 @@ export default class Factory extends View {
       return;
     }
     if (!input.daily && runner !== undefined && s.remotePoll) return;
+    const committed = s.data.committed;
+    if (
+      !input.daily &&
+      (committed?.status === "review" || committed?.status === "invalid")
+    ) {
+      s.notice =
+        committed.status === "review"
+          ? "Review the committed factory change first."
+          : "Fix the committed factory first.";
+      cx.notify();
+      return;
+    }
     const blocked = placement(s.data, this.draft).issue;
     if (blocked) {
       s.notice = blocked;
@@ -1486,6 +1532,7 @@ export default class Factory extends View {
               command: "start",
               ...start,
               ...(this.draft.replaces ? { replaces: this.draft.replaces } : {}),
+              ...(this.draft.draftFactory ? { draft: true } : {}),
             }
           : { command: "remoteStart", choice: runner, ...start },
       );

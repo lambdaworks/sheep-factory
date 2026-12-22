@@ -28,7 +28,7 @@ Entity: `deliveries.state` with `version`. The latest full snapshot is in `deliv
 | accepting | accepted | Branch published | `finishAcceptance`, `src/delivery/decision.ts` |
 | accepting | await_owner | Branch could not be published. The gate stays open | `finishAcceptance` |
 
-Terminal states: reported, accepted, discarded, failed and canceled. `clean` only sets `cleaned` on a terminal run.
+Terminal states: reported, accepted, discarded, failed and canceled. `clean` only sets `cleaned` on a terminal run. `dismiss` sets `dismissed` on a failed or canceled run without changing its state. It removes a clean worktree and keeps one with changes.
 
 Invariants:
 

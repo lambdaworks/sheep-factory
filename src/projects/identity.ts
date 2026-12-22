@@ -1,6 +1,6 @@
 import { machineName } from "./machine.ts";
-import { existsSync, realpathSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { transaction } from "../storage/database.ts";
 import { hash } from "../digest.ts";
@@ -13,6 +13,42 @@ export function projectRoot(directory = process.cwd()) {
     if (existsSync(join(path, ".git"))) return path;
   }
   return cwd;
+}
+
+export function mainCheckout(root: string) {
+  try {
+    const file = join(root, ".git");
+    if (statSync(file).isDirectory()) return null;
+    const pointer = /^gitdir: (.+)$/m.exec(readFileSync(file, "utf8"))?.[1];
+    if (!pointer) return null;
+    const gitdir = resolve(root, pointer.trim());
+    const common = resolve(
+      gitdir,
+      readFileSync(join(gitdir, "commondir"), "utf8").trim(),
+    );
+    if (basename(common) !== ".git") return null;
+    const main = realpathSync(dirname(common));
+    return main !== root && statSync(join(main, ".git")).isDirectory()
+      ? main
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function bound(db: DatabaseSync, root: string) {
+  return !!db
+    .prepare(
+      "SELECT 1 FROM projects JOIN factory_bindings USING(project_id) WHERE machine=? AND root=?",
+    )
+    .get(machineName(db), root);
+}
+
+export function owningProject(db: DatabaseSync, root: string, store: string) {
+  const main = mainCheckout(root);
+  if (!main) return root;
+  if (root.startsWith(store + "/")) return main;
+  return bound(db, main) && !bound(db, root) ? main : root;
 }
 
 export function fingerprint(root: string) {

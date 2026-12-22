@@ -1,3 +1,4 @@
+import { followCommit } from "../factory/follow.ts";
 import { CommandError, id } from "../contract.ts";
 import { wake } from "../delivery/coordinator.ts";
 import { git, requireState } from "../delivery/git.ts";
@@ -267,6 +268,9 @@ function recover(store: Store, dispatch: typeof wake) {
 }
 export function tickEvents(store: Store, core: Core, dispatch = wake) {
   const { db, projectId: p } = store;
+  try {
+    followCommit(store);
+  } catch {}
   if (
     db
       .prepare(

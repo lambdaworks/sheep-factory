@@ -39,6 +39,85 @@ function fields(v, items) {
   return line;
 }
 
+function factoryState(v, body, remote) {
+  const { state: s, draft: f } = v;
+  const c = s.data.committed;
+  if (c?.status === "review")
+    body
+      .child(
+        notice(
+          "Commit " +
+            short(c.commit) +
+            " changes the factory's " +
+            c.changes.join(", ") +
+            ". Review it before the next run.",
+          "warning",
+        ),
+      )
+      .child(
+        row().child(
+          button(
+            "review-commit",
+            "Review commit",
+            (cx) => v.factoryAction(cx, "revision", c.revision),
+            "",
+            s.pending,
+          ),
+        ),
+      );
+  else if (c?.status === "invalid")
+    body.child(
+      notice("The committed factory can’t be used. " + c.message, "warning"),
+    );
+  else if (c?.status === "activated")
+    body.child(
+      notice(
+        "Factory updated from commit " + short(c.commit) + ".",
+        "success",
+        theme().ansi2,
+      ),
+    );
+  const local = s.data.repository?.activeChanges || [];
+  if (!local.length || remote) {
+    f.draftFactory = false;
+    return;
+  }
+  body.child(
+    section("UNCOMMITTED FACTORY")
+      .child(
+        note(
+          local.slice(0, 4).join(", ") +
+            (local.length > 4 ? " and " + (local.length - 4) + " more" : "") +
+            (f.draftFactory
+              ? " · This run uses your files on disk. The active factory stays the same."
+              : " · Runs use the active factory until you commit."),
+        ),
+      )
+      .child(
+        row()
+          .gap(5)
+          .child(
+            tab(
+              "factory-active",
+              "Active factory",
+              (cx) => toggle(v, cx, "draftFactory", false),
+              !f.draftFactory,
+              s.pending,
+            ),
+          )
+          .child(
+            tab(
+              "factory-draft",
+              "Try my uncommitted factory",
+              (cx) => toggle(v, cx, "draftFactory", true),
+              !!f.draftFactory,
+              s.pending,
+            ),
+          ),
+      ),
+  );
+}
+
 function toggle(v, cx, key, value) {
   v.draft[key] = value;
   v.state.notice = "";
@@ -229,6 +308,18 @@ export function intake(v, body) {
         ),
       ),
   );
+  if (f.copiedFrom)
+    body.child(
+      notice(
+        "Copied from “" +
+          f.copiedFrom.title +
+          "”" +
+          (f.copiedFrom.reason
+            ? ", which failed: " + f.copiedFrom.reason.replace(/\.?$/, ".")
+            : ".") +
+          " Edit the task or raise the time per stage in Advanced settings before you start.",
+      ),
+    );
   body.child(options);
   const { runners, match, issue: machineIssue } = placement(d, f);
   if (!f.replaces && !f.daily && (runners.length || f.runner !== undefined)) {
@@ -361,10 +452,20 @@ export function intake(v, body) {
           ),
         ),
     );
+  factoryState(v, body, f.daily || f.runner !== undefined);
+  const files = d.dirtyFiles || [];
   if (d.dirty)
     body.child(
-      note(
-        "Only committed files enter a delivery. Local edits stay in this checkout.",
+      notice(
+        "Uncommitted changes stay out of this run. It starts from commit " +
+          short(d.base) +
+          (files.length
+            ? ": " +
+              files.slice(0, 5).join(", ") +
+              (files.length > 5 ? " and " + (files.length - 5) + " more" : "")
+            : "") +
+          ".",
+        "warning",
       ),
     );
   if (demo && d.demo) {

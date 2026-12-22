@@ -76,7 +76,7 @@ import {
   showSnapshot,
   importFactory,
 } from "../factory/revisions.ts";
-import { close, control } from "../delivery/engine.ts";
+import { close, control, dismiss } from "../delivery/engine.ts";
 import { requireState } from "../delivery/git.ts";
 import { register, wake } from "../delivery/coordinator.ts";
 import { snapshot, promptPaths } from "./snapshot.ts";
@@ -116,6 +116,7 @@ const fields = {
   bind: ["revision"],
   cancel: ["runId", "expectedVersion"],
   resume: ["runId", "expectedVersion"],
+  dismiss: ["runId", "expectedVersion"],
   close: ["runId", "expectedVersion", "reason"],
 };
 function inspectImport(directory: string, data: Record<string, unknown>) {
@@ -356,7 +357,9 @@ export function mutate(
       const r =
         command === "close"
           ? close(store, core, runId, data.expectedVersion, String(data.reason))
-          : control(store, runId, command, data.expectedVersion);
+          : command === "dismiss"
+            ? dismiss(store, runId, data.expectedVersion)
+            : control(store, runId, command, data.expectedVersion);
       register(store, runId);
       result = { runId, state: r.state, version: r.version };
     }

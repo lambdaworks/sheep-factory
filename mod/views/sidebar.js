@@ -177,6 +177,7 @@ export function sidebar(v, rail, drawerWidth) {
       .accessibility_label(name + " · Machines")
       .tooltip(
         d.root +
+          (d.worktree ? " · Opened from worktree " + d.worktree : "") +
           " · " +
           (d.dirty ? "Uncommitted changes" : "Clean") +
           " · " +
@@ -456,7 +457,8 @@ export function toolbar(v) {
       : s.preview
         ? "Review schedule"
         : "New run";
-  else if (s.page === "Runs") name += "  ·  " + d.runs.length;
+  else if (s.page === "Runs")
+    name += "  ·  " + d.runs.filter((r) => !r.dismissed).length;
   const history = !!(
     s.revision &&
     ["Blueprint", "Revisions"].includes(s.page) &&

@@ -1,6 +1,6 @@
 import { safeFailure } from "./codex-json.ts";
 import { predict } from "../quality/events.ts";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { requireIsolation } from "./isolation.ts";
 import { join } from "node:path";
@@ -255,6 +255,32 @@ export function control(
     "This delivery cannot resume.",
   );
   return resume(store, r);
+}
+
+export function dismiss(store: Store, runId: string, expectedVersion: unknown) {
+  const r = load(store, runId);
+  if (expectedVersion !== r.version)
+    throw new CommandError("stale", "Run changed. Review it and try again.");
+  requireState(
+    ["failed", "canceled"].includes(r.state) && !r.dismissed,
+    "Only a failed or canceled run can be dismissed.",
+  );
+  update(store, r, () => {
+    let kept = false;
+    if (!r.cleaned && existsSync(r.work)) {
+      verifyWorktree(r.root, r.work, store.root);
+      if (
+        !git(r.work, "status", "--porcelain", "--ignored") &&
+        git(r.work, "rev-parse", "HEAD") === r.workHead
+      ) {
+        git(r.root, "worktree", "remove", r.work);
+        r.cleaned = true;
+      } else kept = true;
+    }
+    r.dismissed = { at: new Date().toISOString(), kept };
+    save(store, r, "dismissed");
+  });
+  return r;
 }
 
 export function clean(store: Store, runId: string) {

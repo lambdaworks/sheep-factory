@@ -1,3 +1,4 @@
+import { requireFollowed } from "../factory/follow.ts";
 import { git } from "./git.ts";
 import { answerGate } from "./gates.ts";
 import { readFileSync, realpathSync, existsSync } from "node:fs";
@@ -111,6 +112,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
           "unsupported",
           "Required Herdr Core commands are unavailable.",
         );
+      requireFollowed(store);
       if (option === "--demo") create(store, runId);
       else if (option === "--codex") {
         const adapter = requireCodex(store, core);

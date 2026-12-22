@@ -1,3 +1,4 @@
+import { followCommit } from "../factory/follow.ts";
 import { generate } from "../improve/generate.ts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -252,6 +253,9 @@ function alive(pid: number) {
 }
 
 export async function tick(store: Store, core: Core, dispatch = wake) {
+  try {
+    followCommit(store);
+  } catch {}
   try {
     tickEvents(store, core, dispatch);
   } catch {}

@@ -274,10 +274,17 @@ export function materialize(
       "--",
       ...candidate.tests,
     );
-  const entries = run("ls-files", "--stage", "-z").toString().split("\0");
+  const special = run("ls-files", "--stage", "-z")
+    .toString()
+    .split("\0")
+    .filter((e) => e && !/^100(644|755) /.test(e))
+    .map((e) => e.slice(e.indexOf("\t") + 1));
   requireState(
-    entries.every((e) => !e || /^100(644|755) /.test(e)),
-    "Checks require a tree of regular files.",
+    !special.length,
+    "Checks need a tree of regular files. The patch adds " +
+      special.slice(0, 3).join(", ") +
+      (special.length > 3 ? " and " + (special.length - 3) + " more" : "") +
+      ".",
   );
   run("checkout-index", "--all", "--prefix=" + realpathSync(dest) + "/");
   unlinkSync(index);

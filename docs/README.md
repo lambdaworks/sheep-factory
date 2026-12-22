@@ -151,6 +151,8 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0051 Compare two builder configurations and score exact results](adr/0051-evaluation-scopes.md)
 - [0052 Verify GitHub webhooks and leave the relay to the owner](adr/0052-github-webhooks.md)
 - [0053 Limit live comparisons by trials and tokens](adr/0053-live-trials.md)
+- [0054 Activate committed factory changes](adr/0054-committed-factory.md)
+- [0055 Dismiss ended runs instead of deleting them](adr/0055-dismiss-runs.md)
 
 ## Integration checks
 

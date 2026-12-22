@@ -274,9 +274,10 @@ export function quality(
  json_extract(s.snapshot,'$.factoryGeneration') AS factoryGeneration,json_extract(s.snapshot,'$.measurement.version') AS evaluator,json_extract(f.snapshot,'$.attempt') AS attempts
  FROM deliveries d JOIN delivery_events s ON s.project_id=d.project_id AND s.run_id=d.run_id AND s.version=1
  JOIN delivery_events f ON f.project_id=d.project_id AND f.run_id=d.run_id AND f.version=d.version
- WHERE d.project_id=? AND (? IS NULL OR d.run_id=?) ORDER BY s.occurred DESC,d.run_id`,
+ WHERE d.project_id=? AND (? IS NULL OR d.run_id=?)
+ AND (? IS NOT NULL OR json_extract(s.snapshot,'$.draftFactory') IS NULL) ORDER BY s.occurred DESC,d.run_id`,
     )
-    .all(p, selected ?? null, selected ?? null);
+    .all(p, selected ?? null, selected ?? null, selected ?? null);
   const gates = store.db
     .prepare(`SELECT version,event,occurred,json_extract(snapshot,'$.check.exit') as checkExit,json_extract(snapshot,'$.gate') as gate,
  json_extract(snapshot,'$.attempt') as attempt,json_extract(snapshot,'$.decision') as decision

@@ -191,3 +191,5 @@ Schema 22 lets a `reported` delivery release the project's writer slot and adds 
 Schema 23 adds `occurrences.pid`, the process that owns a claimed benchmark. It is null in every other state. The migration moves the process ID out of the detail text of a running claim.
 
 Schema 25 adds `live_events`, the append-only plan, approval, claims, answers and trials of [live comparisons](07-improvement.md#live-comparisons). Offline evidence stays in `benchmark_events`.
+
+Schema 26 adds `factory_checkout.committed`, the factory folder tree in the last commit the store handled, and `factory_checkout.pending`, a committed revision that waits for owner review or the error that made it unusable. Delivery snapshots may carry `draftFactory` for a run that used uncommitted factory files. See [ADR 0054](../adr/0054-committed-factory.md).

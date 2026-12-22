@@ -24,6 +24,11 @@ import { diffText } from "./diff.js";
 import { patch } from "./patch.js";
 import { acceptanceBlocker, canDecide, checkSummary } from "./run-model.js";
 
+function spaceName(r) {
+  const title = (r.task?.task ?? r.runId).split("\n")[0].trim();
+  return title.length > 40 ? title.slice(0, 39).trimEnd() + "…" : title;
+}
+
 function terminalButton(id, event) {
   if (!event || !terminalFor(event, terminals())) return null;
   return button(id, "Open terminal", () => {
@@ -736,6 +741,116 @@ function reviewStatus(body, r, results, current) {
         body.child(text("Blocking  ·  " + f.evidence, theme().blocked));
 }
 
+function ended(r) {
+  return ["failed", "canceled"].includes(r.state);
+}
+
+function endedAt(r) {
+  const at = (r.events ?? []).findLast((e) => e.state === r.state)?.occurred;
+  return at ? at.slice(0, 10) + "  ·  " + at.slice(11, 16) + " UTC" : "Unknown";
+}
+
+function worktreeState(r) {
+  if (r.worktree)
+    return (
+      r.workName + "  ·  " + (r.dismissed?.kept ? "kept, has changes" : "kept")
+    );
+  return r.workName + "  ·  removed";
+}
+
+function endedView(v, body, r) {
+  const failed = r.state === "failed";
+  body.child(
+    section("WHAT HAPPENED")
+      .child(fact(v, "Stage", label(r.stage) + "  ·  Attempt " + r.attempt))
+      .child(fact(v, failed ? "Failed" : "Canceled", endedAt(r)))
+      .child(fact(v, "Worktree", worktreeState(r)))
+      .child(fact(v, "Factory", short(r.revision))),
+  );
+  body.child(
+    heading(
+      r.dismissed
+        ? "Dismissed"
+        : r.candidate
+          ? "This patch can’t be accepted"
+          : "Nothing to review",
+    ),
+  );
+  const next =
+    "Run again starts a new run with the same task." +
+    (r.dismissed
+      ? ""
+      : " Dismiss removes the worktree and moves this run to Dismissed. Its timeline stays.");
+  body.child(
+    note(
+      r.dismissed
+        ? (r.dismissed.kept
+            ? "The worktree has files that changed, so it was kept at " +
+              r.worktree +
+              ". "
+            : "The worktree was removed. ") + next
+        : r.candidate
+          ? "The patch didn’t pass, so there is nothing to accept. Read it under Patch or in the worktree. " +
+            next
+          : (failed
+              ? "No patch was recorded, so there is nothing to accept or discard. "
+              : "The run stopped before it recorded a patch. ") + next,
+    ),
+  );
+  const actions = row()
+    .gap(8)
+    .child(
+      button("ended-timeline", "Timeline & details", (cx) => {
+        v.run.tab = "timeline";
+        cx.notify();
+      }),
+    );
+  if (r.worktree)
+    actions.child(
+      button("open-worktree", "Open worktree in Herdr", () =>
+        run("space.new", {
+          name: spaceName(r),
+          folder: r.worktree,
+          focus: true,
+        }),
+      ).tooltip(
+        r.worktree +
+          " · Look, don’t edit: changes here make the run fail its checks.",
+      ),
+    );
+  body.child(actions);
+}
+
+function dismissView(v, body, r) {
+  body
+    .child(heading("Dismiss this run?"))
+    .child(
+      note(
+        "Dismiss clears the " +
+          (r.state === "failed" ? "failed" : "canceled") +
+          " run from Runs. Nothing about its history is lost.",
+      ),
+    )
+    .child(
+      section("WHAT CHANGES")
+        .child(
+          fact(
+            v,
+            "Worktree",
+            r.worktree ? r.workName + " is removed" : "Already removed",
+          ),
+        )
+        .child(fact(v, "Runs", "Moves to Dismissed"))
+        .child(fact(v, "Timeline", "Kept, with the failure reason"))
+        .child(fact(v, "Quality", "Unchanged")),
+    )
+    .child(
+      notice(
+        "If the worktree has files you changed, Dismiss keeps it and tells you where it is.",
+      ),
+    );
+}
+
 export function detail(v, body, r) {
   const view = v.run,
     results = checkSummary(r);
@@ -745,6 +860,7 @@ export function detail(v, body, r) {
   if (r.pendingGate) options.push(["gate", "Answer gate"]);
   if (r.state === "reported") options.push(["report", "Report"]);
   if (r.state === "inspection") options.push(["inspection", "Inspection"]);
+  if (ended(r)) options.push(["ended", "What happened"]);
   if (live) options.push(["progress", "Progress"]);
   if (accepted) options.push(["retained", "Retained branch"]);
   if (r.candidate)
@@ -788,6 +904,29 @@ export function detail(v, body, r) {
       ),
     );
   }
+  if (r.draftFactory)
+    body.child(
+      note(
+        "Ran with an uncommitted factory " +
+          short(r.revision) +
+          ". Quality and Improve leave this run out.",
+      ),
+    );
+  if (r.worktree && !ended(r))
+    body.child(
+      row().child(
+        button("open-worktree", "Open worktree in Herdr", () =>
+          run("space.new", {
+            name: spaceName(r),
+            folder: r.worktree,
+            focus: true,
+          }),
+        ).tooltip(
+          r.worktree +
+            " · Look, don’t edit: changes here make the run fail its checks.",
+        ),
+      ),
+    );
   const tabs = row().gap(5);
   for (const [key, title] of options)
     tabs.child(
@@ -821,6 +960,7 @@ export function detail(v, body, r) {
     return;
   }
   if (view.action && !view.reading) return reasonForm(v, body, r);
+  if (view.dismissing === r.runId) return dismissView(v, body, r);
   if (r.issue || (r.reason && current !== "inspection"))
     body.child(notice(r.issue || r.reason, "error"));
   if (r.state === "exhausted")
@@ -860,6 +1000,7 @@ export function detail(v, body, r) {
   } else if (current === "checks") checks(v, body, r);
   else if (current === "history") history(v, body, r);
   else if (current === "progress") progress(v, body, r, results);
+  else if (current === "ended") endedView(v, body, r);
   else if (current === "retained") retained(v, body, r, results);
   else if (current === "inspection") inspection(v, body, r);
   else timeline(v, body, r);
@@ -992,6 +1133,74 @@ function confirmation(v, r) {
       ),
   );
 }
+function endedActions(v, r) {
+  const s = v.state,
+    locked = !controls(v);
+  const ops = row().gap(8);
+  if (v.run.dismissing === r.runId) {
+    ops
+      .child(
+        button("cancel-dismiss", "Cancel", (cx) => {
+          v.run.dismissing = null;
+          cx.notify();
+        }),
+      )
+      .child(
+        button(
+          "confirm-dismiss",
+          "Dismiss",
+          (cx) => {
+            v.run.dismissing = null;
+            v.submit(cx, {
+              command: "dismiss",
+              runId: r.runId,
+              expectedVersion: r.version,
+            });
+          },
+          "danger",
+          locked,
+        ),
+      );
+    return workFooter(
+      v,
+      note(
+        r.worktree
+          ? "The run’s worktree will be removed"
+          : "The run moves to Dismissed",
+      ),
+      ops,
+    );
+  }
+  if (!r.dismissed)
+    ops.child(
+      button(
+        "dismiss",
+        "Dismiss",
+        (cx) => {
+          v.run.dismissing = r.runId;
+          cx.notify();
+        },
+        "",
+        locked,
+      ),
+    );
+  ops.child(
+    button(
+      "run-again",
+      "Run again",
+      (cx) => v.runAgain(cx, r),
+      "primary",
+      s.pending,
+    ),
+  );
+  const status = r.dismissed
+    ? "Dismissed"
+    : (r.state === "failed" ? "Failed" : "Canceled") +
+      "  ·  " +
+      (r.candidate ? "Patch not accepted" : "No patch recorded");
+  return workFooter(v, note(status), ops);
+}
+
 export function runActions(v, r) {
   if (r.pendingGate) return gateActions(v, r);
   const t = theme(),
@@ -1015,6 +1224,7 @@ export function runActions(v, r) {
       ),
     );
   if (v.run.action) return confirmation(v, r);
+  if (ended(r)) return endedActions(v, r);
   const ops = row();
   const locked = !controls(v);
   let blocker = null;

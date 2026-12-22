@@ -3,13 +3,15 @@ import { resolveEntry } from "./entry.ts";
 import { assertCheckout } from "../projects/identity.ts";
 import { capacity } from "../projects/registry.ts";
 import { evaluator } from "../quality/score.ts";
+import { execFileSync } from "node:child_process";
 import { lstatSync, mkdtempSync, realpathSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { CommandError, id } from "../contract.ts";
 import { type Store } from "../storage/store.ts";
 import { transaction } from "../storage/database.ts";
 import { canonical } from "../factory/profile.ts";
-import { ready, showFactory } from "../factory/revisions.ts";
+import { active, ready, showFactory } from "../factory/revisions.ts";
+import { draftRevision, requireFollowed } from "../factory/follow.ts";
 import { git, requireState } from "./git.ts";
 import { probe, sessionSupport } from "./isolation.ts";
 import { demoTask } from "./demo.ts";
@@ -78,8 +80,8 @@ export function checkDescription(store: Store, task: Task) {
   );
 }
 
-export function checkPlan(store: Store) {
-  const factory = showFactory(store);
+export function checkPlan(store: Store, digest?: string) {
+  const factory = showFactory(store, digest);
   const { manifest, revision } = factory;
   requireState(
     manifest.settings.checks.length === 1 &&
@@ -102,6 +104,56 @@ export function checkSessions(
     requireState(
       sessionSupport(binary),
       "This Codex adapter cannot confirm and resume worker sessions. Update Codex or choose a compatible machine. No work started.",
+    );
+}
+
+export function worktreeName(task: string) {
+  const words = task
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  let name = "";
+  for (const word of words) {
+    const next = name ? name + "-" + word : word;
+    if (next.length > 40) break;
+    name = next;
+  }
+  return name || words[0]?.slice(0, 40) || "run";
+}
+
+export function checkTree(root: string, base: string) {
+  const special = execFileSync(
+    "/usr/bin/git",
+    [
+      "-c",
+      "core.hooksPath=/dev/null",
+      "ls-tree",
+      "-r",
+      "-z",
+      "--full-tree",
+      base,
+    ],
+    {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 30000,
+      maxBuffer: 256 * 1024 * 1024,
+    },
+  )
+    .split("\0")
+    .filter((e) => e && !/^100(644|755) /.test(e))
+    .map((e) => e.slice(e.indexOf("\t") + 1));
+  if (special.length)
+    throw new CommandError(
+      "invalid",
+      "Checks need a tree of regular files. Remove " +
+        special.slice(0, 3).join(", ") +
+        (special.length > 3 ? " and " + (special.length - 3) + " more" : "") +
+        " from commit " +
+        base.slice(0, 7) +
+        " (git rm --cached), then commit. No work started.",
     );
 }
 
@@ -133,6 +185,7 @@ export function create(
     target?: unknown;
     retryOf?: string;
     replaces?: string;
+    draft?: boolean;
   },
 ) {
   id(runId);
@@ -143,6 +196,7 @@ export function create(
     "Run from a trusted local Git checkout.",
   );
   const base = git(root, "rev-parse", "HEAD");
+  checkTree(root, base);
   let binary = adapter?.binary;
   if (binary) {
     requireState(
@@ -160,7 +214,10 @@ export function create(
     "Worker isolation or Codex startup unavailable. No stage has started.",
   );
   return transaction(store.db, () => {
-    const { revision, manifest, generation } = checkPlan(store);
+    requireFollowed(store);
+    const draft = submission?.draft ? draftRevision(store) : undefined;
+    const { manifest, generation } = checkPlan(store, draft);
+    const revision = active(store).activeRevision!;
     const entry = resolveEntry(store, manifest, submission?.target);
     requireExecution(manifest, root, base, entry);
     if (!entry) checkSessions(manifest, binary);
@@ -187,7 +244,7 @@ export function create(
       const previous = load(store, submission.retryOf);
       requireState(
         previous.state === "failed" &&
-          previous.revision === revision &&
+          previous.revision === (draft ?? revision) &&
           canonical(previous.entry) === canonical(entry) &&
           previous.base === base &&
           previous.adapter === (adapter ? "codex" : "demo") &&
@@ -210,7 +267,10 @@ export function create(
         priorBuilds: (previous.priorBuilds ?? 0) + Number(!!built),
       };
     }
-    const work = join(mkdtempSync(join(store.root, "delivery-")), "work");
+    const work = join(
+      mkdtempSync(join(store.root, "delivery-")),
+      worktreeName(task.task),
+    );
     git(root, "worktree", "add", "--detach", work, base);
     const run: Run = {
       projectId: store.projectId,
@@ -222,7 +282,8 @@ export function create(
       base,
       work,
       workHead: base,
-      revision,
+      revision: draft ?? revision,
+      ...(draft && draft !== revision ? { draftFactory: true } : {}),
       factoryGeneration: generation,
       task,
       measurement: {

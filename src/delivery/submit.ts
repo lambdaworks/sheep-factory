@@ -76,9 +76,9 @@ export function submit(
     data,
     [
       ...fields,
-      ...["replaces", "target"].filter((k) => Object.hasOwn(data, k)),
+      ...["replaces", "target", "draft"].filter((k) => Object.hasOwn(data, k)),
     ],
-    () => start(store, core, data),
+    () => start(store, core, data, data.draft === true),
   );
 }
 
@@ -98,7 +98,12 @@ export function submitRemote(
   });
 }
 
-function start(store: Store, core: Core, data: Record<string, unknown>) {
+function start(
+  store: Store,
+  core: Core,
+  data: Record<string, unknown>,
+  draft = false,
+) {
   const { runId, task, adapter, base, revision, taskType } = startDetails(
     store,
     data,
@@ -114,6 +119,7 @@ function start(store: Store, core: Core, data: Record<string, unknown>) {
       revision,
       taskType,
       target: data.target,
+      ...(draft ? { draft } : {}),
       ...(Object.hasOwn(data, "replaces")
         ? { replaces: id(data.replaces) }
         : {}),

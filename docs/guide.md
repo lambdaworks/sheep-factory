@@ -111,6 +111,18 @@ To run a UTC schedule, choose **Foreman** or an [eligible read-only target](oper
 3. Changes autosave privately and validate after a short pause. Wait for **Draft saved** before closing the panel. A private draft has no effect on deliveries.
 4. Press **⌘S** or select **Review changes**. Check the destination and the file diff. **Save & activate** writes the files and uses them for future deliveries. **Save only** writes the files and keeps the active revision. To activate later, open **Factory → History → Review activation**. Git staging and commits are up to you.
 
+### Handle a failed run
+
+A failed or canceled run opens on **What happened**, with the reason, the stage and the run's worktree. **Run again** opens New run with the same task and settings, so you can adjust them first. **Dismiss** asks for confirmation, removes the worktree and moves the run to the collapsed **Dismissed** group under Runs. A worktree with changes is kept, and the run says where. Dismissed runs keep their timeline, and Quality still counts them.
+
+### Edit factory files in your editor
+
+You can also edit the factory folder directly and commit. When a commit changes the factory folder, Sheep Factory activates it before the next run, on the next panel refresh or schedule tick, and records it under **History** as **From commit**. Enabled schedules and event triggers keep running when their definition is unchanged.
+
+A commit that changes write permissions or hooks, checks, shared components, automations, webhooks, the repository, or a worker's role or harness is not activated on its own. **New run** shows **Review commit** and blocks runs until you review and activate that revision under **Factory → History**.
+
+Uncommitted edits to the factory never reach a run unless you ask. In **New run**, **Uncommitted factory** lists the changed files. **Try my uncommitted factory** runs once with your files on disk and leaves the active factory unchanged. Quality and Improve leave these runs out. A **Save & activate** from the panel lasts until the next commit that changes the factory folder.
+
 Under **Skills**, use **+ Add shared skill** for instructions that apply across workers. In a worker, use **+ Add skill** or **Override** on a shared skill. Shared skills list the workers that inherit changes. Choose **Manage overrides** to inspect individual copies. To remove a saved override, open the override and choose **Use shared**.
 
 ### Check model compatibility
