@@ -14,9 +14,13 @@ Entity: `deliveries.state` with `version`. The latest full snapshot is in `deliv
 | running | inspection | Route conflict, isolation or credential lost, Core unavailable, no unique terminal, blocked worker, unconfirmed wait, unknown Core state | `consume`, `drive`, `src/delivery/engine.ts` |
 | running | failed | Prepare error, unsuccessful exit, invalid evidence | `drive` |
 | running | await_owner | Review consumed, gate opened | `openGate`, `src/delivery/records.ts` |
-| running or inspection | canceling | Cancel with a claimed job | `requestCancel`, `src/delivery/transitions.ts` |
-| running or inspection | canceled | Cancel without a job | `requestCancel` |
-| inspection | running | Resume or any drive | `resume` |
+| running | await_gate | A stage question needs the owner's answer | `nextGate`, `src/delivery/gates.ts` |
+| await_gate | running, await_gate, await_owner or inspection | Owner answer bound to the question and its evidence | `answerGate`, then `nextGate` |
+| running | inspection | No route matched, or the route limit was reached. Resume is refused | `follow`, `src/delivery/blueprint.ts` |
+| running or await_gate | reported | A targeted worker or stage finished its read-only report | `nextGate` |
+| running, await_gate or inspection | canceling | Cancel with a claimed job | `requestCancel`, `src/delivery/transitions.ts` |
+| running, await_gate or inspection | canceled | Cancel without a job | `requestCancel` |
+| inspection | running | Resume or any drive, unless routing is blocked | `resume` |
 | canceling | canceled | Core reports the terminal finished | `drive` |
 | inspection or canceling | canceled | Owner closes the attempt with a reason after Core shows no live worker | `close`, `src/delivery/engine.ts` |
 | await_owner | discarded, accepting, exhausted, running (attempt + 1) | Owner decision bound to the gate | `decide`, `src/delivery/decision.ts` |
@@ -24,7 +28,7 @@ Entity: `deliveries.state` with `version`. The latest full snapshot is in `deliv
 | accepting | accepted | Branch published | `finishAcceptance`, `src/delivery/decision.ts` |
 | accepting | await_owner | Branch could not be published. The gate stays open | `finishAcceptance` |
 
-Terminal states: accepted, discarded, failed and canceled. `clean` only sets `cleaned` on a terminal run.
+Terminal states: reported, accepted, discarded, failed and canceled. `clean` only sets `cleaned` on a terminal run.
 
 Invariants:
 

@@ -149,6 +149,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0049 Check one machine for the entire delivery](adr/0049-runner-requirements.md)
 - [0050 Pin shared components from owner-selected Git repositories](adr/0050-shared-components.md)
 - [0051 Compare two builder configurations and score exact results](adr/0051-evaluation-scopes.md)
+- [0052 Verify GitHub webhooks and leave the relay to the owner](adr/0052-github-webhooks.md)
 
 ## Integration checks
 

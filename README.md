@@ -481,7 +481,7 @@ npm run verify
 
 | Command | Coverage |
 | --- | --- |
-| `npm run check` | Prettier, ESLint and TypeScript. Use `npm run format` to apply formatting. |
+| `npm run check` | Prettier, documentation, ESLint and TypeScript. Use `npm run format` to apply formatting. |
 | `npm run test:unit` | Focused tests beside the source modules. |
 | `npm run test:integration` | Temporary repositories, SQLite, worker isolation and the Desktop controller. |
 | `npm test` | Both offline groups. Use `node --test test/integration/delivery.test.ts` to run just one file. |

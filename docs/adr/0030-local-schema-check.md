@@ -8,7 +8,7 @@ The YAML editor showed a problem only after an automatic save and a full resolve
 
 ## Decision
 
-Generate `mod/check.js` with `npm run build:mod-check`. It contains ajv validators precompiled from the pinned upstream schemas and the local schemas, the `yaml` parser and [the panel check](../src/panel/schema-check.ts), bundled by esbuild into one ES module without `eval`. Commit the file. `npm run check` fails when it differs from a fresh build.
+Generate `mod/check.js` with `npm run build:mod-check`. It contains ajv validators precompiled from the pinned upstream schemas and the local schemas, the `yaml` parser and [the panel check](../../src/panel/schema-check.ts), bundled by esbuild into one ES module without `eval`. Commit the file. `npm run check` fails when it differs from a fresh build.
 
 When a file opens, and 250 ms after the last edit, check that file locally. Check `factory.yaml` against the factory schema with `x-herdr` controls. Check worker and scorer frontmatter against their schemas. Check only YAML syntax in other YAML files. Report the first syntax problem, or every schema problem, with the line and a corrective message. When a `oneOf` fails, report only the alternative with the fewest errors. Desktop's editor cannot mark lines, so show one status line under the editor. It shows the problem on the caret's line, otherwise the count, with controls to step to the previous or next problem. Poll the caret every 200 ms because Desktop reports no caret movement. Mark affected files in the file list.
 

@@ -186,4 +186,6 @@ Schema 11 stores one saved draft per project with its immutable source, token an
 
 Schema 21 stores the machine name the store first used. macOS can rename the host when the network changes, so project keys, capacity, remote replies and job records use the stored name instead of the current host name. An existing store adopts the machine name its projects already use.
 
+Schema 22 lets a `reported` delivery release the project's writer slot and adds `event_grants.source_run`, the accepted run a stage trigger may read. See [ADR 0047](../adr/0047-ordered-gates.md).
+
 Schema 23 adds `occurrences.pid`, the process that owns a claimed benchmark. It is null in every other state. The migration moves the process ID out of the detail text of a running claim.
