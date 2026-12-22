@@ -1,6 +1,7 @@
 import { theme } from "herdr";
 import { row, stack, text, note, heading } from "./shared.js";
 import { coloredRows } from "./diff.js";
+import { label } from "../model.js";
 
 export function panel(caption) {
   const t = theme();
@@ -51,6 +52,25 @@ export function patchCard(path, rows) {
         .child(text("−" + count("removed"), t.ansi1, 12).font_family("Menlo")),
     )
     .child(coloredRows(rows));
+}
+
+export function configurationPair(v, baseline, candidate) {
+  const narrow = (v.workspaceWidth ?? 632) < 500;
+  const pair = (narrow ? stack() : row().flex_nowrap().items_stretch())
+    .gap(12)
+    .flex_none();
+  for (const [caption, { name, harness }] of [
+    ["BASELINE", baseline],
+    ["CANDIDATE", candidate],
+  ]) {
+    const card = panel(caption)
+      .gap(6)
+      .child(text(name, undefined, 15).font_semibold())
+      .child(text(harness.model).font_family("Menlo"))
+      .child(note(label(harness.reasoningLevel ?? "default") + " reasoning"));
+    pair.child(narrow ? card : card.flex_1().min_w(0));
+  }
+  return pair;
 }
 
 export function quantity(n, unit) {

@@ -1,12 +1,13 @@
 import { theme } from "herdr";
 import { label } from "../model.js";
-import { changeActions, selectedChange } from "./change-model.js";
+import { changeActions, selectedChange, settings } from "./change-model.js";
 import {
   groupTitle,
   panel,
   patchCard,
   metrics,
   quantity,
+  configurationPair,
 } from "./improve-ui.js";
 import { workList, record, status, fact, workFooter } from "./work-ui.js";
 import { instructionRows, unifiedRows } from "./diff-model.js";
@@ -121,6 +122,11 @@ function patch(v, body, c) {
     return;
   }
   if (!plan) return;
+  if (c.configurations) {
+    const { baseline, candidate } = c.configurations;
+    body.child(configurationPair(v, baseline, candidate));
+    return;
+  }
   if (c.instruction && v.state.fullInstructions !== c.id) {
     const last = plan.patch.before.trimEnd().split("\n").at(-1);
     body.child(
@@ -292,9 +298,14 @@ function builder(v, body, c, locked) {
   if (plan)
     body.child(
       note(
-        "Offline evidence only. Rollback target " +
-          short(plan.baseline) +
-          ". These results do not measure live Codex performance.",
+        plan.configurations
+          ? label(plan.worker) +
+              " on revision " +
+              short(plan.baseline) +
+              ". Scored by hidden tests. Offline evidence does not measure either model."
+          : "Offline evidence only. Rollback target " +
+              short(plan.baseline) +
+              ". These results do not measure live Codex performance.",
       ),
     );
   const card = panel("OFFLINE COMPARISON")
@@ -500,7 +511,11 @@ export function changeFooter(v) {
   const buttons = row(),
     rejecting = s.rejecting === key;
   const c = selectedChange(s);
-  let hint = approve ? "Local checkout only" : "Not eligible for approval";
+  let hint = approve
+    ? "Local checkout only"
+    : c.configurations
+      ? "Change the builder in Factory to use a result"
+      : "Not eligible for approval";
   if (rejecting) {
     const length = v.rejection.value().trim().length;
     hint = length > 2048 ? "2,048 characters maximum" : "No revision change";
@@ -578,10 +593,12 @@ function builderProtocol(v, body, item) {
   card
     .child(
       path(
-        "Base and undo target " +
-          plan.baseline +
-          "\nCandidate " +
-          plan.candidate +
+        (plan.configurations
+          ? "Revision " + plan.baseline
+          : "Base and undo target " +
+            plan.baseline +
+            "\nCandidate " +
+            plan.candidate) +
           "\nComparison " +
           item.digest,
         v.narrow,
@@ -614,7 +631,7 @@ function builderProtocol(v, body, item) {
           : "Exploratory only",
       ),
     );
-  if (rules)
+  if (rules && !plan.configurations)
     card.child(
       note(
         "Follow up on the latest " +
@@ -629,6 +646,22 @@ function builderProtocol(v, body, item) {
   for (const task of plan.tasks)
     card.child(
       note(task.id + " · " + task.prompt + " · " + short(task.commit)),
+    );
+  const trials = new Map(
+    (item.provenance ?? []).map((p) => [p.configuration.name, p]),
+  );
+  for (const { worker, configuration, scorer } of trials.values())
+    card.child(
+      note(
+        "Recorded · " +
+          worker +
+          " · " +
+          configuration.name +
+          " · " +
+          settings(configuration) +
+          " · " +
+          scorer.name,
+      ),
     );
   body.child(card);
 }

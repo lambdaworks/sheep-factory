@@ -1,7 +1,7 @@
 import { selector } from "./selector.js";
 import { diagram } from "./workflow.js";
 import { split } from "./workflow-ui.js";
-import { stageTitle } from "../model.js";
+import { label, stageTitle } from "../model.js";
 import { modelSummary } from "./model-picker.js";
 import { editableGraph } from "./factory-editor.js";
 import { Editor } from "gpui-base";
@@ -263,21 +263,32 @@ function rules(v, body, b) {
             "%",
     ),
   );
-  if (b.scorer)
+  for (const [i, scorer] of (
+    b.scorers ?? (b.scorer ? [b.scorer] : [])
+  ).entries())
     scoring
-      .child(text(b.scorer.name + " · " + b.scorer.model))
+      .child(text(scorer.name + " · " + scorer.model))
       .child(
         note(
-          "Task passing score " +
-            b.scorer.passingScore +
+          (scorer.target
+            ? label(scorer.target.kind) + " " + scorer.target.names.join(", ")
+            : "Task") +
+            " passing score " +
+            scorer.passingScore +
             " · Sample " +
-            b.scorer.samplingRate +
+            scorer.samplingRate +
             "%",
         ),
       )
       .child(
         row().child(
-          sourceLink(v, b, b.scorer.source, "Scorer rubric", "scorer"),
+          sourceLink(
+            v,
+            b,
+            scorer.source,
+            "Scorer rubric",
+            "scorer" + (i ? "-" + i : ""),
+          ),
         ),
       );
   body.child(scoring);

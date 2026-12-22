@@ -1,6 +1,7 @@
 import { theme } from "herdr";
 import { groupTitle, metrics, panel, quantity } from "./improve-ui.js";
 import { workList, record, fact, tab } from "./work-ui.js";
+import { rule } from "./workflow-ui.js";
 import { label } from "../model.js";
 import {
   short,
@@ -90,6 +91,68 @@ export function qualityControls(v, header) {
       },
     ),
   );
+}
+
+function meter(n, total, color) {
+  const t = theme();
+  const track = row()
+    .gap(0)
+    .flex_nowrap()
+    .h(10)
+    .rounded(3)
+    .bg(t.raised)
+    .flex_1();
+  if (n) track.child(stack().h(10).rounded(3).bg(color).w(0).flex_grow(n));
+  if (n < total)
+    track.child(
+      stack()
+        .w(0)
+        .flex_grow(total - n),
+    );
+  return track;
+}
+
+function scorerResults(v, body, scorers) {
+  if (!scorers.length) return;
+  const t = theme(),
+    narrow = v.workspaceWidth < 500;
+  const card = panel().child(
+    row()
+      .justify_between()
+      .child(text("SCORERS", t.muted, 11).font_family("Menlo"))
+      .child(note("Latest result per task")),
+  );
+  scorers.forEach((s, i) => {
+    if (i) card.child(rule());
+    const names = [...new Set(s.results.map((r) => r[s.kind]).filter(Boolean))];
+    const target = [label(s.kind), names.join(", ")]
+      .filter(Boolean)
+      .join("  ·  ");
+    const missing = s.results.length - s.scored;
+    const copy = stack().gap(2).child(text(s.name)).child(note(target));
+    const result = stack()
+      .w(130)
+      .gap(2)
+      .child(
+        text(
+          s.scored ? s.passed + " of " + s.scored + " passed" : "No scores",
+          t.foreground,
+          12,
+        ).font_family("Menlo"),
+      );
+    if (missing) result.child(text(missing + " without a score", t.ansi3, 12));
+    const line = row().flex_nowrap().gap(12);
+    if (narrow) card.child(copy);
+    else line.child(copy.w(200));
+    card.child(line.child(meter(s.passed, s.scored, t.ansi2)).child(result));
+  });
+  body
+    .child(card)
+    .child(
+      note(
+        "A retried task counts once. Results without a score stay out of the pass count.",
+      ),
+    );
 }
 
 export function qualityView(v, body) {
@@ -193,6 +256,7 @@ export function qualityView(v, body) {
       ],
     ]),
   );
+  scorerResults(v, body, q.scorers ?? []);
   if (reviewed) {
     const labeled = new Set(first.denominator);
     const defects = q.cases.filter(
@@ -206,20 +270,7 @@ export function qualityView(v, body) {
       ["Accepted on first try", first.numerator.length, t.ansi2],
       ["Confirmed defects", defects, t.ansi1],
     ]) {
-      const track = row()
-        .gap(0)
-        .flex_nowrap()
-        .h(10)
-        .rounded(3)
-        .bg(t.raised)
-        .flex_1();
-      if (n) track.child(stack().h(10).rounded(3).bg(color).w(0).flex_grow(n));
-      if (n < reviewed)
-        track.child(
-          stack()
-            .w(0)
-            .flex_grow(reviewed - n),
-        );
+      const track = meter(n, reviewed, color);
       const line = row().flex_nowrap().gap(12);
       if (v.workspaceWidth < 500) outcomes.child(text(caption));
       else line.child(text(caption).w(160));

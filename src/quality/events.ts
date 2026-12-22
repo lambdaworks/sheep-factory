@@ -2,6 +2,17 @@ import type { Store } from "../storage/store.ts";
 import { transaction } from "../storage/database.ts";
 import { showFactory } from "../factory/revisions.ts";
 import type { Run } from "../delivery/records.ts";
+import {
+  allScorers,
+  localScorer,
+  type ResolvedScorer,
+} from "../factory/scorers.ts";
+import {
+  scoredResults,
+  stageResults,
+  subject,
+  type ScoredResult,
+} from "./targets.ts";
 import { classify, evaluator, facts, judge, sampled } from "./score.ts";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -72,16 +83,39 @@ export function predict(store: Store, r: Run) {
 }
 
 export function completed(store: Store, r: Run) {
+  const { manifest } = showFactory(store, r.revision);
+  const scorers = allScorers(manifest);
+  if (!scorers.length) return;
+  const results = stageResults(store, manifest.blueprint, r);
+  const primary = scorers.find((s) => !s.target);
+  for (const scorer of scorers)
+    for (const result of scoredResults(scorer, results))
+      score(
+        store,
+        r,
+        scorer,
+        result,
+        scorer === primary ? r.runId : subject(scorer.version, result),
+      );
+}
+
+function score(
+  store: Store,
+  r: Run,
+  scorer: ResolvedScorer,
+  result: ScoredResult,
+  key: string,
+) {
   const start = performance.now();
-  const { scorer } = showFactory(store, r.revision).manifest;
-  if (!scorer) return;
+  const task = store.projectId + "/" + (r.logicalTask ?? r.runId);
   const meta = {
     version: scorer.version,
     model: scorer.model,
     rubric: scorer.rubric,
     name: scorer.name,
     rate: scorer.samplingRate,
-    sampleKey: store.projectId + "/" + (r.logicalTask ?? r.runId),
+    sampleKey: result.kind === "task" ? task : task + "/" + result.stage,
+    result,
     inputs: {
       candidate: r.candidate?.digest,
       attempts: r.attempt + (r.priorBuilds ?? 0),
@@ -90,7 +124,7 @@ export function completed(store: Store, r: Run) {
     },
   };
   const save = (data: object) =>
-    append(store, r, "task", r.runId, {
+    append(store, r, "task", key, {
       ...meta,
       ...data,
       latencyMs: Math.round(performance.now() - start),
@@ -99,24 +133,24 @@ export function completed(store: Store, r: Run) {
     return save({ status: "disabled" });
   if (!sampled(meta.sampleKey, scorer.version, scorer.samplingRate))
     return save({ status: "unsampled" });
-  if (scorer.model === "herdr-checks-v1") {
+  if (scorer.model === localScorer) {
     const c = meta.inputs.checks;
     const clean =
-      meta.inputs.attempts === 1 &&
+      (result.kind !== "task" || meta.inputs.attempts === 1) &&
       c.reproduced !== false &&
       c.passed &&
       !c.blocking;
     return save({
       ...classify(scorer, {
         label: clean ? "clean" : "needs-work",
-        rationale: `${meta.inputs.attempts} attempt(s), reproduced ${c.reproduced ?? "not applicable"}, suite passed ${c.passed ?? "no tests"}, ${c.blocking} blocking.`,
+        rationale: `${result.kind === "task" ? meta.inputs.attempts + " attempt(s)" : result.stage + " attempt " + result.attempt}, reproduced ${c.reproduced ?? "not applicable"}, suite passed ${c.passed ?? "no tests"}, ${c.blocking} blocking.`,
       }),
       costUsd: 0,
     });
   }
   if (r.adapter !== "codex" || process.env.SHEEP_FACTORY_MODEL_SCORES !== "1")
     return save({ status: "disabled" });
-  if (!append(store, r, "requested", r.runId, meta)) return;
+  if (!append(store, r, "requested", key, meta)) return;
   queueMicrotask(() => {
     try {
       const child = spawn(
@@ -126,6 +160,7 @@ export function completed(store: Store, r: Run) {
           store.root,
           r.runId,
           "dispatch",
+          key,
         ],
         { cwd: r.root, stdio: "ignore", detached: true },
       );

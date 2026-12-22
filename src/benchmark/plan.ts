@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readObject } from "../storage/artifacts.ts";
 import { requireState } from "../delivery/git.ts";
-import { ready, showFactory } from "../factory/revisions.ts";
+import { active, ready, showFactory } from "../factory/revisions.ts";
 import { mapping, markdown } from "../factory/source.ts";
 import type { Manifest } from "../factory/resolve.ts";
 import { canonical, buildIndex } from "../factory/profile.ts";
@@ -9,6 +9,7 @@ import { digestOf } from "../improve/replay.ts";
 import { CommandError } from "../contract.ts";
 import { type Store } from "../storage/store.ts";
 import type { Suite } from "./suite.ts";
+import { expectation, type Configuration } from "./configurations.ts";
 
 function inputs(cwd: string, task: Suite["tasks"][number]) {
   function git(...args: string[]) {
@@ -162,39 +163,15 @@ export function schedule(ids: string[], repetitions: number) {
   return slots;
 }
 
-export function prepare(
+type Builder = ReturnType<typeof builder>;
+
+function assemble(
   store: Store,
-  suiteId: string,
-  candidate: string,
-  base?: string,
+  m: Manifest,
+  suite: Suite,
+  builders: Record<Arm, Builder>,
 ) {
-  const {
-      manifest: a,
-      revision: baseline,
-      generation,
-      activeRevision,
-    } = showFactory(store, base),
-    { manifest: b } = showFactory(store, candidate);
-  requireState(
-    ready(store, baseline) && ready(store, candidate),
-    "Verify the pinned factory adapters.",
-  );
-  requireState(
-    !a.execution && !b.execution,
-    "Benchmark workers do not support execution requirements.",
-  );
-  const patch = change(store, a, b);
-  const suite = a.benchmarks?.find((s) => s.id === suiteId);
-  requireState(suite, "Choose a benchmark suite in the baseline revision.");
-  const builders = {
-    baseline: builder(store, a),
-    candidate: builder(store, b),
-  };
-  requireState(
-    builders.baseline.instructions !== builders.candidate.instructions,
-    "Change the effective builder instructions.",
-  );
-  const program = file(store, a, suite.builder);
+  const program = file(store, m, suite.builder);
   const sources = new Map<string, Record<string, string>>();
   let bytes = 0;
   const tasks = suite.tasks.map((task) => {
@@ -229,38 +206,217 @@ export function prepare(
       ]),
     };
   });
+  const stage = m.blueprint.stages[buildIndex(m.blueprint.stages)]!;
+  return {
+    suite,
+    program,
+    builders,
+    sources,
+    worker: stage.worker,
+    frozen: {
+      costRisk: "Local CPU time only. No model requests.",
+      suite: suite.id,
+      name: suite.name,
+      environment: {
+        platform: process.platform,
+        arch: process.arch,
+        node: process.version,
+        adapter: "offline-node-v1",
+        builderDigest: digestOf(program),
+        judge,
+        configuredHarness: builders.baseline.harness,
+      },
+      limits: suite.config,
+      tasks,
+      order: schedule(
+        tasks.map((t) => t.id),
+        suite.config.repetitions,
+      ),
+    },
+  };
+}
+export const judge = "node-test-tap-v1";
+
+export function prepare(
+  store: Store,
+  suiteId: string,
+  candidate: string,
+  base?: string,
+) {
+  const {
+      manifest: a,
+      revision: baseline,
+      generation,
+      activeRevision,
+    } = showFactory(store, base),
+    { manifest: b } = showFactory(store, candidate);
+  requireState(
+    ready(store, baseline) && ready(store, candidate),
+    "Verify the pinned factory adapters.",
+  );
+  requireState(
+    !a.execution && !b.execution,
+    "Benchmark workers do not support execution requirements.",
+  );
+  const suite = a.benchmarks?.find((s) => s.id === suiteId);
+  requireState(
+    !suite?.configurations,
+    "This suite compares its named configurations. Use benchmark compare ID " +
+      suiteId +
+      ".",
+  );
+  const patch = change(store, a, b);
+  requireState(suite, "Choose a benchmark suite in the baseline revision.");
+  const builders = {
+    baseline: builder(store, a),
+    candidate: builder(store, b),
+  };
+  requireState(
+    builders.baseline.instructions !== builders.candidate.instructions,
+    "Change the effective builder instructions.",
+  );
+  const { frozen, ...prepared } = assemble(store, a, suite, builders);
   const draft = {
+    ...frozen,
     title: "Compare " + patch.path + " on " + suite.name,
     expectedEffect: suite.config.protocol
       ? "Increase the share of passing tasks by at least " +
         suite.config.protocol.minGain * 100 +
         " percentage points."
       : "Measure the change in acceptance.",
-    costRisk: "Local CPU time only. No model requests.",
     generation: baseline === activeRevision ? generation : null,
-    suite: suiteId,
-    name: suite.name,
     baseline,
     candidate,
     undo: baseline,
     patch,
-    environment: {
-      platform: process.platform,
-      arch: process.arch,
-      node: process.version,
-      adapter: "offline-node-v1",
-      builderDigest: digestOf(program),
-      judge: "node-test-tap-v1",
-      configuredHarness: builders.baseline.harness,
-    },
-    limits: suite.config,
-    tasks,
-    order: schedule(
-      tasks.map((t) => t.id),
-      suite.config.repetitions,
-    ),
   };
-  return { suite, program, builders, sources, draft };
+  return { ...prepared, draft };
 }
-export type Prepared = ReturnType<typeof prepare>;
-export type Plan = Prepared["draft"] & { discoveryIds: string[] };
+
+export function prepareConfigurations(store: Store, suiteId: string) {
+  const { manifest, revision, generation } = showFactory(store);
+  requireState(ready(store, revision), "Verify the pinned factory adapters.");
+  requireState(
+    !manifest.execution,
+    "Benchmark workers do not support execution requirements.",
+  );
+  const suite = manifest.benchmarks?.find((s) => s.id === suiteId);
+  requireState(suite, "Choose a benchmark suite in the active revision.");
+  requireState(
+    suite.configurations,
+    "Add two named configurations to this suite, or supply a candidate revision.",
+  );
+  const [baseline, candidate] = suite.configurations;
+  const base = builder(store, manifest);
+  const { frozen, ...prepared } = assemble(store, manifest, suite, {
+    baseline: { ...base, harness: baseline.harness },
+    candidate: { ...base, harness: candidate.harness },
+  });
+  const configurations: Record<Arm, Configuration> = { baseline, candidate };
+  const draft = {
+    ...frozen,
+    title:
+      "Compare " +
+      baseline.name +
+      " with " +
+      candidate.name +
+      " on " +
+      suite.name,
+    expectedEffect: "Measure the change in acceptance between configurations.",
+    generation,
+    baseline: revision,
+    candidate: revision,
+    undo: revision,
+    worker: prepared.worker,
+    configurations,
+  };
+  return { ...prepared, draft };
+}
+
+type RevisionDraft = ReturnType<typeof prepare>["draft"] & {
+  configurations?: undefined;
+};
+type ConfigurationDraft = ReturnType<typeof prepareConfigurations>["draft"] & {
+  patch?: undefined;
+};
+export type Draft = RevisionDraft | ConfigurationDraft;
+export type Prepared = Omit<ReturnType<typeof prepare>, "draft"> & {
+  draft: Draft;
+};
+export type Plan = Draft & { discoveryIds: string[] };
+
+function configurationOf(plan: Draft, arm: Arm) {
+  const { name, harness } = plan.configurations?.[arm] ?? {
+    name: arm,
+    harness: plan.environment.configuredHarness,
+  };
+  return { name, harness, revision: plan[arm] };
+}
+export function provenance(plan: Draft, worker: string, slot: Slot) {
+  const task = plan.tasks.find((t) => t.id === slot.id)!;
+  return {
+    worker,
+    configuration: configurationOf(plan, slot.arm),
+    scorer: { name: judge, digest: task.judgeDigest },
+  };
+}
+
+export function prepareComparison(
+  store: Store,
+  suite: string,
+  candidate?: string,
+  base?: string,
+): Prepared {
+  return candidate === undefined
+    ? prepareConfigurations(store, suite)
+    : prepare(store, suite, candidate, base);
+}
+
+export function previewBenchmark(
+  store: Store,
+  suiteId: string,
+  candidate?: string,
+  base?: string,
+) {
+  const { draft, suite, worker } = prepareComparison(
+    store,
+    suiteId,
+    candidate,
+    base,
+  );
+  const { expectedTrials, maxTrials, ...limits } = expectation(suite);
+  return {
+    title: draft.title,
+    suite: suite.id,
+    worker,
+    baseline: configurationOf(draft, "baseline"),
+    candidate: configurationOf(draft, "candidate"),
+    pinned: draft.tasks.map(({ id, commit }) => ({ id, commit })),
+    ...limits,
+    expectedTrials,
+    maxTrials,
+    plannedTrials: Math.min(expectedTrials, maxTrials),
+    costRisk: draft.costRisk,
+  };
+}
+
+export function configurationSuites(store: Store) {
+  if (!active(store).activeRevision) return [];
+  const { manifest, revision } = showFactory(store);
+  if (manifest.execution) return [];
+  const { stages } = manifest.blueprint;
+  return (manifest.benchmarks ?? []).flatMap((suite) =>
+    suite.configurations
+      ? [
+          {
+            suite: suite.id,
+            name: suite.name,
+            revision,
+            worker: stages[buildIndex(stages)]!.worker,
+            configurations: suite.configurations,
+            ...expectation(suite),
+          },
+        ]
+      : [],
+  );
+}

@@ -115,4 +115,90 @@ test("Improve scopes evidence, previews a draft, gates replay actions and binds 
   Object.assign(data.improve.undo, { activation: "other" });
   render();
   assert.ok(!actions.has("undo-activation"));
+
+  const harness = { type: "codex", model: "gpt-5", reasoningLevel: "medium" };
+  const pair = [
+    { name: "Current", harness },
+    { name: "Smaller", harness: { ...harness, model: "gpt-5-mini" } },
+  ] as const;
+  Object.assign(data.improve, {
+    configurations: [
+      {
+        suite: "models",
+        name: "Models",
+        revision: "a".repeat(64),
+        worker: "builder",
+        configurations: pair,
+        tasks: 2,
+        repetitions: 2,
+        expectedTrials: 8,
+        maxTrials: 4,
+        timeoutMs: 1000,
+        costCeilingUsd: 0,
+        expectedCostUsd: 0,
+      },
+    ],
+  });
+  Object.assign(state, { page: "Experiments", benchmark: null });
+  const planned = render();
+  assert.match(
+    planned,
+    /BASELINE Current gpt-5 Medium reasoning CANDIDATE Smaller gpt-5-mini/,
+  );
+  assert.match(
+    planned,
+    /Expected trials 8 .*Trial limit 4 trials {2}· {2}1 second each.*\$0\.00 ceiling/s,
+  );
+  assert.match(planned, /stops this comparison early/);
+  assert.match(planned, /benchmark compare models-aaaaaaaa models/);
+
+  const [finished] = data.improve.benchmarks;
+  const { patch: _, ...plan } = finished!.plan!;
+  Object.assign(finished!, {
+    decision: undefined,
+    approval: null,
+    plan: {
+      ...plan,
+      worker: "builder",
+      configurations: { baseline: pair[0], candidate: pair[1] },
+    },
+    provenance: pair.map((configuration) => ({
+      worker: "builder",
+      configuration,
+      scorer: { name: "node-test-tap-v1" },
+    })),
+  });
+  Object.assign(state, {
+    page: "Experiments",
+    benchmark: "finished",
+    comparison: "result",
+  });
+  const detail = render();
+  assert.match(detail, /Builder on revision .*does not measure either model/);
+  assert.match(detail, /Recorded · builder · Smaller · gpt-5-mini/);
+  assert.match(detail, /Change the builder in Factory/);
+  assert.ok(!actions.has("approve-change") && actions.has("reject-change"));
+
+  Object.assign(quality, {
+    scorers: [
+      {
+        name: "Patch checks",
+        kind: "stage",
+        results: [{ stage: "Build" }, { stage: "Build" }],
+        scored: 1,
+        passed: 1,
+      },
+    ],
+  });
+  Object.assign(state, {
+    page: "Quality",
+    benchmark: null,
+    comparison: null,
+    metric: null,
+    qualityDetails: false,
+  });
+  assert.match(
+    render(),
+    /Patch checks Stage {2}· {2}Build 1 of 1 passed 1 without a score/,
+  );
 });

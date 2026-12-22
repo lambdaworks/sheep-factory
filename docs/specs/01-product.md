@@ -145,7 +145,7 @@ Keep the owner actions outside the scrollable evidence area. Show any base compa
 | --- | --- |
 | Patch | File names, additions, removals and new tests. Show one expanded file at a time and preserve the full raw diff. |
 | Checks & review | Independent findings, check commands, exit codes, runtime and read-only logs. |
-| Decisions | Earlier dispositions, reasons, available evidence and scores released after a decision. Hide current review controls here. |
+| Decisions | Earlier dispositions, reasons, available evidence and scores released after a decision. Name the task, stage or worker and attempt that each scorer judged. Hide current review controls here. |
 | Timeline & details | Run ID, base commit, pinned revision, candidate and evidence digests and recorded events. |
 
 Use one page scrollbar in **Patch** and **Checks & review**. Base and candidate logs expand to fit their recorded output and allow text selection. Place **Full diff** after the file list and **Show by file** above the raw diff. Both views always show additions in green, removals in red and hunk ranges in blue. Keep the original signs visible. File headers and unchanged lines stay neutral. Show unrecognized patches as selectable text.
@@ -191,7 +191,7 @@ Show ready reviews first in **Suggestions**. Include open investigations, active
 
 **Investigate** previews the threshold change, supporting defects, counterexamples and evidence policy. Reserve discovery cases only when the owner chooses a draft. Hide draft actions if the suggestion changes or becomes unavailable. A held-out comparison shows the pair shortfall, false positives, extra holds, check regressions and changed decisions.
 
-**Quality** opens on the production cohort. Show first pass and agreement as rates and false positives as a count. **False positives** and **Agreement** open the contributing runs with revision, evaluator, cohort and score coverage. Keep numerator and denominator links, trends, costs and gaps in **All metrics and deliveries**. Back from a patch returns to the same metric and filters.
+**Quality** opens on the production cohort. Show first pass and agreement as rates and false positives as a count. **False positives** and **Agreement** open the contributing runs with revision, evaluator, cohort and score coverage. When scorers have results, **Scorers** shows each target, its pass count and any results without a score. Keep numerator and denominator links, trends, costs and gaps in **All metrics and deliveries**. Back from a patch returns to the same metric and filters.
 
 **Experiments** lists builder comparisons with their status and progress, followed by threshold comparisons. A threshold proposal has one entry with selectable replay history. A builder experiment shows paired hidden test outcomes and any check regressions. Show the complete before and after text for edits that cannot be summarized as one appended instruction. Keep full text available for every edit.
 

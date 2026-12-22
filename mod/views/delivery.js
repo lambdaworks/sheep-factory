@@ -15,9 +15,11 @@ import {
   notice,
   path,
   controls,
+  stack,
 } from "./shared.js";
 
 import { workList, record, status, tab, fact, workFooter } from "./work-ui.js";
+import { groupTitle } from "./improve-ui.js";
 import { diffText } from "./diff.js";
 import { patch } from "./patch.js";
 import { acceptanceBlocker, canDecide, checkSummary } from "./run-model.js";
@@ -241,6 +243,40 @@ function timeline(v, body, r) {
   if (r.gate) meta.child(path("Evidence " + r.gate.evidenceDigest, v.narrow));
   body.child(meta);
 }
+function scoreList(v, body, r) {
+  const { scores, taskScore } = r.quality;
+  const all = scores ?? (taskScore ? [taskScore] : []);
+  if (!all.length) return;
+  body.child(groupTitle("Scores", "Recorded when the run closed")).child(
+    workList(
+      all.map((score) => {
+        const { kind, stage, worker, attempt } = score.result ?? {};
+        const target = !stage
+          ? "Task"
+          : (kind === "worker" ? worker + " in " : "") +
+            label(stage) +
+            "  ·  Attempt " +
+            attempt;
+        const scored = score.status === "scored";
+        const tone = !scored ? "neutral" : score.passed ? "done" : "failed";
+        const timing =
+          score.latencyMs === undefined ? [] : [score.latencyMs + " ms"];
+        return stack()
+          .child(
+            record(
+              v,
+              target,
+              [score.name, score.model, ...timing].join("  ·  "),
+              status(label(scored ? score.label : score.status), tone),
+            ),
+          )
+          .child(text(score.rationale || score.rubric));
+      }),
+    ),
+  );
+  body.child(note("Scores are advisory. Your decision stays separate."));
+}
+
 function history(v, body, r) {
   const s = v.state,
     t = theme();
@@ -310,14 +346,7 @@ function history(v, body, r) {
       }
       body.child(card);
     }
-    const task = r.quality.taskScore;
-    if (task)
-      body.child(
-        section("COMPLETED TASK")
-          .child(text(task.name + " · " + (task.label || task.status)))
-          .child(note(task.model + " · " + (task.latencyMs ?? "—") + " ms"))
-          .child(text(task.rationale || task.rubric)),
-      );
+    scoreList(v, body, r);
     for (const c of r.quality.corrections)
       body.child(text("Later correction · " + c.reason, t.blocked));
   }
@@ -731,6 +760,7 @@ export function detail(v, body, r) {
   if (
     r.quality?.gates.some((g) => g.action) ||
     r.quality?.taskScore ||
+    r.quality?.scores?.length ||
     r.quality?.corrections.length
   )
     options.push(["history", "Decisions"]);

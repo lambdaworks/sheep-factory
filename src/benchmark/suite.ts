@@ -8,6 +8,11 @@ import {
   type Source,
 } from "../factory/source.ts";
 import { normalize } from "../improve/replay.ts";
+import {
+  resolveConfigurations,
+  type BuilderHarness,
+  type DeclaredConfiguration,
+} from "./configurations.ts";
 
 type Repo = { owner: string; name: string; codeForge?: string };
 type Ref = { owner: string; repo: string; codeForge: string; ref: string };
@@ -109,7 +114,7 @@ function task(source: Source, dir: string, id: string, repo: Repo) {
 export function suites(
   source: Source,
   repo: Repo,
-  stage: { name: string; worker: string },
+  stage: { name: string; worker: string; harness: BuilderHarness },
 ) {
   const names = new Set<string>();
   return source.entries("benchmarks").map((id) => {
@@ -121,20 +126,28 @@ export function suites(
       worker?: string;
       stage?: string;
       tasks?: string[];
-      correctnessScorer?: unknown;
-      configurations?: unknown;
+      correctnessScorer?: { runner?: string; model?: string };
+      configurations?: DeclaredConfiguration[];
       "x-herdr"?: unknown;
     }>(file, "benchmark-suite", mapping(file, source.read(file)));
-    if (
-      (suite.worker !== stage.worker && suite.stage !== stage.name) ||
-      suite.correctnessScorer ||
-      suite.configurations
-    )
+    if (suite.worker !== stage.worker && suite.stage !== stage.name)
       unsupported(
         file,
-        "/",
-        "Target only the builder worker or its stage with the frozen local judge.",
+        suite.worker ? "/worker" : suite.stage ? "/stage" : "/scopeMode",
+        "Target only the builder worker or its stage.",
       );
+    if (suite.correctnessScorer)
+      unsupported(
+        file,
+        "/correctnessScorer" +
+          (suite.correctnessScorer.runner ? "/runner" : ""),
+        suite.correctnessScorer.runner
+          ? "Custom runners require a runner adapter. Use the frozen local judge."
+          : "Use the frozen local judge without overrides.",
+      );
+    const configurations =
+      suite.configurations &&
+      resolveConfigurations(file, suite.configurations, stage);
     const key = normalize(suite.name);
     if (!key || names.has(key))
       invalid(file, "/name", "Choose a unique suite name.");
@@ -186,7 +199,14 @@ export function suites(
         );
       seen.push(item);
     }
-    return { id, name: suite.name, builder, config, tasks };
+    return {
+      id,
+      name: suite.name,
+      builder,
+      config,
+      tasks,
+      ...(configurations ? { configurations } : {}),
+    };
   });
 }
 export type Suite = ReturnType<typeof suites>[number];

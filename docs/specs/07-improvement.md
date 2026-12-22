@@ -51,7 +51,7 @@ For a threshold, use the same stored numeric score and unknown-label exclusions 
 
 For behavior changes, validate the upstream suite and its complete task list. Each task fixes a 40-character commit SHA, original request, environment, allowed inputs and independent acceptance tests. Run both arms in separate clean copies. Alternate execution order. Hide arm identity and discovery labels from the evaluator. Freeze models except for the declared change. Store all failures, missing pairs and actual cost. A benchmark cannot publish, contact production services or enter the training cohort.
 
-Open Factory suite variants cover model and agent runtime choices. Herdr compares complete factory revisions by running the same suite twice. Keep this extension separate from upstream fields.
+Open Factory suite variants cover model and agent runtime choices. Herdr runs [two named builder configurations](#configuration-comparisons) or compares complete factory revisions by running the same suite twice. Keep the revision extension separate from upstream fields.
 
 ## IMP-4 Eligibility
 
@@ -130,6 +130,18 @@ Reject overlap by normalized ID, request or stable bug ID. Reserve all project d
 Score a task once when both arms have the scheduled number of consistent results. Alternate which arm starts across tasks and repetitions. A win changes acceptance from fail to pass. A loss changes it from pass to fail. A tie leaves it unchanged. The gain is wins minus losses divided by complete, consistent pairs. A gain of 0.5 means 50 percentage points. The example values demonstrate the mechanism on two tasks.
 
 The report shows missing slot numbers, mixed repeats and check regressions. Confirmed check regressions, excess losses or an exceeded cost ceiling block eligibility. Missing evidence, timeouts, exhausted trial budgets and insufficient pairs are inconclusive. A complete experiment without a protocol stays exploratory. Otherwise the gain must reach `minGain` for eligibility. The offline adapter spends zero model dollars. A canceled experiment preserves all available results. An eligible experiment can be reviewed for approval when its baseline was active at launch and the generation still matches. Only the owner can change the binding.
+
+## Configuration comparisons
+
+`benchmark compare ID SUITE` runs the suite's [two named configurations](04-factory.md#named-configurations) on the active revision. Both arms use the same instructions, commits, checks and trial order. Improve → Experiments and `benchmark plan SUITE` show the expected trials, trial limit, timeout and cost ceiling without saving or running anything.
+
+Every trial records its worker, configuration name, revision and harness, the judge with its digest and the starting commit. A configuration trial whose record differs from the frozen plan counts as missing. Trials saved before this change have no provenance and stay readable.
+
+Stop before the next trial once the trial limit or a nonzero cost ceiling is reached, or when a cost is unknown. Report remaining slots as missing. The offline builder makes no model requests, so its results describe the frozen fixture and do not measure the named models.
+
+The holdout rules above still apply. After the factory or its configurations change, a new comparison needs unseen tasks.
+
+These results stay out of production quality and training evidence. An `eligible` verdict means the protocol was met. It offers no approval because both arms share a revision. To use a configuration, edit the builder in Factory, then save and activate. See [ADR 0051](../adr/0051-evaluation-scopes.md).
 
 ## Generated changes
 

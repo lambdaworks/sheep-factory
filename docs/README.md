@@ -57,9 +57,9 @@ Use isolated fixtures for automated checks. A fake adapter can verify recovery l
 
 Iteration 05 delivers a usable local factory. Iteration 07 shows the first evidence-backed suggestion. Iteration 09 completes the local improvement loop. Iterations 11 and 12 can proceed independently after project separation.
 
-## Open Factory alignment · 36–47
+## Open Factory alignment · 36–48
 
-Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–40 and 42–45 are implemented. Phase 41 supports local custom events. Authenticated webhooks and Phases 46–47 remain open.
+Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–40 and 42–46 are implemented. Phase 41 supports local custom events. Authenticated webhooks and Phases 47–48 remain open.
 
 | Plan | Observable result |
 | --- | --- |
@@ -75,6 +75,7 @@ Start with the [Open Factory alignment review](open-factory-alignment.md) for th
 | [45 Resolve shared components and imports](plans/45-components.md) | Resolve selected components reproducibly and explain every unresolved reference. |
 | [46 Expand scorer targets and benchmark variants](plans/46-evaluation.md) | Compare named configurations with reproducible task, stage and worker evidence. |
 | [47 Verify end-to-end compatibility](plans/47-conformance.md) | Publish verified support and migration instructions for the chosen upstream pin. |
+| [48 Compare configurations with live models](plans/48-live-trials.md) | Measure two builder configurations with authorized, cost-limited model calls. |
 
 ## Specification index
 
@@ -147,6 +148,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0048 Keep decisions out of code comments](adr/0048-code-comments.md)
 - [0049 Check one machine for the entire delivery](adr/0049-runner-requirements.md)
 - [0050 Pin shared components from owner-selected Git repositories](adr/0050-shared-components.md)
+- [0051 Compare two builder configurations and score exact results](adr/0051-evaluation-scopes.md)
 
 ## Integration checks
 

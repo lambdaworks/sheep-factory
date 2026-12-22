@@ -35,10 +35,10 @@ export function record(v, title, meta, ...actions) {
   return line;
 }
 
-export function fact(v, name, value) {
+export function fact(v, name, value, color) {
   const line = v.narrow ? stack().gap(3) : row().items_start().flex_nowrap();
   const label = note(name);
-  const detail = text(value);
+  const detail = text(value, color);
   return line
     .flex_none()
     .child(v.narrow ? label : label.w(142))

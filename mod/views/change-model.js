@@ -11,6 +11,9 @@ export function appendedInstruction(patch) {
   return line && !line.includes("\n") && line.length <= 160 ? line : null;
 }
 
+export const settings = ({ harness: h }) =>
+  h.model + " · " + (h.reasoningLevel ?? "default") + " reasoning";
+
 export function changes(data) {
   const { proposals, benchmarks, history = [] } = data.improve;
   return [...proposals, ...benchmarks].map((item) => {
@@ -63,12 +66,23 @@ export function changes(data) {
       status,
       decision,
       instruction,
-      title: d ? d.title : instruction || item.suite + " · " + item.id,
+      configurations: plan?.configurations,
+      title: d
+        ? d.title
+        : plan?.configurations
+          ? plan.configurations.baseline.name +
+            " and " +
+            plan.configurations.candidate.name +
+            " · " +
+            item.suite
+          : instruction || item.suite + " · " + item.id,
       type: d
         ? "Shadow threshold"
-        : plan?.patch.path.includes("/skills/")
-          ? "Builder skill"
-          : "Builder instructions",
+        : plan?.configurations
+          ? "Builder configuration"
+          : plan?.patch.path.includes("/skills/")
+            ? "Builder skill"
+            : "Builder instructions",
       summary: !report
         ? "No replays yet"
         : d
@@ -164,7 +178,11 @@ export function changeTitle(s) {
   const c = selectedChange(s);
   if (!c) return "Review change";
   if (s.rejecting)
-    return c.item.draft ? "Reject threshold change" : "Reject builder change";
+    return c.item.draft
+      ? "Reject threshold change"
+      : c.configurations
+        ? "Reject comparison"
+        : "Reject builder change";
   if (c.decision?.followup) return "Activation follow-up";
   if (c.item.draft)
     return s.comparison ? "Held-out comparison" : "Shadow threshold";

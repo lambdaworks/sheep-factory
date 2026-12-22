@@ -372,7 +372,7 @@ export function prepareFiles(
 }
 
 export function reviewModels(resolved: ReturnType<typeof resolveFactory>) {
-  const { blueprint, workers, scorer } = resolved.manifest;
+  const { blueprint, workers, scorer, scorers } = resolved.manifest;
   return {
     stages: blueprint.stages.map(({ worker, name }) => {
       const { model, reasoningLevel } = workers[worker]!.harness;
@@ -384,5 +384,6 @@ export function reviewModels(resolved: ReturnType<typeof resolveFactory>) {
       };
     }),
     scorer: scorer && { model: scorer.model },
+    scorers: scorers?.map(({ name, model }) => ({ name, model })),
   };
 }

@@ -1,7 +1,8 @@
-import { CommandError } from "../contract.ts";
+import { CommandError, id } from "../contract.ts";
 import { Store } from "../storage/store.ts";
 import { RevisionError } from "../factory/revisions.ts";
 import { benchmarkDemo } from "./demo.ts";
+import { previewBenchmark } from "./plan.ts";
 import {
   listBenchmarks,
   runBenchmark,
@@ -21,9 +22,13 @@ export async function benchmarkCommand(root: string, args: string[]) {
       return cancelBenchmark(store, key);
     if (cmd === "run" && key && suite && candidate && args.length <= 5)
       return await runBenchmark(store, key, suite, candidate, base);
+    if (cmd === "compare" && key && suite && args.length === 3)
+      return await runBenchmark(store, key, id(suite));
+    if (cmd === "plan" && key && args.length <= 4)
+      return previewBenchmark(store, id(key), suite, candidate);
     throw new CommandError(
       "invalid",
-      "Use benchmark demo DIR, run ID SUITE CANDIDATE [BASELINE], list, show ID or cancel ID.",
+      "Use benchmark demo DIR, plan SUITE [CANDIDATE [BASELINE]], run ID SUITE CANDIDATE [BASELINE], compare ID SUITE, list, show ID or cancel ID.",
     );
   } catch (e) {
     if (e instanceof RevisionError)

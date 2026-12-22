@@ -18,8 +18,9 @@ import {
   panel,
   patchCard,
   quantity,
+  configurationPair,
 } from "./improve-ui.js";
-import { record, status, workFooter, workList } from "./work-ui.js";
+import { fact, record, status, workFooter, workList } from "./work-ui.js";
 import { rule } from "./workflow-ui.js";
 import { replayView, discoveryLinks } from "./replay.js";
 import { changeDetail, qualityLink } from "./change-detail.js";
@@ -247,6 +248,8 @@ function experiments(v, body, all, locked) {
         }),
       ),
     );
+  for (const plan of v.state.data.improve.configurations ?? [])
+    planned(v, body, plan);
   body.child(
     panel("HOW TO COMPARE")
       .child(
@@ -258,6 +261,74 @@ function experiments(v, body, all, locked) {
       .child(text("node src/cli.ts benchmark list").font_family("Menlo")),
   );
   group(v, body, "Threshold comparisons", replays);
+}
+
+function planned(v, body, p) {
+  const id = p.suite.slice(0, 40) + "-" + p.revision.slice(0, 8);
+  const low = p.expectedTrials > p.maxTrials;
+  const limits = panel("BEFORE YOU START")
+    .child(
+      fact(
+        v,
+        "Expected trials",
+        p.expectedTrials +
+          "  ·  " +
+          quantity(p.tasks, "task") +
+          " × 2 configurations × " +
+          quantity(p.repetitions, "repeat"),
+      ),
+    )
+    .child(
+      fact(
+        v,
+        "Trial limit",
+        quantity(p.maxTrials, "trial") +
+          "  ·  " +
+          quantity(p.timeoutMs / 1000, "second") +
+          " each",
+        low ? theme().ansi3 : undefined,
+      ),
+    )
+    .child(
+      fact(
+        v,
+        "Model cost",
+        "$" +
+          p.expectedCostUsd.toFixed(2) +
+          " expected  ·  $" +
+          p.costCeilingUsd.toFixed(2) +
+          " ceiling",
+      ),
+    );
+  if (low)
+    limits.child(
+      notice(
+        "The trial limit stops this comparison early. Its result will be inconclusive.",
+        "warning",
+      ),
+    );
+  limits.child(
+    note(
+      "The frozen offline builder makes no model requests. This does not measure either model.",
+    ),
+  );
+  body
+    .child(groupTitle("Compare configurations", p.suite + "  ·  Offline"))
+    .child(configurationPair(v, ...p.configurations))
+    .child(limits)
+    .child(
+      panel("START FROM TERMINAL").child(
+        path(
+          "node '" +
+            cli.replaceAll("'", "'\\''") +
+            "' benchmark compare " +
+            id +
+            " " +
+            p.suite,
+          v.narrow,
+        ),
+      ),
+    );
 }
 
 function discovery(v, body, data, all) {

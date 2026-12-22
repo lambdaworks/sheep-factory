@@ -27,6 +27,7 @@ Each size covers 63 main screens and 40 additional captures. Use the folder name
 | `work` | 18 | W01–W18, including Inbox in the expanded, rail and drawer layouts |
 | `factory` | 33 | F01–F21, then stage and settings validation, source errors and the scoped file menu from [phase 32](32-factory.md) |
 | `improve` | 9 | I01–I09 |
+| `evaluation` | 5 | V01–V05 correspond to E02–E06 in the [Phase 46 review file](../design-46.pen) |
 | `navigation` | 11 | N01 captures the drawer or collapsed sidebar. N02–N03 cover project switching and cached status. N04–N07 correspond to Pencil N10, N08, N11 and N03a. N08–N11 cover Pencil N12–N15. |
 
 For the remaining sidebar examples use W01 for N01/N04, F19–F20 for N02–N03, F02/F09/F07 for N06/N07/N09 and F30/F32/F31 for N03b–d. The narrow N01 capture in the navigation folder corresponds to Pencil N05.

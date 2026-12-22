@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { summarize, type Case } from "./report.ts";
 import { resolveFactory } from "../factory/resolve.ts";
 import { classify, sampled, judge } from "./score.ts";
+import { scoredResults, subject } from "./targets.ts";
 
 function pair(i: number): Case {
   const good = [0, 1, 3, 6].includes(i);
@@ -106,4 +107,78 @@ test("invalid task labels, a prior failed build and missing judgments do not ear
   assert.equal(report.metrics.coverage.value, 0);
   assert.deepEqual(report.gaps.unsampled, ["run0"]);
   assert.deepEqual(report.gaps.timeout, ["run1"]);
+});
+
+function scoreCase(
+  runId: string,
+  logicalTask: string,
+  started: string,
+  passed: boolean,
+  status = "scored",
+): Case {
+  return {
+    ...pair(0),
+    runId,
+    logicalTask,
+    started,
+    scores: [
+      {
+        name: "Build",
+        version: "v1",
+        status,
+        passed,
+        result: {
+          kind: "stage",
+          stage: "implement",
+          worker: "builder",
+          attempt: 1,
+          evidence: runId,
+        },
+      },
+    ],
+  };
+}
+test("a retried task counts once for each scorer and target", () => {
+  const rows = [
+    scoreCase("first", "task", "2026-12-16T00:00:00.000Z", false),
+    scoreCase("retry", "task", "2026-12-17T00:00:00.000Z", true),
+    scoreCase("other", "other", "2026-12-16T00:00:00.000Z", false),
+    scoreCase("gap", "gap", "2026-12-16T00:00:00.000Z", false, "unsampled"),
+  ];
+  for (const order of [rows, rows.toReversed()]) {
+    const [scorer, ...rest] = summarize(order).scorers;
+    assert.deepEqual(rest, []);
+    assert.equal(scorer!.kind, "stage");
+    assert.deepEqual(scorer!.results.map((r) => r.runId).sort(), [
+      "gap",
+      "other",
+      "retry",
+    ]);
+    assert.equal(scorer!.scored, 2);
+    assert.equal(scorer!.passRate, 0.5);
+  }
+  const none = summarize([rows[3]!]).scorers[0]!;
+  assert.equal(none.passRate, null);
+  assert.deepEqual(summarize([pair(0)]).scorers, []);
+});
+
+test("scored results name the latest output and share a subject across attempts", () => {
+  const scorer = resolveFactory("examples/reminders").manifest.scorer!;
+  const results = [
+    { stage: "scope", worker: "foreman", attempt: 1, evidence: "a" },
+    { stage: "implement", worker: "builder", attempt: 2, evidence: "b" },
+  ];
+  assert.deepEqual(scoredResults(scorer, results), [{ kind: "task" }]);
+  const byWorker = scoredResults(
+    { ...scorer, target: { kind: "worker", names: ["builder"] } },
+    results,
+  );
+  assert.deepEqual(byWorker, [{ kind: "worker", ...results[1]! }]);
+  const [first] = scoredResults(
+    { ...scorer, target: { kind: "stage", names: ["implement"] } },
+    [{ ...results[1]!, attempt: 1, evidence: "older" }],
+  );
+  assert.equal(subject("v1", first!), subject("v1", byWorker[0]!));
+  assert.notEqual(subject("v1", first!), subject("v2", first!));
+  assert.notEqual(subject("v1", first!), subject("v1", { kind: "task" }));
 });

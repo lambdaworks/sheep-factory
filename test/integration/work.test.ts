@@ -64,6 +64,41 @@ test("Work distinguishes owner review from live work and keeps feedback while re
   assert.ok(
     actions.has("confirm-rework") && labels.includes("What needs to change?"),
   );
+  const build = { stage: "build", worker: "builder", attempt: 2 };
+  const judged = { status: "scored", model: "judge", rationale: "Why" };
+  Object.assign(r, {
+    quality: {
+      gates: [],
+      corrections: [],
+      evidence: [],
+      scores: [
+        { ...judged, name: "Delivery", label: "clean", passed: true },
+        {
+          ...judged,
+          name: "Depth",
+          label: "shallow",
+          passed: false,
+          result: { kind: "worker", ...build },
+        },
+        {
+          name: "Never",
+          model: "judge",
+          status: "unsampled",
+          rubric: "Rubric",
+          result: { kind: "stage", ...build },
+        },
+      ],
+    },
+  });
+  view.run = runView(r);
+  view.run.tab = "history";
+  render();
+  const scores = labels.join(" ");
+  assert.match(scores, /Clean Task Delivery {2}· {2}judge Why/);
+  assert.match(scores, /Shallow builder in Build {2}· {2}Attempt 2 Depth/);
+  assert.match(scores, /Unsampled Build {2}· {2}Attempt 2 Never.*Rubric/);
+  assert.match(scores, /Scores are advisory/);
+  Object.assign(r, { quality: undefined });
   const question = {
     gateId: "question",
     stage: "plan",

@@ -54,7 +54,11 @@ export function planIssues(catalog, plan, api) {
       stage,
     ),
   );
-  if (plan.scorer && plan.scorer.model !== "herdr-checks-v1")
+  if (plan.scorers) {
+    for (const scorer of plan.scorers)
+      if (scorer.model !== "herdr-checks-v1")
+        add("Scorer " + scorer.name, scorer);
+  } else if (plan.scorer && plan.scorer.model !== "herdr-checks-v1")
     add("Scorer", plan.scorer);
   return [...groups].map(([issue, roles]) => roles.join(", ") + " · " + issue);
 }

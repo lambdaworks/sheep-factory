@@ -1,5 +1,15 @@
-import type { Plan, Arm } from "./plan.ts";
+import { canonical } from "../factory/profile.ts";
+import { provenance, type Plan, type Arm } from "./plan.ts";
 import type { Trial } from "./trial.ts";
+
+export function withinBudget(limits: Plan["limits"], trials: Trial[]) {
+  const spent = trials.reduce((n, t) => n + t.costUsd, 0);
+  return (
+    trials.length < limits.maxTrials &&
+    trials.every((t) => t.costUsd >= 0) &&
+    (spent === 0 || spent < limits.costCeilingUsd)
+  );
+}
 
 export function compare(
   plan: Plan,
@@ -25,7 +35,10 @@ export function compare(
         typeof t.acceptance !== "boolean" ||
         !Number.isFinite(t.costUsd) ||
         t.costUsd < 0 ||
-        t.durationMs > plan.limits.timeoutMs
+        t.durationMs > plan.limits.timeoutMs ||
+        (plan.configurations &&
+          canonical(t.provenance) !==
+            canonical(provenance(plan, plan.worker, slot)))
       ) {
         missing.push(slot.ordinal);
         continue;

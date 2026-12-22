@@ -20,7 +20,7 @@ flowchart LR
 
 ## QA-1 Scoring
 
-Start with one upstream task scorer on completed delivery tasks. Validate a unique name, nonempty rubric, one target, distinct labels on both sides of the passing score and sampling rate between 0 and 100. Store scorer version, model, inputs, rubric, label, numeric value, rationale, latency and available cost.
+Score completed delivery tasks, stages or workers with uniquely named upstream scorers. Validate a unique name, nonempty rubric, one target, distinct labels on both sides of the passing score and sampling rate between 0 and 100. Store scorer version, model, inputs, rubric, label, numeric value, rationale, latency and available cost.
 
 For the pre-decision prediction, use a separate Herdr shadow evaluator on frozen candidate evidence. This allows a score before task completion. Exclude future owner decisions and later attempts. A completed-task scorer can assess efficiency and test quality afterward. Its result cannot retroactively become a prediction.
 
@@ -88,6 +88,14 @@ sequenceDiagram
 The CLI and Desktop use the same [report](../../src/quality/report.ts). Filter by project checkout, task type, revision prefix, evaluator and inclusive UTC start dates. Demo and production are separate. Offline benchmarks have a dedicated [comparison report](07-improvement.md#iteration-08-benchmarks) in Improve. They contribute no delivery events or quality labels. A linked replacement retains its logical task key and prior builder failures. Each run contributes its own costs to its start-date window. Median review time covers all decided gates. Later corrections remain separate from original labels.
 
 The built-in `herdr-checks-v1` task classifier marks a task clean only on the first attempt with a passing nonempty suite, no blocking findings and a reproduced failure when a base comparison exists. Other task models require an explicit opt-in and a Codex delivery. The coordinator schedules one background Core job. Limit the prompt to 64 KiB, the invocation to the shorter of 30 seconds and the stage limit, and the request to a 60-second window. Missing provider costs stay unknown until the owner records a total. A timeout, unavailable worker, invalid classification or disabled scorer leaves the owner decision intact.
+
+## Scoped results
+
+A [stage or worker scorer](04-factory.md) runs when the owner accepts or discards a delivery. It scores the last output of each targeted stage. A worker target covers every stage that worker completed. The score records the stage, worker, attempt and evidence digest. Skipped stages produce no score. Named read-only reports are not scored.
+
+Sample each stage separately using the logical task, stage and scorer version. A rate of 0 records `unsampled` and 100 always scores. A retry keeps the same sampling decision. The key covers the run, scorer version and target, so a repeated event cannot add a score. The report's `scorers` list counts each logical task once per scorer and target, using the latest run. It keeps results without a score visible and leaves the pass rate empty when nothing was scored.
+
+For Build, `herdr-checks-v1` marks the final output clean when the suite passes, a regression test reproduces the failure where a base comparison exists and the review has no blocking findings. Earlier attempts affect only the task score. A model scorer receives the rubric, labels, task, selected output and check facts. It uses the same opt-in and limits as the task scorer and makes one request per result.
 
 ## Monthly trends
 

@@ -164,12 +164,17 @@ function reviewItems(
       const available =
         ready(store, target.base) && ready(store, target.candidate);
       const eligible =
-        !resolved && !stale && available && item.report.verdict === "eligible";
+        !resolved &&
+        !stale &&
+        available &&
+        !item.plan.configurations &&
+        item.report.verdict === "eligible";
       return {
         id: item.id,
         suite: item.plan.suite,
         plan: item.plan,
         report: item.report,
+        provenance: item.trials.flatMap((t) => t.provenance ?? []),
         digest: item.digest,
         planDigest: item.planDigest,
         decisionKey: item.decisionKey,
@@ -280,6 +285,10 @@ function verifyBenchmark(
   item: ReturnType<typeof showBenchmark>,
 ): Policy {
   const { plan, report } = item;
+  requireState(
+    !plan.configurations,
+    "A configuration comparison has no revision to approve. Change the builder in Factory, then save and activate it.",
+  );
   requireState(
     report.verdict === "eligible" && plan.limits.protocol,
     "A complete eligible benchmark is required.",

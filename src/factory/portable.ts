@@ -90,6 +90,8 @@ type Label = { value: string; score: number; description?: string };
 export type Scorer = Permissions & {
   name: string;
   scopeMode?: string;
+  workers?: string[];
+  stages?: string[];
   passingScore: number;
   samplingRate?: number;
   labels: Label[];
@@ -223,7 +225,7 @@ export function parseFactory(source: Source) {
   return { factory, documents, source };
 }
 type Parsed = ReturnType<typeof parseFactory>;
-function inheritHarness(defaults: Worker, w: Worker) {
+export function inheritHarness(defaults: Worker, w: Worker) {
   const base = defaults.harness ?? { type: "codex", model: defaults.model };
   const override = w.harness;
   const inherit = override?.type == null || override.type === base.type;
@@ -335,9 +337,9 @@ export function resolveReferences(
     }
     if (kind === "scorer" || kind === "benchmark-suite") {
       const names = kind === "scorer" ? scorers : suites;
-      if (names.has(data.name!))
-        invalid(file, "/name", "Choose a unique name.");
-      names.add(data.name!);
+      const name = data.name!.trim();
+      if (names.has(name)) invalid(file, "/name", "Choose a unique name.");
+      names.add(name);
     }
   }
   for (const file of source.files.keys())

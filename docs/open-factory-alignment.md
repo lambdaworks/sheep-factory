@@ -1,6 +1,6 @@
 # Open Factory alignment review
 
-**Phases 36–40 and 42–45 implemented · Phase 41 local events implemented · Phases 46–47 proposed · 2026-12-22**
+**Phases 36–40 and 42–46 implemented · Phase 41 local events implemented · Phases 47–48 proposed · 2026-12-22**
 
 The goal is for a teammate to clone a repository, inspect the same factory, edit its definitions and review the changes in Git. Executing that factory still requires approval on the machine that will run it.
 
@@ -32,7 +32,7 @@ Keep the [existing local profile](adr/0003-open-factory.md) explicit. Open Facto
 | Skills and prompts | Shared and worker-local standalone skills, inline and file prompts | Preserve precedence, files and relative references through edits. Report unsupported auxiliary resources. |
 | Runners and governance | One machine per delivery, native macOS requirements and repository-backed write policies | [Capability table](specs/02-runtime.md#runner-and-hook-requirements). Additional platforms, setup and custom network policies need enforceable adapters. |
 | Shared imports | [Owner-selected Git sources](adr/0050-shared-components.md), pinned definitions, local overrides and reviewed refresh | Hosted components and model routers still require adapters. |
-| Scorers and benchmarks | One task scorer, paired offline comparisons with local controls | Add scoped scoring and named variants while retaining reproducible local experiments. |
+| Scorers and benchmarks | Task, stage and worker scorers. Paired offline comparisons of two revisions or two builder configurations | Decide on a live trial adapter before comparing models at a cost. |
 | Blueprint execution | Ordered local routes, nested read-only scopes, verified session identity, ordered gates and targeted read-only reports | Keep final disposition separate from stage answers. |
 | Delivery and history | Immutable revisions, owner decisions, check evidence and rollback | Preserve the exact version used by queued and running work across external edits and revisions. |
 
@@ -65,6 +65,7 @@ The first five phases address the two reported problems. Each plan has its own r
 | [45 Resolve shared components and imports](plans/45-components.md) | High | Resolve selected components reproducibly and explain every unresolved reference. |
 | [46 Expand scorer targets and benchmark variants](plans/46-evaluation.md) | Medium | Compare named configurations with reproducible task, stage and worker evidence. |
 | [47 Verify end-to-end compatibility](plans/47-conformance.md) | High | Publish verified support and migration instructions for the chosen upstream pin. |
+| [48 Compare configurations with live models](plans/48-live-trials.md) | Low | Measure two builder configurations with authorized, cost-limited model calls. |
 
 ## Review and verification
 

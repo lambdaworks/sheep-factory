@@ -8,19 +8,29 @@ import {
   writeFileSync,
   rmSync,
   renameSync,
+  mkdirSync,
 } from "node:fs";
 import { resolve, join } from "node:path";
 import { parse, stringify } from "yaml";
 import { benchmarkDemo } from "../../src/benchmark/demo.ts";
-import { prepare, type Plan } from "../../src/benchmark/plan.ts";
-import { compare } from "../../src/benchmark/report.ts";
+import {
+  prepare,
+  previewBenchmark,
+  configurationSuites,
+  type Plan,
+} from "../../src/benchmark/plan.ts";
+import { compare, withinBudget } from "../../src/benchmark/report.ts";
 import {
   runBenchmark,
   showBenchmark,
   cancelBenchmark,
 } from "../../src/benchmark/project.ts";
 import { active, importFactory } from "../../src/factory/revisions.ts";
-import { resolveFactory } from "../../src/factory/resolve.ts";
+import {
+  compatibility,
+  inspectFactory,
+  resolveFactory,
+} from "../../src/factory/resolve.ts";
 import {
   review,
   pendingChanges,
@@ -492,4 +502,204 @@ test("a changed stage prompt is allowed but a delivery with the same bug reserve
     /contacts overlaps/,
   );
   assert.deepEqual(p.cmd("benchmark", "list"), []);
+});
+
+const configurations = [
+  { name: "Current" },
+  { name: "Smaller", workers: [{ worker: "builder", model: "gpt-5-mini" }] },
+];
+function configure(
+  p: ReturnType<typeof setup>,
+  value: unknown = configurations,
+) {
+  const dir = join(p.baseline, "benchmarks/records");
+  modify(join(dir, "suite.yaml"), (d) => (d.configurations = value));
+  const path = join(dir, "builder.mjs");
+  writeFileSync(
+    path,
+    readFileSync(path, "utf8")
+      .replace("{instructions,files}", "{harness,files}")
+      .replace(
+        'instructions.includes("Keep the first record for each stable ID.")',
+        'harness.model === "gpt-5-mini"',
+      ),
+  );
+}
+
+test("two named configurations run on the same pinned tasks and record their provenance", (t) => {
+  const p = setup(t);
+  configure(p);
+  const revision = p.cmd("factory", "import", p.baseline, "--bind").revision;
+  const preview = p.cmd("benchmark", "plan", "records");
+  assert.equal(preview.expectedTrials, 8);
+  assert.equal(preview.maxTrials, 8);
+  assert.equal(preview.costCeilingUsd, 0);
+  assert.equal(preview.expectedCostUsd, 0);
+  assert.deepEqual(
+    preview.pinned.map((x: any) => x.commit),
+    [p.commit, p.commit],
+  );
+  const improve = () => p.cmd("panel", "improve").result.improve;
+  assert.equal(improve().configurations[0].expectedTrials, 8);
+  assert.deepEqual(p.cmd("benchmark", "list"), []);
+
+  const run = p.cmd("benchmark", "compare", "models", "records");
+  assert.equal(run.report.verdict, "eligible", JSON.stringify(run.trials));
+  assert.equal(run.report.wins, 2);
+  assert.equal(run.trials.length, 8);
+  for (const trial of run.trials) {
+    const first = trial.arm === "baseline";
+    assert.equal(trial.commit, p.commit);
+    assert.deepEqual(trial.provenance, {
+      worker: "builder",
+      configuration: {
+        name: first ? "Current" : "Smaller",
+        revision,
+        harness: {
+          type: "codex",
+          model: first ? "gpt-5" : "gpt-5-mini",
+          reasoningLevel: first ? "medium" : null,
+        },
+      },
+      scorer: {
+        name: "node-test-tap-v1",
+        digest: run.plan.tasks.find((x: any) => x.id === trial.id).judgeDigest,
+      },
+    });
+  }
+  const forged = structuredClone(run.trials);
+  forged[0].provenance.configuration.name = "Smaller";
+  const checked = compare(run.plan, forged, "complete");
+  assert.equal(checked.verdict, "inconclusive");
+  assert.deepEqual(checked.tasks[0]!.missing, [0]);
+
+  for (const table of ["delivery_events", "quality_events", "deliveries"])
+    assert.equal(p.store.db.prepare("SELECT 1 FROM " + table).get(), undefined);
+  const [item] = review(p.store).benchmarks;
+  assert.equal(item!.approval, null);
+  assert.deepEqual(pendingChanges(p.store), []);
+  assert.deepEqual(improve().instructions, []);
+  assert.throws(
+    () =>
+      revisionCommand(p.store, {
+        version: 1,
+        projectId: p.store.projectId,
+        command: "approve",
+        requestId: "force",
+        proposal: item!.decisionKey,
+        comparison: item!.digest,
+        experiment: "models",
+        base: revision,
+        candidate: revision,
+        generation: 1,
+      }),
+    /no revision to approve/,
+  );
+  assert.equal(active(p.store).generation, 1);
+  assert.throws(
+    () => prepare(p.store, "records", revision, revision),
+    /named configurations/,
+  );
+});
+
+test("unsupported configurations are explained before a comparison is saved", (t) => {
+  const p = setup(t);
+  const small = configurations[1]!;
+  const builder = (override: object) => [
+    configurations[0],
+    { name: "Other", workers: [{ worker: "builder", ...override }] },
+  ];
+  const cases: [unknown, string, string][] = [
+    [[small], "/configurations", "unsupported"],
+    [[...configurations, { name: "Third" }], "/configurations", "unsupported"],
+    [[small, structuredClone(small)], "/configurations/1/name", "invalid"],
+    [[{ name: "Smaller " }, small], "/configurations/1/name", "invalid"],
+    [[{ name: "A" }, { name: "B" }], "/configurations", "invalid"],
+    [
+      [
+        configurations[0],
+        { name: "R", workers: [{ worker: "reviewer", model: "gpt-5-mini" }] },
+      ],
+      "/configurations/1/workers/0/worker",
+      "unsupported",
+    ],
+    [
+      [
+        configurations[0],
+        { name: "R", workers: [{ worker: "missing", model: "gpt-5-mini" }] },
+      ],
+      "/configurations/1/workers/0/worker",
+      "invalid",
+    ],
+    [
+      builder({ harness: { type: "claude", model: "opus" } }),
+      "/configurations/1/workers/0/harness/type",
+      "unsupported",
+    ],
+    [
+      builder({ model: "router:team/fast" }),
+      "/configurations/1/workers/0/model",
+      "unresolved",
+    ],
+  ];
+  for (const [value, field, code] of cases) {
+    configure(p, value);
+    const { diagnostics, executable } = compatibility(
+      inspectFactory(p.baseline).manifest,
+    );
+    const issue = diagnostics.find((d) => d.file.endsWith("suite.yaml"));
+    assert.deepEqual([issue?.field, issue?.code], [field, code]);
+    assert.equal(executable, false);
+  }
+  configure(p);
+  modify(join(p.baseline, "benchmarks/records/suite.yaml"), (d) => {
+    d.correctnessScorer = { runner: "gpu" };
+  });
+  assert.throws(() => resolveFactory(p.baseline), /Custom runners/);
+  modify(join(p.baseline, "benchmarks/records/suite.yaml"), (d) => {
+    delete d.correctnessScorer;
+  });
+  mkdirSync(join(p.baseline, "runners"));
+  writeFileSync(join(p.baseline, "runners/host.yaml"), "platform: {os: macos}");
+  modify(join(p.baseline, "factory.yaml"), (d) => {
+    d.workerDefaults = { ...d.workerDefaults, runner: "host" };
+  });
+  importFactory(p.store, resolveFactory(p.baseline), true);
+  assert.deepEqual(configurationSuites(p.store), []);
+  assert.throws(
+    () => previewBenchmark(p.store, "records"),
+    /do not support execution requirements/,
+  );
+  assert.deepEqual(p.cmd("benchmark", "list"), []);
+});
+
+test("trial and cost limits stop a configuration comparison", async (t) => {
+  const p = setup(t);
+  configure(p);
+  modify(join(p.baseline, "benchmarks/records/suite.yaml"), (d) => {
+    d["x-herdr"].maxTrials = 3;
+    delete d["x-herdr"].protocol;
+  });
+  importFactory(p.store, resolveFactory(p.baseline), true);
+  const preview = previewBenchmark(p.store, "records");
+  assert.equal(preview.expectedTrials, 8);
+  assert.equal(preview.plannedTrials, 3);
+  const run = await runBenchmark(p.store, "short", "records");
+  assert.equal(run.trials.length, 3);
+  assert.equal(run.report.state, "budget");
+  assert.equal(run.report.verdict, "inconclusive");
+  const limits = { ...run.plan.limits, maxTrials: 10, costCeilingUsd: 1 };
+  const cost = (...usd: number[]) =>
+    withinBudget(
+      limits,
+      usd.map((costUsd) => ({ ...run.trials[0]!, costUsd })),
+    );
+  assert.equal(cost(), true);
+  assert.equal(cost(0.4, 0.4), true);
+  assert.equal(cost(0.5, 0.5), false);
+  assert.equal(cost(NaN), false);
+  assert.equal(
+    withinBudget({ ...limits, costCeilingUsd: 0 }, run.trials),
+    true,
+  );
 });

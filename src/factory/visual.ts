@@ -1,3 +1,4 @@
+import { taskScorerFile } from "./scorers.ts";
 import { entryOptions } from "../delivery/entry.ts";
 import { formatEdit } from "./format-edit.ts";
 import { buildIndex } from "./profile.ts";
@@ -156,9 +157,7 @@ function project(resolved: Prepared) {
         body: documentFor(file.path, source.read(file.path)).body.trim(),
       });
   }
-  const scorer = manifest.files.find((f) =>
-    /^scorers\/[^/]+\/scorer\.md$/.test(f.path),
-  )?.path;
+  const scorer = taskScorerFile(manifest);
   if (scorer && manifest.scorer) {
     values.rubric = manifest.scorer.rubric;
     values.passing = String(manifest.scorer.passingScore);

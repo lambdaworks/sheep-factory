@@ -221,7 +221,7 @@ node "$cli" quality cost accepted-run 1 0.37
 
 The [shadow evaluator](docs/specs/06-quality.md) runs locally when the pinned revision sets `x-herdr.shadowThreshold`. The [example task scorer](examples/reminders/scorers/delivery/scorer.md) also runs locally. Older imports keep their original files. Run the demo in a fresh checkout to try the new example.
 
-Set `SHEEP_FACTORY_SCORING=off` in the launching environment to disable scoring independently. An imported Codex task scorer requires explicit opt-in with `SHEEP_FACTORY_MODEL_SCORES=1` in the environment recording the final decision. This permits one additional model request containing the task, patch, checks and reviews. It can incur charges. The input and time limits are described in the [quality specification](docs/specs/06-quality.md).
+Set `SHEEP_FACTORY_SCORING=off` in the launching environment to disable scoring independently. Imported Codex scorers require explicit opt-in with `SHEEP_FACTORY_MODEL_SCORES=1` in the environment recording the final decision. This permits one additional model request for the task and one for each stage result a scorer targets. A task request contains the task, patch, checks and reviews. A stage or worker request contains the task, that output and check facts. It can incur charges. The input and time limits are described in the [quality specification](docs/specs/06-quality.md).
 
 ### Investigate a threshold change
 
@@ -271,6 +271,8 @@ The candidate adds one instruction to `workers/builder/skills/retry/SKILL.md`. T
 Open **Improve → Experiments** in that checkout and select the experiment to [review paired results](docs/images/33-change.png). Use **Cancel benchmark** during a run or run `node "$cli" benchmark cancel record-policy` from another terminal in the same checkout with the same CLI path. Completed trials stay visible. List earlier experiments with `node "$cli" benchmark list`.
 
 For your own project, see the [suite format](docs/specs/04-factory.md#offline-benchmark-suites). Import both factories. Use `benchmark run ID SUITE CANDIDATE [BASELINE]` with a new experiment ID, a suite directory name and full revision digests. The baseline defaults to the active revision. Passing both digests lets you compare two imports without binding either one. Inspect the [eligibility rules](docs/specs/07-improvement.md#iteration-08-benchmarks) before interpreting the result. No result switches the active revision.
+
+A suite can also compare [two named builder configurations](docs/specs/04-factory.md#named-configurations). Run `benchmark plan SUITE` to see the expected trials and limits, then `benchmark compare ID SUITE` to start. The offline builder makes no model requests.
 
 ### Approve and undo a local change
 

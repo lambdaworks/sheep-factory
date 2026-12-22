@@ -2,6 +2,7 @@ import { factoryCommand } from "../../src/factory/cli.ts";
 import { parse, stringify } from "yaml";
 import { checkFile } from "../../mod/check.js";
 import { mutate } from "../../src/panel/bridge.ts";
+import { taskScorerFile } from "../../src/factory/scorers.ts";
 import { visualFactory } from "../../src/factory/visual.ts";
 import type { Components } from "../../src/factory/shared-source.ts";
 import { test, type TestContext } from "node:test";
@@ -135,6 +136,39 @@ test("Git imports preserve local overrides, scheduled definitions and offline re
   assert.ok(!existsSync(join(tree, "workers/@tools")));
   assert.equal([...automationPlans(store)][0]?.a.enabled, false);
   assert.equal(snapshot(store).graph?.ready, true);
+});
+
+test("shared scorers resolve with scoped targets and stay read-only", (t) => {
+  const { store, local, shared, commit, resolve, read } = fixture(t);
+  const scorer = "scorers/patch/scorer.md";
+  shared(
+    "warp-factory-component-exports.yaml",
+    "schemaVersion: '0.2.0'\nbundles: {delivery: {workers: [builder], automations: [nightly], scorers: [patch]}}",
+  );
+  shared(
+    scorer,
+    read("scorers/delivery/scorer.md")
+      .replace("Delivery efficiency", "Patch checks")
+      .replace("scopeMode: task", "workers: [builder]"),
+  );
+  commit();
+  assert.throws(resolve, /worker/i);
+  local(
+    "factory.yaml",
+    read("factory.yaml").replaceAll("worker: builder", "worker: tools/builder"),
+  );
+  const input = resolve();
+  const { manifest, revision } = input;
+  importFactory(store, input, true);
+  assert.deepEqual(
+    manifest.scorers?.map((s) => [s.name, s.target?.names]),
+    [
+      ["Delivery efficiency", undefined],
+      ["Patch checks", ["tools/builder"]],
+    ],
+  );
+  assert.equal(taskScorerFile(manifest), "scorers/delivery/scorer.md");
+  assert.equal(ready(store, revision), true);
 });
 
 test("moving branches surface a review diff without changing disk or the active pin", (t) => {

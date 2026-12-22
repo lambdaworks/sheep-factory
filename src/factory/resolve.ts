@@ -3,6 +3,7 @@ import type { Access, Components } from "./shared-source.ts";
 import { executionRequirements } from "./requirements.ts";
 import { graph } from "./blueprint.ts";
 import { suites } from "../benchmark/suite.ts";
+import { resolveScorers } from "./scorers.ts";
 import {
   checkRegistry,
   workflowAdapters,
@@ -32,7 +33,6 @@ import {
   type Permissions,
   capabilityIssues,
   type Harness,
-  type Scorer,
 } from "./portable.ts";
 type Controls = {
   version: 1;
@@ -184,46 +184,6 @@ function workers(tree: ResolvedFactory) {
   return Object.fromEntries(resolved);
 }
 
-function taskScorer(tree: ResolvedFactory) {
-  const defaults = tree.factory.scorerDefaults;
-  const scorers = [...tree.documents.values()].filter(
-    (r) => r.kind === "scorer",
-  );
-  if (!scorers.length) return;
-  if (scorers.length > 1)
-    unsupported(scorers[1]!.file, "/", "Use one uniquely named task scorer.");
-  const { file, data, body } = scorers[0]!;
-  const spec = data as Scorer;
-  if (spec.scopeMode !== "task")
-    unsupported(file, "/scopeMode", "Select the task target only.");
-  checkPermissions(file, spec);
-  const { labels, passingScore } = spec;
-  if (!spec.name.trim()) invalid(file, "/name", "Give the scorer a name.");
-  const model = spec.model ?? defaults?.model;
-  if (!model?.trim())
-    unsupported(file, "/model", "Set model here or in scorerDefaults.");
-  if (
-    model === "herdr-checks-v1" &&
-    (labels.length !== 2 ||
-      !labels.some((l) => l.value === "clean" && l.score >= passingScore) ||
-      !labels.some((l) => l.value === "needs-work" && l.score < passingScore))
-  )
-    invalid(
-      file,
-      "/labels",
-      "The local checks scorer requires clean and needs-work labels.",
-    );
-  const resolved = {
-    name: spec.name,
-    model,
-    labels,
-    passingScore,
-    samplingRate: spec.samplingRate ?? 100,
-    rubric: body,
-  };
-  return { ...resolved, version: hash(canonical(resolved)) };
-}
-export type TaskScorer = NonNullable<ReturnType<typeof taskScorer>>;
 function executionPlan(
   tree: ResolvedFactory,
   original: Source,
@@ -255,12 +215,13 @@ function executionPlan(
   const settings = controls(f["x-herdr"]);
   const staff = workers(tree);
   const blueprint = graph(tree, staff);
-  const scorer = taskScorer(tree);
-  const benchmarks = suites(
-    source,
-    repository,
-    blueprint.stages[buildIndex(blueprint.stages)]!,
-  );
+  const scoring = resolveScorers(tree, blueprint.stages, checkPermissions);
+  const build = blueprint.stages[buildIndex(blueprint.stages)]!;
+  const benchmarks = suites(source, repository, {
+    name: build.name,
+    worker: build.worker,
+    harness: staff[build.worker]!.harness,
+  });
 
   const execution = executionRequirements(tree);
   const manifest = {
@@ -282,7 +243,7 @@ function executionPlan(
     ...(tree.automations.length ? { automations: tree.automations } : {}),
     blueprint,
     scorerDefaults: f.scorerDefaults ?? {},
-    scorer,
+    ...scoring,
     ...(benchmarks.length ? { benchmarks } : {}),
   };
   return {

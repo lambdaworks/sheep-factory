@@ -24,6 +24,7 @@ export function suggestions(store: Store) {
   const { manifest } = showFactory(store);
   const patterns = review.patterns.filter((p) => !p.suppressed && p.automatic);
   return (manifest.benchmarks ?? []).flatMap((suite) => {
+    if (suite.configurations) return [];
     const discovery = suite.config.discovery;
     const items = patterns.map((p) => ({
       source: p.patternId,

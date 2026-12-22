@@ -6,12 +6,13 @@ import { apply, requireState } from "../delivery/git.ts";
 import { offlineNode, scratch } from "../delivery/isolation.ts";
 import { schemas, type Results } from "../delivery/protocol.ts";
 import { digestOf } from "../improve/replay.ts";
-import type { Prepared, Slot } from "./plan.ts";
+import { provenance, type Prepared, type Slot } from "./plan.ts";
 
 const validBuild = new Ajv({ ownProperties: true }).compile<Results["build"]>(
   schemas.build,
 );
 export type Trial = Slot & {
+  provenance?: ReturnType<typeof provenance>;
   commit: string;
   inputDigest: string;
   durationMs: number;
@@ -112,6 +113,7 @@ export async function runTrial(
     deadline = start + p.suite.config.timeoutMs;
   const trial: Trial = {
     ...slot,
+    provenance: provenance(p.draft, p.worker, slot),
     commit: task.commit,
     inputDigest: digestOf(files),
     durationMs: 0,
@@ -130,6 +132,9 @@ export async function runTrial(
         instructions: p.builders[slot.arm].instructions,
         prompt: task.prompt,
         files,
+        ...(p.draft.configurations
+          ? { harness: p.builders[slot.arm].harness }
+          : {}),
       }),
     );
     const { exit, output } = await execute(

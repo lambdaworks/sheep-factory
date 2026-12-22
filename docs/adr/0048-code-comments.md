@@ -192,6 +192,24 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 - `showBenchmark`: Reruns can freeze an identical plan. Each experiment gets its own decision.
 
+`src/benchmark/configurations.ts`
+
+- `resolveConfigurations`: The first configuration is the baseline. An empty override list keeps the builder's own settings, so a suite can compare against current behavior.
+- `expectation`: The offline builder makes no model requests, so the expected cost is zero.
+
+`src/benchmark/plan.ts`
+
+- `prepareConfigurations`: Both arms use the active revision. Only the builder's model or harness varies.
+- `previewBenchmark`: Read-only. The owner can inspect the limits before running anything.
+
+`src/benchmark/report.ts`
+
+- `withinBudget`: An unmeasured cost stops the comparison because the ceiling can no longer be enforced.
+
+`src/benchmark/trial.ts`
+
+- `provenance`: Trials saved before Phase 46 have none.
+
 ### src/cli.ts
 
 `src/cli.ts`
@@ -348,6 +366,12 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 - `marker`: Editors that use yaml-language-server (VS Code, Zed, Neovim and others) read the first-line comment and resolve its path relative to the file.
 
+`src/factory/scorers.ts`
+
+- `checkLocal`: The local judge reads independent check results. Only Build produces a patch those checks can measure.
+- `resolveScorers`: Keep the original manifest shape, and therefore the revision digest, for a factory with a single task scorer. A task scorer has no `target` because its version predates scoped scorers.
+- `taskScorerFile`: Return only authored files. A shared scorer has no editable file in the checkout.
+
 `src/factory/selections.ts`
 
 - `selectSources`: Excluded files were checked during import and have no frozen bytes.
@@ -488,7 +512,18 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 - `seal`: The gate is already committed. A racing owner decision wins by delivery version.
 - `predict`: A missing record becomes a coverage gap. Never change delivery state on a scoring error.
-- `completed`: Launch after the enclosing decision and receipt transaction has returned.
+- `completed`: The first task score keeps the run identity used by earlier records.
+- `score`: Only a task score counts the attempts it took. A scoped score judges the final Build output.
+- `score`: Launch after the enclosing decision and receipt transaction has returned.
+
+`src/quality/report.ts`
+
+- `scorerResults`: A replacement run supersedes the earlier result even when it has no score. Scores saved before scoped targets describe the whole task.
+
+`src/quality/targets.ts`
+
+- `stageResults`: Evidence replaced by owner rework is no longer in the closed snapshot, so an attempt never adds a result.
+- `subject`: Leaving out the attempt and digest makes a repeated event a duplicate.
 
 `src/quality/task.ts`
 

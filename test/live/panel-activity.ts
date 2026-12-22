@@ -27,6 +27,7 @@ for (const [section, prefix, count] of [
   ["Gates", "G", 15],
   ["Runners", "R", 8],
   ["Imports", "C", 6],
+  ["Evaluation", "V", 5],
 ] as const)
   test(
     section + " renders distinct native frames without submitting work",
@@ -120,7 +121,9 @@ workerDefaults:
           JSON.stringify({
             ...panelData(),
             draft,
-            ...(prefix === "I" ? { quality: improveQuality() } : {}),
+            ...(prefix === "I" || prefix === "V"
+              ? { quality: improveQuality() }
+              : {}),
           }),
       );
       const copy = (name: string) =>
@@ -133,6 +136,12 @@ workerDefaults:
       );
       if (prefix === "G")
         for (const name of ["automations", "events"])
+          writeFileSync(
+            join(home, "mods/sheep-factory/capture-" + name + ".js"),
+            copy(name),
+          );
+      if (prefix === "V")
+        for (const name of ["improve", "work"])
           writeFileSync(
             join(home, "mods/sheep-factory/capture-" + name + ".js"),
             copy(name),

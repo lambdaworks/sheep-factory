@@ -5,8 +5,8 @@ import { canonical } from "../factory/profile.ts";
 import { digestOf } from "../improve/replay.ts";
 import { id } from "../contract.ts";
 import { type Store } from "../storage/store.ts";
-import { prepare, type Plan } from "./plan.ts";
-import { compare } from "./report.ts";
+import { prepareComparison, type Draft, type Plan } from "./plan.ts";
+import { compare, withinBudget } from "./report.ts";
 import { overlaps, type Case } from "./suite.ts";
 import { runTrial, type Trial } from "./trial.ts";
 
@@ -47,7 +47,7 @@ function exists(store: Store, key: string, kind: Event["kind"]) {
     )
     .get(store.projectId, key, kind);
 }
-function freeze(store: Store, key: string, draft: Omit<Plan, "discoveryIds">) {
+function freeze(store: Store, key: string, draft: Draft) {
   transaction(store.db, () => {
     requireState(!exists(store, key, "plan"), "Choose a new experiment ID.");
     const discovery: Case[] = store.db
@@ -76,7 +76,9 @@ function freeze(store: Store, key: string, draft: Omit<Plan, "discoveryIds">) {
         discovery.push(...e.payload.limits.discovery);
         if (
           e.payload.candidate !== draft.candidate ||
-          e.payload.baseline !== draft.baseline
+          e.payload.baseline !== draft.baseline ||
+          canonical(e.payload.configurations) !==
+            canonical(draft.configurations)
         )
           discovery.push(...e.payload.tasks);
       }
@@ -155,12 +157,12 @@ export async function runBenchmark(
   store: Store,
   key: string,
   suite: string,
-  candidate: string,
+  candidate?: string,
   base?: string,
 ) {
   id(key);
   requireState(!exists(store, key, "plan"), "Choose a new experiment ID.");
-  const prepared = prepare(store, suite, candidate, base);
+  const prepared = prepareComparison(store, suite, candidate, base);
   requireState(
     probe(),
     "Offline isolation unavailable. Verify sandbox-exec before running benchmarks.",
@@ -179,17 +181,18 @@ export async function runBenchmark(
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", interrupt);
   try {
-    const budget = draft.order.slice(0, draft.limits.maxTrials);
-    for (const slot of budget) {
-      if (canceled()) break;
+    const trials: Trial[] = [];
+    for (const slot of draft.order) {
+      if (canceled() || !withinBudget(draft.limits, trials)) break;
       const trial = await runTrial(prepared, slot, controller.signal);
+      trials.push(trial);
       append(store, key, { kind: "trial", payload: trial });
     }
     transaction(store.db, () => {
       if (!canceled())
         append(store, key, {
           kind: "finish",
-          payload: budget.length < draft.order.length ? "budget" : "complete",
+          payload: trials.length < draft.order.length ? "budget" : "complete",
         });
     });
     return showBenchmark(store, key);

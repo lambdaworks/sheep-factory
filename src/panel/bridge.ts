@@ -43,6 +43,7 @@ import {
   revisionHistory,
 } from "../activation/service.ts";
 import { cancelBenchmark } from "../benchmark/project.ts";
+import { configurationSuites } from "../benchmark/plan.ts";
 import { draft, replay, reject } from "../improve/project.ts";
 import { examples, illustration } from "../improve/replay.ts";
 import { quality } from "../quality/report.ts";
@@ -525,6 +526,7 @@ export function panelCommand(
           improve: {
             ...evidence,
             instructions: suggestions(store),
+            configurations: configurationSuites(store),
             examples: examples(),
             illustration,
           },

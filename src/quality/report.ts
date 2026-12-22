@@ -4,6 +4,7 @@ import { load } from "../delivery/records.ts";
 import { transaction } from "../storage/database.ts";
 import { hash } from "../digest.ts";
 import { append } from "./events.ts";
+import type { ScoredResult } from "./targets.ts";
 
 type Score = {
   status: string;
@@ -12,6 +13,7 @@ type Score = {
   version?: string;
   [field: string]: unknown;
 };
+type ResultScore = Score & { name?: string; result?: ScoredResult };
 type Gate = {
   gateId: string;
   checkPassed?: boolean;
@@ -44,6 +46,7 @@ export type Case = {
   gates: Gate[];
   corrections: { reason: string; digest: string; at: string }[];
   taskScore?: Score;
+  scores?: ResultScore[];
 };
 
 function label(g?: Gate) {
@@ -62,6 +65,69 @@ function ratio(n: Case[], d: Case[]) {
     value: d.length ? n.length / d.length : null,
   };
 }
+function scorerResults(rows: Case[]) {
+  const groups = new Map<
+    string,
+    {
+      version: string;
+      name: string;
+      kind: ScoredResult["kind"];
+      results: {
+        runId: string;
+        stage?: string;
+        worker?: string;
+        attempt?: number;
+        status: string;
+        label?: unknown;
+        passed?: unknown;
+      }[];
+    }
+  >();
+  const seen = new Set<string>();
+  const latest = [...rows].sort((a, b) => b.started.localeCompare(a.started));
+  for (const row of latest)
+    for (const score of row.scores ?? []) {
+      const { kind, ...target } = score.result ?? { kind: "task" as const };
+      const { stage, worker, attempt } = target as Partial<
+        Exclude<ScoredResult, { kind: "task" }>
+      >;
+      const version = String(score.version);
+      const key = JSON.stringify([
+        version,
+        row.logicalTask ?? row.runId,
+        stage ?? null,
+      ]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      let group = groups.get(version);
+      if (!group)
+        groups.set(
+          version,
+          (group = { version, name: String(score.name), kind, results: [] }),
+        );
+      const { status, label, passed } = score;
+      group.results.push({
+        runId: row.runId,
+        stage,
+        worker,
+        attempt,
+        status,
+        label,
+        passed,
+      });
+    }
+  return [...groups.values()].map((group) => {
+    const scored = group.results.filter((r) => r.status === "scored");
+    const passed = scored.filter((r) => r.passed === true).length;
+    return {
+      ...group,
+      scored: scored.length,
+      passed,
+      passRate: scored.length ? passed / scored.length : null,
+    };
+  });
+}
+
 export function summarize(rows: Case[]) {
   const presented = rows.filter((r) => r.gates.length);
   const labeled = presented.filter((r) => label(r.gates[0]) !== "unknown");
@@ -139,6 +205,7 @@ export function summarize(rows: Case[]) {
   return {
     metrics,
     gaps,
+    scorers: scorerResults(rows),
     medianReviewMs,
     reviews,
     cost: {
@@ -260,6 +327,7 @@ export function quality(
       corrections: [],
     };
     const closed = new Map<string, number>();
+    const scores = new Map<string, ResultScore>();
     for (const e of gates.all(p, runId)) {
       if (e.event === "review_completed") {
         const gate = JSON.parse(String(e.gate));
@@ -312,13 +380,17 @@ export function quality(
       } else if (e.kind === "correction") row.corrections.push({ ...data, at });
       else if (e.kind === "cost") row.costs[Number(e.subject) - 1] = data.usd;
       else if (e.kind === "requested")
-        row.taskScore = {
+        scores.set(String(e.subject), {
           ...data,
           at,
           status: Date.now() - Date.parse(at) > 60000 ? "timeout" : "pending",
-        };
-      else if (e.kind === "task") row.taskScore = { ...data, at };
+        });
+      else if (e.kind === "task")
+        scores.set(String(e.subject), { ...data, at });
     }
+    if (scores.size) row.scores = [...scores.values()];
+    const task = scores.get(runId);
+    if (task) row.taskScore = task;
     rows.push(row);
   }
   return {

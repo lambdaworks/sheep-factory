@@ -448,7 +448,8 @@ test("task scorer defaults stay independent of workers and pin the complete rubr
   );
 });
 for (const [before, after] of [
-  ["scopeMode: task", "workers: [builder]"],
+  ["scopeMode: task", "workers: [foreman]"],
+  ["scopeMode: task", "stages: [review]"],
   ["needs-work", "clean"],
   ["score: 1", "score: 0.1"],
   ["samplingRate: 100", "samplingRate: 101"],

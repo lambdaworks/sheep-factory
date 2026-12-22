@@ -374,6 +374,7 @@ test("the portable graph and scorer rules apply before the local delivery profil
   );
   assert.equal(check().valid, true);
   assert.equal(check().diagnostics[0]?.code, "unsupported");
+  assert.equal(check().diagnostics[0]?.field, "/stages/0");
 });
 
 test("automation target, overrides, filters and schedule identity are resolved without dispatch", (t) => {
@@ -436,4 +437,72 @@ test("automation target, overrides, filters and schedule identity are resolved w
   }
   put(automation, "---\nextends: shared/nightly\n---\nReview.\n");
   assert.equal(check().diagnostics[0]?.code, "unresolved");
+});
+
+test("several scorers resolve exclusive targets and their own defaults", (t) => {
+  const { put, read, check, tree } = fixture(t);
+  const original = resolveFactory(tree);
+  const yaml = read("factory.yaml"),
+    source = read("scorers/delivery/scorer.md");
+  const scorer = (name: string, target: string, model = "model: judge") =>
+    put(
+      "scorers/" + name.toLowerCase() + "/scorer.md",
+      source
+        .replace("Delivery efficiency", name)
+        .replace("scopeMode: task", target)
+        .replace("model: herdr-checks-v1", model),
+    );
+  scorer("Build", "stages: [implement]", "model: herdr-checks-v1");
+  scorer("People", "workers: [foreman, reviewer]", "");
+  assert.equal(check().diagnostics[0]?.field, "/model");
+  put(
+    "factory.yaml",
+    yaml.replace(
+      "x-herdr:",
+      "scorerDefaults: {model: default-judge}\nx-herdr:",
+    ),
+  );
+  const { manifest } = resolveFactory(tree);
+  assert.equal(manifest.scorer?.version, original.manifest.scorer?.version);
+  assert.equal("scorers" in original.manifest, false);
+  assert.deepEqual(
+    manifest.scorers?.map((s) => [s.name, s.model, s.target]),
+    [
+      ["Build", "herdr-checks-v1", { kind: "stage", names: ["implement"] }],
+      ["Delivery efficiency", "herdr-checks-v1", undefined],
+      [
+        "People",
+        "default-judge",
+        { kind: "worker", names: ["foreman", "reviewer"] },
+      ],
+    ],
+  );
+  assert.equal(
+    new Set(manifest.scorers?.map((s) => s.version)).size,
+    manifest.scorers?.length,
+  );
+  const cases: [string, string, string, string][] = [
+    ["stages: [missing]", "model: judge", "/stages/0", "invalid"],
+    ["workers: [missing]", "model: judge", "/workers/0", "invalid"],
+    ["workers: [shared/judge]", "model: judge", "/workers/0", "unresolved"],
+    ["stages: [implement]\nworkers: [builder]", "model: judge", "/", "invalid"],
+    ["stages: []", "model: judge", "/stages", "invalid"],
+    ["stages: [review]", "model: herdr-checks-v1", "/stages/0", "unsupported"],
+    [
+      "scopeMode: task",
+      "model: judge\nrunner: team/gpu",
+      "/runner",
+      "unresolved",
+    ],
+    ["scopeMode: task", "model: 'router:team/fast'", "/model", "unresolved"],
+  ];
+  for (const [target, model, field, code] of cases) {
+    scorer("People", target, model);
+    const issue = check().diagnostics.find((d) =>
+      d.file.startsWith("scorers/people"),
+    );
+    assert.equal(issue?.code, code, target);
+    if (field !== "/") assert.equal(issue?.field, field, target);
+    assert.equal(check().executable, false);
+  }
 });

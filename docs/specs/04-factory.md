@@ -45,8 +45,8 @@ The [resource matcher](../../src/factory/resources.ts) selects the single-file s
 | `runners/*.yaml` | Platform requirements and worker overrides | Settings → Runners, Workers → Execution, Source | [Machine check before launch](02-runtime.md#runner-and-hook-requirements) |
 | Hooks, network and credential requirements | Preserve declarations and check local references | Source | Blocked if effective requirements cannot be enforced |
 | `imports/*.{yaml,yml}` and shared components | Preserve selectors, overrides, settings and export manifests | Settings → Imports and Source | [Pinned local Git exports](#shared-components) |
-| `scorers/*/scorer.md` | Names, targets, labels and rubrics | Source, plus Visual for local scoring | One optional task scorer with independent defaults |
-| Benchmark suites and tasks | Validate target, task inventory and named configurations | Source for YAML | [Paired offline suites](#offline-benchmark-suites) with a frozen builder and local controls |
+| `scorers/*/scorer.md` | Names, targets, labels and rubrics | Source, plus Visual for local scoring | Task, stage and worker scorers with independent defaults |
+| Benchmark suites and tasks | Validate target, task inventory and named configurations | Source for YAML | [Paired offline suites](#offline-benchmark-suites) for two revisions or two named builder configurations |
 
 ### Shared components
 
@@ -93,6 +93,8 @@ The [example factory](../../examples/reminders/factory.yaml) uses the local prof
 | `shadowSamplingRate` | Percentage from 0 to 100 for the local evaluator. Defaults to 100. |
 
 The [task scorer](../../examples/reminders/scorers/delivery/scorer.md) uses `scopeMode: task` and a nonempty Markdown rubric. Its model comes from the scorer or `scorerDefaults.model`. Supply distinct label values on both sides of the 0–1 passing score. A label equal to the passing score passes. Set `samplingRate` from 0 to 100 to sample completed tasks independently of the pre-decision evaluator. The local `herdr-checks-v1` classifier has fixed clean and needs-work semantics. Use a Codex scorer for a custom rubric.
+
+Declare several scorers with unique names. Each sets exactly one of `scopeMode: task`, `stages` or `workers`. Unknown targets are `invalid`. Scorers and targets from [pinned shared components](#shared-components) resolve like local ones. Missing imports and model routers stay `unresolved`. A scorer's own `runner` remains `unsupported`. `herdr-checks-v1` accepts the task, the Build stage or a worker assigned only to Build. Other targets need a scorer model. The first task scorer in path order supplies the task score shown in Work. See [ADR 0051](../adr/0051-evaluation-scopes.md) and [scoped results](06-quality.md#scoped-results).
 
 The check and Codex adapter versions identify the local configuration profile. Validation checks supported settings without contacting a model provider or running a check. Delivery must verify the executable, model access and isolation at launch.
 
@@ -174,10 +176,10 @@ Use [the CLI](../../README.md) to compare the latest imported paths with the act
 See the [working generator](../../src/benchmark/demo.ts) and [walkthrough](../../README.md#compare-builder-behavior). The importer applies both pinned Open Factory schemas, then validates these local restrictions.
 
 - Put `suite.yaml`, `builder.mjs` and `tasks/<slug>.yaml` under `benchmarks/<suite>/`. Use distinct suite names. Slugs start with a lowercase letter or digit and contain up to 64 lowercase letters, digits, underscores or dashes.
-- Target the builder through `worker` or its blueprint `stage`. Whole-task scope, configuration matrices and alternate correctness scorers need another adapter. List every task exactly once in `tasks` in execution order, with 1–100 entries.
+- Target the builder through `worker` or its blueprint `stage`. Whole-task scope and alternate correctness scorers need another adapter. See [named configurations](#named-configurations) for model and harness variants. List every task exactly once in `tasks` in execution order, with 1–100 entries.
 - Give each task a title, prompt, success criteria and one `startingRepoRefs` entry for the declared forge and repository. Use a full 40-digit commit in shorthand or structured form. The object must be a local commit before execution.
 - Each task's `x-herdr` requires `version: 1`, a stable `bugId`, `files`, `checks` and `acceptance`. List up to 32 existing UTF-8 modules with ordinary paths such as `src/save.mjs`. Use letters, digits, dashes and underscores in each component. Inputs are limited to 1 MiB per file and 16 MiB serialized per suite. Both test fields contain standalone Node test source with imports relative to the module tree root. The coordinator supplies each independently as `frozen.test.mjs`.
-- Export a default function from `builder.mjs`. It receives `{ instructions, prompt, files }` with a path-to-source map. Return the [delivery build payload](../../src/delivery/protocol.ts) with a summary and an array of edits. Each edit specifies an allowed path, replacement content or null for deletion, and an executable flag. Keep stdout free for the result.
+- Export a default function from `builder.mjs`. It receives `{ instructions, prompt, files }` with a path-to-source map. A configuration comparison also supplies `harness`. Return the [delivery build payload](../../src/delivery/protocol.ts) with a summary and an array of edits. Each edit specifies an allowed path, replacement content or null for deletion, and an executable flag. Keep stdout free for the result.
 
 The suite's local controls are illustrated below. Keep the limits explicit even for exploratory runs. A repetition runs both arms once per task. Use 1–10 repetitions, 1–1,000 total trials and 1–60,000 milliseconds per trial. The model cost ceiling is nonnegative. Omit only the protocol for exploratory work. An optional integer `protocol.observationWindow` sets the size of the [production follow-up](08-revisions.md#follow-up) and must be at least `minPairs`.
 
@@ -200,6 +202,21 @@ x-herdr:
     maxLosses: 0
     maxCheckRegressions: 0
 ```
+
+### Named configurations
+
+A suite can declare exactly two uniquely named `configurations`. The first is the baseline. Each may override the builder once with `model` or `harness`. Omit `workers` to keep the builder's current settings. A `model` override uses the Codex default reasoning level, as it does for a worker.
+
+```yaml
+configurations:
+  - name: Current
+  - name: Smaller
+    workers:
+      - worker: builder
+        harness: { type: codex, model: gpt-5-mini }
+```
+
+Resolution reports any other count, another worker, a harness other than `codex` or explicit credentials as `unsupported`. Duplicate names and identical settings are `invalid`. The builder program receives the resolved `harness` with its usual input. A suite with configurations cannot also compare instruction edits. A factory with [runner or hook requirements](02-runtime.md#runner-and-hook-requirements) cannot run either comparison. See the [comparison protocol](07-improvement.md#configuration-comparisons).
 
 ## Editor schemas
 

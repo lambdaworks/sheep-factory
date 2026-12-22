@@ -3,7 +3,13 @@ import { localCore } from "../support/core.ts";
 import { grant, remote, serve } from "../../src/machine/remote.ts";
 import { deliveryCommand } from "../../src/delivery/cli.ts";
 import { quality, qualityCommand } from "../../src/quality/report.ts";
-import { seal } from "../../src/quality/events.ts";
+import { append, completed, seal } from "../../src/quality/events.ts";
+import { scoreTask } from "../../src/quality/task.ts";
+import {
+  scoredResults,
+  stageResults,
+  subject,
+} from "../../src/quality/targets.ts";
 import { fileURLToPath } from "node:url";
 import { requireCodex } from "../../src/delivery/codex.ts";
 import { panelCommand } from "../../src/panel/bridge.ts";
@@ -29,7 +35,7 @@ import {
 import { join, dirname } from "node:path";
 import { Store } from "../../src/storage/store.ts";
 import type { Terminal } from "../../src/runtime/core.ts";
-import { importFactory } from "../../src/factory/revisions.ts";
+import { importFactory, showFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { demoTask, demoEdits, seed } from "../../src/delivery/demo.ts";
 import { git } from "../../src/delivery/git.ts";
@@ -48,6 +54,7 @@ import { exclusive, register } from "../../src/delivery/coordinator.ts";
 import {
   load,
   history,
+  retain,
   save,
   verifyEvidence,
   type Run,
@@ -1067,4 +1074,147 @@ test("a second driver leaves a run to its live coordinator instead of recording 
       .get("owned")?.pid,
     null,
   );
+});
+
+test("stage and worker scorers identify the accepted attempt and record it once", (t) => {
+  const { root: base, open } = workspace(t);
+  const root = join(base, "project");
+  seed(root, { factory: true });
+  const dir = join(root, ".factory/scorers");
+  const source = readFileSync(join(dir, "delivery/scorer.md"), "utf8");
+  for (const [name, target, rate, model] of [
+    ["Build", "stages: [implement]", 100, "herdr-checks-v1"],
+    ["Builder", "workers: [builder]", 100, "herdr-checks-v1"],
+    ["Never", "stages: [implement]", 0, "herdr-checks-v1"],
+    ["Reviews", "stages: [scope, review]", 100, "judge"],
+    ["Second task", "scopeMode: task", 100, "herdr-checks-v1"],
+  ] as const) {
+    const folder = join(dir, name.toLowerCase().replace(" ", "-"));
+    mkdirSync(folder);
+    writeFileSync(
+      join(folder, "scorer.md"),
+      source
+        .replace("Delivery efficiency", name)
+        .replace("scopeMode: task", target)
+        .replace("samplingRate: 100", "samplingRate: " + rate)
+        .replace("model: herdr-checks-v1", "model: " + model),
+    );
+  }
+  const store = open(root);
+  importFactory(store, resolveFactory(join(root, ".factory")), true);
+  const { core } = localCore(process.env);
+  create(store, "scored");
+  const first = drive(store, core, "scored");
+  assert.equal(first.state, "await_owner", first.reason);
+  const rejected = first.evidence.build;
+  decide(
+    store,
+    "scored",
+    first.gate!,
+    "rework",
+    "Test an offline replay",
+    first.version,
+    undefined,
+    "defect",
+  );
+  const second = drive(store, core, "scored");
+  decide(store, "scored", second.gate!, "accept", "");
+  const done = load(store, "scored");
+  const read = () => quality(store, { cohort: "demo" }).cases[0]!;
+  const scores = read().scores!;
+  const of = (name: string) => scores.filter((s) => s.name === name);
+  assert.equal(scores.length, 7);
+  const build = {
+    stage: "implement",
+    worker: "builder",
+    attempt: 2,
+    evidence: done.evidence.build,
+  };
+  assert.notEqual(done.evidence.build, rejected);
+  assert.deepEqual(of("Build")[0]!.result, { kind: "stage", ...build });
+  assert.deepEqual(of("Builder")[0]!.result, { kind: "worker", ...build });
+  assert.equal(of("Build")[0]!.label, "clean");
+  assert.equal(read().taskScore?.name, "Delivery efficiency");
+  assert.equal(read().taskScore?.label, "needs-work");
+  assert.equal(of("Second task")[0]!.label, "needs-work");
+  assert.equal(of("Never")[0]!.status, "unsampled");
+  assert.deepEqual(
+    of("Reviews").map((s) => [
+      s.status,
+      s.result?.kind === "stage" && [s.result.stage, s.result.attempt],
+    ]),
+    [
+      ["disabled", ["scope", 1]],
+      ["disabled", ["review", 2]],
+    ],
+  );
+  completed(store, done);
+  assert.deepEqual(read().scores, scores);
+  assert.equal(
+    quality(store, { cohort: "demo" }).scorers.find((s) => s.name === "Build")
+      ?.results.length,
+    1,
+  );
+  assert.deepEqual(quality(store).scorers, []);
+});
+
+test("a scoped model scorer reads only the selected output and runs once", (t) => {
+  const { root: base, open } = workspace(t);
+  const root = join(base, "project"),
+    binary = join(base, "judge");
+  seed(root, { factory: true });
+  const file = join(root, ".factory/scorers/delivery/scorer.md");
+  writeFileSync(
+    file,
+    readFileSync(file, "utf8")
+      .replace("scopeMode: task", "workers: [builder]")
+      .replace("herdr-checks-v1", "offline-judge"),
+  );
+  const answer = JSON.stringify(
+    JSON.stringify({ label: "clean", rationale: "Fixture verified." }),
+  );
+  execFileSync("/usr/bin/cc", ["-x", "c", "-", "-o", binary], {
+    input: `
+#include <stdio.h>
+#include <string.h>
+int main(int argc,char **argv){
+ if(argc==2 && !strcmp(argv[1],"--version")){puts("codex-cli fixture");return 0;}
+ char text[65537]={0};fread(text,1,65536,stdin);
+ if(!strstr(text,"selected build")||!strstr(text,"Mark clean")||strstr(text,"other stage")||strstr(text,"private reason"))return 2;
+ FILE *out=fopen("answer.json","w");if(!out)return 3;
+ fputs(${answer},out);return fclose(out);
+}`,
+  });
+  const store = open(root);
+  mkdirSync(join(store.root, "codex-login"), { mode: 0o700 });
+  importFactory(store, resolveFactory(join(root, ".factory")), true);
+  const { manifest } = showFactory(store);
+  const scorer = manifest.scorers![0]!;
+  assert.equal(manifest.scorer, undefined);
+  const r = create(store, "judged", demoTask, { binary, auth: "chatgpt" });
+  const output = (summary: string) =>
+    Buffer.from(JSON.stringify({ payload: { summary } }));
+  retain(store, r, "scope", output("other stage"));
+  retain(store, r, "build", output("selected build"));
+  r.state = "discarded";
+  r.reason = "private reason";
+  save(store, r, "closed");
+  const [result, ...rest] = scoredResults(
+    scorer,
+    stageResults(store, manifest.blueprint, r),
+  );
+  assert.deepEqual(rest, []);
+  const key = subject(scorer.version, result!);
+  append(store, r, "requested", key, {
+    version: scorer.version,
+    name: scorer.name,
+    result,
+  });
+  const read = () => quality(store).cases[0]!;
+  assert.equal(read().scores![0]!.status, "pending");
+  for (let i = 0; i < 2; i++) scoreTask(store, r.runId, false, key);
+  assert.equal(read().scores!.length, 1);
+  assert.equal(read().scores![0]!.label, "clean");
+  assert.deepEqual(read().scores![0]!.result, result);
+  assert.equal(read().taskScore, undefined);
 });

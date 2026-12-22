@@ -1,6 +1,6 @@
 import { hash } from "../digest.ts";
 import type { Run } from "../delivery/records.ts";
-import type { TaskScorer } from "../factory/resolve.ts";
+import type { ResolvedScorer } from "../factory/scorers.ts";
 
 export const evaluator = "checks-v1";
 export function sampled(task: string, version: string, rate: number) {
@@ -46,7 +46,7 @@ export function judge(inputs: ReturnType<typeof facts>, threshold: number) {
     costUsd: 0,
   };
 }
-export function classify(scorer: TaskScorer, result: unknown) {
+export function classify(scorer: ResolvedScorer, result: unknown) {
   const answer = result as { label?: unknown; rationale?: unknown } | null;
   const label = scorer.labels.find((l) => l.value === answer?.label);
   if (

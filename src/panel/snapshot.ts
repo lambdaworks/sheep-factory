@@ -34,6 +34,7 @@ import { wake } from "../delivery/coordinator.ts";
 import { mapping, rootFile } from "../factory/source.ts";
 import { readObject } from "../storage/artifacts.ts";
 import type { Manifest } from "../factory/resolve.ts";
+import { taskScorerFile } from "../factory/scorers.ts";
 
 function promptSources(store: Store, manifest: Manifest) {
   const config =
@@ -139,10 +140,18 @@ function blueprint(
       model: manifest.scorer.model,
       passingScore: manifest.scorer.passingScore,
       samplingRate: manifest.scorer.samplingRate,
-      source: manifest.files.find((f) =>
-        /^scorers\/[^/]+\/scorer\.md$/.test(f.path),
-      )?.path,
+      source: taskScorerFile(manifest),
     },
+    scorers: manifest.scorers?.map(
+      ({ name, model, passingScore, samplingRate, target, file }) => ({
+        name,
+        model,
+        passingScore,
+        samplingRate,
+        target,
+        source: file,
+      }),
+    ),
     stages,
     ready: ready(store, revision),
     sources: manifest.files.map((file) => file.path),
