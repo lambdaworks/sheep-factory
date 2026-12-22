@@ -122,9 +122,10 @@ export function manage(store: Store, action: string, value: string) {
         .prepare(
           `SELECT 1 FROM deliveries WHERE project_id=? AND state NOT IN ('reported','accepted','discarded','canceled','failed')
  UNION ALL SELECT 1 FROM runs WHERE project_id=? AND state NOT IN ('completed','failed','canceled')
- UNION ALL SELECT 1 FROM benchmark_events e WHERE project_id=? AND kind='plan' AND NOT EXISTS(SELECT 1 FROM benchmark_events t WHERE t.project_id=e.project_id AND t.experiment=e.experiment AND kind IN ('finish','cancel'))`,
+ UNION ALL SELECT 1 FROM benchmark_events e WHERE project_id=? AND kind='plan' AND NOT EXISTS(SELECT 1 FROM benchmark_events t WHERE t.project_id=e.project_id AND t.experiment=e.experiment AND kind IN ('finish','cancel'))
+ UNION ALL SELECT 1 FROM live_events e WHERE project_id=? AND kind='plan' AND NOT EXISTS(SELECT 1 FROM live_events t WHERE t.project_id=e.project_id AND t.experiment=e.experiment AND kind IN ('finish','cancel'))`,
         )
-        .get(previous, previous, previous);
+        .get(previous, previous, previous, previous);
       if (busy)
         throw new CommandError(
           "conflict",

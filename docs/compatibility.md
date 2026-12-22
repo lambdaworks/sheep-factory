@@ -99,6 +99,6 @@ Follow [Convert a UTC daily task](operations.md#convert-a-utc-daily-task). The o
 - No live GitHub delivery has been received through a relay. The checks use synthetic signed requests.
 - Two [real Codex runs](plans/47-conformance.md#real-codex-runs-on-2026-12-22) have exercised an event, branches chosen at a gate and by Codex, recovery of a stopped coordinator, rework, review and scoring. Recovery of a Codex stage that itself fails has only run against a stand-in program.
 - Codex runs on a ChatGPT subscription record no cost.
-- The two-machine checks in [Run projects across Herdr machines](plans/36-remote-control.md) are still open.
+- Remote Linux runners have been tested in a container, not on a separate Linux computer. See [the two-host results](plans/36-remote-control.md#verified-on-2026-12-22).
 - One unsupported declaration in the **Blocked at import** group stops the whole factory, even if nothing uses it.
-- Comparing configurations with live models is only [proposed](plans/48-live-trials.md).
+- [Comparing configurations with live models](plans/48-live-trials.md) has only run against a stand-in Codex.

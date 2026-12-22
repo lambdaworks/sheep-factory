@@ -47,55 +47,68 @@ function exists(store: Store, key: string, kind: Event["kind"]) {
     )
     .get(store.projectId, key, kind);
 }
+export function reserve(store: Store, draft: Draft) {
+  const discovery: Case[] = store.db
+    .prepare(
+      "SELECT run_id,json_extract(snapshot,'$.logicalTask') AS logical,json_extract(snapshot,'$.task.task') AS prompt,json_extract(snapshot,'$.task.bugId') AS bug FROM delivery_events WHERE project_id=? AND version=1",
+    )
+    .all(store.projectId)
+    .flatMap((row) => {
+      const item = {
+        id: String(row.run_id),
+        bugId: String(row.bug ?? ""),
+        prompt: String(row.prompt),
+      };
+      return row.logical && row.logical !== row.run_id
+        ? [item, { ...item, id: String(row.logical) }]
+        : [item];
+    });
+  discovery.push(...draft.limits.discovery);
+  for (const row of store.db
+    .prepare(
+      "SELECT kind,payload,digest FROM benchmark_events WHERE project_id=? AND kind='plan' UNION ALL SELECT kind,payload,digest FROM live_events WHERE project_id=? AND kind='plan'",
+    )
+    .all(store.projectId, store.projectId)) {
+    const e = decode(row);
+    if (e.kind === "plan") {
+      discovery.push(...e.payload.limits.discovery);
+      if (
+        e.payload.candidate !== draft.candidate ||
+        e.payload.baseline !== draft.baseline ||
+        canonical(e.payload.configurations) !== canonical(draft.configurations)
+      )
+        discovery.push(...e.payload.tasks);
+    }
+  }
+  for (const task of draft.tasks) {
+    requireState(
+      !discovery.some((d) => overlaps(task, d)),
+      "Choose unseen holdout cases. " +
+        task.id +
+        " overlaps discovery or an earlier comparison.",
+    );
+  }
+  return [...new Set(discovery.map((d) => d.id))].sort();
+}
+export function requireNew(store: Store, key: string) {
+  requireState(
+    !store.db
+      .prepare(
+        "SELECT 1 FROM benchmark_events WHERE project_id=? AND experiment=? UNION ALL SELECT 1 FROM live_events WHERE project_id=? AND experiment=?",
+      )
+      .get(store.projectId, key, store.projectId, key),
+    "Choose a new experiment ID.",
+  );
+}
 function freeze(store: Store, key: string, draft: Draft) {
   transaction(store.db, () => {
-    requireState(!exists(store, key, "plan"), "Choose a new experiment ID.");
-    const discovery: Case[] = store.db
-      .prepare(
-        "SELECT run_id,json_extract(snapshot,'$.logicalTask') AS logical,json_extract(snapshot,'$.task.task') AS prompt,json_extract(snapshot,'$.task.bugId') AS bug FROM delivery_events WHERE project_id=? AND version=1",
-      )
-      .all(store.projectId)
-      .flatMap((row) => {
-        const item = {
-          id: String(row.run_id),
-          bugId: String(row.bug ?? ""),
-          prompt: String(row.prompt),
-        };
-        return row.logical && row.logical !== row.run_id
-          ? [item, { ...item, id: String(row.logical) }]
-          : [item];
-      });
-    discovery.push(...draft.limits.discovery);
-    for (const row of store.db
-      .prepare(
-        "SELECT * FROM benchmark_events WHERE project_id=? AND kind='plan'",
-      )
-      .all(store.projectId)) {
-      const e = decode(row);
-      if (e.kind === "plan") {
-        discovery.push(...e.payload.limits.discovery);
-        if (
-          e.payload.candidate !== draft.candidate ||
-          e.payload.baseline !== draft.baseline ||
-          canonical(e.payload.configurations) !==
-            canonical(draft.configurations)
-        )
-          discovery.push(...e.payload.tasks);
-      }
-    }
-    for (const task of draft.tasks) {
-      requireState(
-        !discovery.some((d) => overlaps(task, d)),
-        "Choose unseen holdout cases. " +
-          task.id +
-          " overlaps discovery or an earlier comparison.",
-      );
-    }
+    requireNew(store, key);
+    const discoveryIds = reserve(store, draft);
     append(store, key, {
       kind: "plan",
       payload: {
         ...draft,
-        discoveryIds: [...new Set(discovery.map((d) => d.id))].sort(),
+        discoveryIds,
       },
     });
   });
@@ -161,7 +174,7 @@ export async function runBenchmark(
   base?: string,
 ) {
   id(key);
-  requireState(!exists(store, key, "plan"), "Choose a new experiment ID.");
+  requireNew(store, key);
   const prepared = prepareComparison(store, suite, candidate, base);
   requireState(
     probe(),

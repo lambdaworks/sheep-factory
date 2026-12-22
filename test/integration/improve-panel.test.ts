@@ -151,6 +151,30 @@ test("Improve scopes evidence, previews a draft, gates replay actions and binds 
   );
   assert.match(planned, /stops this comparison early/);
   assert.match(planned, /benchmark compare models-aaaaaaaa models/);
+  assert.doesNotMatch(planned, /Live comparisons/);
+  Object.assign(data.improve, {
+    live: [
+      {
+        id: "measured",
+        state: "inspection",
+        suite: "models",
+        configurations: pair,
+        trials: 2,
+        expectedTrials: 8,
+        maxTrials: 8,
+        tokens: { used: 2200, ceiling: 20000, unknown: 1 },
+        inspect: { reason: "This request may have reached the model." },
+        report: { wins: 1, losses: 0, ties: 0 },
+      },
+    ],
+  });
+  const live = render();
+  assert.match(live, /Live comparisons Live {2}· {2}Real model requests/);
+  assert.match(live, /cannot be approved here/);
+  assert.match(live, /Needs inspection/);
+  assert.match(live, /2,200 of 20,000 {2}· {2}Usage unknown for 1 trial/);
+  assert.match(live, /may have reached the model/);
+  assert.ok(!actions.has("approve-change"));
 
   const [finished] = data.improve.benchmarks;
   const { patch: _, ...plan } = finished!.plan!;

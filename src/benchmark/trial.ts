@@ -8,9 +8,9 @@ import { schemas, type Results } from "../delivery/protocol.ts";
 import { digestOf } from "../improve/replay.ts";
 import { provenance, type Prepared, type Slot } from "./plan.ts";
 
-const validBuild = new Ajv({ ownProperties: true }).compile<Results["build"]>(
-  schemas.build,
-);
+export const validBuild = new Ajv({ ownProperties: true }).compile<
+  Results["build"]
+>(schemas.build);
 export type Trial = Slot & {
   provenance?: ReturnType<typeof provenance>;
   commit: string;
@@ -102,6 +102,37 @@ async function judge(
   return exit === 0;
 }
 
+export async function grade(
+  trial: Pick<Trial, "editsDigest" | "checks" | "acceptance">,
+  task: Prepared["suite"]["tasks"][number],
+  files: Record<string, string>,
+  edits: Results["build"]["edits"],
+  deadline: number,
+  signal: AbortSignal,
+  enter: (stage: string) => void,
+) {
+  const root = scratch();
+  try {
+    apply(
+      root,
+      Object.entries(files).map(([path, content]) => ({
+        path,
+        content,
+        executable: false,
+      })),
+      task.files,
+    );
+    apply(root, edits, task.files);
+    trial.editsDigest = digestOf(edits);
+    for (const kind of ["checks", "acceptance"] as const) {
+      enter(kind);
+      trial[kind] = await judge(root, task[kind], deadline, signal);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 export async function runTrial(
   p: Prepared,
   slot: Slot,
@@ -120,11 +151,10 @@ export async function runTrial(
     costUsd: 0,
     status: "failed",
   };
-  const dirs: string[] = [];
+  let build = "";
   let stage = "builder";
   try {
-    const build = scratch();
-    dirs.push(build);
+    build = scratch();
     writeFileSync(join(build, "builder.mjs"), p.program);
     writeFileSync(
       join(build, "input.json"),
@@ -146,23 +176,15 @@ export async function runTrial(
     requireState(exit === 0, "Builder failed.");
     const result: unknown = JSON.parse(output);
     requireState(validBuild(result), "Invalid builder response.");
-    const root = scratch();
-    dirs.push(root);
-    apply(
-      root,
-      Object.entries(files).map(([path, content]) => ({
-        path,
-        content,
-        executable: false,
-      })),
-      task.files,
+    await grade(
+      trial,
+      task,
+      files,
+      result.edits,
+      deadline,
+      signal,
+      (kind) => (stage = kind),
     );
-    apply(root, result.edits, task.files);
-    trial.editsDigest = digestOf(result.edits);
-    for (const kind of ["checks", "acceptance"] as const) {
-      stage = kind;
-      trial[kind] = await judge(root, task[kind], deadline, signal);
-    }
     trial.status = performance.now() > deadline ? "timeout" : "complete";
   } catch (error) {
     trial.status = signal.aborted
@@ -172,7 +194,7 @@ export async function runTrial(
         : "failed";
     trial.detail = stage + " " + trial.status;
   } finally {
-    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+    if (build) rmSync(build, { recursive: true, force: true });
     trial.durationMs = Math.round(performance.now() - start);
   }
   return trial;

@@ -1,6 +1,6 @@
 # Open Factory alignment review
 
-**Phases 36–40 and 42–47 implemented · Phase 41 local events implemented · Phase 48 proposed · 2026-12-22**
+**Phases 36–40 and 42–47 implemented · Phase 41 local events implemented · Phase 48 implemented, real model run open · 2026-12-22**
 
 The goal is for a teammate to clone a repository, inspect the same factory, edit its definitions and review the changes in Git. Executing that factory still requires approval on the machine that will run it.
 
@@ -65,7 +65,7 @@ The first five phases address the two reported problems. Each plan has its own r
 | [45 Resolve shared components and imports](plans/45-components.md) | High | Resolve selected components reproducibly and explain every unresolved reference. |
 | [46 Expand scorer targets and benchmark variants](plans/46-evaluation.md) | Medium | Compare named configurations with reproducible task, stage and worker evidence. |
 | [47 Verify end-to-end compatibility](plans/47-conformance.md) | High | Publish verified support and migration instructions for the chosen upstream pin. |
-| [48 Compare configurations with live models](plans/48-live-trials.md) | Low | Measure two builder configurations with authorized, cost-limited model calls. |
+| [48 Compare configurations with live models](plans/48-live-trials.md) | Low | Measure two builder configurations with authorized, token-limited model calls. |
 
 ## Review and verification
 

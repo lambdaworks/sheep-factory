@@ -59,7 +59,7 @@ Iteration 05 delivers a usable local factory. Iteration 07 shows the first evide
 
 ## Open Factory alignment · 36–48
 
-See [what is supported](compatibility.md) for the current release. Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–40 and 42–47 are implemented. Phase 41 supports local custom events and verifies GitHub webhooks. The owner [sets up the relay](webhook-relay.md). A live GitHub delivery check and Phase 48 remain open.
+See [what is supported](compatibility.md) for the current release. Start with the [Open Factory alignment review](open-factory-alignment.md) for the confirmed gaps, proposed decisions and priorities. Phases 36–40 and 42–47 are implemented. Phase 41 supports local custom events and verifies GitHub webhooks. The owner [sets up the relay](webhook-relay.md). Phase 48 is implemented and tested with a stand-in Codex. A live GitHub delivery check and a real model comparison remain open.
 
 | Plan | Observable result |
 | --- | --- |
@@ -75,7 +75,7 @@ See [what is supported](compatibility.md) for the current release. Start with th
 | [45 Resolve shared components and imports](plans/45-components.md) | Resolve selected components reproducibly and explain every unresolved reference. |
 | [46 Expand scorer targets and benchmark variants](plans/46-evaluation.md) | Compare named configurations with reproducible task, stage and worker evidence. |
 | [47 Verify end-to-end compatibility](plans/47-conformance.md) | Publish verified support and migration instructions for the chosen upstream pin. |
-| [48 Compare configurations with live models](plans/48-live-trials.md) | Measure two builder configurations with authorized, cost-limited model calls. |
+| [48 Compare configurations with live models](plans/48-live-trials.md) | Measure two builder configurations with authorized, token-limited model calls. |
 
 ## Specification index
 
@@ -150,6 +150,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0050 Pin shared components from owner-selected Git repositories](adr/0050-shared-components.md)
 - [0051 Compare two builder configurations and score exact results](adr/0051-evaluation-scopes.md)
 - [0052 Verify GitHub webhooks and leave the relay to the owner](adr/0052-github-webhooks.md)
+- [0053 Limit live comparisons by trials and tokens](adr/0053-live-trials.md)
 
 ## Integration checks
 

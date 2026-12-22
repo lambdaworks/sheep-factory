@@ -137,6 +137,16 @@ test("same-name checkout isolation, aliases, capacity, stale actions and explici
   next.db
     .prepare("DELETE FROM runner_queue WHERE project_id=?")
     .run(next.projectId);
+  const live = (kind: string) =>
+    next.db
+      .prepare("INSERT INTO live_events VALUES (?,'paid',?,0,'now','null','')")
+      .run(a.store.projectId, kind);
+  live("plan");
+  assert.throws(
+    () => manage(next, "rebind", a.store.projectId),
+    /Close active work/,
+  );
+  live("cancel");
   manage(next, "rebind", a.store.projectId);
   assert.equal(active(open(moved)).activeRevision, a.revision);
   assert.equal(load(next, "same").state, "canceled");
@@ -1166,7 +1176,7 @@ test("upgrading from schema 22 keeps the owner of a running benchmark claim", (t
     adapter: "demo",
   });
   store.db.exec(
-    "DROP TABLE webhook_receipts; ALTER TABLE occurrences DROP COLUMN pid; PRAGMA user_version=22",
+    "DROP TABLE live_events; DROP TABLE webhook_receipts; ALTER TABLE occurrences DROP COLUMN pid; PRAGMA user_version=22",
   );
   const insert = store.db.prepare(
     "INSERT INTO occurrences VALUES(?,?,?,?,?,NULL)",

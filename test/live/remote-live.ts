@@ -386,7 +386,7 @@ exec ${cli} remote serve-machine
         0,
       );
     command(work + cli + " remote grant off >/dev/null");
-    assert.throws(status, /refused/);
+    assert.throws(status, /Invalid bridge identity/);
     invoke(["remove", "lab"]);
     const summary = JSON.parse(
       command(

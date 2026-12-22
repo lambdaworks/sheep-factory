@@ -44,6 +44,7 @@ import {
 } from "../activation/service.ts";
 import { cancelBenchmark } from "../benchmark/project.ts";
 import { configurationSuites } from "../benchmark/plan.ts";
+import { listLive } from "../benchmark/live.ts";
 import { draft, replay, reject } from "../improve/project.ts";
 import { examples, illustration } from "../improve/replay.ts";
 import { quality } from "../quality/report.ts";
@@ -527,6 +528,7 @@ export function panelCommand(
             ...evidence,
             instructions: suggestions(store),
             configurations: configurationSuites(store),
+            live: listLive(store),
             examples: examples(),
             illustration,
           },

@@ -61,7 +61,7 @@ export function improveView(v, body) {
   }
   if (s.page === "Setup") {
     factorySetup(v, body, locked);
-    if (!s.setup && data.benchmarks?.length)
+    if (!s.setup && (data.benchmarks?.length || data.live?.length))
       body.child(
         button(
           "saved-experiments",
@@ -250,6 +250,7 @@ function experiments(v, body, all, locked) {
     );
   for (const plan of v.state.data.improve.configurations ?? [])
     planned(v, body, plan);
+  liveComparisons(v, body);
   body.child(
     panel("HOW TO COMPARE")
       .child(
@@ -261,6 +262,72 @@ function experiments(v, body, all, locked) {
       .child(text("node src/cli.ts benchmark list").font_family("Menlo")),
   );
   group(v, body, "Threshold comparisons", replays);
+}
+
+const liveStates = {
+  authorized: ["Authorized", "neutral"],
+  running: ["Running", "active"],
+  interrupted: ["Interrupted", "neutral"],
+  inspection: ["Needs inspection", "failed"],
+  complete: ["Measured", "done"],
+  budget: ["Stopped at limit", "neutral"],
+  unmeasured: ["Usage unknown", "failed"],
+  canceled: ["Canceled", "neutral"],
+};
+function liveComparisons(v, body) {
+  const runs = v.state.data.improve.live ?? [];
+  if (!runs.length) return;
+  body
+    .child(groupTitle("Live comparisons", "Live  ·  Real model requests"))
+    .child(
+      note(
+        "Live results stay separate from offline comparisons and cannot be approved here.",
+      ),
+    );
+  for (const run of runs) {
+    const { tokens, report } = run;
+    const used =
+      tokens.used.toLocaleString("en-US") +
+      " of " +
+      tokens.ceiling.toLocaleString("en-US");
+    const card = panel("LIVE")
+      .child(
+        record(
+          v,
+          run.id,
+          run.suite +
+            "  ·  " +
+            quantity(report.wins, "win") +
+            "  ·  " +
+            quantity(report.losses, "regression"),
+          status(...liveStates[run.state]),
+        ),
+      )
+      .child(configurationPair(v, ...run.configurations))
+      .child(
+        fact(
+          v,
+          "Trials",
+          run.trials +
+            " of " +
+            run.expectedTrials +
+            "  ·  Limit " +
+            run.maxTrials,
+        ),
+      )
+      .child(
+        fact(
+          v,
+          "Tokens",
+          used + (tokens.unknown ? "  ·  Usage unknown for 1 trial" : ""),
+          tokens.unknown ? theme().ansi3 : undefined,
+        ),
+      );
+    if (run.estimatedUsd !== undefined)
+      card.child(fact(v, "Estimated cost", "$" + run.estimatedUsd.toFixed(2)));
+    if (run.inspect) card.child(notice(run.inspect.reason, "warning"));
+    body.child(card);
+  }
 }
 
 function planned(v, body, p) {

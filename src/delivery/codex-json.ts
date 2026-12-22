@@ -3,6 +3,31 @@ import { join } from "node:path";
 import { isolated, scratch } from "./isolation.ts";
 import { sessionPattern, type Input } from "./protocol.ts";
 export class CodexFailure extends Error {}
+export type Usage = { input: number; cached: number; output: number };
+export function readUsage(stdout: string): Usage | null {
+  try {
+    const events = stdout
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    const turns = events.filter((e) => e?.type === "turn.completed");
+    const usage = turns[0]?.usage;
+    const [input, cached, output] = [
+      usage?.input_tokens,
+      usage?.cached_input_tokens ?? 0,
+      usage?.output_tokens,
+    ];
+    return turns.length === 1 &&
+      !events.some((e) => e?.type === "turn.failed") &&
+      [input, cached, output].every((n) => Number.isSafeInteger(n) && n >= 0) &&
+      cached <= input &&
+      input + output > 0
+      ? { input, cached, output }
+      : null;
+  } catch {
+    return null;
+  }
+}
 const sessionError = "Codex did not confirm the expected session.";
 const errors: [RegExp, string][] = [
   [
@@ -59,6 +84,7 @@ export function codexJson(
   schema: unknown,
   prompt: string,
   confirm?: (id: string) => void,
+  measure?: (usage: Usage | null) => void,
 ): unknown {
   if (!input.binary) throw Error("Missing Codex adapter");
   const cwd = scratch();
@@ -78,7 +104,8 @@ export function codexJson(
     if (home && !session?.id) mkdirSync(home, { mode: 0o700 });
     const args = [
       "exec",
-      ...(session ? ["--json"] : ["--ephemeral"]),
+      ...(session ? [] : ["--ephemeral"]),
+      ...(session || measure ? ["--json"] : []),
       "--ignore-user-config",
       "--skip-git-repo-check",
       "--disable",
@@ -114,6 +141,7 @@ export function codexJson(
         errors.find(([pattern]) => pattern.test(proc.stderr || ""))?.[1] ??
           "Codex did not complete.",
       );
+    measure?.(readUsage(proc.stdout));
     if (session) {
       const threads = proc.stdout
         .trim()

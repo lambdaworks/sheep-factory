@@ -189,3 +189,5 @@ Schema 21 stores the machine name the store first used. macOS can rename the hos
 Schema 22 lets a `reported` delivery release the project's writer slot and adds `event_grants.source_run`, the accepted run a stage trigger may read. See [ADR 0047](../adr/0047-ordered-gates.md).
 
 Schema 23 adds `occurrences.pid`, the process that owns a claimed benchmark. It is null in every other state. The migration moves the process ID out of the detail text of a running claim.
+
+Schema 25 adds `live_events`, the append-only plan, approval, claims, answers and trials of [live comparisons](07-improvement.md#live-comparisons). Offline evidence stays in `benchmark_events`.

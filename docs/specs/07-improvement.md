@@ -143,6 +143,14 @@ The holdout rules above still apply. After the factory or its configurations cha
 
 These results stay out of production quality and training evidence. An `eligible` verdict means the protocol was met. It offers no approval because both arms share a revision. To use a configuration, edit the builder in Factory, then save and activate. See [ADR 0051](../adr/0051-evaluation-scopes.md).
 
+## Live comparisons
+
+`benchmark live` runs the same two configurations with their real Codex models. The offline adapter stays the default for every other command. The owner reviews `benchmark live plan`, then approves its digest with a trial limit and a token limit. A changed plan, sign-in method or Codex version needs a new approval.
+
+Save a claim before each request. Record input, cached and output tokens with the provenance of every trial. Stop at either limit or at the first unknown token count. A claim without a saved answer moves the comparison to `inspection` and is never sent again. Grade the edits with the same checks and hidden acceptance tests as an offline trial. The model never receives those tests or the success criteria.
+
+Improve lists live comparisons in their own section. They carry no verdict or approval and stay out of offline comparisons, activation and quality reports. See [ADR 0053](../adr/0053-live-trials.md).
+
 ## Generated changes
 
 [ADR 0013](../adr/0013-generation.md) defines the permitted instruction set. Only factories with a compatible offline benchmark expose generation. The owner selects a suite and either its discovery group or a qualifying production pattern. A fresh experiment ID identifies each comparison. Only one builder body or builder-scoped skill can change. Keep the skill frontmatter, task definitions, tests, model and evaluator fixed.

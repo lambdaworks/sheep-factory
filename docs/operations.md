@@ -186,6 +186,14 @@ SHEEP_FACTORY_LIVE_SSH=my-mac npm test -- test/live/remote-live.ts
 
 The test also accepts an alias on one line in the ignored file `.remote-live-host`. Without either setting it skips the remote exercise. It transfers Factory runtime files, the pinned schemas, the reminders example and installed runtime dependencies into a new private temporary directory. It starts a synthetic delivery, intentionally loses one reply, observes the remote check twice, checks read-only behavior during an outage, revokes the grant and removes the test installation. It leaves existing projects and the user's Herdr machine registration alone.
 
+To test two runners together, give two aliases separated by a comma. One may be a Linux host with Bubblewrap.
+
+```sh
+SHEEP_FACTORY_LIVE_RUNNERS=my-mac,my-linux node --test test/live/runners-live.ts
+```
+
+This test adds a temporary restricted key to `~/.ssh/authorized_keys` on both hosts. It removes the key and its files at the end. If the test is killed, remove the line that contains `hf-runners-` and the `hf-runners-*` folder from each host.
+
 ### Keep a remote project enrolled
 
 For ongoing access, start with a bound checkout on the destination. The destination account needs a command named `sheep-factory-bridge` on its noninteractive PATH. For example, adapt this executable script to the destination's absolute paths.
