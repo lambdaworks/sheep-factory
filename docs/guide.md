@@ -127,7 +127,9 @@ Under **Skills**, use **+ Add shared skill** for instructions that apply across 
 
 ### Check model compatibility
 
-The picker lists models from your installed Codex CLI. Setup, **Settings → Defaults** and **Workers** offer model and thinking choices. The scorer offers model selection only. If a [warning](images/model-thinking-warning.png) appears, choose a supported level, **Codex default** or a different model. The screenshots use a test catalog.
+The picker lists models from your installed Codex CLI. Type part of a model ID in **Search models** to filter the entire list. Clear the search to see all choices or press **Esc** to close the picker. If a model is missing, choose **Custom model ID** to enter it manually.
+
+Setup, **Settings → Defaults** and **Workers** offer model and thinking choices. The scorer offers model selection only. If a [warning](images/model-thinking-warning.png) appears, choose a supported level, **Codex default** or a different model. The screenshots use a test catalog.
 
 The panel shows warnings before activation and on **New run**. Custom IDs are allowed. If the list is unavailable, keep typing IDs manually. To inspect the local list, run `node src/cli.ts panel models | jq '.result'` from the checkout. Reopen the panel after upgrading Codex. Discovery runs offline and makes no paid requests. Only the provider can confirm account access.
 

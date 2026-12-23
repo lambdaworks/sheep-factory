@@ -949,8 +949,10 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   const modules: Record<string, string> = {
     "gpui-kit":
       "export const svg=()=>{};export class View{};export const div=()=>{};",
-    "gpui-base": `const field={new:({value=""})=>({value:()=>value,set_value:v=>value=v,focus:()=>{},on:()=>{}})};
+    "gpui-base": `const field={new:({value=""})=>({value:()=>value,set_value:v=>value=v,set_auto_grow(min,max){this.rows=[min,max]},focus:()=>{},on:()=>{}})};
    export {field as InputState,field as TextareaState,field as EditorState};
+    export const Scrollbar={};
+    export const ScrollHandle={new:()=>({scroll_to_item(index){this.index=index}})};
    export const Button={},Popover={},Textarea={},Input={},Editor={},TextView={},v_flex=()=>{},h_flex=()=>{};`,
     herdr: `const host=globalThis.__factoryTest; export const props=()=>null,shared=k=>host.shared.get(k),setShared=(k,v)=>host.shared.set(k,v),pickFolder=()=>"/folder",exec=host.exec,writeTextFile=host.write,checking=()=>false,spaces=()=>[{active:true,id:host.context(),folder:host.context(),tabs:host.tab?[{id:"tab",active:true}]:[]}],focused=()=>null,panes=()=>host.tab?[{tab:"tab",pane:"pane",mod:"sheep-factory"}]:[],theme=()=>{},run=()=>{},terminals=()=>[];`,
   };
@@ -1324,6 +1326,8 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.navigate(cx, "New run");
   await settle();
   view.draft.daily = false;
+  assert.deepEqual(view.draft.task.rows, [2, 8]);
+  assert.deepEqual(view.draft.acceptance.rows, [2, 8]);
   view.draft.task.set_value("Preserve this task");
   view.launch(cx);
   assert.equal(view.draft.task.value(), "Preserve this task");
@@ -1673,6 +1677,12 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
     reasoning: editor.inputs["1.reasoning"],
     fallback: editor.inputs["1.fallback"],
   };
+  view.state.modelPicker = worker;
+  view.modelSearch.set_value("other");
+  view.keyboard(cx, "escape");
+  assert.equal(view.state.modelPicker, null);
+  assert.equal(view.state.editing, true);
+  assert.deepEqual(visualChanges(editor).changes, {});
   view.state.modelPicker = worker;
   chooseModel(view, worker, "other", cx, options);
   assert.equal(view.state.modelPicker, worker);

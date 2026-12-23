@@ -115,7 +115,6 @@ export function field(title, state, multi = false, height, feedback) {
   if (title) group.child(height ? text(title, theme().muted, 13) : note(title));
   const input = (multi ? Textarea : Input)
     .new(state)
-    .h(height ?? (multi ? 62 : 34))
     .min_w(0)
     .px(9)
     .rounded(6)
@@ -126,7 +125,10 @@ export function field(title, state, multi = false, height, feedback) {
     .border_color(
       error ? t.blocked : interaction?.focused ? t.accent : t.input,
     );
-  if (feedback && multi) input.py(9);
+  if (height === "auto") input.min_h(62);
+  else input.h(height ?? (multi ? 62 : 34));
+  if (multi && (feedback || height === "auto"))
+    input.py(feedback?.padding ?? 9);
   group.child(input);
   if (error) group.child(fieldError(error));
   if (feedback?.helper) group.child(text(feedback.helper, t.muted, 13));

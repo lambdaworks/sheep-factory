@@ -4,6 +4,7 @@ import { automationSection } from "./views/automation-model.js";
 import { factoryDestination, sectionOf } from "./views/factory-navigation.js";
 import { bindCompletions } from "./views/autocomplete.js";
 import { dismissMenu } from "./views/selector.js";
+import { initModelSearch } from "./views/model-picker.js";
 import { trackField } from "./views/shared.js";
 import { showPane } from "./views/workflow.js";
 import { flushDraft, unsaved } from "./views/draft-save.js";
@@ -66,6 +67,7 @@ function location() {
 export default class Factory extends View {
   init(_props, cx) {
     bindCompletions(cx);
+    initModelSearch(this);
     this.rootFocus = cx.focus_handle();
     this.selectorFocus = cx.focus_handle();
     this.pickerFocus = cx.focus_handle();
@@ -618,6 +620,11 @@ export default class Factory extends View {
   }
   keyboard(cx, key) {
     const s = this.state;
+    if (key === "escape" && s.modelPicker) {
+      cx.stop_propagation();
+      s.modelPicker = null;
+      return cx.notify();
+    }
     if (
       key === "escape" &&
       (s.menu ||
@@ -1439,6 +1446,8 @@ export default class Factory extends View {
       }),
       seconds: InputState.new({ value: "90" }),
     };
+    for (const input of [this.draft.task, this.draft.acceptance])
+      input.set_auto_grow(2, 8);
     for (const field of Object.values(this.draft)) {
       if (typeof field.on === "function")
         field.on("change", (_e, cx) => {

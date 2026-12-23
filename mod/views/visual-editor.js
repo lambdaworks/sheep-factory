@@ -428,9 +428,12 @@ export function visualEditor(v, body) {
   if (editor.preview?.kind === "routes")
     return routeEditor(v, body, control, showPane);
   const nav = diagram(v, control);
+  const configured = !!v.state.data.activeRevision;
+  const wide = configured && v.workspaceWidth >= 1080;
+  const roomy = wide && v.panelHeight >= 800;
   const pane = stack()
     .flex_1()
-    .gap(v.state.data.activeRevision ? 16 : 13);
+    .gap(roomy ? 22 : configured ? 14 : 13);
   if (editor.preview) {
     if (v.panelHeight < 680) pane.gap(9);
     else
@@ -489,6 +492,18 @@ export function visualEditor(v, body) {
   else workflowPane(v, pane);
   const formFirst =
     (v.narrow || v.compactWorkflow) && (editor.preview || editor.pane);
+  if (configured && !v.narrow && !v.compactWorkflow) {
+    if (wide) nav.w(272);
+    return body.child(
+      row()
+        .flex_nowrap()
+        .items_stretch()
+        .justify_center()
+        .gap(wide ? 36 : 20)
+        .child(nav)
+        .child(pane.max_w(720)),
+    );
+  }
   body.child(formFirst ? split(v, pane, nav) : split(v, nav, pane));
 }
 const displayName = (name) => name[0].toUpperCase() + name.slice(1);

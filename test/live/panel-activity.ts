@@ -20,7 +20,7 @@ for (const [section, prefix, count] of [
   ["Machines", "B", 3],
   ["Work", "W", 21],
   ["Improve", "I", 9],
-  ["Factory", "F", 40],
+  ["Factory", "F", 44],
   ["Automations", "T", 11],
   ["Events", "E", 5],
   ["Blueprints", "P", 12],

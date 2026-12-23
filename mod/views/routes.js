@@ -1,7 +1,7 @@
 import { theme } from "herdr";
 import { button, field, note, row, stack, text, trackField } from "./shared.js";
 import { selector } from "./selector.js";
-import { title, rule } from "./workflow-ui.js";
+import { link, title, rule } from "./workflow-ui.js";
 import { stageTitle } from "../model.js";
 
 function destination(stages, name) {
@@ -93,9 +93,9 @@ export function stageRoutes(v, body, control, showPane) {
   body.child(
     row()
       .justify_between()
-      .child(title("Next stage", 15))
+      .child(title("Next stage", 14))
       .child(
-        button(
+        link(
           "edit-routes",
           "Edit routes",
           (cx) => {
@@ -108,9 +108,9 @@ export function stageRoutes(v, body, control, showPane) {
             };
             cx.notify();
           },
-          "link",
+          null,
           v.state.pending,
-        ),
+        ).h(22),
       ),
   );
   if (form.branched) {

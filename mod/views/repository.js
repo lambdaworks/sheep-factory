@@ -17,7 +17,6 @@ import { workFooter } from "./work-ui.js";
 export function repositoryNotice(v, body, draft, compact = false) {
   const repo = v.state.data.repository;
   if (!repo) return;
-  if (!compact) body.child(path(repo.directory, v.narrow));
   if (repo.changed.length) {
     const deleted = repo.deleted.length;
     const message =

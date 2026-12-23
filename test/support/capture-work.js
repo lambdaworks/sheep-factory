@@ -87,6 +87,14 @@ export function frame(v, cx, i) {
     const f = v.draft;
     f.task.set_value(task.task);
     f.acceptance.set_value(task.acceptance);
+    if (i === 2) {
+      f.task.set_value(
+        "Prevent duplicate reminders when the client retries a save.\n\nA slow response can make the client send the same request twice. The server currently creates a second reminder even when the first save succeeded.\n\nReuse the original request ID on retries. Return the existing reminder when the same ID arrives again, even if the two requests arrive at the same time.\nAllow users to create two identical reminders with different request IDs.",
+      );
+      f.acceptance.set_value(
+        "Send the same request twice and compare the returned IDs.\nRepeat with two simultaneous requests. Only one reminder should exist.\nSend the same text with a new request ID and verify a second reminder is created.",
+      );
+    }
     f.advanced = i === 3;
     f.daily = i === 13 || i === 14;
     f.zone.set_value(daily.zone);

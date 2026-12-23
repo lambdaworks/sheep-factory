@@ -58,8 +58,10 @@ test("a remote review reply cannot fill another project, and an outage disables 
   const modules: Record<string, string> = {
     "gpui-kit":
       "export const svg=()=>{};export class View{};export const div=()=>{};",
-    "gpui-base": `const field={new:({value=""})=>({value:()=>value,set_value:v=>value=v,focus:()=>{},on:()=>{}})};
+    "gpui-base": `const field={new:({value=""})=>({value:()=>value,set_value:v=>value=v,set_auto_grow(min,max){this.rows=[min,max]},focus:()=>{},on:()=>{}})};
       export {field as InputState,field as TextareaState,field as EditorState};
+    export const Scrollbar={};
+    export const ScrollHandle={new:()=>({scroll_to_item(index){this.index=index}})};
       export const Button={},Popover={},Textarea={},Input={},Editor={},TextView={},v_flex=()=>{},h_flex=()=>{};`,
     herdr: `const host=globalThis.__factoryTest;export const props=()=>null,shared=()=>null,setShared=()=>{},pickFolder=()=>"/folder",exec=host.exec,writeTextFile=host.write,checking=()=>false,spaces=()=>[{active:true,id:host.context(),folder:host.context(),tabs:[]}],focused=()=>null,panes=()=>[],theme=()=>{},run=()=>{},terminals=()=>[];`,
   };

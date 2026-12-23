@@ -3,6 +3,7 @@ import {
   button,
   controls,
   heading,
+  icon,
   notice,
   note,
   row,
@@ -53,7 +54,19 @@ export function reviewChanges(v, body, r) {
   const repo = r.repository;
   if (r.setupFolder) body.child(note(r.setupFolder));
   if (repo) {
-    body.child(note(repo.directory));
+    body.child(
+      row()
+        .flex_nowrap()
+        .gap(9)
+        .child(icon("folder"))
+        .child(text(repo.writes ? "Save to" : "Folder", theme().muted))
+        .child(
+          text(repo.directory)
+            .font_family("Menlo")
+            .flex_1()
+            .tooltip(repo.directory),
+        ),
+    );
     if (repo.conflicts.length) return repositoryConflict(v, body, r);
     if (
       r.changes.some(

@@ -730,6 +730,7 @@ function nextStage(v, control) {
   });
   return selector(v, "next-stage", label, next.kind, items, {
     field: true,
+    alignStart: true,
     right: true,
   });
 }
@@ -828,15 +829,20 @@ export function stagePane(v, body, control, fileLink, modelSettings) {
           ),
       );
     const compact = v.narrow || (v.workspaceWidth ?? 632) < 610;
+    const balanced = v.workspaceWidth >= 740;
     body.child(
       compact
         ? stack().child(worker).child(model)
         : row()
-            .gap(12)
+            .gap(balanced ? 18 : 12)
             .items_start()
             .flex_nowrap()
             .child(worker.flex_1())
-            .child(model.w((v.workspaceWidth ?? 632) >= 630 ? 203 : 178)),
+            .child(
+              balanced
+                ? model.flex_1()
+                : model.w((v.workspaceWidth ?? 632) >= 630 ? 203 : 178),
+            ),
     );
   } else {
     skillRow.child(edit("edit-skills", "Edit skills", "skills", "edit"));
@@ -902,18 +908,25 @@ export function stagePane(v, body, control, fileLink, modelSettings) {
         "Stage prompt",
         inputs[index + ".prompt"],
         true,
-        configured ? 99 : 60,
+        configured ? (v.panelHeight >= 800 ? 124 : 92) : 60,
+        configured ? { padding: 8 } : undefined,
       ),
     );
   else body.child(label("Edit " + file + " in the source directory."));
   if (configured) {
     if (form.branched || stage.inputs)
       body.child(field("Inputs", inputs[index + ".inputs"], true, 58));
-    body.child(field("Expected output", inputs[index + ".outputs"], true, 64));
+    body.child(
+      field("Expected output", inputs[index + ".outputs"], true, 64, {
+        padding: 8,
+      }),
+    );
     gateSettings(v, body, control, stage);
-    stageRoutes(v, body, control, showPane);
+    const routes = stack().gap(6);
+    stageRoutes(v, routes, control, showPane);
     if (!form.branched || stage.kind === "review")
-      body.child(nextStage(v, control));
+      routes.child(nextStage(v, control));
+    body.child(routes);
     const chips = row().gap(7);
     for (const [key, skill] of skills) {
       chips.child(

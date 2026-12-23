@@ -10,7 +10,7 @@ import {
   short,
   controls,
 } from "./shared.js";
-import { title } from "./workflow-ui.js";
+import { link, title } from "./workflow-ui.js";
 import { workFooter } from "./work-ui.js";
 import { reviewKey } from "./run-model.js";
 
@@ -29,9 +29,13 @@ export function gateSettings(v, body, control, stage) {
   body.child(
     row()
       .justify_between()
-      .child(title("Decision gates  ·  " + order.length, 15))
       .child(
-        button(
+        row()
+          .child(title("Decision gates", 14))
+          .child(note(String(order.length))),
+      )
+      .child(
+        link(
           "edit-gates",
           order.length ? "Edit gates" : "Add gate",
           (cx) => {
@@ -46,9 +50,9 @@ export function gateSettings(v, body, control, stage) {
             };
             cx.notify();
           },
-          "link",
+          null,
           v.state.pending,
-        ),
+        ).h(24),
       ),
   );
   for (const [j, name] of order.entries())

@@ -109,7 +109,7 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 `mod/views/model-picker.js`
 
-- `optionsHeight`: the worker model list fits between its trigger and the footer. The workspace and notice heights are measured. The form above the list has a fixed height, 144 or 218 when the fields stack, plus 50 when the worker selector moves to its own row. The rows sit in an inner stack so they scroll instead of shrinking. Update them with the form in `mod/views/worker.js`.
+- `optionsHeight`: the worker model list fits between its trigger and the footer. The workspace and notice heights are measured. Allow 144 pixels for the form, or 218 when fields stack, plus 31 for the execution tabs and 14 for their gap. Add 50 when the worker selector moves to its own row. Only the model list shrinks to fit the available space. Its rows keep their height so the list scrolls independently of search and thinking. Update these dimensions with the form in `mod/views/worker.js`.
 
 `mod/views/project-model.js`
 

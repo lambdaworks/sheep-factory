@@ -8,14 +8,32 @@ import { startPreview } from "./views/workflow.js";
 import { control } from "./views/visual-editor.js";
 import { setFieldFocus } from "./views/shared.js";
 export const prefix = "F",
-  count = 40;
+  count = 44;
 export function frame(v, cx, i) {
+  if (i === 44) {
+    const scroll = v.modelScroll;
+    if (scroll.content_size().height <= scroll.viewport_size().height)
+      throw Error("Long model catalog does not scroll");
+    scroll.scroll_to_item(v.state.catalog.models.length);
+    cx.notify();
+    return;
+  }
+  const longCatalog = i === 43;
+  if (longCatalog) {
+    i = 3;
+    v.modelSearch.set_value("");
+  }
+  if (i === 41 || i === 42) {
+    frame(v, cx, 3);
+    v.modelSearch.set_value(i === 41 ? "gpt-5" : "mini");
+    return;
+  }
   // The private window can be in the background. Render the same focus
   // transitions as the native callbacks without taking the user's keyboard.
   if (i >= 35) {
     frame(v, cx, i === 40 ? 11 : 10);
     const s = v.state;
-    const directory = "~/Projects/reminders/.factory";
+    const directory = "/Users/alex/Projects/reminders/.factory";
     const repo = {
       directory,
       changed: [],
@@ -238,6 +256,13 @@ export function frame(v, cx, i) {
     history,
     latestImport: prior,
   };
+  if ([19, 20, 21].includes(i))
+    d.repository = {
+      directory: d.root + "/.factory",
+      changed: [],
+      deleted: [],
+      saved: active,
+    };
   const source = [7, 8, 9, 20, 21].includes(i);
   const builder = [2, 3, 9, 14, 15].includes(i);
   const section =
@@ -335,6 +360,25 @@ export function frame(v, cx, i) {
       vals["1.reasoning"] = i === 3 ? "high" : i === 14 ? "medium" : "inherit";
       vals["1.instructions"] =
         "Keep the patch small. Preserve unrelated behavior and add tests where they help.\n\n## Verification\n\n- Record the command you ran and its result.\n- Call out any checks you could not run.";
+    }
+    if (longCatalog) {
+      vals["1.model"] = "";
+      vals["1.fallback"] = "inherit";
+      vals["1.reasoning"] = "inherit";
+      vals.reasoning = "high";
+      s.catalog.models = [
+        "gpt-6.3-astra",
+        "gpt-6.2-sol",
+        "gpt-6.2-astra",
+        "gpt-6-astra",
+        "gpt-6.1-sol",
+        "gpt-5.5",
+        "gpt-5.4",
+        "gpt-5.3",
+        "gpt-5.2",
+        "gpt-5.1",
+        "gpt-5",
+      ].map((id) => ({ id, levels: ["low", "medium", "high", "xhigh"] }));
     }
     vals["2.instructions"] =
       "Inspect the candidate independently. Verify blocking defects and cite evidence. Return findings in severity order.\n\n## Checks\n\n- Compare the patch with the acceptance criteria.\n- Identify missing evidence.";

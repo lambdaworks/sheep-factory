@@ -10,6 +10,26 @@ export function dismissMenu(v, cx) {
   cx.notify();
 }
 
+export function searchRow(input, trailing = note("Esc")) {
+  const t = theme();
+  return row()
+    .flex_nowrap()
+    .h(34)
+    .bg(t.chrome)
+    .rounded(6)
+    .px(9)
+    .child(icon("search"))
+    .child(
+      Input.new(input)
+        .flex_1()
+        .min_w(0)
+        .text_size(13)
+        .text_color(t.foreground)
+        .bg(t.chrome),
+    )
+    .child(trailing);
+}
+
 export function selector(v, id, label, symbol, items, options = {}) {
   const s = v.state,
     t = theme(),
@@ -44,7 +64,8 @@ export function selector(v, id, label, symbol, items, options = {}) {
     if (options.target) {
       trigger.h(40);
       value.flex_1();
-    } else value.max_w(options.max ?? 140);
+    } else if (options.alignStart) value.flex_1();
+    else value.max_w(options.max ?? 140);
     const caption = row().flex_nowrap().gap(8).child(icon(symbol)).child(value);
     if (options.field) {
       trigger.w_full();
@@ -95,24 +116,7 @@ export function selector(v, id, label, symbol, items, options = {}) {
   const query = options.search
     ? v.selectorSearch.value().toLowerCase().trim()
     : "";
-  if (options.search)
-    menu.child(
-      row()
-        .h(34)
-        .bg(t.chrome)
-        .rounded(6)
-        .px(9)
-        .child(icon("search"))
-        .child(
-          Input.new(v.selectorSearch)
-            .flex_1()
-            .min_w(0)
-            .text_size(13)
-            .text_color(t.foreground)
-            .bg(t.chrome),
-        )
-        .child(note("Esc")),
-    );
+  if (options.search) menu.child(searchRow(v.selectorSearch));
   const list = stack()
     .gap(3)
     .id(id + "-items")

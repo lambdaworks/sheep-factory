@@ -817,20 +817,26 @@ function sourceProblems(d, file) {
   });
 }
 
-function fileHeading(file, controls, full) {
+function fileHeading(file, controls, full, data) {
+  const folder = data.repository?.directory;
+  const root = data.root === "/" ? "/" : data.root + "/";
+  const relative =
+    folder && data.root && folder.startsWith(root)
+      ? folder.slice(root.length) + "/"
+      : "";
   const line = row().gap(12).flex_nowrap().flex_1();
   if (full)
     line.child(
       icon(file.path.endsWith(".md") ? "file" : "yaml", theme().accent, 16),
     );
   const name = text(
-    file.path,
+    relative + file.path,
     full ? theme().foreground : theme().muted,
     full ? 13 : 12,
   )
     .font_family("Menlo")
     .truncate()
-    .tooltip(file.path);
+    .tooltip(folder ? folder + "/" + file.path : file.path);
   line.child(name);
   if (controls) line.child(controls);
   return line;
@@ -993,7 +999,9 @@ export function factoryEditor(v, body, toolbar) {
         .min_h(32)
         .flex_none()
         .justify_between()
-        .child(fileHeading(file, toolbar && info.controls, s.fullSource))
+        .child(
+          fileHeading(file, toolbar && info.controls, s.fullSource, s.data),
+        )
         .child(actions),
     )
     .child(rule());

@@ -55,7 +55,8 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
           if (key === "disabled" && arg) disabled.add(id);
           if (key === "border_color" && typeof id === "object")
             borders.set(id, arg);
-          if (key === "overflow_y_scrollbar") scrollers.add(id);
+          if (key === "overflow_y_scrollbar" || key === "overflow_y_scroll")
+            scrollers.add(id);
           if (
             key === "on_open_change" &&
             (id === "model-picker" || id?.endsWith("-popover"))
@@ -101,10 +102,13 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
     "gpui-base": `const field={new:({value="",placeholder})=>{
       const handlers={};
       return {placeholder,value:()=>value,set_value:v=>value=v,on:(event,fn)=>handlers[event]=fn,
+        type:(v,cx)=>{value=v;handlers.change?.({},cx)},
         selected_range:()=>({start:0,end:0}),set_selected_range:()=>{},
         focus:()=>handlers.focus?.({}, {notify(){}}),blur:()=>handlers.blur?.({}, {notify(){}})};
     }};
  export {field as InputState,field as TextareaState,field as EditorState};
+    export const Scrollbar={vertical:globalThis.workflowElement};
+    export const ScrollHandle={new:()=>({scroll_to_item(index){this.index=index}})};
  const widget={new:globalThis.workflowElement};
  export {widget as Editor,widget as Button,widget as Input,widget as Textarea,widget as Popover};
  export const TextView={},v_flex=globalThis.workflowElement,h_flex=globalThis.workflowElement;`,
@@ -264,6 +268,12 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
     assert.ok(!draft.failure, draft.failure);
   }
   const editor = () => view.factoryEdit.visual;
+  const { initModelSearch } = await import(
+    new URL("../../mod/views/model-picker.js", import.meta.url).href
+  );
+  initModelSearch(view);
+  const modelSearch = Reflect.get(view, "modelSearch");
+  const modelScroll = Reflect.get(view, "modelScroll");
   render();
   assert.ok(icons.has("mods/sheep-factory/icons/sheep-factory.svg"));
   assert.ok(
@@ -277,6 +287,63 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   assert.equal(
     view.state.modelPicker,
     editor().inputs[editor().index + ".model"],
+  );
+  await t.test(
+    "model search filters the scrollable catalog without editing the draft",
+    async () => {
+      const prefix = editor().index + ".";
+      const input = editor().inputs[prefix + "model"];
+      const before = saveKey(draft);
+      const models = [
+        "gpt-1",
+        "gpt-2",
+        "gpt-3",
+        "gpt-4",
+        "gpt-5",
+        "gpt-5-mini",
+        "gpt-6",
+      ].map((id) => ({ id, levels: ["low", "medium", "high"] }));
+      Object.assign(view.state, { catalog: { source: "bundled", models } });
+      render();
+      assert.ok(scrollers.has("model-results"));
+      assert.ok(labels.has("gpt-5-mini") && labels.has("gpt-1"));
+      assert.ok(
+        !actions.has("models-next") && labels.has("Local Codex catalog"),
+      );
+      modelScroll.scroll_to_item(6);
+      modelSearch.type(" GPT- ", cx);
+      render();
+      assert.equal(modelScroll.index, 0);
+      assert.ok(labels.has("gpt-1") && labels.has("gpt-5-mini"));
+      modelSearch.type("MiNi", cx);
+      render();
+      assert.ok(labels.has("gpt-5-mini") && !labels.has("gpt-1"));
+      assert.ok(!actions.has("model-inherit"));
+      modelSearch.type("absent", cx);
+      render();
+      assert.ok(labels.has("No matching models") && !actions.has("model-0"));
+      assert.ok(actions.has("model-custom") && actions.has("reasoning-high"));
+      await click("clear-model-search");
+      render();
+      assert.equal(modelSearch.value(), "");
+      assert.ok(actions.has("model-inherit") && labels.has("gpt-6"));
+      assert.equal(saveKey(draft), before);
+      modelSearch.type("mini", cx);
+      const previous = input.value();
+      const thinking = editor().inputs[prefix + "reasoning"].value();
+      await click("model-0");
+      assert.equal(input.value(), "gpt-5-mini");
+      assert.equal(editor().inputs[prefix + "reasoning"].value(), thinking);
+      assert.equal(view.state.modelPicker, input);
+      view.state.modelPicker = null;
+      await click("model-picker");
+      render();
+      assert.equal(modelSearch.value(), "");
+      assert.ok(labels.has("gpt-5-mini"));
+      assert.equal(modelScroll.index, 6);
+      input.set_value(previous);
+      Reflect.deleteProperty(view.state, "catalog");
+    },
   );
   view.state.modelPicker = null;
   await click("back-basics");
@@ -706,7 +773,24 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   assert.equal(editor().form.stages[1].worker, "patcher");
   await click("section-Workflow");
   await click("visual-tab-1");
+  const checkout = view.state.data.root;
+  const bound = checkout + "/config/my-factory";
+  Object.assign(view.state.data, {
+    repository: { directory: bound, changed: ["factory.yaml"], deleted: [] },
+  });
+  render();
+  assert.ok(!labels.has(bound));
+  assert.ok(labels.has("factory.yaml changed on disk. Compare before saving."));
+  assert.ok(actions.has("edit-gates") && actions.has("edit-routes"));
+  resize(1660);
+  assert.ok(actions.has("edit-gates") && actions.has("edit-routes"));
+  assert.ok(!labels.has(bound));
+  resize(818);
   await click("section-YAML");
+  render();
+  assert.ok(labels.has("config/my-factory/factory.yaml"));
+  assert.ok(!labels.has(bound));
+  Reflect.deleteProperty(view.state.data, "repository");
   const source = () => Reflect.get(draft, "file");
   assert.match(source().editor.value(), /^blueprint:/);
   await click("workflow-defaults");
@@ -903,6 +987,9 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   assert.ok(actions.has("inspect-conflict"));
   await click("inspect-conflict");
   assert.equal(yaml.editor.value(), invalid);
+  Object.assign(view.state, { editing: false, page: "Runs" });
+  render();
+  assert.ok(!labels.has("Newest first"));
   Object.assign(view.state, {
     page: "Work",
     editing: false,
@@ -929,6 +1016,14 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   }
   const load = (name: string) =>
     import(new URL("../../mod/views/" + name, import.meta.url).href);
+  const { reviewChanges } = await load("factory-review.js");
+  labels.clear();
+  reviewChanges(view, element("review"), {
+    repository: { directory: bound, conflicts: [], writes: 1, activation: [] },
+    changes: [{ path: "factory.yaml", kind: "Modified" }],
+  });
+  assert.ok(labels.has("Save to") && labels.has(bound));
+  assert.ok(labels.has("factory.yaml"));
   const { optionsHeight } = await load("model-picker.js");
   const { measure } = await load("workflow-ui.js");
   const sizing = {
@@ -937,19 +1032,19 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
     workspaceWidth: 632,
     heights: undefined as Record<string, number> | undefined,
   };
-  assert.equal(optionsHeight(sizing), 434);
+  assert.equal(optionsHeight(sizing), 389);
   let sized: Gesture = () => {};
   const target = { on_size_change: (fn: Gesture) => (sized = fn) };
   measure(sizing, "workspace", target);
   sized({ width: 632, height: 500 }, cx);
-  assert.equal(optionsHeight(sizing), 356);
+  assert.equal(optionsHeight(sizing), 311);
   measure(sizing, "notices", target);
   sized({ width: 632, height: 60 }, cx);
-  assert.equal(optionsHeight(sizing), 356);
+  assert.equal(optionsHeight(sizing), 311);
   sizing.state.notice = "Draft restored.";
-  assert.equal(optionsHeight(sizing), 282);
+  assert.equal(optionsHeight(sizing), 237);
   sizing.workspaceWidth = 388;
-  assert.equal(optionsHeight(sizing), 158);
+  assert.equal(optionsHeight(sizing), 150);
   for (const width of [768, 767, 700, 699, 520, 519]) {
     resize(width);
     assert.equal(labels.has("Workers"), width >= 768);

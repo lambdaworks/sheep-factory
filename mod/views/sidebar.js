@@ -556,6 +556,5 @@ export function toolbar(v) {
   else if (firstRun(s)) header.child(text("✓  Factory active", t.ansi2));
   else if (s.page === "Work" && !s.selected && !s.review && d.runs.length)
     header.child(note("Most recent first"));
-  else if (s.page === "Runs" && !s.selected) header.child(note("Newest first"));
   return header;
 }

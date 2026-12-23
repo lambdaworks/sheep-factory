@@ -1,5 +1,11 @@
 import { label, link, rule, icon, stackFields, zoom } from "./workflow-ui.js";
-import { Button, Popover } from "gpui-base";
+import {
+  Button,
+  InputState,
+  Popover,
+  Scrollbar,
+  ScrollHandle,
+} from "gpui-base";
 import { theme } from "herdr";
 import {
   button,
@@ -12,6 +18,7 @@ import {
   text,
 } from "./shared.js";
 import { efforts, modelIssue, planIssues } from "./model-checks.js";
+import { searchRow } from "./selector.js";
 
 function unavailable(catalog) {
   if (!catalog || catalog.source === "loading")
@@ -38,7 +45,37 @@ export function modelSummary(v, body, plan, auth) {
   );
 }
 
-const pageSize = 5;
+export function initModelSearch(v) {
+  v.modelScroll = ScrollHandle.new();
+  const search = InputState.new({ placeholder: "Search models…" });
+  search.on("change", (_e, cx) => {
+    v.modelScroll.scroll_to_item(0);
+    cx.notify();
+  });
+  v.modelSearch = search;
+}
+
+function searchModels(v) {
+  const search = v.modelSearch;
+  if (!search.value()) return searchRow(search);
+  const clear = button(
+    "clear-model-search",
+    icon("clear"),
+    (cx) => {
+      search.set_value("");
+      v.modelScroll.scroll_to_item(0);
+      search.focus();
+      cx.notify();
+    },
+    "link",
+  )
+    .w(24)
+    .px(0)
+    .bg(theme().chrome)
+    .accessibility_label("Clear model search");
+  return searchRow(search, clear);
+}
+
 const levelName = (key) =>
   key === "off"
     ? "Codex default"
@@ -86,7 +123,7 @@ function thinkingChoices(
   const choices = efforts.filter(
     (key) => !available || available.includes(key),
   );
-  const compact = workerProfile && choices.length <= 3 && !stackFields(v);
+  const compact = workerProfile && choices.length <= (stackFields(v) ? 3 : 4);
   if (compact) choices.push("off");
   for (const key of choices) {
     const selected = settings.reasoning === key;
@@ -99,7 +136,7 @@ function thinkingChoices(
         s.pending,
       )
         .h(27)
-        .px(8)
+        .px(choices.length > 4 ? 4 : 8)
         .flex_auto()
         .selected(selected),
     );
@@ -180,7 +217,8 @@ export function optionsHeight(v) {
     v.heights?.workspace ?? (v.panelHeight ?? 700) / zoom() - 122;
   const notices = s.error || s.notice ? (v.heights?.notices ?? 0) + 14 : 0;
   const selector = (v.workspaceWidth ?? 820) < 560 ? 50 : 0;
-  const form = (stackFields(v) ? 218 : 144) + selector;
+  const tabs = 31 + 14;
+  const form = (stackFields(v) ? 218 : 144) + selector + tabs;
   return Math.max(150, workspace - notices - form);
 }
 
@@ -211,6 +249,8 @@ export function modelField(v, title, input, settings, options = {}) {
   const issue = local || info ? null : modelIssue(s.catalog, settings);
   const models = (s.catalog?.models ?? []).map((m) => m.id);
   if (scorer) models.unshift("herdr-checks-v1");
+  const allowCodex = reasoning && !options.starter;
+  const custom = !!id && !models.includes(id);
   const open = s.modelPicker === input;
   const error = visibleFieldError(input, options.error);
   const width =
@@ -235,7 +275,8 @@ export function modelField(v, title, input, settings, options = {}) {
         .max_w(width ? Math.max(62, width - 110) : v.narrow ? 120 : 255)
         .truncate(),
     );
-  if (!open && error) trigger.border_1().border_color(t.blocked);
+  if (open || error)
+    trigger.border_1().border_color(open ? t.accent : t.blocked);
   if (reasoning)
     trigger.child(
       text("  │  " + levelName(settings.reasoning), t.foreground, 12)
@@ -243,63 +284,74 @@ export function modelField(v, title, input, settings, options = {}) {
         .min_w(0),
     );
   if (overrides.length) trigger.child(text("  ●", t.accent, 10));
-  trigger.child(note("  ▾"));
+  trigger.child(icon(open ? "up" : "down", t.muted, 14));
   if (width) trigger.w(width).justify_between();
+  const worker = options.workerProfile && !options.inline;
+  const below = worker
+    ? optionsHeight(v)
+    : (v.panelHeight ?? 700) / zoom() - 32;
+  const above = worker && stackFields(v) && below < 280;
+  const right =
+    options.workerProfile &&
+    !stackFields(v) &&
+    !(options.inline && v.compactWorkflow);
   const picker = Popover.new("model-picker")
-    .anchor(
-      options.workerProfile &&
-        !stackFields(v) &&
-        !(options.inline && v.compactWorkflow)
-        ? "top_right"
-        : "top_left",
-    )
+    .anchor(above ? "bottom_left" : right ? "top_right" : "top_left")
     .open(open)
     .on_open_change((next, cx) => {
-      if (s.pending && next) return;
-      s.modelPicker = next ? input : null;
-      s.modelPage = Math.max(
-        0,
-        Math.floor(models.indexOf(settings.model) / pageSize),
+      if (!next) {
+        if (s.modelPicker === input) s.modelPicker = null;
+        return cx.notify();
+      }
+      if (s.pending) return;
+      s.modelPicker = input;
+      const search = v.modelSearch;
+      if (search.value()) search.set_value("");
+      const selected =
+        !id && !inherited && allowCodex ? models.length : models.indexOf(id);
+      v.modelScroll.scroll_to_item(
+        selected < 0 ? 0 : selected + (defaults ? 1 : 0),
       );
-      s.customModel = !!id && !models.includes(id);
+      s.customModel = custom;
+      cx.timer.after(30, () => {
+        if (v.state === s && s.modelPicker === input) search.focus();
+      });
       cx.notify();
     })
     .trigger(trigger);
   if (open) {
-    const menu = stack().gap(5);
+    const query = v.modelSearch.value().trim().toLowerCase();
+    const results = models.filter((name) => name.toLowerCase().includes(query));
+    const height = above ? 320 : below;
+    const visibleRows = height < 280 ? 2 : height < 350 ? 3 : 6;
     const frame = stack()
-      .w(stackFields(v) ? 316 : options.workerProfile ? 370 : 392)
+      .w(stackFields(v) ? 316 : 370)
+      .max_h(height)
+      .gap(3)
       .p(12)
       .rounded(10)
       .bg(t.popover)
       .border_1()
       .border_color(t.border)
       .shadow_lg();
-    if (options.workerProfile && !options.inline) {
-      frame
-        .id("worker-model-options")
-        .max_h(optionsHeight(v))
-        .overflow_y_scrollbar();
+    const header = stack().gap(3);
+    if (height >= 280) {
+      const head = row()
+        .min_h(28)
+        .justify_between()
+        .child(text("Model", t.foreground, 16).font_semibold());
+      if (!info) head.child(note("Local Codex catalog"));
+      header.child(head);
     }
-    const head = row().justify_between().child(text("Model").font_semibold());
-    if (options.workerProfile && !info) head.child(note("Local Codex catalog"));
-    const page = s.modelPage ?? 0;
-    if (models.length > pageSize) {
-      const pages = Math.ceil(models.length / pageSize);
-      const step = (by) => (cx) => {
-        s.modelPage = page + by;
-        cx.notify();
-      };
-      head.child(
-        row()
-          .child(button("models-prev", "‹", step(-1), "link", page === 0))
-          .child(note(page + 1 + " / " + pages))
-          .child(
-            button("models-next", "›", step(1), "link", page + 1 === pages),
-          ),
-      );
-    }
-    menu.child(head);
+    frame.child(header.child(searchModels(v)));
+    const list = stack()
+      .id("model-results")
+      .gap(3)
+      .pr(5)
+      .flex_initial()
+      .min_h(28)
+      .overflow_y_scroll()
+      .track_scroll(v.modelScroll);
     const choice = (key, name, value, selected) => {
       const caption = row()
         .flex_nowrap()
@@ -308,35 +360,61 @@ export function modelField(v, title, input, settings, options = {}) {
       if (defaults?.model && value === defaults.model)
         caption.child(note("Factory default"));
       if (selected) caption.child(icon("check", t.accent, 14));
-      menu.child(
-        button(
-          "model-" + key,
-          caption,
-          (cx) => chooseModel(v, input, value, cx, options),
-          selected ? "selected" : "link",
-          s.pending,
-        )
-          .w_full()
-          .bg(selected ? t.selected : t.popover)
-          .hover((el) => el.bg(t.hover))
-          .accessibility_label(name)
-          .justify_start()
-          .selected(!!selected),
+      list.child(
+        stack()
+          .h(28)
+          .child(
+            button(
+              "model-" + key,
+              caption,
+              (cx) => chooseModel(v, input, value, cx, options),
+              selected ? "selected" : "link",
+              s.pending,
+            )
+              .w_full()
+              .bg(selected ? t.selected : t.popover)
+              .hover((el) => el.bg(t.hover))
+              .accessibility_label(name)
+              .justify_start()
+              .selected(!!selected),
+          ),
       );
     };
-    if (defaults)
+    if (defaults && !query)
       choice(
         "inherit",
-        "Use factory default · " + (defaults.model || "Codex default"),
+        "Follow factory default · " + (defaults.model || "Codex default"),
         null,
         inherited,
       );
-    models
-      .slice(page * pageSize, (page + 1) * pageSize)
-      .forEach((name, i) => choice(i, name, name, id === name));
-    if (reasoning && !options.starter)
+    results.forEach((name, i) => choice(i, name, name, id === name));
+    if (query && !results.length)
+      list.child(
+        row()
+          .h(v.compactWorkflow ? 28 : 63)
+          .justify_center()
+          .child(note("No matching models")),
+      );
+    if (!query && allowCodex)
       choice("codex", "Codex default", "", !id && !inherited);
-    if (s.customModel || (id && !models.includes(id))) {
+    if (query || models.length || defaults || allowCodex)
+      frame.child(
+        stack()
+          .relative()
+          .gap(0)
+          .flex_initial()
+          .min_h(28)
+          .max_h(visibleRows * 31 - 3)
+          .child(list)
+          .child(
+            Scrollbar.vertical("model-results")
+              .absolute()
+              .inset_0()
+              .mode("always"),
+          ),
+      );
+    const menu = stack().gap(3);
+    if (s.customModel || custom) {
       menu.child(
         field("Custom model ID", input, false, undefined, {
           error: options.error,
@@ -361,6 +439,8 @@ export function modelField(v, title, input, settings, options = {}) {
     if (reasoning) thinkingChoices(v, menu, settings, options, issue);
     if (issue) menu.child(text(issue, t.blocked, 12));
     if (info) menu.child(note(info));
+    if (height < 200 || info || issue || s.customModel || custom)
+      frame.id("model-options").overflow_y_scrollbar();
     picker.content(frame.child(menu));
   }
   const pane = stack().gap(5);

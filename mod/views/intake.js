@@ -484,8 +484,8 @@ export function intake(v, body) {
       for (const issue of planIssues(s.catalog, b))
         body.child(text(issue, theme().blocked, 12));
     body
-      .child(field("What should change?", f.task, true))
-      .child(field("How will we know it works?", f.acceptance, true));
+      .child(field("What should change?", f.task, true, "auto"))
+      .child(field("How will we know it works?", f.acceptance, true, "auto"));
     if (!d.codex && !f.daily)
       body.child(
         notice(
