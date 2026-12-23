@@ -99,12 +99,12 @@ export function basics(v, body, locked) {
       .child(
         link(
           "setup-advanced",
-          (s.moreSetup ? "⌄   " : "›   ") + "Advanced settings",
+          "Advanced settings",
           (cx) => {
             s.moreSetup = !s.moreSetup;
             cx.notify();
           },
-          null,
+          s.moreSetup ? "down" : "right",
           locked,
           theme().foreground,
         ),

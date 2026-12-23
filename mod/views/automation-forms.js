@@ -8,7 +8,7 @@ import {
   updateAutomation,
 } from "../check.js";
 import { button, field, note, row, stack, text, notice } from "./shared.js";
-import { title, rule } from "./workflow-ui.js";
+import { title, rule, link } from "./workflow-ui.js";
 import { selector } from "./selector.js";
 import {
   editDefinition,
@@ -411,15 +411,17 @@ function overrides(v, b, item, p) {
     );
   }
   b.child(
-    button(
+    link(
       "advanced-automation",
-      (p.more ? "⌄  " : "›  ") + "Secrets and MCP servers",
+      "Secrets and MCP servers",
       (cx) => {
         p.more = !p.more;
         cx.notify();
       },
-      "link",
-    ),
+      p.more ? "down" : "right",
+      false,
+      theme().muted,
+    ).justify_start(),
   );
   const patch = {
     model: undefined,
