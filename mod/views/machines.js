@@ -143,8 +143,17 @@ function snapshot(v, dialog, project, entry) {
   );
   dialog.child(card);
 }
-function machineRow(name, subtitle, action) {
+function machineRow(v, name, location, detail, action) {
+  const place = text(location, theme().muted).truncate();
+  const summary = v.narrow
+    ? stack().gap(3).child(place).child(text(detail, theme().muted))
+    : row()
+        .flex_nowrap()
+        .gap(0)
+        .child(place)
+        .child(text("  ·  " + detail, theme().muted).flex_none());
   return row()
+    .flex_nowrap()
     .gap(14)
     .child(icon("monitor", theme().muted, 17))
     .child(
@@ -152,7 +161,7 @@ function machineRow(name, subtitle, action) {
         .gap(5)
         .flex_1()
         .child(text(name, theme().foreground, 15).truncate())
-        .child(text(subtitle, theme().muted)),
+        .child(summary.id("machine-location-" + name).tooltip(location)),
     )
     .child(action);
 }
@@ -319,13 +328,10 @@ function directory(v, dialog, project, dir) {
   card
     .child(
       machineRow(
+        v,
         "This Mac",
-        s.data.root.replace(/^\/Users\/[^/]+/, "~") +
-          "  ·  " +
-          dir.used +
-          " of " +
-          dir.limit +
-          " slots in use",
+        s.data.root.replace(/^\/Users\/[^/]+/, "~"),
+        dir.used + " of " + dir.limit + " slots in use",
         status(
           s.location?.expected
             ? "Selected"
@@ -340,10 +346,10 @@ function directory(v, dialog, project, dir) {
   for (const d of entries.filter((d) => d.linked)) {
     card.child(
       machineRow(
+        v,
         caption(d),
-        (d.checkout ?? d.snapshot.runner?.path ?? project) +
-          "  ·  Updated " +
-          cacheAge(d.snapshot.at, p.data.refreshed),
+        d.checkout ?? d.snapshot.runner?.path ?? project,
+        "Updated " + cacheAge(d.snapshot.at, p.data.refreshed),
         link(
           "expand-machine-" + d.name,
           p.expanded === destinationKey(d) ? "Hide details" : "Details",
