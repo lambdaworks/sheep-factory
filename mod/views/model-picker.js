@@ -250,8 +250,10 @@ export function modelField(v, title, input, settings, options = {}) {
   const models = (s.catalog?.models ?? []).map((m) => m.id);
   if (scorer) models.unshift("herdr-checks-v1");
   const allowCodex = reasoning && !options.starter;
-  const custom = !!id && !models.includes(id);
+  const loading = !s.catalog || s.catalog.source === "loading";
+  const custom = !loading && !!id && !models.includes(id);
   const open = s.modelPicker === input;
+  if (open && custom) s.customModel = true;
   const error = visibleFieldError(input, options.error);
   const width =
     options.width ??

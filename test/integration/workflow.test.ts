@@ -288,6 +288,30 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
     view.state.modelPicker,
     editor().inputs[editor().index + ".model"],
   );
+  await t.test("a listed model never opens as a custom ID", () => {
+    const input = editor().inputs[editor().index + ".model"];
+    const previous = input.value();
+    input.set_value("gpt-5");
+    Object.assign(view.state, {
+      customModel: false,
+      catalog: { source: "loading", models: [] },
+    });
+    render();
+    assert.ok(!labels.has("Custom model ID") && actions.has("model-custom"));
+    const models = [{ id: "gpt-5", levels: ["low", "medium", "high"] }];
+    Object.assign(view.state, { catalog: { source: "bundled", models } });
+    render();
+    assert.ok(!labels.has("Custom model ID") && labels.has("gpt-5"));
+    input.set_value("gpt-private");
+    render();
+    assert.ok(labels.has("Custom model ID"));
+    input.set_value("gpt-5");
+    render();
+    assert.ok(labels.has("Custom model ID"), "Typing keeps the field open");
+    Object.assign(view.state, { customModel: false });
+    input.set_value(previous);
+    Reflect.deleteProperty(view.state, "catalog");
+  });
   await t.test(
     "model search filters the scrollable catalog without editing the draft",
     async () => {
