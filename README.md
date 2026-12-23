@@ -57,6 +57,8 @@ The installer writes to `$HERDR_APP_HOME/mods/sheep-factory` when that is set, o
 
 ### Open Sheep Factory from Spaces
 
+To add a factory, right-click a local Git space and choose **Add factory…**. From an open Sheep Factory panel, press **⌘K** and choose **Set up factory** beside the project. Both routes open [setup](docs/guide.md#set-up-an-unbound-checkout). The repository needs at least one commit.
+
 The normal install adds a sheep beside local factory spaces in your current compatible personal layout. Click it to open the project in a dedicated tab. Enable **Project counts on this Mac** in Factory settings to see activity and receive review notifications. Herdr protects its built-in layouts, where the panel remains available through the palette. See [Herdr Spaces](HERDR.md#open-a-factory-from-spaces) for supported layouts and removal.
 
 ## Try it without model credentials
@@ -124,7 +126,7 @@ npm run verify
 | `npm run verify` | Static checks followed by both offline groups. |
 | `npm run test:live` | Local Herdr Core recovery, patch delivery, scoring with a stand-in and the panel bridge. |
 | `npm run test:desktop` | Native rendering, installation and a review in a temporary Desktop window. Work, Factory, Automations, Improve, Machines and navigation screenshots stay in separate folders under `artifacts/screenshots/`. |
-| `npm run test:visual` | Capture [the responsive screen matrix](docs/plans/35-visual-verification.md) in private Desktop windows on macOS. Pass one or more sizes to limit the run, for example `npm run test:visual -- 388x700 820x700`. |
+| `npm run test:visual` | Capture [the responsive screen matrix](docs/plans/35-visual-verification.md) in private Desktop windows on macOS. For focused checks use `npm run test:visual -- F19 F20 W02` or preview affected screens with `npm run test:visual -- --changed --list`. |
 | `npm run test:screenshots` | Capture setup, workflow editing and YAML in a private Herdr window. Run from a graphical macOS session. PNGs named for the screens in `docs/design.pen` stay in a new `artifacts/screenshots/workflow-*` folder. |
 
 The full offline suite needs macOS, Git, Command Line Tools and access to the macOS sandbox. It uses synthetic work and local stand-ins. The live suites use real Core jobs. The Desktop tests use an isolated home and require a graphical session. Run the two live suites separately.

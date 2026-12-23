@@ -1,16 +1,28 @@
 import { Store } from "../storage/store.ts";
 import { projectRoot } from "../projects/identity.ts";
-import { git } from "../delivery/git.ts";
+import { timedGit } from "../delivery/git.ts";
 import { CommandError } from "../contract.ts";
 import { active } from "../factory/revisions.ts";
 import { scheduleRows } from "../machine/schedule-list.ts";
 
+export function validCheckout(root: string, timeout = 30000) {
+  try {
+    const [top] = timedGit(
+      root,
+      timeout,
+      "rev-parse",
+      "--show-toplevel",
+      "HEAD",
+    ).split("\n");
+    return top === root;
+  } catch {
+    return false;
+  }
+}
+
 export function openPanelStore(home: string) {
   const root = projectRoot();
-  try {
-    const [top] = git(root, "rev-parse", "--show-toplevel", "HEAD").split("\n");
-    if (top !== root) throw Error();
-  } catch {
+  if (!validCheckout(root)) {
     throw new CommandError(
       "invalid",
       "Open a local Git checkout with a commit.",

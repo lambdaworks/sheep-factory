@@ -33,6 +33,12 @@ const labels = {
 };
 const current = () => localSpaces(spaces(), panes(), focused());
 
+export function openSetup(target) {
+  const space = current().find((s) => s.id === target.id);
+  if (space && space.folder === target.folder)
+    openSpace(space, { root: target.root }, null, run, setShared);
+}
+
 export class FactorySpaces {
   constructor(cx) {
     this.rows = new Map();
@@ -130,9 +136,16 @@ export class FactorySpaces {
       }
     });
   }
+  setup(space) {
+    const row = this.rows.get(space.id);
+    if (!row?.project.setup || space.machine) return null;
+    const { id } = space;
+    if (current().find((s) => s.id === id)?.folder !== row.folder) return null;
+    return { id, folder: row.folder, root: row.project.root };
+  }
   indicator(space, t) {
     const row = this.rows.get(space.id);
-    if (!row || space.machine) return div().size(0);
+    if (!row || row.project.setup || space.machine) return div().size(0);
     const p = row.project;
     const count = decisionCount(p);
     const color = count ? t.ansi3 : p.running ? t.accent : t.muted;

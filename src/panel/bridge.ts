@@ -32,7 +32,8 @@ import {
 } from "../machine/runner-queue.ts";
 import { herdrMachines } from "../machine/herdr-machines.ts";
 import { suggestions } from "../improve/generate.ts";
-import { projects, manage } from "../projects/registry.ts";
+import { panelProjects } from "./spaces.ts";
+import { manage } from "../projects/registry.ts";
 import { recoverSave } from "../factory/save.ts";
 import { recoverPublication } from "../factory/publication.ts";
 import { destination } from "../factory/destination.ts";
@@ -520,7 +521,7 @@ export function panelCommand(
           }),
         ...(command === "projects" && {
           directory: {
-            ...projects(store),
+            ...panelProjects(store, option ? JSON.parse(option) : []),
             schedules: scheduleRows(store),
             destinations: destinations(store),
             herdrMachines: herdrMachines(),

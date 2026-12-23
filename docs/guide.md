@@ -57,6 +57,8 @@ The panel retries automatically after a disconnect. Use Esc to close a feedback 
 
 ### Set up an unbound checkout
 
+In a [supported Herdr layout](../HERDR.md#open-a-factory-from-spaces), right-click the project’s space and choose **Add factory…**. If you see a sheep beside the project, click it instead. In any layout you can open **Sheep Factory** from Herdr’s command palette. From within the panel, press **⌘K** and choose **Set up factory** beside an open local project. Searching for a single match and pressing **Enter** opens the same setup.
+
 Open Sheep Factory in a local Git checkout with at least one commit. If Sheep Factory finds a definition, select **Review** beside the one you want. It checks `.factory/factory.yaml`, the checkout’s own `factory.yaml` and tracked definitions in subfolders. Review leaves files, activation and schedules untouched. Otherwise setup opens **Basics**.
 
 1. Check the factory name, Codex model and thinking level. Keep the default `.factory/` or choose an empty folder in this checkout. If **Import factory…** finds an empty folder, choose **Use this folder** to start there. **Advanced settings** controls attempts and the shadow threshold. **Import factory…** checks the folder and previews workers, prompt files and test commands. Returning to setup preserves your inputs.

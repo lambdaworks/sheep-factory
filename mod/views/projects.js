@@ -169,7 +169,11 @@ export function projectList(v, body) {
                 ? "Factory"
                 : saved.page)
           : "Local";
-    const details = [status, short(entry.revision)];
+    const setup = entry.available && !entry.revision;
+    const details = [
+      status,
+      setup ? "No active factory" : short(entry.revision),
+    ];
     if (entry.counts)
       details.push(
         entry.runs + (entry.runs === 1 ? " delivery" : " deliveries"),
@@ -182,11 +186,11 @@ export function projectList(v, body) {
       .child(text(title).font_semibold())
       .child(note(details.join(" · ")));
     const line = row().justify_between().child(info);
-    if (!current && entry.available)
+    if (setup || (!current && entry.available))
       line.child(
         button(
           "project-" + entry.projectId,
-          "Open",
+          setup ? "Set up factory" : "Open",
           (cx) => v.switchProject(cx, entry),
           "",
           locked,

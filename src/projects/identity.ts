@@ -57,27 +57,32 @@ export function fingerprint(root: string) {
   return [s.dev, s.ino, s.birthtimeNs].join("/");
 }
 
-export function registerProject(db: DatabaseSync, root: string) {
+export function projectIdentity(db: DatabaseSync, root: string) {
   const machine = machineName(db),
     identity = fingerprint(root);
-  return transaction(db, () => {
-    const original = hash(JSON.stringify([machine, root]));
-    const row = db
-      .prepare(
-        "SELECT project_id,identity FROM projects LEFT JOIN project_settings USING(project_id) WHERE machine=? AND root=?",
-      )
-      .get(machine, root);
-    if (row?.identity && row.identity !== identity)
-      throw new CommandError(
-        "stale",
-        "This checkout has changed identity. Restore the original checkout or use a new folder.",
-      );
-    const key = String(
-      row?.project_id ??
-        (db.prepare("SELECT 1 FROM projects WHERE project_id=?").get(original)
-          ? hash(JSON.stringify([original, identity]))
-          : original),
+  const original = hash(JSON.stringify([machine, root]));
+  const row = db
+    .prepare(
+      "SELECT project_id,identity FROM projects LEFT JOIN project_settings USING(project_id) WHERE machine=? AND root=?",
+    )
+    .get(machine, root);
+  if (row?.identity && row.identity !== identity)
+    throw new CommandError(
+      "stale",
+      "This checkout has changed identity. Restore the original checkout or use a new folder.",
     );
+  const key = String(
+    row?.project_id ??
+      (db.prepare("SELECT 1 FROM projects WHERE project_id=?").get(original)
+        ? hash(JSON.stringify([original, identity]))
+        : original),
+  );
+  return { key, machine, identity, row };
+}
+
+export function registerProject(db: DatabaseSync, root: string) {
+  return transaction(db, () => {
+    const { key, machine, identity, row } = projectIdentity(db, root);
     if (!row)
       db.prepare("INSERT INTO projects VALUES(?,?,?)").run(key, machine, root);
     if (!row?.identity)

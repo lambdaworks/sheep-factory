@@ -9,6 +9,7 @@ import {
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { seed } from "../../src/delivery/demo.ts";
 import { create, drive } from "../../src/delivery/engine.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
@@ -55,6 +56,37 @@ test("Herdr opens a space tab and follows a native notification back to its exac
   writeFileSync(config, runner);
   const side = join(home, "mods/sheep-factory-spaces");
   copyFileSync(config, join(side, "config.js"));
+  const fresh = join(home, "fresh");
+  const another = join(home, "another");
+  seed(fresh);
+  seed(another);
+  const spaces = join(side, "spaces.js");
+  writeFileSync(
+    spaces,
+    readFileSync(spaces, "utf8").replace(
+      "this.factorySpaces = new FactorySpaces(cx);",
+      `this.factorySpaces = new FactorySpaces(cx);
+    cx.timer.every(250, () => {
+      const target = spaces().find(w => this.factorySpaces.setup(w)?.root === ${JSON.stringify(fresh)});
+      if (!target || this.testMenu) return;
+      this.testMenu = true;
+      this.menu(target);
+    });`,
+    ),
+  );
+  const menus = join(side, "menus.js");
+  writeFileSync(
+    menus,
+    readFileSync(menus, "utf8").replace(
+      "this.options = options;",
+      `this.options = options;
+    if (options.factorySetup) cx.timer.every(500, () => {
+      if (this.chosen) return;
+      this.chosen = true;
+      this.spaceItems().find(item => item.label === "Add factory…").action();
+    });`,
+    ),
+  );
   const indicator = join(side, "factory-indicators.js");
   writeFileSync(
     indicator,
@@ -89,6 +121,20 @@ test("Herdr opens a space tab and follows a native notification back to its exac
     cx.timer.every(250,cx=>{
       const s=this.state;
       if(!this.space||s.loading||s.pending||!s.data||shared(visibleKey)?.projectId!==s.data.projectId)return;
+      if(s.page==="Setup" && s.data.root===${JSON.stringify(fresh)}) {
+        if (!s.picker) return this.keyboard(cx,"cmd-k");
+        if (!s.picker.data || this.selectedSetup) return;
+        const rows=s.picker.data.directory.projects;
+        const target=rows.find(p=>p.root===${JSON.stringify(another)} && p.available && !p.revision);
+        if (!target) return;
+        this.selectedSetup=true;
+        this.search.set_value(target.root);
+        return this.openMatch(cx);
+      }
+      if(s.page==="Setup" && s.data.root===${JSON.stringify(another)} && !this.setupDone){
+        this.setupDone=true;
+        return cx.spawn(async()=>await writeTextFile(${JSON.stringify(join(home, "setup-done"))},this.starter.name.value(),null));
+      }
       const key=s.data.detail?.runId==="retry"?"review":"inbox";
       if(this.lastMarker===key)return;
       this.lastMarker=key;
@@ -145,6 +191,19 @@ test("Herdr opens a space tab and follows a native notification back to its exac
     state: "await_owner",
   });
   remote("shot", join(output, "H12.png"));
+  remote(
+    "do",
+    "space.new",
+    JSON.stringify({ folder: another, name: "Another" }),
+  );
+  remote(
+    "do",
+    "space.new",
+    JSON.stringify({ folder: fresh, name: "Fresh", focus: false }),
+  );
+  assert.equal(await reached("setup-done"), "another");
+  for (const folder of [fresh, another])
+    assert.ok(!existsSync(join(folder, ".factory")));
   writeFileSync(current, integrated.replace('"root"', '"custom-root"'));
   install(home, true);
   assert.equal(

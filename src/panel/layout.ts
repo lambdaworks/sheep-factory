@@ -212,6 +212,75 @@ function copyMod(home: string, source: string, to: string) {
   writeFileSync(join(to, "mod.json"), JSON.stringify({ place: "none" }));
 }
 
+function spaceMenu(
+  home: string,
+  side: string,
+  source: string,
+  custom: boolean,
+) {
+  const path = join(side, custom ? "factory-menu.js" : "menus.js");
+  const original = custom ? join(home, "mods/menu/main.js") : path;
+  let menu = readFileSync(original, "utf8");
+  if (custom) {
+    menu = inject(menu, "class Menu extends View {", "class Menu {");
+    menu = inject(
+      menu,
+      '["Rename", "space.rename", { id: tg.id }],',
+      `["Rename", "space.rename", { id: tg.id }],
+        ...(p.factorySetup ? [["Add factory…", "factory.new", p.factorySetup]] : []),`,
+    );
+    menu = inject(
+      menu,
+      'if (it[1] === "worktree")',
+      'if (it[1] === "factory.new") return openSetup(it[2]);\n    if (it[1] === "worktree")',
+    );
+    source = inject(
+      source,
+      "init(_props, cx) {",
+      `init(_props, cx) {
+    if (factoryProps()?.tab === "space") {
+      this.factoryMenu = new FactoryMenu();
+      return this.factoryMenu.init(_props, cx);
+    }`,
+    );
+    source = inject(
+      source,
+      "render() {",
+      "render(cx) {\n    if (this.factoryMenu) return this.factoryMenu.render(cx);",
+    );
+    source =
+      'import FactoryMenu from "./factory-menu.js";\nimport { props as factoryProps } from "herdr";\n' +
+      source;
+  } else {
+    const rename = 'command("Rename", "square-pen", "space.rename"),';
+    menu = inject(
+      menu,
+      rename,
+      rename +
+        `
+      ...(this.options.factorySetup ? [{ label: "Add factory…", icon: "plus", action: () => {
+        closeOverlay(props().overlay);
+        openSetup(this.options.factorySetup);
+      } }] : []),`,
+    );
+  }
+  writeFileSync(
+    path,
+    'import { openSetup } from "./factory-indicators.js";\n' + menu,
+  );
+  const popup = custom
+    ? 'mod: "menu", kind: "popup"'
+    : 'mod: "sheet-side", kind: "popup"';
+  const options = custom
+    ? 'tab: "space", target: { id: w.id }'
+    : 'menu: "space", space: w.id';
+  return inject(
+    inject(source, popup, `mod: "${spaces}", kind: "popup"`),
+    options,
+    options + ", factorySetup: this.factorySpaces.setup(w)",
+  );
+}
+
 export function stageLayout(
   home: string,
   stage: string,
@@ -240,6 +309,7 @@ export function stageLayout(
     init,
     init + "\n    this.factorySpaces = new FactorySpaces(cx);",
   );
+  source = spaceMenu(home, side, source, custom);
   if (custom)
     source = inject(
       source,

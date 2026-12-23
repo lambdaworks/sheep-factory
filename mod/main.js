@@ -20,8 +20,13 @@ import {
   shared,
   setShared,
 } from "herdr";
-import { routeKey, reviewTarget, visibleKey } from "./space-model.js";
-import { read, send, source, catalog } from "./bridge.js";
+import {
+  localSpaces,
+  routeKey,
+  reviewTarget,
+  visibleKey,
+} from "./space-model.js";
+import { read, readProjects, send, source, catalog } from "./bridge.js";
 import {
   buildStage,
   context,
@@ -444,7 +449,12 @@ export default class Factory extends View {
         const next = opening ? { ...s, ...opening } : s;
         const page = pageKey(next, this.filter);
         const data = s.picker
-          ? await read(cwd, null, null, null, "Projects")
+          ? await readProjects(
+              cwd,
+              s.picker.machines
+                ? []
+                : localSpaces(spaces(), panes(), focused()),
+            )
           : s.page === "Schedules" && !s.selected && s.data
             ? await schedulePage(s)
             : await read(
@@ -762,7 +772,6 @@ export default class Factory extends View {
     );
     if (local.length + remote.length !== 1) return;
     if (remote.length) this.showRemote(cx, remote[0]);
-    else if (local[0].projectId === s.data.projectId) this.back(cx);
     else this.switchProject(cx, local[0]);
   }
   showRemote(cx, entry) {
@@ -1065,6 +1074,13 @@ export default class Factory extends View {
       )
     )
       return;
+    if (s.picker && entry.projectId === s.data.projectId) {
+      if (!s.data.activeRevision && !["Setup", "Blueprint"].includes(s.page)) {
+        s.picker = null;
+        this.navigate(cx, s.data.revisions.length ? "Blueprint" : "Setup");
+      } else this.back(cx);
+      return;
+    }
     const previous = {
       ...s.location,
       cwd: s.data.root,

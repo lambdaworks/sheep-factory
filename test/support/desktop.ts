@@ -130,7 +130,8 @@ export function privateDesktop(t: TestContext) {
 
       cleanup();
     };
-    async function waitFor(file: string, timeout = 60000) {
+    async function waitFor(file: string, timeout = 60000, wake?: () => void) {
+      let nextWake = Date.now() + 500;
       const deadline = Date.now() + timeout;
       while (!existsSync(join(home, file))) {
         if (existsSync(join(home, "failure")))
@@ -156,7 +157,11 @@ export function privateDesktop(t: TestContext) {
               JSON.stringify(call("delivery", "list")) +
               ")",
           );
-        await delay(150);
+        if (wake && Date.now() >= nextWake) {
+          wake();
+          nextWake = Date.now() + 500;
+        }
+        await delay(wake ? 35 : 150);
       }
     }
     await waitFor("herdr-app.sock", 30000);

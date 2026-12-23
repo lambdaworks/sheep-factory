@@ -2,7 +2,13 @@ import { existsSync, lstatSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { pendingChanges } from "../activation/service.ts";
 import { CommandError } from "../contract.ts";
-import { projectRoot } from "../projects/identity.ts";
+import { validCheckout } from "./checkout.ts";
+import { projects } from "../projects/registry.ts";
+import {
+  owningProject,
+  projectIdentity,
+  projectRoot,
+} from "../projects/identity.ts";
 import { Store } from "../storage/store.ts";
 
 const decisionStates = new Set([
@@ -65,17 +71,46 @@ function lookup(home: string, root: string) {
     lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile(),
   )
     ? { root }
-    : null;
+    : validCheckout(root, 1500)
+      ? { root, setup: true }
+      : null;
 }
 
-export function spaceActivity(home: string, folders: unknown) {
+function localFolders(folders: unknown) {
   if (
     !Array.isArray(folders) ||
     !folders.every((path) => typeof path === "string" && isAbsolute(path))
   )
     throw new CommandError("invalid", "Expected absolute local folders.");
+  return folders as string[];
+}
+
+export function panelProjects(store: Store, folders: unknown) {
+  const directory = projects(store);
+  const seen = new Set(directory.projects.map((p) => p.root));
+  const candidates = [];
+  for (const folder of localFolders(folders)) {
+    try {
+      const root = owningProject(store.db, projectRoot(folder), store.root);
+      if (seen.has(root)) continue;
+      seen.add(root);
+      if (!existsSync(join(root, ".git")) || !validCheckout(root, 1500))
+        continue;
+      const { key } = projectIdentity(store.db, root);
+      candidates.push({
+        root,
+        projectId: key,
+        revision: null,
+        available: true,
+      });
+    } catch {}
+  }
+  return { ...directory, projects: [...directory.projects, ...candidates] };
+}
+
+export function spaceActivity(home: string, folders: unknown) {
   const results = new Map<string, ReturnType<typeof lookup>>();
-  return folders.map((folder) => {
+  return localFolders(folders).map((folder) => {
     try {
       const root = projectRoot(folder);
       if (!results.has(root)) results.set(root, lookup(home, root));

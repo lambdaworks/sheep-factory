@@ -17,12 +17,17 @@ async function invoke(cwd, args, timeout = 30000) {
     throw Object.assign(Error(reply.error.message), { code: reply.error.code });
   return reply;
 }
+export async function readProjects(cwd, spaces) {
+  const args = ["projects"];
+  if (spaces.length)
+    args.push(JSON.stringify([...new Set(spaces.map((s) => s.folder))]));
+  return (await invoke(cwd, args)).result;
+}
 export async function read(cwd, runId, revision, filters, page) {
   if (page === "New run" && !runId)
     return (await invoke(cwd, ["intake"])).result;
   if (page === "Runs" && !runId) return (await invoke(cwd, ["events"])).result;
   if (page === "Schedules") return (await invoke(cwd, ["schedules"])).result;
-  if (page === "Projects") return (await invoke(cwd, ["projects"])).result;
   if (page === "Revisions" && !revision)
     return (await invoke(cwd, ["revisions"])).result;
   if (page === "Setup" || page === "Improve" || page === "Experiments")

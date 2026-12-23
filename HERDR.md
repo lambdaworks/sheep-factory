@@ -30,7 +30,9 @@ With your personal layout active, use the normal install command above or `npm r
 
 The installer recognizes the Spaces and Tabs slots in `machine-monitor` and other personal layouts using `machine-spaces` with `account-tabs`, or `sheet-side` with `sheet-tabs`. It checks copies of both mods and updates only those two references in your layout. It preserves your sidebar sizing, other panels, shortcuts and original mod files. On a fresh install with a built-in or unsupported layout, the installer reports that only the palette panel is available.
 
-Click the sheep beside a project to open its Inbox in a tab. Clicking the project name still selects the space. A checkout with a local factory file and no active factory opens setup. The palette overlay remains available in any layout.
+Right-click a local Git space without a factory and choose **Add factory…** to open setup in that space. For a project with a factory file, click the sheep to review setup or open the active factory’s Inbox. Clicking the project name still selects the space.
+
+The palette overlay remains available in any layout. In Sheep Factory, press **⌘K** and choose **Set up factory** beside a local project to start setup in the current panel. Both paths require a Git checkout with at least one commit. [Review the starter files](docs/guide.md#set-up-an-unbound-checkout) before creating the factory.
 
 Enable **Factory → Settings → Defaults → Project counts on this Mac** for each project whose activity you want to see. A blue dot means work is running. An amber number counts pending reviews, questions and interventions. A question mark means the factory change count is unavailable. You can still review deliveries in the Inbox. Herdr notifications can include the project and task title. Click a notification to open its review. Closing it leaves the decision pending. Counts off keeps the launcher and hides activity and alerts.
 

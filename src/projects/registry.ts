@@ -78,6 +78,7 @@ export function projects(store: Store) {
       } catch {}
       return {
         ...row,
+        root,
         runs: row.runs,
         available,
         canRebind:

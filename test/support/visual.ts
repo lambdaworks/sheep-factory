@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { join, dirname, relative, basename } from "node:path";
 
 // Override only the isolated copy. The native overlay drives on_size_change.
 export function captureDirectory(main: string, section: string) {
@@ -33,4 +40,85 @@ export function verifyPanelSize(home: string) {
       "Desktop must leave only the 1 px frame around the requested panel",
     );
   }
+}
+
+export function comparePanel(
+  file: string,
+  baseline: string,
+  size: string,
+  viewport: number,
+) {
+  const png = readFileSync(file);
+  const scale = Math.round(png.readUInt32BE(16) / viewport);
+  const [w, h] = size.split("x").map(Number);
+  if (!w || !h || !scale || !Number.isFinite(scale))
+    throw Error("Invalid panel dimensions");
+  const width = w * scale,
+    height = h * scale;
+  const reference = readFileSync(baseline);
+  for (const image of [reference, png])
+    if (image.readUInt32BE(16) < width || image.readUInt32BE(20) < height)
+      throw Error("Window smaller than panel for " + file);
+  const diff = file.replace(/\.png$/, ".diff.png");
+  const result = spawnSync(
+    "magick",
+    [
+      "compare",
+      "-metric",
+      "AE",
+      "-fuzz",
+      "2%",
+      "-gravity",
+      "center",
+      "-crop",
+      width + "x" + height + "+0+0",
+      baseline,
+      file,
+      "png:-",
+    ],
+    { maxBuffer: 32 * 1024 * 1024 },
+  );
+  if (result.error)
+    throw Error(
+      "ImageMagick is required to compare screenshots. " + result.error.message,
+    );
+  const changed = Number.parseFloat(result.stderr.toString());
+  if ((result.status !== 0 && result.status !== 1) || !Number.isFinite(changed))
+    throw Error("Image comparison failed: " + result.stderr);
+  if (changed > width * height * 0.0005) {
+    writeFileSync(diff, result.stdout);
+    throw Error(
+      basename(file) + " changed by " + changed + " pixels. See " + diff,
+    );
+  }
+  console.log(
+    basename(file) + " matches baseline (" + changed + " pixels changed)",
+  );
+}
+
+export function checkScreens(home: string, shots: string[]) {
+  const size = process.env.FACTORY_CAPTURE_SIZE;
+  const mode = process.env.FACTORY_VISUAL_MODE;
+  if (!size || !mode || mode === "update") return;
+  const root = join(process.cwd(), "artifacts/screenshots");
+  const errors: string[] = [];
+  for (const file of shots) {
+    const baseline = join(
+      root,
+      "baselines",
+      relative(join(root, "visual"), file),
+    );
+    if (!existsSync(baseline) && mode === "auto") continue;
+    try {
+      comparePanel(
+        file,
+        baseline,
+        size,
+        Number(readFileSync(join(home, "viewport"), "utf8")),
+      );
+    } catch (e) {
+      errors.push(String(e));
+    }
+  }
+  if (errors.length) throw Error(errors.join("\n"));
 }

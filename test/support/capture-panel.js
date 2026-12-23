@@ -1,6 +1,7 @@
 // Copied into the private mod by panel-screenshots.ts. Use the real controller,
 // bridge and native views. Only the user actions and fixture project are scripted.
 import Factory from "./controller.js";
+import { fixture, limit } from "./journey.js";
 import { appHome, checking, readTextFile, writeTextFile } from "herdr";
 import { InputState, TextareaState } from "gpui-base";
 import { queueCompletion, dismissCompletion } from "./views/autocomplete.js";
@@ -53,7 +54,7 @@ function journey(v) {
     },
     C03: (cx) => {
       v.setup(cx, "import");
-      v.submit(cx, { command: "previewImport", directory: "FACTORY_FIXTURE" });
+      v.submit(cx, { command: "previewImport", directory: fixture });
     },
     C02: (cx) => {
       if (!state.importPreview) throw Error("Missing import preview");
@@ -250,7 +251,9 @@ export default class Capture extends Factory {
           this.renderError =
             "Setup flashed " + page + " before " + this.setupTransition;
       }
-      return super.render(cx);
+      const root = super.render(cx);
+      this.rendered = true;
+      return root;
     } catch (error) {
       // The native host can keep showing the previous frame on render errors.
       this.renderError = String(error);
@@ -262,17 +265,26 @@ export default class Capture extends Factory {
     if (checking()) return;
     const frames = Object.entries(journey(this));
     let index = 0,
+      prepared = false,
       ready = false,
       busy = false,
       stopped = false;
-    cx.timer.every(150, (cx) => {
+    cx.timer.every(60, (cx) => {
       const s = this.state,
         draft = this.factoryEdit;
-      if (stopped || busy || s.pending || s.loading || draft?.saving) return;
+      if (
+        stopped ||
+        busy ||
+        s.pending ||
+        s.loading ||
+        draft?.saving ||
+        draft?.validating
+      )
+        return;
       busy = true;
       cx.spawn(async (cx) => {
         try {
-          const [name, advance] = frames[index] ?? ["done"];
+          const [name, advance] = index < limit ? frames[index] : ["done"];
           const failure =
             this.renderError || s.error || s.notice || draft?.failure;
           if (name === "A02d") {
@@ -295,7 +307,11 @@ export default class Capture extends Factory {
               !s.fullSource
             )
               throw Error("Expected a blocked import in workflow Source");
-          } else if (s.editing && draft?.diagnostic)
+          } else if (
+            (name !== "done" || limit === frames.length) &&
+            s.editing &&
+            draft?.diagnostic
+          )
             throw Error(draft.diagnostic.message);
           if (failure) throw Error(failure);
           if (
@@ -304,11 +320,29 @@ export default class Capture extends Factory {
           )
             return;
           const marker = appHome() + "/frame-" + index;
-          if (!ready) {
+          if (!prepared) {
+            prepared = true;
+            this.rendered = false;
+            cx.notify();
             if (name === "L04a") {
               showPane(this, cx, null, 1);
               draft.visual.hover = 1;
             }
+            return;
+          }
+          if (
+            !this.rendered ||
+            draft?.file?.suggestTimer ||
+            draft?.file?.pendingCheck
+          )
+            return;
+          if (!ready) {
+            if (!index)
+              await writeTextFile(
+                appHome() + "/viewport",
+                String(window.viewport_size().width),
+                null,
+              );
             if (name === "done")
               await writeTextFile(
                 appHome() + "/panel-size",
@@ -319,8 +353,9 @@ export default class Capture extends Factory {
             ready = true;
             stopped = name === "done";
           } else if ((await readTextFile(marker + ".saved")) === name) {
-            advance(cx);
+            if (index + 1 < limit || limit === frames.length) advance(cx);
             cx.notify();
+            prepared = false;
             ready = false;
             index++;
           }

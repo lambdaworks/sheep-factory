@@ -163,7 +163,7 @@ Schema 24 adds `webhook_receipts`, which link a source and the sender's delivery
 
 Use `panel schedules` for a single checkout's schedule list. Return `projectId`, `root`, `activeRevision`, `generation`, `refreshed` and `schedules`. Each row contains `id`, `enabled`, `spec`, upcoming UTC times in `next` and the five newest occurrences in `recent`. Read the binding and schedule rows in the same SQLite transaction. Full occurrence history remains available through `schedule history`.
 
-Panel snapshots expose the current checkout’s local preference as the boolean `showProjectCounts`. Read `panel projects` for local project metadata, shared count summaries, the current project's schedules and cached destinations. [Operations](../operations.md) covers enrollment, installation and recovery.
+Panel snapshots expose the current checkout’s local preference as the boolean `showProjectCounts`. Read `panel projects` for local project metadata, shared count summaries, the current project's schedules and cached destinations. An optional JSON array of absolute local space folders adds available, unbound checkouts to the response with a null revision. Resolve their project IDs without registering them. [Operations](../operations.md) covers enrollment, installation and recovery.
 
 
 During first setup, panel snapshots list discovered factory directories in `discovered`. Starter creation uses a private journal per project. Reconcile against the receipt under the writer lock before discovery or retry. See [ADR 0041](../adr/0041-repository-factory.md).

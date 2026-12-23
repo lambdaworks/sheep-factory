@@ -1,4 +1,8 @@
-import { captureDirectory, verifyPanelSize } from "../support/visual.ts";
+import {
+  captureDirectory,
+  verifyPanelSize,
+  checkScreens,
+} from "../support/visual.ts";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { cpSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -15,20 +19,30 @@ import { resolveFactory } from "../../src/factory/resolve.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { openEditor } from "../../src/factory/autosave.ts";
 
-for (const [section, prefix, count] of [
-  ["Navigation", "N", 11],
-  ["Machines", "B", 3],
-  ["Work", "W", 21],
-  ["Improve", "I", 9],
-  ["Factory", "F", 44],
-  ["Automations", "T", 11],
-  ["Events", "E", 5],
-  ["Blueprints", "P", 12],
-  ["Gates", "G", 15],
-  ["Runners", "R", 8],
-  ["Imports", "C", 6],
-  ["Evaluation", "V", 5],
-] as const)
+import {
+  batches,
+  frames,
+  fixture,
+  steps,
+  sections,
+  selectedScreens,
+  type Screen,
+} from "../support/visual-plan.ts";
+
+const selected = selectedScreens();
+const groups = selected
+  ? batches(
+      selected.filter((s) => s.section !== "workflow"),
+      process.env.FACTORY_VISUAL_ISOLATED === "1",
+    )
+  : sections.map(([name]) =>
+      frames.filter((f) => f.section === name.toLowerCase()),
+    );
+for (const group of groups) {
+  const section = selected
+    ? group.map((f) => f.id).join(" ")
+    : sections.find(([name]) => name.toLowerCase() === group[0]?.section)?.[0];
+  const profile = fixture(group[0]!);
   test(
     section + " renders distinct native frames without submitting work",
     async (t) => {
@@ -36,21 +50,17 @@ for (const [section, prefix, count] of [
       const path = prepare();
       let draft;
       if (
-        prefix === "C" ||
-        prefix === "R" ||
-        prefix === "F" ||
-        prefix === "N" ||
-        prefix === "T" ||
-        prefix === "E" ||
-        prefix === "G" ||
-        prefix === "P"
+        group.some(
+          ({ section }) =>
+            !["work", "machines", "improve", "evaluation"].includes(section),
+        )
       ) {
         const db = new Store(store, Date.now, project);
         try {
           const folder = join(project, ".factory");
           cpSync("examples/reminders", folder, { recursive: true });
-          if (prefix === "P" || prefix === "G") branchFixture(project);
-          if (prefix === "R") {
+          if (profile === "blueprint") branchFixture(project);
+          if (profile === "runner") {
             mkdirSync(join(folder, "runners"));
             writeFileSync(
               join(folder, "runners/backend.yaml"),
@@ -78,7 +88,7 @@ workerDefaults:
             );
           }
           const repositories: Record<string, string> = {};
-          if (prefix === "C") {
+          if (profile === "import") {
             const repo = join(home, "shared");
             mkdirSync(join(repo, "workers/builder"), { recursive: true });
             mkdirSync(join(repo, "automations/nightly"), { recursive: true });
@@ -121,72 +131,78 @@ workerDefaults:
           JSON.stringify({
             ...panelData(),
             draft,
-            ...(prefix === "I" || prefix === "V"
-              ? { quality: improveQuality() }
-              : {}),
+            ...(profile === "quality" ? { quality: improveQuality() } : {}),
           }),
       );
-      const copy = (name: string) =>
-        readFileSync(
-          new URL("../support/capture-" + name + ".js", import.meta.url),
-        );
-      writeFileSync(
-        join(home, "mods/sheep-factory/frames.js"),
-        copy(section.toLowerCase()),
-      );
-      if (prefix === "G")
-        for (const name of ["automations", "events"])
-          writeFileSync(
-            join(home, "mods/sheep-factory/capture-" + name + ".js"),
-            copy(name),
-          );
-      if (prefix === "V")
-        for (const name of ["improve", "work"])
-          writeFileSync(
-            join(home, "mods/sheep-factory/capture-" + name + ".js"),
-            copy(name),
-          );
-      if (
-        prefix === "C" ||
-        prefix === "R" ||
-        prefix === "N" ||
-        prefix === "P" ||
-        prefix === "G"
-      )
-        for (const name of ["factory", "work"])
-          writeFileSync(
-            join(home, "mods/sheep-factory/capture-" + name + ".js"),
-            copy(name),
-          );
-      writeFileSync(path, copy("frames"));
 
-      const output = captureDirectory(path, section.toLowerCase());
+      const output = new Map<string, string>();
+      for (const { section } of group)
+        if (!output.has(section))
+          output.set(section, captureDirectory(path, section));
+      installFrames(home, path, group);
       const { remote, waitFor } = await open();
-      console.log("Native " + section + " screenshots in " + output);
+      const shots: string[] = [];
       const seen = new Set<string>();
       const repeated: string[] = [];
-      for (let i = 1; i <= count; i++) {
-        const name = prefix + String(i).padStart(2, "0");
-        await waitFor(name);
-        await delay(450);
-        const file = join(output, name + ".png");
+      for (const { id: name, section } of group) {
+        await waitFor(name, 60000, () =>
+          remote("shot", join(home, "wake.png")),
+        );
+        const file = join(output.get(section)!, name + ".png");
         remote("shot", file);
         const png = readFileSync(file);
         assert.ok(
           png.length > 1000 && png.readUInt32BE(0) === 0x89504e47,
           name,
         );
-        const content = createHash("sha256").update(png).digest("hex");
+        const content =
+          section + createHash("sha256").update(png).digest("hex");
         if (seen.has(content)) repeated.push(name);
         seen.add(content);
+        shots.push(file);
+        console.log(file);
         writeFileSync(join(home, name + ".saved"), name);
       }
       await waitFor("done");
       verifyPanelSize(home);
+      checkScreens(home, shots);
       assert.deepEqual(repeated, [], "Repeated frames " + repeated.join(", "));
       assert.equal(call("delivery", "list").length, 0);
     },
   );
+}
+
+function installFrames(home: string, path: string, group: Screen[]) {
+  const dir = join(home, "mods/sheep-factory");
+  const copy = (name: string) =>
+    readFileSync(
+      new URL("../support/capture-" + name + ".js", import.meta.url),
+    );
+  for (const [section] of sections) {
+    const file = "capture-" + section.toLowerCase() + ".js";
+    writeFileSync(join(dir, file), copy(section.toLowerCase()));
+  }
+  const names = [...new Set(group.map((s) => s.section))];
+  const imports = names.map(
+    (name) =>
+      "import {frame as " + name + '} from "./capture-' + name + '.js";',
+  );
+  const items = group.map(
+    ({ id, section }) =>
+      '{id:"' +
+      id +
+      '",show:' +
+      section +
+      ",steps:" +
+      JSON.stringify(steps(id)) +
+      "}",
+  );
+  writeFileSync(
+    join(dir, "frames.js"),
+    imports.join("\n") + "\nexport const frames=[" + items.join(",") + "];",
+  );
+  writeFileSync(path, copy("frames"));
+}
 
 for (const section of ["Workflow", "Automations"])
   test(

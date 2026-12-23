@@ -1,19 +1,104 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { existsSync, renameSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { seed } from "../../src/delivery/demo.ts";
 import { create, drive } from "../../src/delivery/engine.ts";
+import { git } from "../../src/delivery/git.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
-import { spaceActivity } from "../../src/panel/spaces.ts";
+import { panelProjects, spaceActivity } from "../../src/panel/spaces.ts";
 import { manage } from "../../src/projects/registry.ts";
 import { workspace } from "../support/checkout.ts";
 import { localCore } from "../support/core.ts";
+import { panelElements } from "../support/panel-elements.ts";
 
 const model = await import(
   new URL("../../mod/space-model.js", import.meta.url).href
 );
+
+test("Projects offers setup for current and other unbound checkouts only", async (t) => {
+  const { actions, labels, element } = panelElements(t);
+  const { projectList } = await import(
+    new URL("../../mod/views/projects.js", import.meta.url).href
+  );
+  const projects = ["current", "fresh", "active", "missing"].map(
+    (projectId) => ({
+      root: "/" + projectId,
+      projectId,
+      revision: projectId === "active" ? "abc" : null,
+      available: projectId !== "missing",
+    }),
+  );
+  const selected: object[] = [];
+  projectList(
+    {
+      state: {
+        online: true,
+        data: projects[0],
+        picker: { data: { projectId: "current", directory: { projects } } },
+      },
+      search: { value: () => "" },
+      visited: new Map(),
+      switchProject: (_: unknown, entry: object) => selected.push(entry),
+    },
+    element("body"),
+  );
+  assert.equal(labels.filter((label) => label === "Set up factory").length, 2);
+  assert.equal(labels.filter((label) => label === "Open").length, 1);
+  assert.ok(!actions.has("project-missing"));
+  actions.get("project-current")!();
+  actions.get("project-fresh")!();
+  assert.deepEqual(selected, projects.slice(0, 2));
+});
+
+test("setup discovers committed local spaces once without enrolling or writing files", (t) => {
+  const { root, open } = workspace(t);
+  const home = join(root, "state");
+  const first = join(root, "first");
+  const fresh = join(root, "fresh project");
+  const nested = join(fresh, "nested");
+  const empty = join(root, "empty");
+  seed(first, { factory: true });
+  seed(fresh);
+  mkdirSync(nested);
+  mkdirSync(empty);
+  git(empty, "init", "-q");
+  const folders = [nested, fresh, first, empty, root];
+  assert.deepEqual(spaceActivity(home, folders), [
+    { root: fresh, setup: true },
+    { root: fresh, setup: true },
+    { root: first },
+    null,
+    null,
+  ]);
+  assert.ok(!existsSync(home));
+  const store = open(first);
+  importFactory(store, resolveFactory(join(first, ".factory")), true);
+  const directory = panelProjects(store, folders);
+  assert.deepEqual(
+    directory.projects.map((p) => p.root),
+    [first, fresh],
+  );
+  assert.equal(
+    store.db.prepare("SELECT count(*) AS n FROM projects").get()?.n,
+    1,
+  );
+  assert.ok(!existsSync(join(fresh, ".factory")));
+  const other = open(fresh);
+  assert.deepEqual(directory.projects[1], {
+    root: fresh,
+    available: true,
+    projectId: other.projectId,
+    revision: null,
+  });
+  assert.deepEqual(panelProjects(store, folders), directory);
+  assert.equal(panelProjects(other, folders).projects.length, 2);
+  renameSync(fresh, join(root, "moved"));
+  seed(fresh);
+  assert.deepEqual(spaceActivity(home, [fresh]), [null]);
+  assert.equal(panelProjects(store, folders).projects.length, 1);
+});
 
 test("space discovery does not enroll checkouts and reports only opted-in decisions", (t) => {
   const { root, open } = workspace(t);

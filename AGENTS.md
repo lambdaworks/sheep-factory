@@ -25,25 +25,44 @@ Paths in the last column are relative to `test/integration/` unless they start w
 | Discovery and threshold replay | `src/improve/` | `src/improve/replay.test.ts`, `improve-project.test.ts` |
 | Pinned comparisons and activation | `src/benchmark/`, `src/activation/` | `benchmark.test.ts`, `improve-project.test.ts` |
 
-## Develop and verify
+## Choose verification by scope
 
-- Before you report a change as done, run `npm run verify` and fix what it finds.
-  State the result, and name any check you could not run.
+During development, run the smallest checks that cover the change. Report what
+passed and any relevant check you could not run. Retry only failed checks.
+
+- For design-only edits, inspect the changed frames and check layout in Pencil.
+  For Markdown-only edits, run `npm run check:docs`. Skip app tests for both.
+- For code changes, use the focused tests above. Run one file with
+  `node --test test/integration/panel.test.ts`. Use `--test-name-pattern` before
+  the file to narrow it further. `npm test -- path` still runs the full offline suite.
+- For UI changes, test the affected interactions and inspect the changed screens
+  at relevant sizes. For shared components, include the affected consumers.
+  Preview the suggested screens and sizes with `npm run test:visual -- --changed --list`.
+  In a graphical macOS session, run `npm run test:visual -- --changed` if the list
+  fits the task. When the checkout includes unrelated work, name the screens
+  directly, e.g. `npm run test:visual -- F19 F20 820x700`. Add `--isolated` to
+  diagnose state leaks. With no arguments the command runs the full matrix.
+  Keep [baseline updates](docs/plans/35-visual-verification.md) explicit.
+- For Core changes, run `npm run test:live`. For installation changes, check the
+  installed overlay with `node --test test/live/panel-native.ts`.
+
+Before committing or opening a pull request, run `npm run verify`. For changes
+to native views or installation, also run `npm run test:desktop`. Before releasing,
+run both suites and `npm run test:live`. Fix failures before proceeding.
+SSH, external TLS and paid model checks are separate opt-ins. See [verification](README.md#verify).
+
+## Develop
+
 - Use npm and the Node version in `.nvmrc`. Run `npm ci` for a clean install.
   Node runs erasable TypeScript directly. Use explicit `.ts` extensions and type imports.
 - Run `npm run doctor` to check local tools. Git, Command Line Tools and a working
   macOS sandbox are needed for the full offline suite.
-- Run a single file with `node --test test/integration/panel.test.ts`.
-  `npm test -- path` adds a file to the full offline suite.
 - After changing `schemas/`, `vendor/open-factory/` or `src/panel/schema-check.ts`,
   run `npm run build:mod-check` and commit `mod/check.js`. `npm run check` fails when it is stale.
 - Put focused tests beside the module as `*.test.ts`. Use `test/integration/` for
   cross-feature tests and `test/support/` for isolated checkout and Core fixtures.
 - `npm run test:unit` and `npm run test:integration` run those groups separately.
   `npm run verify` runs Biome, source and docs checks, TypeScript and all offline tests.
-- For Core changes run `npm run test:live`. For native views or installation run
-  `npm run test:desktop` in a graphical macOS session. It opens an isolated window.
-  SSH, external TLS and paid model checks are separate opt-ins. See [verification](README.md#verify).
 - Do not add code comments. Lint rejects them. Record a non-obvious decision in `docs/adr/`,
   and check [ADR 0048](docs/adr/0048-code-comments.md) for notes on the symbols you change.
   After removing a comment run `npm run lint:prune`.
