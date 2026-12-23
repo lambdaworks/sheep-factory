@@ -155,6 +155,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0055 Dismiss ended runs instead of deleting them](adr/0055-dismiss-runs.md)
 - [0056 Check formatting and source rules with Biome and Oxc](adr/0056-biome.md)
 - [0057 Open a project from Herdr Spaces](adr/0057-herdr-spaces.md)
+- [0058 Preload pages and read only their data](adr/0058-page-loading.md)
 
 ## Integration checks
 

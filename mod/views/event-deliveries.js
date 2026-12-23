@@ -273,9 +273,10 @@ export function eventPage(v, b) {
     note("Last 50 attempts  ·  Payloads are hidden"),
     button("event-definition", "View automation", (cx) => {
       if (!controls(v) || v.sync(cx)) return;
-      v.navigate(cx, "Blueprint");
-      s.factorySection = "Automations";
-      s.eventPath = "automations/" + spec.automation + "/automation.md";
+      v.navigate(cx, "Blueprint", null, null, {
+        section: "Automations",
+        eventPath: "automations/" + spec.automation + "/automation.md",
+      });
       cx.notify();
     }),
   );

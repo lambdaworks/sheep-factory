@@ -45,7 +45,8 @@ routing. [Views](../mod/views/) own screen rendering and share controls through
 `shared.js`. [Bridge calls](../mod/bridge.js) cross into the local CLI. The
 [snapshot](../src/panel/snapshot.ts) shapes data for display. The [panel command](../src/panel/bridge.ts) adds
 pending changes from [activation](../src/activation/service.ts). The [view model](../mod/model.js)
-groups those changes and delivery states for Work. Validate every owner
+groups those changes and delivery states for Work. [Page reads](../src/panel/pages.ts) return one page without the shared snapshot,
+and the [page cache](../mod/page-cache.js) preloads them. See [ADR 0058](adr/0058-page-loading.md). Validate every owner
 action again in the engine, even when a button was enabled in a recent snapshot.
 
 A one-time run goes directly to [submit](../src/delivery/submit.ts).

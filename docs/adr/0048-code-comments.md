@@ -52,9 +52,11 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 `mod/page-cache.js`
 
-- `limit`: Every read returns the shared snapshot plus the data of one page. Keep the latest page data so navigation renders that page at once instead of a loading note, while the read that follows refreshes it.
+- `limit`: A full read returns the shared snapshot plus the data of one page. Keep the latest page data so navigation renders that page at once instead of a loading note, while the read that follows refreshes it.
 - `pageKey`: The page data a read for the current state returns, or null when the shared snapshot already holds everything the page shows.
 - `recall`: Show cached page data on the current snapshot. A cached run detail is marked so the fresh read does not report its newer version as a change.
+- `loadPage`: Read one page alone only while the shared snapshot shows the active graph. New run and Factory rely on that graph.
+- `warmPages`: Speculative failures stay silent. Opening the page reads it again and reports any error.
 
 `mod/schedule-cache.js`
 

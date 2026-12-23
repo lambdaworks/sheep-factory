@@ -784,7 +784,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
       if (disconnected) throw Error("offline");
       const action = argv[2];
       calls.push(action!);
-      if (action !== "prepare") requests.push(action!);
+      if (action !== "prepare" && action !== "pages") requests.push(action!);
       let result: object = {
         projectId: options.cwd,
         ...(action === "improve" && { improve: changeFixture().improve }),

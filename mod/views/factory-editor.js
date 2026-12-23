@@ -13,6 +13,7 @@ import {
   dismissCompletion,
   queueCompletion,
 } from "./autocomplete.js";
+import { draftReady, takeDraft } from "./opened-draft.js";
 import { hasConflict, showingConflict, editSummary } from "./factory-model.js";
 import {
   draftConflict,
@@ -417,18 +418,59 @@ export function editableGraph(s) {
   );
 }
 
-export function enterFactory(v, cx, draft) {
-  const s = v.state;
-  if (s.editing || s.factoryReview || s.picker || !editableGraph(s)) return;
-  const d = v.factoryEdit;
-  if (
+function outdated(v) {
+  const d = v.factoryEdit,
+    data = v.state.data;
+  return !!(
     d &&
     !d.token &&
     !d.saving &&
     !unsaved(d) &&
-    (d.source !== s.data.graph.revision || s.data.factoryDraft)
+    (d.source !== data.graph?.revision || data.factoryDraft)
+  );
+}
+
+export function enterCached(v, cx) {
+  const s = v.state;
+  if (
+    !s.online ||
+    s.editing ||
+    !s.data?.activeRevision ||
+    !editableGraph(s) ||
+    outdated(v) ||
+    !(v.factoryEdit || draftReady(s))
   )
-    v.factoryEdit = null;
+    return false;
+  s.entered = { yaml: s.openYaml };
+  enterFactory(v, cx);
+  cx.notify();
+  return s.editing;
+}
+
+export function reopenStale(v) {
+  const s = v.state,
+    entered = s.entered;
+  s.entered = null;
+  if (
+    !entered ||
+    !s.editing ||
+    s.picker ||
+    s.factoryReview ||
+    v.factoryEdit?.visual?.preview ||
+    v.factoryEdit?.validating ||
+    !outdated(v)
+  )
+    return;
+  v.factoryEdit = null;
+  s.editing = false;
+  s.openYaml = entered.yaml;
+}
+
+export function enterFactory(v, cx, draft) {
+  const s = v.state;
+  if (s.editing || s.factoryReview || s.picker || !editableGraph(s)) return;
+  if (outdated(v)) v.factoryEdit = null;
+  if (!v.factoryEdit) draft ??= takeDraft(s);
   const inspection = s.data.graph.inspection;
   if (inspection) s.fullSource = true;
   const yaml = inspection || s.openYaml || s.factorySection === "Automations";

@@ -8,7 +8,7 @@ import { entryOptions } from "../delivery/entry.ts";
 import { machineName } from "../projects/machine.ts";
 import { discoverFactories } from "../factory/destination.ts";
 import { recoverSave } from "../factory/save.ts";
-import { followCommit, type Follow } from "../factory/follow.ts";
+import { committedTree, followCommit, type Follow } from "../factory/follow.ts";
 import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import { repositoryStatus } from "../factory/repository.ts";
@@ -18,7 +18,7 @@ import { qualityDetail } from "../quality/report.ts";
 import { type Store } from "../storage/store.ts";
 import { git } from "../delivery/git.ts";
 import { findCodex } from "../delivery/codex.ts";
-import { isDemo, demoTask } from "../delivery/demo.ts";
+import { demoCommit, demoTask } from "../delivery/demo.ts";
 import {
   history,
   load,
@@ -38,6 +38,7 @@ import { mapping, rootFile } from "../factory/source.ts";
 import { readObject } from "../storage/artifacts.ts";
 import type { Manifest } from "../factory/resolve.ts";
 import { taskScorerFile } from "../factory/scorers.ts";
+import { commitCache } from "./commit-cache.ts";
 
 function promptSources(store: Store, manifest: Manifest) {
   const config =
@@ -65,12 +66,7 @@ export function promptPaths(yaml: string) {
   return paths;
 }
 
-function blueprint(
-  store: Store,
-  revision: string,
-  inspecting: boolean,
-  base: string,
-) {
+function blueprint(store: Store, revision: string, base: string) {
   const { manifest } = showSnapshot(store, revision);
   if ("inspection" in manifest)
     return {
@@ -93,14 +89,14 @@ function blueprint(
       row.issue &&
       issues[row.issue] + (row.hookPath ? " (" + row.hookPath + ")" : ""),
   }));
-  const prompts = inspecting ? promptSources(store, manifest) : null;
+  const prompts = promptSources(store, manifest);
   const stages = blueprint.stages.map((stage) => {
     const role = workers[stage.worker]!;
     return {
       name: stage.name,
       worker: stage.worker,
       workerSource: role.file,
-      promptSource: prompts?.get(stage.name),
+      promptSource: prompts.get(stage.name),
       inputs: stage.inputs,
       outputs: stage.outputs,
       reasoning: role.harness.reasoningLevel,
@@ -166,7 +162,7 @@ function blueprint(
   };
 }
 
-function detail(store: Store, id: string) {
+export function detail(store: Store, id: string) {
   const run = load(store, id);
   let issue = "";
   if (run.state === "await_owner") {
@@ -268,16 +264,6 @@ export function snapshot(
 ) {
   recoverPublication(store);
   const interruptedSave = recoverSave(store);
-  let committed: Follow;
-  try {
-    committed = followCommit(store);
-  } catch (error) {
-    committed = {
-      status: "invalid",
-      commit: "",
-      message: error instanceof Error ? error.message : "Unavailable.",
-    };
-  }
   const root = store.projectRoot;
   const status = git(root, "status", "--porcelain=v2", "--branch").split("\n");
   const base = status
@@ -285,6 +271,19 @@ export function snapshot(
     ?.slice("# branch.oid ".length);
   if (!base || !/^[0-9a-f]{40,64}$/.test(base))
     throw Error("The checkout has no commit.");
+  const cached = commitCache(store, base);
+  let committed: Follow;
+  try {
+    committed = followCommit(store, base, (folder) =>
+      cached("tree:" + folder, () => committedTree(store, base, folder)),
+    );
+  } catch (error) {
+    committed = {
+      status: "invalid",
+      commit: "",
+      message: error instanceof Error ? error.message : "Unavailable.",
+    };
+  }
   const { activeRevision, generation } = active(store);
   const revisions = listRevisions(store);
   const revision = inspect ?? activeRevision ?? revisions[0]?.digest;
@@ -292,7 +291,7 @@ export function snapshot(
     diagnostic = "";
   if (revision) {
     try {
-      graph = blueprint(store, String(revision), inspect !== undefined, base);
+      graph = blueprint(store, String(revision), base);
       if (graph.inspection) {
         const issue = graph.diagnostics.find((d) => d.severity === "error")!;
         diagnostic = issue.file + " " + issue.field + " · " + issue.message;
@@ -333,7 +332,7 @@ export function snapshot(
     generation,
     graph,
     diagnostic,
-    demo: isDemo(root) ? demoTask : null,
+    demo: cached("demo", () => demoCommit(root, base)) ? demoTask : null,
     codex: !!findCodex(store.root, root),
     runs,
     detail: selected ? detail(store, selected) : null,

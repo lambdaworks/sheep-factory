@@ -43,8 +43,7 @@ export function factoryDestination(v, cx, destination) {
   s.fullSource = false;
   s.factorySection = destination;
   if (!s.editing || s.factoryReview) {
-    v.navigate(cx, "Blueprint");
-    s.factorySection = destination;
+    v.navigate(cx, "Blueprint", null, null, { section: destination });
     return;
   }
   if (destination === "Automations") {

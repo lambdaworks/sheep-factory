@@ -44,6 +44,9 @@ export async function read(cwd, runId, revision, filters, page) {
         : ["snapshot"];
   return (await invoke(cwd, args)).result;
 }
+export async function pages(cwd, parts) {
+  return (await invoke(cwd, ["pages", JSON.stringify(parts)])).result;
+}
 export async function source(cwd, revision, index) {
   return (await invoke(cwd, ["source", revision + "-" + index])).result;
 }

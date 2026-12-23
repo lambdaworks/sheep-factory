@@ -72,7 +72,7 @@ function row(store: Store) {
     .get(store.projectId);
 }
 
-function committedTree(store: Store, commit: string, folder: string) {
+export function committedTree(store: Store, commit: string, folder: string) {
   const line = git(store.projectRoot, "ls-tree", "-d", commit, "--", folder);
   const match = /^040000 tree ([0-9a-f]+)\t/.exec(line);
   return match ? match[1]! : null;
@@ -206,14 +206,18 @@ function localActivation(store: Store, folder: string, revision: string) {
   }
 }
 
-export function followCommit(store: Store): Follow {
+export function followCommit(
+  store: Store,
+  head?: string,
+  treeOf?: (folder: string) => string | null,
+): Follow {
   return transaction(store.db, () => {
     const r = row(store);
     const { activeRevision } = active(store);
     if (!r || !activeRevision) return { status: "none" };
     const folder = String(r.folder);
-    const commit = git(store.projectRoot, "rev-parse", "HEAD");
-    const tree = committedTree(store, commit, folder);
+    const commit = head ?? git(store.projectRoot, "rev-parse", "HEAD");
+    const tree = treeOf ? treeOf(folder) : committedTree(store, commit, folder);
     if (!tree) return { status: "none" };
     const pending: Pending | null = r.pending
       ? JSON.parse(String(r.pending))

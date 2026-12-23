@@ -31,23 +31,15 @@ import {
   runnerQueue,
 } from "../machine/runner-queue.ts";
 import { herdrMachines } from "../machine/herdr-machines.ts";
-import { suggestions } from "../improve/generate.ts";
 import { panelProjects } from "./spaces.ts";
 import { manage } from "../projects/registry.ts";
 import { recoverSave } from "../factory/save.ts";
 import { recoverPublication } from "../factory/publication.ts";
 import { destination } from "../factory/destination.ts";
 import { createStarter } from "../factory/starter.ts";
-import {
-  review,
-  pendingChanges,
-  revisionHistory,
-} from "../activation/service.ts";
+import { review, revisionHistory } from "../activation/service.ts";
 import { cancelBenchmark } from "../benchmark/project.ts";
-import { configurationSuites } from "../benchmark/plan.ts";
-import { listLive } from "../benchmark/live.ts";
 import { draft, replay, reject } from "../improve/project.ts";
-import { examples, illustration } from "../improve/replay.ts";
 import { quality } from "../quality/report.ts";
 import {
   mkdtempSync,
@@ -81,6 +73,7 @@ import { close, control, dismiss } from "../delivery/engine.ts";
 import { requireState } from "../delivery/git.ts";
 import { register, wake } from "../delivery/coordinator.ts";
 import { snapshot, promptPaths } from "./snapshot.ts";
+import { changesFor, improvePage, panelPages } from "./pages.ts";
 
 const fields = {
   autosaveFactory: ["source", "token", "edits", "visual"],
@@ -465,6 +458,8 @@ export function panelCommand(
           },
         };
       }
+      if (command === "pages")
+        return { ok: true, requestId, result: panelPages(store, option) };
       if (input)
         return { ok: true, requestId, result: mutate(store, core, input) };
       if (
@@ -495,19 +490,13 @@ export function panelCommand(
           ? findCodex(store.root, store.projectRoot)
           : undefined;
       const evidence = command === "improve" ? review(store) : undefined;
-      let changes;
-      try {
-        changes = pendingChanges(store, evidence);
-      } catch {
-        changes = null;
-      }
       const result = {
         ...base,
         ...(binary ? { sessionSupport: sessionSupport(binary) } : {}),
         remoteRunners: linkedRunners(store),
         remoteQueue: runnerQueue(store),
         factoryDraft: draftInfo(store),
-        changes,
+        changes: changesFor(store, evidence),
         scheduleCounts: scheduleCounts(store),
         ...(command === "events" && { eventRows: eventRows(store) }),
         ...(command === "blueprint" &&
@@ -528,14 +517,7 @@ export function panelCommand(
           },
         }),
         ...(evidence && {
-          improve: {
-            ...evidence,
-            instructions: suggestions(store),
-            configurations: configurationSuites(store),
-            live: listLive(store),
-            examples: examples(),
-            illustration,
-          },
+          improve: improvePage(store, evidence),
         }),
         ...(command === "revisions" && { history: revisionHistory(store) }),
         ...(command === "quality" && {

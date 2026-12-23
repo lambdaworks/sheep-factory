@@ -56,13 +56,21 @@ import {
 } from "./views/project-model.js";
 import {
   enterFactory,
+  enterCached,
+  reopenStale,
   editableGraph,
   openEditor,
   editorAction,
   editorReply,
 } from "./views/factory-editor.js";
 import { schedulePage, warmSchedules } from "./schedule-cache.js";
-import { pageKey, recall, remember } from "./page-cache.js";
+import {
+  loadPage,
+  pageKey,
+  recall,
+  remember,
+  warmPages,
+} from "./page-cache.js";
 import { renderPanel } from "./ui.js";
 
 function location() {
@@ -253,7 +261,12 @@ export default class Factory extends View {
     if (!s.location.cwd || s.pending) return;
     const epoch = ++s.epoch;
     s.pending = !!mutation;
-    if (mutation) s.scheduleRead = null;
+    const everything = s.reload;
+    s.reload = false;
+    if (mutation) {
+      s.scheduleRead = null;
+      s.writes = (s.writes ?? 0) + 1;
+    }
     s.loading = !background;
     s.polling = background;
     const cwd = s.location.cwd;
@@ -263,7 +276,7 @@ export default class Factory extends View {
     if (!background) cx.notify();
     cx.spawn(async (cx) => {
       const current = () => s === this.state && epoch === s.epoch;
-      let opening, draft;
+      let opening, draft, light;
       try {
         if (mutation) {
           try {
@@ -448,22 +461,28 @@ export default class Factory extends View {
         }
         const next = opening ? { ...s, ...opening } : s;
         const page = pageKey(next, this.filter);
-        const data = s.picker
-          ? await readProjects(
-              cwd,
-              s.picker.machines
-                ? []
-                : localSpaces(spaces(), panes(), focused()),
-            )
-          : s.page === "Schedules" && !s.selected && s.data
-            ? await schedulePage(s)
-            : await read(
+        if (!s.picker && !mutation && !background && !everything) {
+          light = await loadPage(s, page, this.filter);
+          if (!current() || this.sync(cx)) return;
+        }
+        const data = light
+          ? light
+          : s.picker
+            ? await readProjects(
                 cwd,
-                s.selected,
-                next.revision,
-                next.page === "Quality" && !s.selected ? this.filter : null,
-                s.selected ? null : s.review ? "Improve" : next.page,
-              );
+                s.picker.machines
+                  ? []
+                  : localSpaces(spaces(), panes(), focused()),
+              )
+            : s.page === "Schedules" && !s.selected && s.data
+              ? await schedulePage(s)
+              : await read(
+                  cwd,
+                  s.selected,
+                  next.revision,
+                  next.page === "Quality" && !s.selected ? this.filter : null,
+                  s.selected ? null : s.review ? "Improve" : next.page,
+                );
         if (!current() || this.sync(cx)) return;
         if (
           s.location.expected &&
@@ -517,6 +536,7 @@ export default class Factory extends View {
         remember(s, page, data);
         if (data.schedules) s.schedules = data.schedules;
         else warmSchedules(s, cx);
+        warmPages(this, cx);
         if (
           !s.catalog &&
           ["Setup", "Blueprint", "Revisions", "New run"].includes(s.page)
@@ -594,7 +614,7 @@ export default class Factory extends View {
           s.checkingInput = null;
           s.loading = false;
           s.polling = false;
-          this.lastRead = Date.now();
+          if (!light) this.lastRead = Date.now();
           if (
             opening &&
             mutation?.command === "import" &&
@@ -616,8 +636,10 @@ export default class Factory extends View {
                 "import",
                 "createFactory",
               ].includes(mutation.command))
-          )
+          ) {
+            reopenStale(this);
             enterFactory(this, cx, draft);
+          }
           cx.notify();
           if (s.nextEditorAction) {
             const next = s.nextEditorAction;
@@ -627,6 +649,10 @@ export default class Factory extends View {
         }
       }
     });
+  }
+  reload(cx) {
+    this.state.reload = true;
+    this.refresh(cx);
   }
   keyboard(cx, key) {
     const s = this.state;
@@ -720,7 +746,7 @@ export default class Factory extends View {
     }
     if (key === "cmd-r") {
       cx.stop_propagation();
-      if (!this.sync(cx)) this.refresh(cx);
+      if (!this.sync(cx)) this.reload(cx);
     } else if (
       (key === "cmd-[" || key === "cmd-alt-b" || key === "escape") &&
       canGoBack(s)
@@ -955,7 +981,13 @@ export default class Factory extends View {
       f.set_value(values[key] || "");
     this.filterQuality(cx, "production");
   }
-  navigate(cx, page, selected = null, revision = null) {
+  navigate(
+    cx,
+    page,
+    selected = null,
+    revision = null,
+    { section = null, eventPath = null } = {},
+  ) {
     const s = this.state;
     if (s.pending || this.sync(cx)) return;
     s.remoteDetail = null;
@@ -1007,7 +1039,8 @@ export default class Factory extends View {
       selected = revision = null;
     }
     s.fullSource = false;
-    s.factorySection = null;
+    s.factorySection = section;
+    s.eventPath = eventPath;
     s.importSettings = false;
     s.importPreview = null;
     s.editing = false;
@@ -1057,7 +1090,13 @@ export default class Factory extends View {
     s.revision = revision;
     s.notice = "";
     if (page === "New run" && !this.draft) this.newDraft();
-    this.refresh(cx, null, prior && !selected && !overlay ? prior : null);
+    const restore = prior && !selected && !overlay ? prior : null;
+    this.refresh(
+      cx,
+      null,
+      restore,
+      page === "Blueprint" && enterCached(this, cx),
+    );
   }
   switchProject(cx, entry) {
     const s = this.state;

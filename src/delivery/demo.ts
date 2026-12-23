@@ -65,12 +65,25 @@ test("offline replay preserves the first write and distinct IDs", () => {
   ];
 }
 
+export function demoCommit(root: string, commit: string) {
+  const files = git(
+    root,
+    "ls-tree",
+    "--name-only",
+    commit,
+    "--",
+    "reminders.mjs",
+    "retry.test.mjs",
+  );
+  return (
+    files === "reminders.mjs" &&
+    git(root, "show", commit + ":reminders.mjs") === buggy.trimEnd()
+  );
+}
+
 export function isDemo(root: string) {
   try {
-    return (
-      git(root, "show", "HEAD:reminders.mjs") === buggy.trimEnd() &&
-      !git(root, "ls-tree", "HEAD", "--", "retry.test.mjs")
-    );
+    return demoCommit(root, "HEAD");
   } catch {
     return false;
   }
