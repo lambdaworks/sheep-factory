@@ -1,3 +1,4 @@
+import { dangerZone } from "./removal.js";
 import { sharedImports } from "./imports.js";
 import { runnerSettings } from "./execution.js";
 import { gateEditor } from "./gates.js";
@@ -674,7 +675,9 @@ function workflowPane(v, body) {
           ),
         )
         .child(rule())
-        .child(projectCounts(v));
+        .child(projectCounts(v))
+        .child(rule())
+        .child(dangerZone(v));
       return;
     }
     body.child(

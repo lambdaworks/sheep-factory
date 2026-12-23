@@ -65,7 +65,7 @@ export default class Capture extends Factory {
             return;
           if (step < steps.length) {
             this.rendered = false;
-            show(this, cx, steps[step++]);
+            show(this, cx, steps[step++], id);
             cx.notify();
             return;
           }

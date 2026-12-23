@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { seed } from "../../src/delivery/demo.ts";
 import { create, drive } from "../../src/delivery/engine.ts";
-import { importFactory } from "../../src/factory/revisions.ts";
+import { active, importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { install } from "../../src/panel/install.ts";
 import { manage } from "../../src/projects/registry.ts";
@@ -38,10 +38,11 @@ test("Herdr opens a space tab and follows a native notification back to its exac
     "layout.clone",
     JSON.stringify({ name: "main", as: "workspace" }),
   );
-  const active = () =>
+  const activeLayout = () =>
     JSON.parse(readFileSync(join(home, "shared.json"), "utf8")).layout;
-  for (let i = 0; i < 100 && active() !== "workspace"; i++) await delay(100);
-  assert.equal(active(), "workspace");
+  for (let i = 0; i < 100 && activeLayout() !== "workspace"; i++)
+    await delay(100);
+  assert.equal(activeLayout(), "workspace");
   const before = readFileSync(current, "utf8");
   assert.equal(install(home).layout, "workspace");
   const integrated = readFileSync(current, "utf8");
@@ -58,6 +59,11 @@ test("Herdr opens a space tab and follows a native notification back to its exac
   copyFileSync(config, join(side, "config.js"));
   const fresh = join(home, "fresh");
   const another = join(home, "another");
+  const removable = join(home, "removable");
+  seed(removable, { factory: true });
+  const bound = new Store(store, Date.now, removable);
+  t.after(() => bound.close());
+  importFactory(bound, resolveFactory(join(removable, ".factory")), true);
   seed(fresh);
   seed(another);
   const spaces = join(side, "spaces.js");
@@ -67,9 +73,10 @@ test("Herdr opens a space tab and follows a native notification back to its exac
       "this.factorySpaces = new FactorySpaces(cx);",
       `this.factorySpaces = new FactorySpaces(cx);
     cx.timer.every(250, () => {
-      const target = spaces().find(w => this.factorySpaces.setup(w)?.root === ${JSON.stringify(fresh)});
-      if (!target || this.testMenu) return;
-      this.testMenu = true;
+      const path = this.testMenu ? ${JSON.stringify(removable)} : ${JSON.stringify(fresh)};
+      const target = spaces().find(w => this.factorySpaces.menuAction(w)?.root === path);
+      if (!target || this.testMenu === path) return;
+      this.testMenu = path;
       this.menu(target);
     });`,
     ),
@@ -80,10 +87,10 @@ test("Herdr opens a space tab and follows a native notification back to its exac
     readFileSync(menus, "utf8").replace(
       "this.options = options;",
       `this.options = options;
-    if (options.factorySetup) cx.timer.every(500, () => {
+    if (options.factoryAction) cx.timer.every(500, () => {
       if (this.chosen) return;
       this.chosen = true;
-      this.spaceItems().find(item => item.label === "Add factory…").action();
+      this.spaceItems().find(item => item.label === (options.factoryAction.projectId ? "Remove factory…" : "Add factory…")).action();
     });`,
     ),
   );
@@ -121,6 +128,34 @@ test("Herdr opens a space tab and follows a native notification back to its exac
     cx.timer.every(250,cx=>{
       const s=this.state;
       if(!this.space||s.loading||s.pending||!s.data||shared(visibleKey)?.projectId!==s.data.projectId)return;
+      if(s.data.root===${JSON.stringify(removable)}) {
+        const mark = (key,value) => cx.spawn(async()=>await writeTextFile(${JSON.stringify(home)}+"/"+key,value,null));
+        if(s.removal?.error || s.removal?.review?.blocked)return mark("failure",s.removal.error||s.removal.review.blocked);
+        if(s.removal?.review){
+          if(this.confirmRemoval) return this.submit(cx,{command:"removeFactory",mode:s.removal.mode,comparison:s.removal.review.comparison});
+          if(!this.reviewedRemoval){
+            this.reviewedRemoval=Date.now();
+            return mark("removal-mode",s.removal.mode);
+          }
+          if(Date.now()-this.reviewedRemoval < 2500)return;
+          if(s.removal.mode==="disconnect"){
+            s.removal.mode="delete";
+            cx.notify();
+            return mark("deletion-files",String(s.removal.review.files.length));
+          }
+          if(Date.now()-this.reviewedRemoval < 5000)return;
+          this.keyboard(cx,"escape");
+          this.reviewRemoval(cx);
+          this.reviewedRemoval=null;
+          this.confirmRemoval=true;
+          return;
+        }
+        if(s.page==="Setup" && !s.data.activeRevision && !this.doneRemoval){
+          this.doneRemoval=true;
+          return mark("disconnected",s.data.discovered[0]);
+        }
+        return;
+      }
       if(s.page==="Setup" && s.data.root===${JSON.stringify(fresh)}) {
         if (!s.picker) return this.keyboard(cx,"cmd-k");
         if (!s.picker.data || this.selectedSetup) return;
@@ -156,7 +191,7 @@ test("Herdr opens a space tab and follows a native notification back to its exac
   assert.equal(JSON.parse(remote("status")).layout, "workspace");
   async function reached(file: string) {
     try {
-      await waitFor(file);
+      await waitFor(file, 60000, () => remote("shot", join(home, "wake.png")));
     } catch (error) {
       remote("shot", join(output, "failure-" + file + ".png"));
       t.diagnostic(remote("status").slice(0, 1400));
@@ -204,6 +239,19 @@ test("Herdr opens a space tab and follows a native notification back to its exac
   assert.equal(await reached("setup-done"), "another");
   for (const folder of [fresh, another])
     assert.ok(!existsSync(join(folder, ".factory")));
+  remote(
+    "do",
+    "space.new",
+    JSON.stringify({ folder: removable, name: "Removable" }),
+  );
+  assert.equal(await reached("removal-mode"), "disconnect");
+  remote("shot", join(output, "F59.png"));
+  assert.ok(Number(await reached("deletion-files")) > 1);
+  remote("shot", join(output, "F60.png"));
+  assert.equal(await reached("disconnected"), join(removable, ".factory"));
+  assert.equal(active(bound).activeRevision, null);
+  assert.ok(existsSync(join(removable, ".factory/factory.yaml")));
+  assert.ok(active(db).activeRevision);
   writeFileSync(current, integrated.replace('"root"', '"custom-root"'));
   install(home, true);
   assert.equal(

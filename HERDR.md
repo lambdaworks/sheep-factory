@@ -32,6 +32,8 @@ The installer recognizes the Spaces and Tabs slots in `machine-monitor` and othe
 
 Right-click a local Git space without a factory and choose **Add factory…** to open setup in that space. For a project with a factory file, click the sheep to review setup or open the active factory’s Inbox. Clicking the project name still selects the space.
 
+For an active factory, right-click its space and choose **Remove factory…**. The same [removal review](docs/guide.md#remove-a-factory) is available in **Factory → Settings → Defaults → Danger zone**. Disconnecting leaves project files and the panel installed. The sheep disappears from that space on the next refresh.
+
 The palette overlay remains available in any layout. In Sheep Factory, press **⌘K** and choose **Set up factory** beside a local project to start setup in the current panel. Both paths require a Git checkout with at least one commit. [Review the starter files](docs/guide.md#set-up-an-unbound-checkout) before creating the factory.
 
 Enable **Factory → Settings → Defaults → Project counts on this Mac** for each project whose activity you want to see. A blue dot means work is running. An amber number counts pending reviews, questions and interventions. A question mark means the factory change count is unavailable. You can still review deliveries in the Inbox. Herdr notifications can include the project and task title. Click a notification to open its review. Closing it leaves the decision pending. Counts off keeps the launcher and hides activity and alerts.

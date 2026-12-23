@@ -26,7 +26,7 @@ import {
   type Files,
 } from "./repository.ts";
 import { checkDirectory, safePath } from "./paths.ts";
-import { frozenSources, revisionSource } from "./revisions.ts";
+import { disconnected, frozenSources, revisionSource } from "./revisions.ts";
 import { resolveFactory } from "./resolve.ts";
 
 type Entry = {
@@ -81,9 +81,15 @@ export function recoverSave(store: Store) {
   return transaction(store.db, () => {
     if (!existsSync(path)) return;
     const j: Journal = JSON.parse(readFileSync(path, "utf8"));
+    const removed = disconnected(store);
+    const removal =
+      removed?.request_id === j.requestId && removed
+        ? join(store.projectRoot, String(removed.folder))
+        : null;
     requireState(
       j.directory ===
-        (checkout(store)?.directory ??
+        (removal ??
+          checkout(store)?.directory ??
           (j.setupSource && revisionSource(store, j.setupSource))),
       "Restore the project folder to recover the interrupted save.",
     );
@@ -128,7 +134,17 @@ export function recoverSave(store: Store) {
     }
     if (!committed)
       for (const dir of j.created.toReversed()) removeEmpty(j.directory, dir);
+    if (committed && removal) {
+      const folders = new Set<string>();
+      for (const entry of j.entries)
+        for (let dir = dirname(entry.path); dir !== "."; dir = dirname(dir))
+          folders.add(dir);
+      for (const dir of [...folders].sort((a, b) => b.length - a.length))
+        removeEmpty(removal, dir);
+    }
     unlinkSync(path);
+    if (committed && removal === join(store.projectRoot, ".factory"))
+      removeEmpty(store.projectRoot, ".factory");
     return !committed;
   });
 }
@@ -139,12 +155,16 @@ export function saveTree(
   directory: string,
   disk: Files,
   next: Files,
-  revision: string,
+  revision: string | null,
   setupSource?: string,
 ) {
   requireState(
     store.db.isTransaction,
     "Saving requires a receipt transaction.",
+  );
+  requireState(
+    revision !== null || (next.size === 0 && disk.has("factory.yaml")),
+    "Review the complete factory before deletion.",
   );
   const names = new Set([...disk.keys(), ...next.keys()]);
   if (fingerprint(readTree(store, directory, names)) !== fingerprint(disk))
@@ -214,6 +234,10 @@ export function saveTree(
     }
   }
   checkDirectory(store, directory);
+  if (revision === null) {
+    requireState(!readTree(store, directory, names).size, stale);
+    return;
+  }
   requireState(
     resolveFactory(directory, frozenSources(store, setupSource ?? revision))
       .revision === revision,

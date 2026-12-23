@@ -60,6 +60,8 @@ export const frames = sections.flatMap(([name, prefix, count]) =>
     id: prefix + String(index + 1).padStart(2, "0"),
   })),
 );
+for (const id of ["F58", "F59", "F60", "F61"])
+  frames.push({ section: "factory", id });
 export const screens = [
   ...frames,
   ...journey.map((id) => ({ section: "workflow", id })),
@@ -122,6 +124,8 @@ const prepare: Record<string, number[]> = {
   F30: [29],
   F31: [29, 30],
   F44: [43],
+  F34: [4],
+  F58: [4],
 };
 export function steps(id: string) {
   return [...(prepare[id] ?? []), Number(id.slice(1))];
@@ -142,6 +146,7 @@ const rules: [RegExp, string, string[]?][] = [
     ["388x700", reference],
   ],
   [/^setup$/, "A01 D01a D02 C02a", ["388x700", reference]],
+  [/^removal$/, "F58 F59 F60 F61", ["388x700", "522x600", reference]],
   [/^(model-picker|model-checks)$/, "F03 F41 F42 F44", ["522x600", reference]],
   [/^selector$/, "N06 N08 F03 W02 T04"],
   [/^autocomplete$/, "N07 A02e"],

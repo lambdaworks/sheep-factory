@@ -79,6 +79,17 @@ Select **Start run**. The foreman identifies the relevant files after launch. Co
 
 **Advanced settings** shows the task type, optional bug ID and stage limit. Expand **Launch details** to inspect the checkout, commit, checks and models. For recurring work, use [**Schedules → New schedule**](operations.md#a-daily-task).
 
+### Remove a factory
+
+Right-click the project's Herdr space and select **Remove factory…**, or open **Factory → Settings → Defaults**, scroll to **Danger zone** and select **Remove factory…**. Finish active runs and reviews, resolve queued work and save or discard any private factory draft first.
+
+- **Disconnect factory** is selected by default. It keeps the definition on disk.
+- **Delete factory files** disconnects the project and removes the listed files from this checkout. Check the folder and file list before confirming. Untracked files can be lost. Git staging stays unchanged. If files differ from the saved revision, only disconnect is available.
+
+Both options keep run history and revisions, pause schedules and revoke local event permissions. Other checkouts are unaffected. Cancel or press Esc to leave without changing anything.
+
+To reconnect, select **Add factory…** from the space menu or **Set up factory** in **⌘K**. Review the existing folder or create a new definition. Reauthorize schedules and events as needed.
+
 ### Inspect a factory
 
 Open **Factory → Workflow**. Select a stage to edit its prompt and expected output. Use the **Worker** field to change who runs it. Select the model or **Edit worker** to change settings for every stage using that worker. Select a skill to open the instructions that worker receives.

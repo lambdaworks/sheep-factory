@@ -2,7 +2,7 @@ import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { git, requireState } from "../delivery/git.ts";
 import { identity, publishFiles } from "./publication.ts";
-import { importFactory } from "./revisions.ts";
+import { disconnected, importFactory } from "./revisions.ts";
 import { assertCheckout } from "../projects/identity.ts";
 import type { Store } from "../storage/store.ts";
 import { resolveFactory } from "./resolve.ts";
@@ -54,6 +54,8 @@ export function discoverFactories(store: Store) {
   assertCheckout(store);
   const root = store.projectRoot;
   const paths = new Set([".factory/factory.yaml", "factory.yaml"]);
+  const previous = disconnected(store);
+  if (previous?.folder) paths.add(String(previous.folder) + "/factory.yaml");
   for (const name of git(
     root,
     "ls-files",

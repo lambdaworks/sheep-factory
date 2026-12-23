@@ -27,6 +27,7 @@ import {
 } from "../delivery/records.ts";
 import {
   active,
+  disconnected,
   showFactory,
   showSnapshot,
   ready,
@@ -285,7 +286,11 @@ export function snapshot(
     };
   }
   const { activeRevision, generation } = active(store);
-  const revisions = listRevisions(store);
+  const removal = !activeRevision && disconnected(store);
+  const savedRevisions = listRevisions(store);
+  const revisions = removal
+    ? savedRevisions.filter((r) => r.digest === removal.setup_revision)
+    : savedRevisions;
   const revision = inspect ?? activeRevision ?? revisions[0]?.digest;
   let graph,
     diagnostic = "";

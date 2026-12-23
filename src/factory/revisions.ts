@@ -16,6 +16,14 @@ import { workflowAdapters, canonical, checkRegistry } from "./profile.ts";
 
 export class RevisionError extends Error {}
 
+export function disconnected(store: Store) {
+  return store.db
+    .prepare(
+      "SELECT generation,folder,request_id,setup_revision FROM factory_disconnects WHERE project_id=?",
+    )
+    .get(store.projectId);
+}
+
 export function active(store: Store) {
   const row = store.db
     .prepare(
@@ -145,8 +153,16 @@ function select(store: Store, revision: string) {
       )
       .run(store.projectId, relative(store.projectRoot, directory), revision);
     store.db
-      .prepare("INSERT INTO factory_bindings VALUES (?,?,1,?)")
-      .run(store.projectId, revision, new Date().toISOString());
+      .prepare("INSERT INTO factory_bindings VALUES (?,?,?,?)")
+      .run(
+        store.projectId,
+        revision,
+        Number(disconnected(store)?.generation ?? 0) + 1,
+        new Date().toISOString(),
+      );
+    store.db
+      .prepare("DELETE FROM factory_disconnects WHERE project_id=?")
+      .run(store.projectId);
   }
   return active(store);
 }
@@ -220,6 +236,12 @@ export function importFactory(
       )
       .run(p, revision, source.root, now, starterDestination);
     if (bind) select(store, revision);
+    else if (!activeRevision)
+      store.db
+        .prepare(
+          "UPDATE factory_disconnects SET setup_revision=? WHERE project_id=?",
+        )
+        .run(revision, p);
     return {
       revision,
       source: source.root,

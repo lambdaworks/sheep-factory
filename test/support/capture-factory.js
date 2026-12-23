@@ -1,6 +1,7 @@
 // Only in the private Desktop home. Render the real editor with the example
 // factory and synthetic decisions. No owner command is submitted.
 import data from "./data.js";
+import { ScrollHandle } from "gpui-base";
 import { scroll } from "./views/source-editor.js";
 import { editorReply } from "./views/factory-editor.js";
 import { saveKey } from "./views/draft-save.js";
@@ -9,7 +10,41 @@ import { control } from "./views/visual-editor.js";
 import { setFieldFocus } from "./views/shared.js";
 export const prefix = "F",
   count = 44;
-export function frame(v, cx, i) {
+export function frame(v, cx, i, target) {
+  if (i === 34 || i === 58) {
+    const pickerRows = v.workspaceWidth < 560 ? 1 : 0;
+    const projectCounts =
+      9 + pickerRows + v.factoryEdit.visual.form.checks.length;
+    const dangerZone = projectCounts + 2;
+    v.settingsScroll.scroll_to_item(i === 34 ? projectCounts : dangerZone);
+    cx.notify();
+    return;
+  }
+  v.settingsScroll = null;
+  if (i === 4 && (target === "F34" || target === "F58")) {
+    frame(v, cx, 4);
+    v.settingsScroll = ScrollHandle.new();
+    v.state.data.showProjectCounts = target === "F34";
+    if (target === "F58")
+      for (const id of ["lint", "typecheck", "build"])
+        v.factoryEdit.visual.form.checks.push({ id, argv: ["npm", "run", id] });
+    return;
+  }
+  if (i >= 59 && i <= 61) {
+    frame(v, cx, 4);
+    v.state.removal = {
+      mode: i === 60 ? "delete" : "disconnect",
+      review: {
+        directory: "/Users/alex/Projects/reminders/.factory",
+        files: data.draft.files.map((f) => f.path).sort(),
+        blocked:
+          i === 61
+            ? "Finish or cancel active runs and resolve pending reviews before removing this factory."
+            : "",
+      },
+    };
+    return;
+  }
   if (i === 44) {
     const scroll = v.modelScroll;
     if (scroll.content_size().height <= scroll.viewport_size().height)
@@ -88,11 +123,6 @@ export function frame(v, cx, i) {
             : [],
       },
     });
-    return;
-  }
-  if (i === 34) {
-    frame(v, cx, 4);
-    v.state.data.showProjectCounts = true;
     return;
   }
   if (i === 33) {

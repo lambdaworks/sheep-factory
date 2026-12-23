@@ -1710,10 +1710,11 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
         selected: "old",
         data: { projectId: folder, activeRevision: "rev", root: folder },
       });
-      const route = (decision: object | null) =>
+      const route = (decision: object | null, remove = false) =>
         host.shared.set(routeKey, {
           ...target,
           decision,
+          remove,
           expires: Date.now() + 30000,
         });
       for (const action of [null, "discard", "rework"]) {
@@ -1737,14 +1738,23 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
         pane: "pane",
         projectId: folder,
       });
+      let reviews = 0;
+      tab.reviewRemoval = () => reviews++;
+      route(null, true);
+      tab.followSpace(cx);
+      assert.equal(reviews, 0);
+      tab.run.action = null;
+      tab.reason.set_value("");
+      route(null, true);
+      tab.followSpace(cx);
+      assert.equal(reviews, 1);
+      assert.equal(tab.state.selected, "old");
       tab.state.data.projectId = "second";
       tab.followSpace(cx);
       assert.deepEqual(host.shared.get(visibleKey), {
         pane: "pane",
         projectId: "second",
       });
-      tab.run.action = null;
-      tab.reason.set_value("");
       route(null);
       tab.followSpace(cx);
       assert.equal(tab.state.page, "Work");

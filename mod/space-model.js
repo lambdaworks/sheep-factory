@@ -88,7 +88,7 @@ export function summary(project) {
   );
 }
 
-export function openSpace(space, project, item, run, share) {
+export function openSpace(space, project, item, run, share, remove = false) {
   const target = {
     space: space.id,
     root: project.root,
@@ -96,6 +96,7 @@ export function openSpace(space, project, item, run, share) {
   };
   const request = {
     ...target,
+    ...(remove && { remove: true }),
     decision: destination(item),
     expires: Date.now() + 30000,
   };
@@ -109,7 +110,7 @@ export function openSpace(space, project, item, run, share) {
       mod: "sheep-factory",
       props: { factorySpace: target },
     });
-    if (item) share(routeKey, request);
+    if (item || remove) share(routeKey, request);
   }
 }
 

@@ -33,6 +33,7 @@ import {
 import { herdrMachines } from "../machine/herdr-machines.ts";
 import { panelProjects } from "./spaces.ts";
 import { manage } from "../projects/registry.ts";
+import { reviewRemoval, removeFactory } from "../factory/disconnect.ts";
 import { recoverSave } from "../factory/save.ts";
 import { recoverPublication } from "../factory/publication.ts";
 import { destination } from "../factory/destination.ts";
@@ -96,6 +97,7 @@ const fields = {
   eventAccess: ["key", "operation", "review"],
   schedule: ["key", "operation", "spec", "revision", "generation"],
   counts: ["value"],
+  removeFactory: ["mode", "comparison"],
   linkMachine: ["name", "project", "identity"],
   rebind: ["value"],
   createFactory: [
@@ -152,6 +154,7 @@ export function mutate(
   const requestId = validateRequest(store, data);
   recoverPublication(store);
   recoverSave(store);
+  if (data.command === "reviewRemoval") return reviewRemoval(store);
   if (data.command === "remoteStart") return queueRunner(store, core, data);
   if (data.command === "remoteCancelQueued")
     return cancelQueuedRunner(store, data);
@@ -288,10 +291,12 @@ export function mutate(
           ),
         ]
       : expected;
-  if (command === "activateFactory") {
+  if (command === "activateFactory" || command === "removeFactory") {
     try {
       return withReceipt(store, data, requestFields, () =>
-        activateFactory(store, data, requestId),
+        command === "removeFactory"
+          ? removeFactory(store, data, requestId)
+          : activateFactory(store, data, requestId),
       );
     } finally {
       recoverPublication(store);

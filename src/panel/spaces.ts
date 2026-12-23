@@ -1,3 +1,4 @@
+import { disconnected } from "../factory/revisions.ts";
 import { existsSync, lstatSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { pendingChanges } from "../activation/service.ts";
@@ -59,6 +60,8 @@ function lookup(home: string, root: string) {
       try {
         const data = activity(store);
         if (data) return data;
+        if (disconnected(store))
+          return validCheckout(root, 1500) ? { root, setup: true } : null;
       } finally {
         store.close();
       }

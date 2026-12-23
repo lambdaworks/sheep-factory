@@ -174,6 +174,16 @@ workerDefaults:
 
 function installFrames(home: string, path: string, group: Screen[]) {
   const dir = join(home, "mods/sheep-factory");
+  if (group.some(({ id }) => id === "F58" || id === "F34")) {
+    const ui = join(dir, "ui.js");
+    writeFileSync(
+      ui,
+      readFileSync(ui, "utf8").replace(
+        "else body.overflow_y_scrollbar();",
+        "else body.overflow_y_scrollbar(); if(v.settingsScroll)body.track_scroll(v.settingsScroll);",
+      ),
+    );
+  }
   const copy = (name: string) =>
     readFileSync(
       new URL("../support/capture-" + name + ".js", import.meta.url),

@@ -1,3 +1,4 @@
+import { removalDialog } from "./views/removal.js";
 import { eventPage } from "./views/event-deliveries.js";
 import { showingConflict } from "./views/factory-model.js";
 import {
@@ -114,7 +115,8 @@ export function renderPanel(v, cx) {
       else frame.child(sidebar(v, layout.rail));
       root.child(frame.child(panel));
     } else root.child(panel);
-    if (machines) root.child(machineDialog(v));
+    if (s.removal) root.child(removalDialog(v));
+    else if (machines) root.child(machineDialog(v));
     else if (showDrawer) root.child(drawer(v));
     else if (showDelete) root.child(workerDialog(v));
     return root;

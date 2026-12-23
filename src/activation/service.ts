@@ -1,3 +1,4 @@
+import { pauseAutomations } from "../machine/pause.ts";
 import { checkout, differences, readTree } from "../factory/repository.ts";
 import { pinned } from "../factory/editor.ts";
 import { recoverSave, saveTree } from "../factory/save.ts";
@@ -362,22 +363,7 @@ export function switchRevision(
       "stale",
       "Active revision changed. Refresh before deciding.",
     );
-  store.db
-    .prepare("DELETE FROM event_grants WHERE project_id=?")
-    .run(store.projectId);
-  store.db
-    .prepare(
-      "UPDATE event_deliveries SET status='rejected',detail='Factory generation changed.' WHERE project_id=? AND status='pending'",
-    )
-    .run(store.projectId);
-  store.db
-    .prepare("UPDATE schedules SET enabled=0 WHERE project_id=?")
-    .run(store.projectId);
-  store.db
-    .prepare(
-      "UPDATE occurrences SET status='stale',detail='Factory generation changed.' WHERE project_id=? AND status='pending'",
-    )
-    .run(store.projectId);
+  pauseAutomations(store);
 }
 
 export function decide(

@@ -227,12 +227,17 @@ function spaceMenu(
       menu,
       '["Rename", "space.rename", { id: tg.id }],',
       `["Rename", "space.rename", { id: tg.id }],
-        ...(p.factorySetup ? [["Add factory…", "factory.new", p.factorySetup]] : []),`,
+        ...(p.factoryAction ? [[p.factoryAction.label, p.factoryAction.projectId ? "factory.remove" : "factory.new", p.factoryAction]] : []),`,
     );
     menu = inject(
       menu,
       'if (it[1] === "worktree")',
-      'if (it[1] === "factory.new") return openSetup(it[2]);\n    if (it[1] === "worktree")',
+      'if (it[1] === "factory.new" || it[1] === "factory.remove") return openFactoryAction(it[2]);\n    if (it[1] === "worktree")',
+    );
+    menu = inject(
+      menu,
+      'const name = command.endsWith(".close")',
+      'const name = command === "factory.remove" || command.endsWith(".close")',
     );
     source = inject(
       source,
@@ -258,15 +263,15 @@ function spaceMenu(
       rename,
       rename +
         `
-      ...(this.options.factorySetup ? [{ label: "Add factory…", icon: "plus", action: () => {
+      ...(this.options.factoryAction ? [{ label: this.options.factoryAction.label, icon: this.options.factoryAction.projectId ? "x" : "plus", action: () => {
         closeOverlay(props().overlay);
-        openSetup(this.options.factorySetup);
+        openFactoryAction(this.options.factoryAction);
       } }] : []),`,
     );
   }
   writeFileSync(
     path,
-    'import { openSetup } from "./factory-indicators.js";\n' + menu,
+    'import { openFactoryAction } from "./factory-indicators.js";\n' + menu,
   );
   const popup = custom
     ? 'mod: "menu", kind: "popup"'
@@ -277,7 +282,7 @@ function spaceMenu(
   return inject(
     inject(source, popup, `mod: "${spaces}", kind: "popup"`),
     options,
-    options + ", factorySetup: this.factorySpaces.setup(w)",
+    options + ", factoryAction: this.factorySpaces.menuAction(w)",
   );
 }
 

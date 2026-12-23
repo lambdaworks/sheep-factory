@@ -98,6 +98,7 @@ export default class Factory extends View {
     cx.timer.every(500, (cx) => {
       if (this.sync(cx)) return;
       const s = this.state;
+      if (s.removal) return;
       if (
         !s.pending &&
         !s.loading &&
@@ -159,8 +160,12 @@ export default class Factory extends View {
       return false;
     setShared(routeKey, null);
     if (request.expires < Date.now()) return false;
+    const removingHere =
+      request.remove &&
+      s.data?.projectId === request.projectId &&
+      s.data?.root === request.root;
     if (
-      s.editing ||
+      (s.editing && !removingHere) ||
       s.factoryReview ||
       s.page === "New run" ||
       s.picker ||
@@ -169,9 +174,14 @@ export default class Factory extends View {
       s.scheduleReview ||
       s.rejecting
     ) {
-      s.notice =
-        "Finish the current action, then open the Inbox to review pending decisions.";
+      s.notice = request.remove
+        ? "Finish the current action, then choose Remove factory again."
+        : "Finish the current action, then open the Inbox to review pending decisions.";
       cx.notify();
+      return true;
+    }
+    if (removingHere) {
+      this.reviewRemoval(cx);
       return true;
     }
     this.space = {
@@ -185,6 +195,7 @@ export default class Factory extends View {
     ) {
       this.reset(this.tabLocation());
       this.state.spaceDecision = request.decision;
+      this.state.reviewRemoval = request.remove;
       this.refresh(cx);
     } else {
       s.spaceDecision = request.decision;
@@ -282,6 +293,19 @@ export default class Factory extends View {
           try {
             const result = await send(cwd, mutation);
             if (!current() || this.sync(cx)) return;
+            if (mutation.command === "reviewRemoval") {
+              s.removal.review = result;
+              return;
+            }
+            if (mutation.command === "removeFactory") {
+              this.afterRemoval(
+                cx,
+                result.deleted.length
+                  ? "Factory disconnected and files deleted."
+                  : "Factory disconnected. Repository files are unchanged.",
+              );
+              return;
+            }
             if (editorReply(this, cx, mutation, result)) return;
             if (mutation.command === "copyEvent") {
               const panel = this.factoryEdit?.automation?.panel;
@@ -443,6 +467,10 @@ export default class Factory extends View {
             s.notice = "";
           } catch (e) {
             if (!current()) return;
+            if (s.removal) {
+              s.removal.error = e.message;
+              return;
+            }
             if (
               mutation.command.startsWith("remote") ||
               (mutation.command === "configureRunner" &&
@@ -530,6 +558,10 @@ export default class Factory extends View {
           this.factoryEdit = null;
           this.starter = null;
         }
+        if (s.data?.activeRevision && !data.activeRevision) {
+          this.afterRemoval(cx, "Factory disconnected on this Mac.");
+          return;
+        }
         const firstRead = !s.data;
         applySnapshot(s, data);
         if (this.space && firstRead) this.publishProject(this.visiblePane());
@@ -586,6 +618,13 @@ export default class Factory extends View {
             this.run.tab = s.resume.tab;
           s.resume = null;
         }
+        if (s.reviewRemoval) {
+          s.reviewRemoval = false;
+          if (data.activeRevision) {
+            this.reviewRemoval(cx);
+            return;
+          }
+        }
         if (s.spaceDecision && !s.selected && !s.review) {
           const target = reviewTarget(data, s.spaceDecision);
           s.spaceDecision = null;
@@ -594,8 +633,10 @@ export default class Factory extends View {
           else
             s.notice =
               "This decision is no longer available. Check the Inbox for current work.";
-        } else if (firstRead) this.openProject(cx);
-        else if (s.page === "Setup" && data.activeRevision) {
+        } else if (firstRead) {
+          this.openProject(cx);
+          if (s.removalNotice) s.notice = s.removalNotice;
+        } else if (s.page === "Setup" && data.activeRevision) {
           s.setup = null;
           this.starter = null;
           this.navigate(cx, "Work");
@@ -654,8 +695,51 @@ export default class Factory extends View {
     this.state.reload = true;
     this.refresh(cx);
   }
+  reviewRemoval(cx) {
+    const s = this.state;
+    if (
+      this.sync(cx) ||
+      !s.data?.activeRevision ||
+      !s.online ||
+      s.pending ||
+      s.picker ||
+      s.removal
+    )
+      return;
+    const d = this.factoryEdit;
+    const busy = d && (d.saving || d.validating || unsaved(d));
+    s.removal = {
+      mode: "disconnect",
+      error: busy
+        ? "Save or discard your factory draft before removing this factory."
+        : "",
+    };
+    this.rootFocus.focus();
+    if (busy) cx.notify();
+    else this.submit(cx, { command: "reviewRemoval" });
+  }
+  cancelRemoval(cx) {
+    if (this.state.pending) return;
+    this.state.removal = null;
+    this.rootFocus.focus();
+    cx.notify();
+  }
+  afterRemoval(cx, message) {
+    const s = this.state;
+    const key = projectKey(s.data);
+    this.reset(s.location);
+    this.visited.delete(key);
+    this.factoryDrafts.delete(key);
+    this.state.removalNotice = message;
+    this.refresh(cx);
+  }
   keyboard(cx, key) {
     const s = this.state;
+    if (s.removal) {
+      if (key === "escape") this.cancelRemoval(cx);
+      if (key !== "tab" && key !== "shift-tab") cx.stop_propagation();
+      return;
+    }
     if (key === "escape" && s.modelPicker) {
       cx.stop_propagation();
       s.modelPicker = null;

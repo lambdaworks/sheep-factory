@@ -33,10 +33,10 @@ const labels = {
 };
 const current = () => localSpaces(spaces(), panes(), focused());
 
-export function openSetup(target) {
+export function openFactoryAction(target) {
   const space = current().find((s) => s.id === target.id);
   if (space && space.folder === target.folder)
-    openSpace(space, { root: target.root }, null, run, setShared);
+    openSpace(space, target, null, run, setShared, !!target.projectId);
 }
 
 export class FactorySpaces {
@@ -136,12 +136,19 @@ export class FactorySpaces {
       }
     });
   }
-  setup(space) {
+  menuAction(space) {
     const row = this.rows.get(space.id);
-    if (!row?.project.setup || space.machine) return null;
+    if (!row || space.machine || (!row.project.setup && !row.project.projectId))
+      return null;
     const { id } = space;
     if (current().find((s) => s.id === id)?.folder !== row.folder) return null;
-    return { id, folder: row.folder, root: row.project.root };
+    return {
+      id,
+      folder: row.folder,
+      root: row.project.root,
+      projectId: row.project.projectId,
+      label: row.project.projectId ? "Remove factory…" : "Add factory…",
+    };
   }
   indicator(space, t) {
     const row = this.rows.get(space.id);

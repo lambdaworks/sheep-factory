@@ -308,7 +308,7 @@ test("onboarding databases gain runner support without replaying factory migrati
   original.db.exec(`
     ALTER TABLE occurrences DROP COLUMN pid;
     DROP TABLE machine_identity;
-    DROP TABLE live_events; DROP TABLE webhook_receipts; DROP TABLE event_deliveries; DROP TABLE event_intake; DROP TABLE event_grants; DROP TABLE IF EXISTS factory_checkout;
+    DROP TABLE factory_disconnects; DROP TABLE live_events; DROP TABLE webhook_receipts; DROP TABLE event_deliveries; DROP TABLE event_intake; DROP TABLE event_grants; DROP TABLE IF EXISTS factory_checkout;
     DROP TABLE runner_queue;
     ALTER TABLE remote_permissions DROP COLUMN manage;
     ALTER TABLE project_destinations DROP COLUMN herdr_id;
@@ -347,7 +347,7 @@ test("opening a phase 2 store backs it up before migrating", (t) => {
   db.close();
   const store = new Store(home);
   t.after(() => store.close());
-  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 26);
+  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 27);
   assert.equal(active(store).activeRevision, null);
   const dir = readdirSync(home).find((name) =>
     name.startsWith("pre-migration-"),
