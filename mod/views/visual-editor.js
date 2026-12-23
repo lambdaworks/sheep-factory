@@ -541,7 +541,7 @@ function projectCounts(v) {
         .child(text("Project counts on this Mac").font_medium())
         .child(
           note(
-            "Show delivery totals in the project switcher and compare defect counts across projects.",
+            "Show project totals and compare defect counts. The Sheep Factory layout also shows activity and review alerts with task titles.",
           ),
         ),
     )

@@ -147,8 +147,9 @@ function snapshot(root: string, destination: string) {
   }
 }
 
-export function openDatabase(root: string) {
+export function openDatabase(root: string, readOnly = false) {
   const path = join(root, filename);
+  if (readOnly) return new DatabaseSync(path, { readOnly: true, timeout: 500 });
   const db = new DatabaseSync(path, { timeout: 5000 });
   try {
     db.exec("PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL");

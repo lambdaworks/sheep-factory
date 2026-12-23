@@ -10,7 +10,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { install } from "../../src/panel/install.ts";
 import { seed } from "../../src/delivery/demo.ts";
@@ -19,11 +19,19 @@ export function privateDesktop(t: TestContext) {
   const home = mkdtempSync("/private/tmp/hf-window-");
   const project = join(home, "reminders"),
     store = join(home, "store");
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     HERDR_APP_HOME: home,
     SHEEP_FACTORY_HOME: store,
+    HC_SESSION: basename(home),
+    XDG_CONFIG_HOME: home,
+    XDG_DATA_HOME: home,
+    XDG_CACHE_HOME: home,
+    XDG_RUNTIME_DIR: home,
+    XDG_STATE_HOME: home,
   };
+  delete env.HC_SOCKET;
+  delete env.HC_TERMINAL_ID;
   const cli = join(process.cwd(), "src/cli.ts");
   const call = (...args: string[]) =>
     JSON.parse(
@@ -39,6 +47,8 @@ export function privateDesktop(t: TestContext) {
     try {
       stop();
     } finally {
+      if (existsSync(join(home, "herdr-core", basename(home), "core.json")))
+        execFileSync("herdr-core", ["server", "stop"], { env, timeout: 15000 });
       rmSync(home, { recursive: true, force: true });
     }
   });
@@ -75,7 +85,7 @@ export function privateDesktop(t: TestContext) {
 
     return path;
   }
-  async function open(cleanup = () => {}) {
+  async function open(cleanup = () => {}, overlay = true) {
     const layout = join(home, "layouts");
     mkdirSync(layout, { recursive: true });
     const backdrop = join(home, "mods", "hf-test-backdrop");
@@ -95,6 +105,10 @@ export function privateDesktop(t: TestContext) {
         type: "block",
         content: { mod: "hf-test-backdrop" },
       }),
+    );
+    writeFileSync(
+      join(home, "shared.json"),
+      JSON.stringify({ "frame.welcomed": "skipped" }),
     );
     const app = spawn("herdr-app", [], { cwd: project, env, stdio: "ignore" });
     const socket = join(home, "herdr-app.sock");
@@ -146,11 +160,26 @@ export function privateDesktop(t: TestContext) {
       }
     }
     await waitFor("herdr-app.sock", 30000);
-    await delay(1000);
-    remote("do", "layout.switch", JSON.stringify({ name: "review-test" }));
+    const deadline = Date.now() + 30000;
+    for (;;) {
+      await delay(500);
+      try {
+        const layout = JSON.parse(remote("status")).layout;
+        if (layout === "review-test") break;
+        if (layout)
+          remote(
+            "do",
+            "layout.switch",
+            JSON.stringify({ name: "review-test" }),
+          );
+      } catch (error) {
+        if (Date.now() >= deadline) throw error;
+      }
+      if (Date.now() >= deadline) throw Error("Desktop layout was not ready.");
+    }
     const select = () =>
       remote("do", "mod.open", JSON.stringify({ name: "sheep-factory" }));
-    select();
+    if (overlay) select();
 
     return { remote, select, waitFor };
   }

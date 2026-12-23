@@ -88,7 +88,7 @@ if (import.meta.main) {
   if (action === "uninstall") {
     console.log(JSON.stringify(install(desktopHome(), true)));
   } else {
-    if (action === "install" && process.platform !== "darwin")
+    if (action !== "install-runner" && process.platform !== "darwin")
       throw Error(
         "Use macOS for the Desktop mod, or install-runner on a Linux runner.",
       );
@@ -104,8 +104,11 @@ if (import.meta.main) {
     const cli = join(runtime, "src/cli.ts");
     console.log(
       JSON.stringify(
-        action === "install"
-          ? { ...install(desktopHome(), false, runtime), cli }
+        action !== "install-runner"
+          ? {
+              ...install(desktopHome(), false, runtime),
+              cli,
+            }
           : { cli },
       ),
     );

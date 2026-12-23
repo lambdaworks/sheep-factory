@@ -29,6 +29,10 @@ async function main() {
   const root =
     process.env.SHEEP_FACTORY_HOME ||
     join(homedir(), ".local/state/sheep-factory/fixtures");
+  if (action === "panel" && name === "spaces" && option && !extra.length) {
+    const { spaceActivity } = await import("./panel/spaces.ts");
+    return { ok: true, result: spaceActivity(root, JSON.parse(option)) };
+  }
   compileCache(root);
   const { herdrCore } = await import("./runtime/core.ts");
   const core = herdrCore();

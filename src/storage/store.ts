@@ -1,6 +1,7 @@
 import { machineName } from "../projects/machine.ts";
 import { id, CommandError } from "../contract.ts";
 import {
+  assertCheckout,
   owningProject,
   projectRoot,
   registerProject,
@@ -65,16 +66,31 @@ export class Store {
   projectId: string;
   now: () => number;
 
-  constructor(root: string, now = Date.now, directory = process.cwd()) {
+  constructor(
+    root: string,
+    now = Date.now,
+    directory = process.cwd(),
+    mode?: "observe",
+  ) {
     this.directoryAtOpen = realpathSync(directory);
     this.now = now;
-    mkdirSync(root, { recursive: true, mode: 0o700 });
+    if (!mode) mkdirSync(root, { recursive: true, mode: 0o700 });
     this.root = realpathSync(root);
-    this.db = openDatabase(this.root);
-    const checkout = projectRoot(this.directoryAtOpen);
-    this.projectRoot = owningProject(this.db, checkout, this.root);
-    if (this.projectRoot !== checkout) this.worktree = checkout;
+    this.db = openDatabase(this.root, mode === "observe");
     try {
+      if (mode) this.db.exec("BEGIN");
+      const checkout = projectRoot(this.directoryAtOpen);
+      this.projectRoot = owningProject(this.db, checkout, this.root);
+      if (this.projectRoot !== checkout) this.worktree = checkout;
+      if (mode) {
+        const row = this.db
+          .prepare("SELECT project_id FROM projects WHERE root=? AND machine=?")
+          .get(this.projectRoot, machineName(this.db));
+        if (!row) throw new CommandError("missing", "Unknown project.");
+        this.projectId = String(row.project_id);
+        assertCheckout(this);
+        return;
+      }
       this.projectId = registerProject(this.db, this.projectRoot);
     } catch (e) {
       this.db.close();

@@ -2,6 +2,8 @@
 
 Accepted on 2026-12-16. Revises the confirmation step in [ADR 0019](0019-project-navigation.md) and the entry point in [ADR 0011](0011-setup.md).
 
+[ADR 0057](0057-herdr-spaces.md) extends this behavior for dedicated Factory tabs.
+
 ## Context
 
 Herdr already supplies a local working directory. A second project selection on open and an empty Work screen before setup obscured the first useful action. The factory file was several clicks away from the workflow it defined. A permanent refresh control suggested that updates required a click.

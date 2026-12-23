@@ -1,0 +1,87 @@
+import { existsSync, lstatSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
+import { pendingChanges } from "../activation/service.ts";
+import { CommandError } from "../contract.ts";
+import { projectRoot } from "../projects/identity.ts";
+import { Store } from "../storage/store.ts";
+
+const decisionStates = new Set([
+  "await_owner",
+  "await_gate",
+  "inspection",
+  "exhausted",
+]);
+
+function activity(store: Store) {
+  const project = { root: store.projectRoot, projectId: store.projectId };
+  const row = store.db
+    .prepare(
+      "SELECT counts FROM factory_bindings JOIN project_settings USING(project_id) WHERE project_id=?",
+    )
+    .get(store.projectId);
+  if (!row) return null;
+  if (!row.counts) return project;
+  const runs = store.db
+    .prepare(
+      `SELECT d.run_id AS runId, d.state, d.version, substr(json_extract(e.snapshot,'$.task.task'),1,80) AS title
+     FROM deliveries d JOIN delivery_events e USING(project_id,run_id,version)
+     WHERE d.project_id=? AND d.state NOT IN ('reported','accepted','discarded','failed','canceled') ORDER BY d.updated DESC`,
+    )
+    .all(store.projectId);
+  const decisions = runs.filter((r) => decisionStates.has(String(r.state)));
+  let changes;
+  try {
+    changes = pendingChanges(store).map((c) => ({
+      ...c,
+      title: c.title.slice(0, 80),
+    }));
+  } catch {
+    changes = null;
+  }
+  return {
+    ...project,
+    running: runs.length - decisions.length,
+    decisions: [...decisions, ...(changes ?? [])],
+    ...(changes === null && { changesUnknown: true }),
+  };
+}
+
+function lookup(home: string, root: string) {
+  if (existsSync(home)) {
+    try {
+      const store = new Store(home, Date.now, root, "observe");
+      try {
+        const data = activity(store);
+        if (data) return data;
+      } finally {
+        store.close();
+      }
+    } catch (error) {
+      if (error instanceof CommandError && error.code === "stale") return null;
+    }
+  }
+  if (!existsSync(join(root, ".git"))) return null;
+  return [".factory/factory.yaml", "factory.yaml"].some((path) =>
+    lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile(),
+  )
+    ? { root }
+    : null;
+}
+
+export function spaceActivity(home: string, folders: unknown) {
+  if (
+    !Array.isArray(folders) ||
+    !folders.every((path) => typeof path === "string" && isAbsolute(path))
+  )
+    throw new CommandError("invalid", "Expected absolute local folders.");
+  const results = new Map<string, ReturnType<typeof lookup>>();
+  return folders.map((folder) => {
+    try {
+      const root = projectRoot(folder);
+      if (!results.has(root)) results.set(root, lookup(home, root));
+      return results.get(root) ?? null;
+    } catch {
+      return null;
+    }
+  });
+}

@@ -603,13 +603,16 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
           .filter(Boolean),
       )) {
         const terminal = JSON.parse(
-          execFileSync("hc", ["get", "--json", address], { encoding: "utf8" }),
+          execFileSync("hc", ["get", "--json", address], {
+            encoding: "utf8",
+            env,
+          }),
         );
         if (
           terminal.state === "finished" &&
           terminal.cwd.startsWith(store + "/stage-")
         )
-          execFileSync("hc", ["rm", "--json", address]);
+          execFileSync("hc", ["rm", "--json", address], { env });
       }
     }
   });

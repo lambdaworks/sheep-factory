@@ -12,38 +12,87 @@ import {
 } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { herdrBinary } from "../runtime/herdr-binary.ts";
+import {
+  companions,
+  legacyLayout,
+  planLayout,
+  stageLayout,
+  rollbackLayout,
+  signature,
+} from "./layout.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 export const marker = ".sheep-factory-owner";
-export const signature = "sheep-factory v1\n";
+export { signature };
 
 export function desktopHome() {
   const configHome = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
   return resolve(process.env.HERDR_APP_HOME || join(configHome, "herdr-app"));
 }
 
-export function install(home: string, remove = false, runtimeRoot = root) {
-  const mods = join(home, "mods"),
-    dest = join(mods, "sheep-factory");
+function owned(dest: string) {
   const existing = lstatSync(dest, { throwIfNoEntry: false });
+  if (!existing) return false;
   if (
-    existing &&
-    (!existing.isDirectory() ||
-      !lstatSync(join(dest, marker), { throwIfNoEntry: false })?.isFile() ||
-      readFileSync(join(dest, marker), "utf8") !== signature)
+    !existing.isDirectory() ||
+    !lstatSync(join(dest, marker), { throwIfNoEntry: false })?.isFile() ||
+    readFileSync(join(dest, marker), "utf8") !== signature
   )
     throw Error("Refusing to replace an unmanaged mod at " + dest);
-  if (remove && !existing) return { removed: false, dest };
+  return true;
+}
+
+export function install(home: string, remove = false, runtimeRoot = root) {
+  const panel = "mods/sheep-factory";
+  const dest = join(home, panel);
+  const existing = owned(dest);
+  if (remove && !existing) return { removed: false, dest, previous: undefined };
+  const plan = planLayout(home, existing, remove);
+  const files = [panel];
+  if (plan.target || plan.previous || plan.legacy) {
+    for (const file of companions) {
+      owned(join(home, file));
+      files.push(file);
+    }
+  }
+  const mods = join(home, "mods");
   mkdirSync(mods, { recursive: true, mode: 0o700 });
   if (!lstatSync(mods).isDirectory())
     throw Error("Expected a local mods directory.");
-  const stage = mkdtempSync(join(home, ".factory-stage-"));
-  let previous: string | undefined;
+  const temp = mkdtempSync(join(home, ".factory-stage-"));
+  const stage = join(temp, panel);
+  const moved: string[] = [],
+    placed: string[] = [];
+  let backup: string | undefined;
+  function savePath(file: string) {
+    const backups = join(home, "backups");
+    mkdirSync(backups, { recursive: true, mode: 0o700 });
+    backup ??= mkdtempSync(join(backups, "factory-"));
+    const path = join(backup, file);
+    mkdirSync(dirname(path), { recursive: true });
+    return path;
+  }
+  const changed = new Map<string, string>();
+  function applyEdits() {
+    for (const { file, source, result } of plan.edits) {
+      const path = join(home, file);
+      if (readFileSync(path, "utf8") !== source)
+        throw Error(
+          "Layout changed during installation. Retry with the latest changes.",
+        );
+      copyFileSync(path, savePath(file));
+      const replacement = join(temp, "layout.json");
+      writeFileSync(replacement, result, { mode: lstatSync(path).mode });
+      renameSync(replacement, path);
+      changed.set(file, result);
+    }
+  }
   try {
     if (!remove) {
+      mkdirSync(stage, { recursive: true, mode: 0o700 });
       for (const file of [
         "main.js",
         "ui.js",
@@ -51,6 +100,7 @@ export function install(home: string, remove = false, runtimeRoot = root) {
         "schedule-cache.js",
         "page-cache.js",
         "model.js",
+        "space-model.js",
         "check.js",
         "mod.json",
       ])
@@ -83,31 +133,91 @@ export function install(home: string, remove = false, runtimeRoot = root) {
           JSON.stringify(join(runtimeRoot, "src/cli.ts")) +
           ";\n",
       );
-      execFileSync(herdrBinary("herdr-app"), ["check", stage], {
-        timeout: 60000,
-        killSignal: "SIGKILL",
-        env: { ...process.env, HERDR_APP_HOME: home },
-      });
+      function check(path: string) {
+        execFileSync(herdrBinary("herdr-app"), ["check", path], {
+          timeout: 60000,
+          killSignal: "SIGKILL",
+          env: { ...process.env, HERDR_APP_HOME: home },
+        });
+      }
+      check(stage);
+      if (plan.target) {
+        stageLayout(home, temp, runtimeRoot, plan.target, check);
+        for (const file of companions)
+          writeFileSync(join(temp, file, marker), signature);
+      }
     }
-    if (existing) {
-      const backups = join(home, "backups");
-      mkdirSync(backups, { recursive: true, mode: 0o700 });
-      previous = join(mkdtempSync(join(backups, "factory-")), "sheep-factory");
-      renameSync(dest, previous);
+    if (remove) applyEdits();
+    for (const file of files.toReversed()) {
+      if (!existsSync(join(home, file))) continue;
+      renameSync(join(home, file), savePath(file));
+      moved.push(file);
     }
-    if (!remove) renameSync(stage, dest);
-    return { dest, previous, removed: remove };
+    if (!remove) {
+      for (const file of files) {
+        if (file !== panel && !plan.target) continue;
+        renameSync(join(temp, file), join(home, file));
+        placed.push(file);
+      }
+      applyEdits();
+    }
+    if (
+      plan.retire &&
+      readFileSync(join(home, legacyLayout), "utf8") !== plan.retire
+    )
+      throw Error("The old Sheep Factory layout changed during installation.");
+    if (plan.switchTo) {
+      execFileSync(
+        herdrBinary("herdr-app"),
+        ["do", "layout.switch", JSON.stringify({ name: plan.switchTo })],
+        {
+          env: { ...process.env, HERDR_APP_HOME: home },
+          timeout: 10000,
+        },
+      );
+    }
+    if (plan.retire)
+      renameSync(join(home, legacyLayout), savePath(legacyLayout));
+    return {
+      dest,
+      previous: existing && backup ? join(backup, panel) : undefined,
+      removed: remove,
+      ...(!remove && {
+        layout: plan.target?.name ?? null,
+        ...(!plan.target && {
+          notice:
+            "Panel installed. This layout does not support Spaces integration.",
+        }),
+      }),
+    };
   } catch (error) {
-    if (previous && existsSync(previous) && !existsSync(dest))
-      renameSync(previous, dest);
+    for (const file of placed.reverse())
+      renameSync(join(home, file), join(temp, file));
+    if (backup) {
+      for (const file of moved.reverse())
+        renameSync(join(backup, file), join(home, file));
+      const conflicts = [];
+      for (const [file, result] of Array.from(changed).reverse())
+        if (!rollbackLayout(join(home, file), join(backup, file), result))
+          conflicts.push(file);
+      if (conflicts.length)
+        throw Error(
+          "Kept concurrent edits to " +
+            conflicts.join(", ") +
+            ". Original files are in " +
+            backup +
+            ".",
+          { cause: error },
+        );
+    }
     throw error;
   } finally {
-    rmSync(stage, { recursive: true, force: true });
+    rmSync(temp, { recursive: true, force: true });
   }
 }
 if (import.meta.main) {
   const action = process.argv[2];
-  if (action !== "install" && action !== "uninstall")
+  if (!["install", "uninstall"].includes(action ?? ""))
     throw Error("Use install or uninstall.");
   console.log(JSON.stringify(install(desktopHome(), action === "uninstall")));
 }

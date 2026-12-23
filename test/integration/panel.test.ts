@@ -773,6 +773,8 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   let scheduled = false;
   let enabled = false;
   const host = {
+    shared: new Map<string, unknown>(),
+    tab: false,
     context: () => folder,
     write: async (_path: string, payload: string) => {
       pendingRequest = JSON.parse(payload);
@@ -950,7 +952,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
     "gpui-base": `const field={new:({value=""})=>({value:()=>value,set_value:v=>value=v,focus:()=>{},on:()=>{}})};
    export {field as InputState,field as TextareaState,field as EditorState};
    export const Button={},Popover={},Textarea={},Input={},Editor={},TextView={},v_flex=()=>{},h_flex=()=>{};`,
-    herdr: `const host=globalThis.__factoryTest; export const pickFolder=()=>"/folder",exec=host.exec,writeTextFile=host.write,checking=()=>false,spaces=()=>[{active:true,id:host.context(),folder:host.context(),tabs:[]}],focused=()=>null,panes=()=>[],theme=()=>{},run=()=>{},terminals=()=>[];`,
+    herdr: `const host=globalThis.__factoryTest; export const props=()=>null,shared=k=>host.shared.get(k),setShared=(k,v)=>host.shared.set(k,v),pickFolder=()=>"/folder",exec=host.exec,writeTextFile=host.write,checking=()=>false,spaces=()=>[{active:true,id:host.context(),folder:host.context(),tabs:host.tab?[{id:"tab",active:true}]:[]}],focused=()=>null,panes=()=>host.tab?[{tab:"tab",pane:"pane",mod:"sheep-factory"}]:[],theme=()=>{},run=()=>{},terminals=()=>[];`,
   };
   Object.assign(globalThis, { __factoryTest: host });
   const hooks = registerHooks({
@@ -1680,6 +1682,65 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   chooseModel(view, worker, null, cx, options);
   assert.deepEqual(visualChanges(editor).changes, {});
   assert.equal(options.reasoning.value(), "high");
+  await t.test(
+    "a sheep click or alert protects answers and review input in a dedicated tab",
+    async () => {
+      const { routeKey, visibleKey } = await import(
+        new URL("../../mod/space-model.js", import.meta.url).href
+      );
+      host.tab = true;
+      const tab = new Panel();
+      const target = { space: folder, root: folder, projectId: folder };
+      tab.space = target;
+      tab.visited = new Map();
+      tab.factoryDrafts = new Map();
+      tab.reset(tab.tabLocation());
+      Object.assign(tab.state, {
+        page: "Runs",
+        selected: "old",
+        data: { projectId: folder, activeRevision: "rev", root: folder },
+      });
+      const route = (decision: object | null) =>
+        host.shared.set(routeKey, {
+          ...target,
+          decision,
+          expires: Date.now() + 30000,
+        });
+      for (const action of [null, "discard", "rework"]) {
+        tab.run.action = action;
+        tab.run.questionRun = action ? null : "old";
+        tab.reason.set_value("Keep this answer");
+        for (const decision of [
+          null,
+          { runId: "other", version: 1, state: "inspection" },
+        ]) {
+          route(decision);
+          assert.equal(tab.followSpace(cx), true);
+          assert.equal(host.shared.get(routeKey), null);
+          assert.equal(tab.state.selected, "old");
+          assert.equal(tab.reason.value(), "Keep this answer");
+          assert.equal(tab.run.action, action);
+          assert.match(tab.state.notice, /Finish the current action/);
+        }
+      }
+      assert.deepEqual(host.shared.get(visibleKey), {
+        pane: "pane",
+        projectId: folder,
+      });
+      tab.state.data.projectId = "second";
+      tab.followSpace(cx);
+      assert.deepEqual(host.shared.get(visibleKey), {
+        pane: "pane",
+        projectId: "second",
+      });
+      tab.run.action = null;
+      tab.reason.set_value("");
+      route(null);
+      tab.followSpace(cx);
+      assert.equal(tab.state.page, "Work");
+      await settle();
+    },
+  );
 });
 
 test("setup requires a destination and writes the editable starter only after confirmation", (t) => {

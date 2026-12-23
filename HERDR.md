@@ -24,6 +24,20 @@ Open **Sheep Factory** from the command palette, choose **New run → Reminders 
 
 Run the same install command from a newer release to upgrade. The installer validates the staged panel before switching it and keeps a copy of the previous mod. Keep older runtime versions while runs or scheduled agents still reference them. To remove the panel, run `node sheep-factory-VERSION/src/panel/release.ts uninstall` from an extracted release or invoke the same script by its installed path. Uninstall preserves pending work, project settings, history and runtime versions.
 
+## Open a factory from Spaces
+
+With your personal layout active, use the normal install command above or `npm run panel:install` from source. Herdr reloads the current layout. No additional view or layout selection is needed.
+
+The installer recognizes the Spaces and Tabs slots in `machine-monitor` and other personal layouts using `machine-spaces` with `account-tabs`, or `sheet-side` with `sheet-tabs`. It checks copies of both mods and updates only those two references in your layout. It preserves your sidebar sizing, other panels, shortcuts and original mod files. On a fresh install with a built-in or unsupported layout, the installer reports that only the palette panel is available.
+
+Click the sheep beside a project to open its Inbox in a tab. Clicking the project name still selects the space. A checkout with a local factory file and no active factory opens setup. The palette overlay remains available in any layout.
+
+Enable **Factory → Settings → Defaults → Project counts on this Mac** for each project whose activity you want to see. A blue dot means work is running. An amber number counts pending reviews, questions and interventions. A question mark means the factory change count is unavailable. You can still review deliveries in the Inbox. Herdr notifications can include the project and task title. Click a notification to open its review. Closing it leaves the decision pending. Counts off keeps the launcher and hides activity and alerts.
+
+Reinstall after updating your original Spaces or Tabs mods to refresh the managed copies. Reinstalling in another compatible personal layout moves the integration there. Uninstall restores the original references wherever Sheep Factory is still attached and keeps later layout edits. Backups are under `backups/factory-*` in your Herdr Desktop home.
+
+If you installed the earlier standalone Sheep Factory layout, keep Herdr open during the upgrade. The installer backs up and retires the unmodified generated layout. If it is selected, the installer returns to `machine-monitor` when available or Herdr’s default layout otherwise. It stops before replacing a modified copy.
+
 ## Move from the old default directory
 
 Install and uninstall use the same Desktop home. `HERDR_APP_HOME` takes precedence, followed by `$XDG_CONFIG_HOME/herdr-app`, then `~/.config/herdr-app`. Use the same settings as the Desktop process.

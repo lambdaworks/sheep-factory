@@ -9,7 +9,17 @@ import { showPane } from "./views/workflow.js";
 import { flushDraft, unsaved } from "./views/draft-save.js";
 import { View } from "gpui-kit";
 import { InputState, TextareaState, EditorState } from "gpui-base";
-import { checking, focused, spaces, panes, pickFolder } from "herdr";
+import {
+  checking,
+  focused,
+  spaces,
+  panes,
+  pickFolder,
+  props,
+  shared,
+  setShared,
+} from "herdr";
+import { routeKey, reviewTarget, visibleKey } from "./space-model.js";
 import { read, send, source, catalog } from "./bridge.js";
 import {
   buildStage,
@@ -66,7 +76,8 @@ export default class Factory extends View {
       soft_wrap: true,
       font_size: 12,
     });
-    this.reset(location());
+    this.space = props()?.factorySpace;
+    this.reset(this.space ? this.tabLocation() : location());
     if (checking()) return;
     this.refresh(cx);
     cx.timer.every(500, (cx) => {
@@ -82,6 +93,7 @@ export default class Factory extends View {
         flushDraft(this, cx, null, false)
       )
         return;
+      if (this.space && this.followSpace(cx)) return;
       if (
         s.location.cwd &&
         !s.pending &&
@@ -92,6 +104,78 @@ export default class Factory extends View {
         this.refresh(cx, null, null, true);
       this.pollRunners(cx);
     });
+  }
+  tabLocation() {
+    const { space, root, projectId } = this.space;
+    return {
+      key: JSON.stringify([space, root]),
+      cwd: root,
+      expected: projectId,
+    };
+  }
+  visiblePane() {
+    const space = spaces().find((s) => s.active && s.id === this.space.space);
+    const tab = space?.tabs.find((t) => t.active);
+    if (!tab) return;
+    return panes().find((p) => p.tab === tab.id && p.mod === "sheep-factory")
+      ?.pane;
+  }
+  publishProject(pane) {
+    if (!pane) return;
+    const projectId =
+      this.state.data?.projectId ?? this.state.location.expected ?? null;
+    const visible = shared(visibleKey);
+    if (visible?.pane !== pane || visible.projectId !== projectId)
+      setShared(visibleKey, { pane, projectId });
+  }
+  followSpace(cx) {
+    const pane = this.visiblePane();
+    if (!pane) return true;
+    this.publishProject(pane);
+    const request = shared(routeKey);
+    const s = this.state;
+    if (
+      !request ||
+      request.space !== this.space.space ||
+      s.pending ||
+      s.loading ||
+      s.polling
+    )
+      return false;
+    setShared(routeKey, null);
+    if (request.expires < Date.now()) return false;
+    if (
+      s.editing ||
+      s.factoryReview ||
+      s.page === "New run" ||
+      s.picker ||
+      this.run.action ||
+      (this.run.questionRun && this.reason.value().trim()) ||
+      s.scheduleReview ||
+      s.rejecting
+    ) {
+      s.notice =
+        "Finish the current action, then open the Inbox to review pending decisions.";
+      cx.notify();
+      return true;
+    }
+    this.space = {
+      space: request.space,
+      root: request.root,
+      projectId: request.projectId,
+    };
+    if (
+      s.location.cwd !== request.root ||
+      s.location.expected !== request.projectId
+    ) {
+      this.reset(this.tabLocation());
+      this.state.spaceDecision = request.decision;
+      this.refresh(cx);
+    } else {
+      s.spaceDecision = request.decision;
+      this.navigate(cx, "Work");
+    }
+    return true;
   }
   reset(current) {
     const old = this.state;
@@ -105,6 +189,7 @@ export default class Factory extends View {
     }
     this.factoryEdit = null;
     this.state = { ...initial(), location: current };
+    if (this.space && !checking()) this.publishProject(this.visiblePane());
     this.rowFocus = new Map();
     this.search = InputState.new({
       placeholder: "Search by project, path or machine",
@@ -137,6 +222,7 @@ export default class Factory extends View {
     this.lastRead = 0;
   }
   sync(cx) {
+    if (this.space) return false;
     const next = location();
     if (this.state.location.key === next.key) return false;
     flushDraft(this, cx);
@@ -415,6 +501,7 @@ export default class Factory extends View {
         }
         const firstRead = !s.data;
         applySnapshot(s, data);
+        if (this.space && firstRead) this.publishProject(this.visiblePane());
         remember(s, page, data);
         if (data.schedules) s.schedules = data.schedules;
         else warmSchedules(s, cx);
@@ -467,7 +554,15 @@ export default class Factory extends View {
             this.run.tab = s.resume.tab;
           s.resume = null;
         }
-        if (firstRead) this.openProject(cx);
+        if (s.spaceDecision && !s.selected && !s.review) {
+          const target = reviewTarget(data, s.spaceDecision);
+          s.spaceDecision = null;
+          if (target?.runId) this.navigate(cx, "Runs", target.runId);
+          else if (target) this.openChange(cx, target);
+          else
+            s.notice =
+              "This decision is no longer available. Check the Inbox for current work.";
+        } else if (firstRead) this.openProject(cx);
         else if (s.page === "Setup" && data.activeRevision) {
           s.setup = null;
           this.starter = null;

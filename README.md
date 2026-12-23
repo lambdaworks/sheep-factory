@@ -53,7 +53,11 @@ npm run panel:install
 
 Open **Sheep Factory** from the Desktop command palette, or toggle it with `herdr-app do mod.open '{"name":"sheep-factory"}'`. Rerun the installer after moving the checkout or changing Node. Run `npm run panel:uninstall` to remove it. Your history and accepted branches stay in place.
 
-The installer writes to `$HERDR_APP_HOME/mods/sheep-factory` when that is set, otherwise `$XDG_CONFIG_HOME/herdr-app/mods/sheep-factory`, or `~/.config/herdr-app/mods/sheep-factory` by default. It keeps your Desktop layouts and shortcuts. If you installed before with `XDG_CONFIG_HOME` set, see [moving from the old default directory](HERDR.md#move-from-the-old-default-directory).
+The installer writes to `$HERDR_APP_HOME/mods/sheep-factory` when that is set, otherwise `$XDG_CONFIG_HOME/herdr-app/mods/sheep-factory`, or `~/.config/herdr-app/mods/sheep-factory` by default. It integrates with a supported personal layout in place and keeps your shortcuts. If you installed before with `XDG_CONFIG_HOME` set, see [moving from the old default directory](HERDR.md#move-from-the-old-default-directory).
+
+### Open Sheep Factory from Spaces
+
+The normal install adds a sheep beside local factory spaces in your current compatible personal layout. Click it to open the project in a dedicated tab. Enable **Project counts on this Mac** in Factory settings to see activity and receive review notifications. Herdr protects its built-in layouts, where the panel remains available through the palette. See [Herdr Spaces](HERDR.md#open-a-factory-from-spaces) for supported layouts and removal.
 
 ## Try it without model credentials
 

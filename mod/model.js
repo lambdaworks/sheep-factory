@@ -1,15 +1,9 @@
+import { spaceFolder } from "./space-model.js";
+
 export function context(spaces, focus, panes) {
   const space = spaces.find((s) => s.active);
   const tab = space?.tabs.find((t) => t.active);
-  const local = space && !space.machine;
-  const focused =
-    tab && focus?.space === space.id && focus.tab === tab.id ? focus.cwd : null;
-  const folder =
-    local &&
-    (focused ||
-      panes.find((p) => tab && p.tab === tab.id && p.focused)?.cwd ||
-      space.folder);
-  const cwd = folder?.startsWith?.("/") ? folder : "";
+  const cwd = spaceFolder(space, focus, panes);
   return {
     key: JSON.stringify([space?.id, space?.machine, tab?.id, cwd]),
     cwd,
