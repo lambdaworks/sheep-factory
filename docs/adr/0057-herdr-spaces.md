@@ -21,3 +21,5 @@ Use the project counts setting for activity and alerts. Establish an initial bas
 ## Consequences
 
 Herdr updates may change the host source. Refresh the managed copies on install. Keep the current layout usable if the installer encounters an unfamiliar version. Herdr delivers the action through the mounted sidebar. The Inbox remains authoritative when a notification expires, the app closes or the user switches layouts.
+
+The space menu is a popup that closes when an item is chosen. Herdr cancels a closing copy's unfinished tasks, and a tab opened by that popup could lose its first read and wait forever. The popup therefore only posts the request. The permanent sidebar copy receives it as a mod command and opens the tab.

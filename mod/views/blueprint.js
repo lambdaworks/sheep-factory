@@ -305,8 +305,8 @@ export function blueprint(v, body) {
   const title = row()
     .justify_between()
     .child(heading(b?.name || "Factory"));
-  if (editableGraph(s) && s.pending)
-    return body.child(note("Opening factory…"));
+  const opening = s.pending || (s.loading && s.online && !s.notice);
+  if (editableGraph(s) && opening) return body.child(note("Opening factory…"));
   const tools = row();
   tools.child(
     button(

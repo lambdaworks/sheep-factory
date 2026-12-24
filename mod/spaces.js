@@ -31,11 +31,20 @@ const labels = {
   inspection: "Inspection needed",
   exhausted: "Attempt limit reached",
 };
+const menuKey = "sheep-factory.menu";
 const current = () => localSpaces(spaces(), panes(), focused());
 
 export function openFactoryAction(target) {
+  setShared(menuKey, { ...target, expires: Date.now() + 30000 });
+  run("sheep-factory-spaces.menu");
+}
+
+function openMenuTarget() {
+  const target = shared(menuKey);
+  if (!target) return;
+  setShared(menuKey, null);
   const space = current().find((s) => s.id === target.id);
-  if (space && space.folder === target.folder)
+  if (space?.folder === target.folder && target.expires >= Date.now())
     openSpace(space, target, null, run, setShared, !!target.projectId);
 }
 
@@ -48,6 +57,10 @@ export class FactorySpaces {
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
+        if (command === "menu") {
+          openMenuTarget();
+          continue;
+        }
         const alert = this.alerts.get(command);
         if (!alert || alert.expires < Date.now()) continue;
         this.alerts.delete(command);
