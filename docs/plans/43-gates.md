@@ -12,7 +12,7 @@ Pause for named decisions and start work at an eligible worker or stage.
 
 ## Desktop flow
 
-See page 12 of [Pencil](../design.pen). G01–G03 configure ordered gates and routes. G04–G09 follow a decision from Inbox through restart, stale answers and final patch review. G10–G12 compare the default Foreman, an explicit worker and an off-path stage.
+W26–W26b on page **05 Work** of [Pencil](../design.pen) show the screen that asks for an answer. The original G01–G15 frames are no longer in the file. Their IDs remain as [visual captures](35-visual-verification.md). G01–G03 configure ordered gates and routes. G04–G09 follow a decision from Inbox through restart, stale answers and final patch review. G10–G12 compare the default Foreman, an explicit worker and an off-path stage.
 
 G13–G15 cover automated starts, conflicting overrides and authorization for a specific source run.
 

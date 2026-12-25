@@ -1,3 +1,4 @@
+import { currentArtifacts } from "./artifacts.ts";
 import { randomUUID } from "node:crypto";
 import { userInfo } from "node:os";
 import { CommandError, id } from "../contract.ts";
@@ -209,6 +210,7 @@ export function decide(
       for (const [key, value] of Object.entries(r.evidence))
         if (key.startsWith("plan-")) scopeEvidence[key] = value;
       r.evidence = scopeEvidence;
+      if (r.artifacts) r.artifacts = currentArtifacts(r);
       save(store, r, "rework_queued");
     }
     if (requestId)

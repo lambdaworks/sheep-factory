@@ -1,3 +1,4 @@
+import { drawPreview } from "../../src/delivery/preview.ts";
 import {
   captureDirectory,
   verifyPanelSize,
@@ -150,6 +151,7 @@ workerDefaults:
         await waitFor(name, 60000, () =>
           remote("shot", join(home, "wake.png")),
         );
+        if (/^G(19|2[0-3])$/.test(name)) await delay(500);
         const file = join(output.get(section)!, name + ".png");
         remote("shot", file);
         const png = readFileSync(file);
@@ -174,6 +176,37 @@ workerDefaults:
   );
 }
 
+function installPreviews(home: string, dir: string) {
+  const folder = "data/sheep-factory-previews";
+  mkdirSync(join(home, folder), { recursive: true });
+  const card =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="150"><rect width="360" height="150" rx="14" fill="#e8f1ec"/><circle cx="46" cy="75" r="16" fill="#2c7a57"/><path d="M39 75l5 6 10-12" fill="none" stroke="#ffffff" stroke-width="3"/><text x="80" y="70" font-family="Helvetica" font-size="20" fill="#17342a">Reminder saved</text><text x="80" y="96" font-family="Helvetica" font-size="14" fill="#4d6b60">Tomorrow at 09:00</text></svg>';
+  const sources = [
+    {
+      type: "mermaid",
+      source:
+        "flowchart LR\n  A[Retry arrives] --> B{ID already saved?}\n  B -->|Yes| C[Return saved reminder]\n  B -->|No| D[Save one reminder]",
+    },
+    { type: "svg", source: card },
+    {
+      type: "mermaid",
+      source:
+        "gantt\n  title Rollout\n  section Fix\n  ID check :a1, 2026-01-05, 2d\n  Clean up :after a1, 3d",
+    },
+  ] as const;
+  const previews = sources.map(({ type, source }, i) => {
+    const drawn = drawPreview(type, source);
+    if (!("svg" in drawn)) return { source, ...drawn };
+    const path = folder + "/" + i + ".svg";
+    writeFileSync(join(home, path), drawn.svg);
+    return { source, path, width: drawn.width, height: drawn.height };
+  });
+  writeFileSync(
+    join(dir, "capture-previews.js"),
+    "export default " + JSON.stringify(previews) + ";",
+  );
+}
+
 function installFrames(home: string, path: string, group: Screen[]) {
   const dir = join(home, "mods/sheep-factory");
   if (group.some(({ id }) => id === "F58" || id === "F34")) {
@@ -194,6 +227,7 @@ function installFrames(home: string, path: string, group: Screen[]) {
     const file = "capture-" + section.toLowerCase() + ".js";
     writeFileSync(join(dir, file), copy(section.toLowerCase()));
   }
+  installPreviews(home, dir);
   const names = [...new Set(group.map((s) => s.section))];
   const imports = names.map(
     (name) =>

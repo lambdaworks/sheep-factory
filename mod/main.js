@@ -11,6 +11,7 @@ import { flushDraft, unsaved } from "./views/draft-save.js";
 import { View } from "gpui-kit";
 import { InputState, TextareaState, EditorState } from "gpui-base";
 import {
+  appHome,
   checking,
   focused,
   spaces,
@@ -26,7 +27,15 @@ import {
   reviewTarget,
   visibleKey,
 } from "./space-model.js";
-import { read, readProjects, send, source, catalog } from "./bridge.js";
+import {
+  read,
+  readProjects,
+  send,
+  source,
+  catalog,
+  artifact,
+} from "./bridge.js";
+import { darkTheme, previewKey } from "./views/artifacts.js";
 import {
   buildStage,
   context,
@@ -226,8 +235,9 @@ export default class Factory extends View {
     this.starter = null;
     this.reason = TextareaState.new({
       rows: 2,
-      placeholder: "Describe the reason for this decision.",
+      placeholder: "Type your answer",
     });
+    this.reason.set_auto_grow(2, 6);
     this.reason.on("change", (_event, cx) => cx.notify());
     this.reasonKind = "other";
     this.filters = Object.fromEntries(
@@ -245,6 +255,7 @@ export default class Factory extends View {
     );
     this.rejection.on("change", (_event, cx) => cx.notify());
     this.run = runView(null);
+    this.previews = new Map();
     this.lastRead = 0;
   }
   sync(cx) {
@@ -610,6 +621,7 @@ export default class Factory extends View {
         }
         this.prepareRows(cx);
         if (!s.origin?.selected) this.updateRun(data.detail);
+        this.loadPreviews(cx);
         s.error = "";
         if (s.resume) {
           if (s.page === "Blueprint" && s.resume.graph === data.graph?.revision)
@@ -951,6 +963,9 @@ export default class Factory extends View {
       cx.notify();
     } else if (["Blueprint", "Revisions"].includes(s.page) && s.revision) {
       this.navigate(cx, "Revisions");
+    } else if (s.selected && this.run.artifact) {
+      this.run.artifact = null;
+      cx.notify();
     } else if (s.selected && this.run.action && this.run.reading) {
       this.run.reading = false;
       cx.notify();
@@ -1829,6 +1844,74 @@ export default class Factory extends View {
     this.state.metric = null;
     this.state.notice = "";
     this.refresh(cx);
+  }
+  loadPreviews(cx) {
+    const s = this.state,
+      previews = this.previews,
+      dark = darkTheme();
+    if (this.previewing) return;
+    const next = () => {
+      const r = s === this.state && s.data?.detail;
+      if (!r) return;
+      const item = r.artifacts?.find(
+        (entry) => !previews.has(previewKey(r, entry, dark)),
+      );
+      return item && { r, item };
+    };
+    if (!next()) return;
+    this.previewing = true;
+    cx.spawn(async (cx) => {
+      try {
+        for (let work = next(); work; work = next()) {
+          const { r, item } = work;
+          const key = previewKey(r, item, dark);
+          previews.set(key, { loading: true });
+          try {
+            const result = await artifact(s.location.cwd, {
+              runId: r.runId,
+              id: item.id,
+              dark,
+              home: appHome(),
+            });
+            if (result.projectId !== s.data?.projectId) return;
+            previews.set(key, result);
+          } catch (e) {
+            previews.set(key, {
+              reason: e.message || "The preview is unavailable.",
+            });
+          }
+          cx.notify();
+        }
+      } finally {
+        this.previewing = false;
+      }
+    });
+  }
+  saveArtifact(cx, r, item) {
+    const s = this.state,
+      view = this.run;
+    if (view.saving) return;
+    view.saving = true;
+    view.saved = "";
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const target = await pickFolder({ prompt: "Save here" });
+        if (!target) return;
+        const { saved } = await artifact(s.location.cwd, {
+          runId: r.runId,
+          id: item.id,
+          dark: darkTheme(),
+          target,
+        });
+        view.saved = "Saved as " + saved + ".";
+      } catch (e) {
+        view.saved = e.message || "Could not save a copy.";
+      } finally {
+        view.saving = false;
+        cx.notify();
+      }
+    });
   }
   updateRun(r) {
     if (this.run.key !== reviewKey(r)) {

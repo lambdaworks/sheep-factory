@@ -71410,6 +71410,3736 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "tjukO",
+          "x": 904,
+          "y": 6400,
+          "name": "W26  /  Answer a question",
+          "context": "W26  /  Answer a question",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "GmvSx",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X6nvw": {
+                  "fill": "$raised"
+                },
+                "Y2auo": {
+                  "fill": "$accent"
+                },
+                "I9dif": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "fylEC",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "M94rAJ",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "VaufE",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "FnWfC",
+                      "name": "Back",
+                      "width": 16,
+                      "height": 16,
+                      "library": "lucide",
+                      "icon": "arrow-left",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "t3QQt",
+                      "name": "Run title",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Create happy holidays post"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "RX1YB",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "Jaf1F",
+                      "name": "Status",
+                      "fill": "$warn",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "450",
+                      "lineHeight": 1.36,
+                      "content": "Needs answer"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "x9yJn",
+                  "name": "Question and brief",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    20,
+                    22
+                  ],
+                  "clip": true,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "PRNw6",
+                      "name": "Sections",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "g5V21",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Question",
+                          "variant": {
+                            "state": "selected"
+                          },
+                          "descendants": {
+                            "Z7rBg": {
+                              "content": "Question"
+                            }
+                          }
+                        },
+                        {
+                          "id": "lXJAO",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Progress",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Progress"
+                            }
+                          }
+                        },
+                        {
+                          "id": "G1zPI",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Timeline & details",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Timeline & details"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "c6yVsT",
+                      "name": "Question text",
+                      "width": "fill_container",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": "$heading",
+                      "fontWeight": "600",
+                      "lineHeight": 1.36,
+                      "content": "Read the brief. Is the angle right, and what is missing?",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "e3kWqp",
+                      "name": "Brief",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 9,
+                      "layout": "vertical",
+                      "gap": 12,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "vmPgs",
+                          "name": "Brief label",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "500",
+                          "lineHeight": 1.36,
+                          "content": "Brief from strategist",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "r8VE3",
+                          "name": "Format",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 3,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "NlV4z",
+                              "name": "Format heading",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "600",
+                              "lineHeight": 1.5,
+                              "content": "Format",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "zAsPt",
+                              "name": "Format text",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "400",
+                              "lineHeight": 1.5,
+                              "content": "Culture. One holiday greeting from the team, as a single Instagram card.",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "xdRnK",
+                          "name": "Angle",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 3,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "i7Vsil",
+                              "name": "Angle heading",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "600",
+                              "lineHeight": 1.5,
+                              "content": "Angle",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "IkbRZ",
+                              "name": "Angle text",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "400",
+                              "lineHeight": 1.5,
+                              "content": "Wish the reader happy holidays in the team’s own voice. Add a second sentence only if you supply a real detail.",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "JLt04",
+                          "name": "Open questions",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 3,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "IVImw",
+                              "name": "Open questions heading",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "600",
+                              "lineHeight": 1.5,
+                              "content": "Open questions",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "pewri",
+                              "name": "Open questions text",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "400",
+                              "lineHeight": 1.5,
+                              "content": "Which team photo should the card use? The guide says a culture post needs one.",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "lf3JX",
+                  "name": "Your answer",
+                  "width": "fill_container",
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "top": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "fill": "$surface",
+                  "layout": "vertical",
+                  "gap": 7,
+                  "padding": [
+                    12,
+                    22,
+                    14,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "kGdbP",
+                      "name": "Answer title",
+                      "width": "fill_container",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": "$body",
+                      "fontWeight": "600",
+                      "lineHeight": 1.36,
+                      "content": "Your answer",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ZBl3u",
+                      "name": "Answer hint",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "Reply “go”, or give the motivation, corrections, visual direction or fun fact the writer should use.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "SAwU8",
+                      "name": "Input box",
+                      "width": "fill_container",
+                      "height": 56,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "fill": "$surface",
+                      "cornerRadius": "$control",
+                      "padding": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "bbg29",
+                          "name": "Value",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$body",
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Type your answer",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "v35iZ",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "height": 58,
+                  "fill": "$chrome",
+                  "gap": "$gap",
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "taMx4",
+                      "name": "Footer note",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "The run continues after you answer.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "id": "ORull",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Later",
+                      "variant": {
+                        "state": "secondary"
+                      },
+                      "descendants": {
+                        "b3YJL5": {
+                          "content": "Later"
+                        }
+                      }
+                    },
+                    {
+                      "id": "NQEil",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Submit answer",
+                      "variant": {
+                        "state": "primary"
+                      },
+                      "opacity": 0.45,
+                      "descendants": {
+                        "vtvHt": {
+                          "content": "Submit answer"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Zzaw9",
+          "x": 1808,
+          "y": 6400,
+          "name": "W26a  /  Answer a question · Long brief",
+          "context": "W26a  /  Answer a question · Long brief",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "T1dNx",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X6nvw": {
+                  "fill": "$raised"
+                },
+                "Y2auo": {
+                  "fill": "$accent"
+                },
+                "I9dif": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "KwlaW",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "wRHRY",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "e8RtP",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "xGN29",
+                      "name": "Back",
+                      "width": 16,
+                      "height": 16,
+                      "library": "lucide",
+                      "icon": "arrow-left",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "T03zo",
+                      "name": "Run title",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Create happy holidays post"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "yAHse",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "aIX28",
+                      "name": "Status",
+                      "fill": "$warn",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "450",
+                      "lineHeight": 1.36,
+                      "content": "Needs answer"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "aI6Ny",
+                  "name": "Question and brief",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "none",
+                  "clip": true,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "dyP50",
+                      "x": 22,
+                      "y": -58,
+                      "name": "Scrolled brief",
+                      "width": 586,
+                      "layout": "vertical",
+                      "gap": 14,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "s401Hb",
+                          "name": "Brief",
+                          "width": "fill_container",
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "cornerRadius": 9,
+                          "layout": "vertical",
+                          "gap": 12,
+                          "padding": 16,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "zlvRY",
+                              "name": "Brief label",
+                              "width": "fill_container",
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "500",
+                              "lineHeight": 1.36,
+                              "content": "Brief from strategist",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "d3PZdu",
+                              "name": "Format",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "oiOp2",
+                                  "name": "Format heading",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "600",
+                                  "lineHeight": 1.5,
+                                  "content": "Format",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "WhHWr",
+                                  "name": "Format text",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.5,
+                                  "content": "Culture. One holiday greeting from the team, as a single Instagram card.",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Iiudu",
+                              "name": "Account",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "mtlSx",
+                                  "name": "Account heading",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "600",
+                                  "lineHeight": 1.5,
+                                  "content": "Account",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "g48BNo",
+                                  "name": "Account text",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.5,
+                                  "content": "Instagram, from the company account. Write as “we” and address the reader as “you”.",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "mVqNg",
+                              "name": "Angle",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "bT4Hn",
+                                  "name": "Angle heading",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "600",
+                                  "lineHeight": 1.5,
+                                  "content": "Angle",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "UCCjw",
+                                  "name": "Angle text",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.5,
+                                  "content": "Wish the reader happy holidays in the team’s own voice. Add a second sentence only if you supply a real detail.",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "gOKEv",
+                              "name": "Facts",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "KwHOk",
+                                  "name": "Facts heading",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "600",
+                                  "lineHeight": 1.5,
+                                  "content": "Facts",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "Gf5ot",
+                                  "name": "Facts text",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.5,
+                                  "content": "The greeting and its sender are the only claims. No numbers, clients or traditions are documented.",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "PtSwH",
+                              "name": "Visual direction",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Jvu1z",
+                                  "name": "Visual direction heading",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "600",
+                                  "lineHeight": 1.5,
+                                  "content": "Visual direction",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "R0LpA",
+                                  "name": "Visual direction text",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.5,
+                                  "content": "A real team photo fills the frame, with “Happy holidays” in white over the bottom third.",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Zuquc",
+                              "name": "Open questions",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "t8GK7M",
+                                  "name": "Open questions heading",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "600",
+                                  "lineHeight": 1.5,
+                                  "content": "Open questions",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "OXZpv",
+                                  "name": "Open questions text",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.5,
+                                  "content": "Which team photo should the card use? The guide says a culture post needs one.",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "cemdw",
+                              "name": "Copy notes",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "PWNDX",
+                                  "name": "Copy notes heading",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "600",
+                                  "lineHeight": 1.5,
+                                  "content": "Copy notes",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "AyEZn",
+                                  "name": "Copy notes text",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.5,
+                                  "content": "Keep the caption to the greeting and two hashtags. Avoid wishes that name one holiday.",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "oAewk",
+                              "name": "Alt text",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 3,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "bY2o2",
+                                  "name": "Alt text heading",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "600",
+                                  "lineHeight": 1.5,
+                                  "content": "Alt text",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "tqj4I",
+                                  "name": "Alt text text",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.5,
+                                  "content": "Describe the people and the setting in one sentence, then repeat the words on the card.",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "m2ObG",
+                      "x": 618,
+                      "y": 120,
+                      "name": "Scroll position",
+                      "width": 4,
+                      "height": 150,
+                      "fill": "$raised",
+                      "cornerRadius": 2
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "l7raS",
+                  "name": "Your answer",
+                  "width": "fill_container",
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "top": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "fill": "$surface",
+                  "layout": "vertical",
+                  "gap": 7,
+                  "padding": [
+                    12,
+                    22,
+                    14,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "F06oxF",
+                      "name": "Answer title",
+                      "width": "fill_container",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": "$body",
+                      "fontWeight": "600",
+                      "lineHeight": 1.36,
+                      "content": "Your answer",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "text",
+                      "id": "I4USeD",
+                      "name": "Answer hint",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "Reply “go”, or give the motivation, corrections, visual direction or fun fact the writer should use.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "O1vYEI",
+                      "name": "Input box",
+                      "width": "fill_container",
+                      "height": 78,
+                      "stroke": "$accent",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "fill": "$surface",
+                      "cornerRadius": "$control",
+                      "padding": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "PON4V",
+                          "name": "Value",
+                          "width": "fill_container",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": "$body",
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Go. No photo this time, so I approve an exception to the photo rule. Describe a text-only card that uses the brand shapes. Keep the caption to the greeting.",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "an0jg",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "height": 58,
+                  "fill": "$chrome",
+                  "gap": "$gap",
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "QI0zl",
+                      "name": "Footer note",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "The run continues after you answer.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "id": "BCjDy",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Later",
+                      "variant": {
+                        "state": "secondary"
+                      },
+                      "descendants": {
+                        "b3YJL5": {
+                          "content": "Later"
+                        }
+                      }
+                    },
+                    {
+                      "id": "WxP10",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Submit answer",
+                      "variant": {
+                        "state": "primary"
+                      },
+                      "opacity": 1,
+                      "descendants": {
+                        "vtvHt": {
+                          "content": "Submit answer"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Szed5",
+          "x": 2712,
+          "y": 6400,
+          "name": "W26b  /  Answer a question · Narrow panel",
+          "context": "W26b  /  Answer a question · Narrow panel",
+          "width": 388,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "type": "frame",
+              "id": "Q16Yq",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "b5Dbeb",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 12,
+                  "padding": [
+                    0,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "Fuhrf",
+                      "name": "Open navigation",
+                      "width": 19,
+                      "height": 19,
+                      "library": "lucide",
+                      "icon": "menu",
+                      "fill": "$ink"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "zu7ca",
+                      "name": "Back",
+                      "width": 16,
+                      "height": 16,
+                      "library": "lucide",
+                      "icon": "arrow-left",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "aLFQX",
+                      "name": "Run title",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 16,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Create happy holidays…"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "rT7l8",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "E3vOD",
+                      "name": "Status",
+                      "fill": "$warn",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "450",
+                      "lineHeight": 1.36,
+                      "content": "Needs answer"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "TlhOG",
+                  "name": "Question and brief",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": 16,
+                  "clip": true,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Or4TR",
+                      "name": "Sections",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "p7uluM",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Question",
+                          "variant": {
+                            "state": "selected"
+                          },
+                          "descendants": {
+                            "Z7rBg": {
+                              "content": "Question"
+                            }
+                          }
+                        },
+                        {
+                          "id": "pjBoP",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Progress",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Progress"
+                            }
+                          }
+                        },
+                        {
+                          "id": "fZCqq",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Timeline & details",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Timeline & details"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "KEGyf",
+                      "name": "Question text",
+                      "width": "fill_container",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": "$heading",
+                      "fontWeight": "600",
+                      "lineHeight": 1.36,
+                      "content": "Read the brief. Is the angle right, and what is missing?",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "RBDCH",
+                      "name": "Brief",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 9,
+                      "layout": "vertical",
+                      "gap": 12,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "PkZqW",
+                          "name": "Brief label",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "500",
+                          "lineHeight": 1.36,
+                          "content": "Brief from strategist",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "C9SFv",
+                          "name": "Format",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 3,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "uBw43",
+                              "name": "Format heading",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "600",
+                              "lineHeight": 1.5,
+                              "content": "Format",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "W1TUg",
+                              "name": "Format text",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "400",
+                              "lineHeight": 1.5,
+                              "content": "Culture. One holiday greeting from the team, as a single Instagram card.",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "j2xeEK",
+                          "name": "Account",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 3,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "WntSi",
+                              "name": "Account heading",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "600",
+                              "lineHeight": 1.5,
+                              "content": "Account",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "cEOmi",
+                              "name": "Account text",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "400",
+                              "lineHeight": 1.5,
+                              "content": "Instagram, from the company account. Write as “we” and address the reader as “you”.",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "PjQ87",
+                          "name": "Angle",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 3,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "a0VO1",
+                              "name": "Angle heading",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "600",
+                              "lineHeight": 1.5,
+                              "content": "Angle",
+                              "textGrowth": "fixed-width"
+                            },
+                            {
+                              "type": "text",
+                              "id": "as9zx",
+                              "name": "Angle text",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "400",
+                              "lineHeight": 1.5,
+                              "content": "Wish the reader happy holidays in the team’s own voice. Add a second sentence only if you supply a real detail.",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "O1ee7",
+                      "name": "Your answer",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 7,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "j08FxU",
+                          "name": "Answer title",
+                          "width": "fill_container",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": "$body",
+                          "fontWeight": "600",
+                          "lineHeight": 1.36,
+                          "content": "Your answer",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "text",
+                          "id": "SmIQd",
+                          "name": "Answer hint",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Reply “go”, or give the motivation, corrections, visual direction or fun fact the writer should use.",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "YpuYf",
+                          "name": "Input box",
+                          "width": "fill_container",
+                          "height": 56,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "fill": "$surface",
+                          "cornerRadius": "$control",
+                          "padding": 10,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "L5Dow",
+                              "name": "Value",
+                              "width": "fill_container",
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": "$body",
+                              "fontWeight": "400",
+                              "lineHeight": 1.36,
+                              "content": "Type your answer",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "uN4PC",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "height": 58,
+                  "fill": "$chrome",
+                  "gap": "$gap",
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "MOKaU",
+                      "name": "Footer note",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "id": "uTrjK",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Later",
+                      "variant": {
+                        "state": "secondary"
+                      },
+                      "descendants": {
+                        "b3YJL5": {
+                          "content": "Later"
+                        }
+                      }
+                    },
+                    {
+                      "id": "kHiO3",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Submit answer",
+                      "variant": {
+                        "state": "primary"
+                      },
+                      "opacity": 0.45,
+                      "descendants": {
+                        "vtvHt": {
+                          "content": "Submit answer"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "DP8Xp",
+          "x": 3616,
+          "y": 6400,
+          "name": "W27  /  Answer with a diagram",
+          "context": "W27  /  Answer with a diagram",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "p9TPI",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X6nvw": {
+                  "fill": "$raised"
+                },
+                "Y2auo": {
+                  "fill": "$accent"
+                },
+                "I9dif": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "uEQcI",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "chw5u",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "AIkIp",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "P4SZ0",
+                      "name": "Back",
+                      "width": 16,
+                      "height": 16,
+                      "library": "lucide",
+                      "icon": "arrow-left",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "a2FnV",
+                      "name": "Run title",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Prevent duplicate reminders"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "IhfyW",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "e9HTDL",
+                      "name": "Status",
+                      "fill": "$warn",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "450",
+                      "lineHeight": 1.36,
+                      "content": "Needs answer"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Urvrd",
+                  "name": "Question and brief",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    20,
+                    22
+                  ],
+                  "clip": true,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "NqZIi",
+                      "name": "Sections",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "VMxMJ",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Question",
+                          "variant": {
+                            "state": "selected"
+                          },
+                          "descendants": {
+                            "Z7rBg": {
+                              "content": "Question"
+                            }
+                          }
+                        },
+                        {
+                          "id": "g0W8tR",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Timeline & details",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Timeline & details"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "bwbsw",
+                      "name": "Question text",
+                      "width": "fill_container",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": "$heading",
+                      "fontWeight": "600",
+                      "lineHeight": 1.36,
+                      "content": "Does this flow fix the duplicate?",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "py1AE",
+                      "name": "Plan",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 9,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "O4TB21",
+                          "name": "Plan label",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Plan from foreman",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "text",
+                          "id": "E4I2RU",
+                          "name": "Plan text",
+                          "width": "fill_container",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": "$body",
+                          "fontWeight": "400",
+                          "lineHeight": 1.5,
+                          "content": "Check the request ID before saving. A retry returns the reminder that already exists.",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "uKoeS",
+                          "name": "Retry flow header",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "N8MR1",
+                              "name": "Name",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "sGqtC",
+                                  "name": "Artifact name",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "600",
+                                  "lineHeight": 1.36,
+                                  "content": "Retry flow",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "n7sNEk",
+                                  "name": "Description",
+                                  "width": "fill_container",
+                                  "fill": "$muted",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$actionText",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.36,
+                                  "content": "How a retried request is handled",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "eoKVu",
+                              "type": "ref",
+                              "ref": "w5aXL",
+                              "name": "Open",
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Open"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "VGTr1",
+                          "name": "Diagram",
+                          "width": "fill_container",
+                          "height": 150,
+                          "fill": "$chrome",
+                          "cornerRadius": 6,
+                          "gap": 12,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "JDjnm",
+                              "name": "Retry arrives",
+                              "height": 40,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "fill": "$raised",
+                              "cornerRadius": 6,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "gFGL4",
+                                  "name": "Retry arrives",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$actionText",
+                                  "fontWeight": "500",
+                                  "lineHeight": 1.36,
+                                  "content": "Retry arrives"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "icon",
+                              "id": "N08kno",
+                              "name": "Arrow",
+                              "width": 18,
+                              "height": 18,
+                              "library": "lucide",
+                              "icon": "arrow-right",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "da4rw",
+                              "name": "ID already saved?",
+                              "height": 40,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "fill": "$raised",
+                              "cornerRadius": 6,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "A7eRuC",
+                                  "name": "ID already saved?",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$actionText",
+                                  "fontWeight": "500",
+                                  "lineHeight": 1.36,
+                                  "content": "ID already saved?"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "jB2Vs",
+                              "name": "Outcomes",
+                              "layout": "vertical",
+                              "gap": 14,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "PXNKW",
+                                  "name": "Yes",
+                                  "gap": 10,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "n1mo5K",
+                                      "name": "Yes",
+                                      "width": 28,
+                                      "fill": "$muted",
+                                      "fontFamily": "$ui",
+                                      "fontSize": "$actionText",
+                                      "fontWeight": "500",
+                                      "lineHeight": 1.36,
+                                      "content": "Yes",
+                                      "textGrowth": "fixed-width"
+                                    },
+                                    {
+                                      "type": "icon",
+                                      "id": "h7Axvu",
+                                      "name": "Arrow",
+                                      "width": 18,
+                                      "height": 18,
+                                      "library": "lucide",
+                                      "icon": "arrow-right",
+                                      "fill": "$muted"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "J8qUn",
+                                      "name": "Return saved reminder",
+                                      "height": 40,
+                                      "stroke": "$line",
+                                      "strokeWidth": 1,
+                                      "strokeAlignment": "inner",
+                                      "fill": "$raised",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "justifyContent": "center",
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "R2phAR",
+                                          "name": "Return saved reminder",
+                                          "fill": "$ink",
+                                          "fontFamily": "$ui",
+                                          "fontSize": "$actionText",
+                                          "fontWeight": "500",
+                                          "lineHeight": 1.36,
+                                          "content": "Return saved reminder"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "cEHtS",
+                                  "name": "No",
+                                  "gap": 10,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "WXZsk",
+                                      "name": "No",
+                                      "width": 28,
+                                      "fill": "$muted",
+                                      "fontFamily": "$ui",
+                                      "fontSize": "$actionText",
+                                      "fontWeight": "500",
+                                      "lineHeight": 1.36,
+                                      "content": "No",
+                                      "textGrowth": "fixed-width"
+                                    },
+                                    {
+                                      "type": "icon",
+                                      "id": "dZgH9",
+                                      "name": "Arrow",
+                                      "width": 18,
+                                      "height": 18,
+                                      "library": "lucide",
+                                      "icon": "arrow-right",
+                                      "fill": "$muted"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "NTzBQ",
+                                      "name": "Save one reminder",
+                                      "height": 40,
+                                      "stroke": "$line",
+                                      "strokeWidth": 1,
+                                      "strokeAlignment": "inner",
+                                      "fill": "$raised",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "justifyContent": "center",
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "uLYrY",
+                                          "name": "Save one reminder",
+                                          "fill": "$ink",
+                                          "fontFamily": "$ui",
+                                          "fontSize": "$actionText",
+                                          "fontWeight": "500",
+                                          "lineHeight": 1.36,
+                                          "content": "Save one reminder"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "VW6IE",
+                  "name": "Your answer",
+                  "width": "fill_container",
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "top": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "fill": "$surface",
+                  "layout": "vertical",
+                  "gap": 7,
+                  "padding": [
+                    12,
+                    22,
+                    14,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "GaqBZ",
+                      "name": "Answer title",
+                      "width": "fill_container",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": "$body",
+                      "fontWeight": "600",
+                      "lineHeight": 1.36,
+                      "content": "Your answer",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ufTeY",
+                      "name": "Answer hint",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "Reply “go”, or say what the flow is missing.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "azGoV",
+                      "name": "Input box",
+                      "width": "fill_container",
+                      "height": 56,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "fill": "$surface",
+                      "cornerRadius": "$control",
+                      "padding": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "W09TDg",
+                          "name": "Value",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$body",
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Type your answer",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "gQAmG",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "height": 58,
+                  "fill": "$chrome",
+                  "gap": "$gap",
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "qVFQo",
+                      "name": "Footer note",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "The run continues after you answer.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "id": "uooRj",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Later",
+                      "variant": {
+                        "state": "secondary"
+                      },
+                      "descendants": {
+                        "b3YJL5": {
+                          "content": "Later"
+                        }
+                      }
+                    },
+                    {
+                      "id": "P3LaP",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Submit answer",
+                      "opacity": 0.45,
+                      "variant": {
+                        "state": "primary"
+                      },
+                      "descendants": {
+                        "vtvHt": {
+                          "content": "Submit answer"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "PzhIm",
+          "x": 4520,
+          "y": 6400,
+          "name": "W27a  /  Artifact at full size",
+          "context": "W27a  /  Artifact at full size",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "xsdfo",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X6nvw": {
+                  "fill": "$raised"
+                },
+                "Y2auo": {
+                  "fill": "$accent"
+                },
+                "I9dif": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "V4heGS",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "StK6H",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "oYmbq",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "fvOpS",
+                      "name": "Back",
+                      "width": 16,
+                      "height": 16,
+                      "library": "lucide",
+                      "icon": "arrow-left",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "e7Fsw",
+                      "name": "Run title",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Retry flow"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "S3kWz",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "p1oOh",
+                      "name": "Status",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "450",
+                      "lineHeight": 1.36,
+                      "content": "From Plan  ·  Attempt 1"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "lOqkO",
+                  "name": "Question and brief",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    20,
+                    22
+                  ],
+                  "clip": true,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "OoiFX",
+                      "name": "Sections",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "OzbRk",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Preview",
+                          "variant": {
+                            "state": "selected"
+                          },
+                          "descendants": {
+                            "Z7rBg": {
+                              "content": "Preview"
+                            }
+                          }
+                        },
+                        {
+                          "id": "KGtT5",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Source",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Source"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "YFx9a",
+                      "name": "Description",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "How a retried request is handled",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "T5XmhE",
+                      "name": "Diagram",
+                      "width": "fill_container",
+                      "height": 440,
+                      "fill": "$chrome",
+                      "cornerRadius": 6,
+                      "gap": 12,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "QyZxV",
+                          "name": "Retry arrives",
+                          "height": 40,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "fill": "$raised",
+                          "cornerRadius": 6,
+                          "padding": [
+                            0,
+                            14
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "VA0t2",
+                              "name": "Retry arrives",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "500",
+                              "lineHeight": 1.36,
+                              "content": "Retry arrives"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "icon",
+                          "id": "cD9Pq",
+                          "name": "Arrow",
+                          "width": 18,
+                          "height": 18,
+                          "library": "lucide",
+                          "icon": "arrow-right",
+                          "fill": "$muted"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "o3WkP",
+                          "name": "ID already saved?",
+                          "height": 40,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "strokeAlignment": "inner",
+                          "fill": "$raised",
+                          "cornerRadius": 6,
+                          "padding": [
+                            0,
+                            14
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "N1e6S",
+                              "name": "ID already saved?",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "500",
+                              "lineHeight": 1.36,
+                              "content": "ID already saved?"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "f79f0k",
+                          "name": "Outcomes",
+                          "layout": "vertical",
+                          "gap": 14,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "MPtCY",
+                              "name": "Yes",
+                              "gap": 10,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Mpfc1",
+                                  "name": "Yes",
+                                  "width": 28,
+                                  "fill": "$muted",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$actionText",
+                                  "fontWeight": "500",
+                                  "lineHeight": 1.36,
+                                  "content": "Yes",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "k4PtD",
+                                  "name": "Arrow",
+                                  "width": 18,
+                                  "height": 18,
+                                  "library": "lucide",
+                                  "icon": "arrow-right",
+                                  "fill": "$muted"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Lrhu8",
+                                  "name": "Return saved reminder",
+                                  "height": 40,
+                                  "stroke": "$line",
+                                  "strokeWidth": 1,
+                                  "strokeAlignment": "inner",
+                                  "fill": "$raised",
+                                  "cornerRadius": 6,
+                                  "padding": [
+                                    0,
+                                    14
+                                  ],
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "siw6N",
+                                      "name": "Return saved reminder",
+                                      "fill": "$ink",
+                                      "fontFamily": "$ui",
+                                      "fontSize": "$actionText",
+                                      "fontWeight": "500",
+                                      "lineHeight": 1.36,
+                                      "content": "Return saved reminder"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "nwFJN",
+                              "name": "No",
+                              "gap": 10,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Z5AiPa",
+                                  "name": "No",
+                                  "width": 28,
+                                  "fill": "$muted",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$actionText",
+                                  "fontWeight": "500",
+                                  "lineHeight": 1.36,
+                                  "content": "No",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "obKQo",
+                                  "name": "Arrow",
+                                  "width": 18,
+                                  "height": 18,
+                                  "library": "lucide",
+                                  "icon": "arrow-right",
+                                  "fill": "$muted"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Yxm00",
+                                  "name": "Save one reminder",
+                                  "height": 40,
+                                  "stroke": "$line",
+                                  "strokeWidth": 1,
+                                  "strokeAlignment": "inner",
+                                  "fill": "$raised",
+                                  "cornerRadius": 6,
+                                  "padding": [
+                                    0,
+                                    14
+                                  ],
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "d19Ud",
+                                      "name": "Save one reminder",
+                                      "fill": "$ink",
+                                      "fontFamily": "$ui",
+                                      "fontSize": "$actionText",
+                                      "fontWeight": "500",
+                                      "lineHeight": 1.36,
+                                      "content": "Save one reminder"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "YM6TM",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "height": 58,
+                  "fill": "$chrome",
+                  "gap": "$gap",
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "MeVNR",
+                      "name": "Footer note",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "Saving a copy doesn’t change the patch.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "id": "vBU12",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Save a copy…",
+                      "variant": {
+                        "state": "secondary"
+                      },
+                      "descendants": {
+                        "b3YJL5": {
+                          "content": "Save a copy…"
+                        }
+                      }
+                    },
+                    {
+                      "id": "v7v13",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Back to question",
+                      "opacity": 1,
+                      "variant": {
+                        "state": "primary"
+                      },
+                      "descendants": {
+                        "vtvHt": {
+                          "content": "Back to question"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "SGkse",
+          "x": 5424,
+          "y": 6400,
+          "name": "W27b  /  Review artifacts before accepting",
+          "context": "W27b  /  Review artifacts before accepting",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "jyidU",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X6nvw": {
+                  "fill": "$raised"
+                },
+                "Y2auo": {
+                  "fill": "$accent"
+                },
+                "I9dif": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "v9HqZP",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "IkPfF",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "uoC1U",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "B4O6Ic",
+                      "name": "Back",
+                      "width": 16,
+                      "height": 16,
+                      "library": "lucide",
+                      "icon": "arrow-left",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "x7Ayxk",
+                      "name": "Run title",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Prevent duplicate reminders"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "X5wmrD",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "fxFNb",
+                      "name": "Status",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "450",
+                      "lineHeight": 1.36,
+                      "content": "Attempt 1 of 3  ·  retry"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "RmSgT",
+                  "name": "Question and brief",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    20,
+                    22
+                  ],
+                  "clip": true,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Oh6GL",
+                      "name": "Sections",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "F3jHDd",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Patch  ·  2 files",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Patch  ·  2 files"
+                            }
+                          }
+                        },
+                        {
+                          "id": "z6Voa",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Artifacts  ·  2",
+                          "variant": {
+                            "state": "selected"
+                          },
+                          "descendants": {
+                            "Z7rBg": {
+                              "content": "Artifacts  ·  2"
+                            }
+                          }
+                        },
+                        {
+                          "id": "IOwiq",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Checks & review",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Checks & review"
+                            }
+                          }
+                        },
+                        {
+                          "id": "g0BBH",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Timeline & details",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Timeline & details"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "g2tSPs",
+                      "name": "Retry flow",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 9,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "D8Sast",
+                          "name": "Retry flow header",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "XIKqW",
+                              "name": "Name",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "OvyYj",
+                                  "name": "Artifact name",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "600",
+                                  "lineHeight": 1.36,
+                                  "content": "Retry flow",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "VFp3r",
+                                  "name": "Description",
+                                  "width": "fill_container",
+                                  "fill": "$muted",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$actionText",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.36,
+                                  "content": "How a retried request is handled  ·  Mermaid  ·  from Plan",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "UZn4V",
+                              "type": "ref",
+                              "ref": "w5aXL",
+                              "name": "Open",
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Open"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "nm2ai",
+                          "name": "Diagram",
+                          "width": "fill_container",
+                          "height": 130,
+                          "fill": "$chrome",
+                          "cornerRadius": 6,
+                          "gap": 12,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "Iff5R",
+                              "name": "Retry arrives",
+                              "height": 40,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "fill": "$raised",
+                              "cornerRadius": 6,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Tk2Do",
+                                  "name": "Retry arrives",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$actionText",
+                                  "fontWeight": "500",
+                                  "lineHeight": 1.36,
+                                  "content": "Retry arrives"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "icon",
+                              "id": "yMBzx",
+                              "name": "Arrow",
+                              "width": 18,
+                              "height": 18,
+                              "library": "lucide",
+                              "icon": "arrow-right",
+                              "fill": "$muted"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "bQRp3",
+                              "name": "ID already saved?",
+                              "height": 40,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "inner",
+                              "fill": "$raised",
+                              "cornerRadius": 6,
+                              "padding": [
+                                0,
+                                14
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "f002yk",
+                                  "name": "ID already saved?",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$actionText",
+                                  "fontWeight": "500",
+                                  "lineHeight": 1.36,
+                                  "content": "ID already saved?"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "qNBkG",
+                              "name": "Outcomes",
+                              "layout": "vertical",
+                              "gap": 14,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "m6nkgO",
+                                  "name": "Yes",
+                                  "gap": 10,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "UYnhY",
+                                      "name": "Yes",
+                                      "width": 28,
+                                      "fill": "$muted",
+                                      "fontFamily": "$ui",
+                                      "fontSize": "$actionText",
+                                      "fontWeight": "500",
+                                      "lineHeight": 1.36,
+                                      "content": "Yes",
+                                      "textGrowth": "fixed-width"
+                                    },
+                                    {
+                                      "type": "icon",
+                                      "id": "iLise",
+                                      "name": "Arrow",
+                                      "width": 18,
+                                      "height": 18,
+                                      "library": "lucide",
+                                      "icon": "arrow-right",
+                                      "fill": "$muted"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "yEOmY",
+                                      "name": "Return saved reminder",
+                                      "height": 40,
+                                      "stroke": "$line",
+                                      "strokeWidth": 1,
+                                      "strokeAlignment": "inner",
+                                      "fill": "$raised",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "justifyContent": "center",
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "gOAhr",
+                                          "name": "Return saved reminder",
+                                          "fill": "$ink",
+                                          "fontFamily": "$ui",
+                                          "fontSize": "$actionText",
+                                          "fontWeight": "500",
+                                          "lineHeight": 1.36,
+                                          "content": "Return saved reminder"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "kYb3c",
+                                  "name": "No",
+                                  "gap": 10,
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "g5xv27",
+                                      "name": "No",
+                                      "width": 28,
+                                      "fill": "$muted",
+                                      "fontFamily": "$ui",
+                                      "fontSize": "$actionText",
+                                      "fontWeight": "500",
+                                      "lineHeight": 1.36,
+                                      "content": "No",
+                                      "textGrowth": "fixed-width"
+                                    },
+                                    {
+                                      "type": "icon",
+                                      "id": "g8nsH1",
+                                      "name": "Arrow",
+                                      "width": 18,
+                                      "height": 18,
+                                      "library": "lucide",
+                                      "icon": "arrow-right",
+                                      "fill": "$muted"
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "HxYiw",
+                                      "name": "Save one reminder",
+                                      "height": 40,
+                                      "stroke": "$line",
+                                      "strokeWidth": 1,
+                                      "strokeAlignment": "inner",
+                                      "fill": "$raised",
+                                      "cornerRadius": 6,
+                                      "padding": [
+                                        0,
+                                        14
+                                      ],
+                                      "justifyContent": "center",
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "sg0Q1",
+                                          "name": "Save one reminder",
+                                          "fill": "$ink",
+                                          "fontFamily": "$ui",
+                                          "fontSize": "$actionText",
+                                          "fontWeight": "500",
+                                          "lineHeight": 1.36,
+                                          "content": "Save one reminder"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "xiqB9",
+                      "name": "Reminder card",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 9,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "tRaPe",
+                          "name": "Reminder card header",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "QKDpi",
+                              "name": "Name",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "p3nCXl",
+                                  "name": "Artifact name",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "600",
+                                  "lineHeight": 1.36,
+                                  "content": "Reminder card",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "n4FVU",
+                                  "name": "Description",
+                                  "width": "fill_container",
+                                  "fill": "$muted",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$actionText",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.36,
+                                  "content": "The confirmation a person sees  ·  SVG  ·  from Build",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "W7vcs",
+                              "type": "ref",
+                              "ref": "w5aXL",
+                              "name": "Open",
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Open"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "DkAfv",
+                          "name": "Card preview",
+                          "width": "fill_container",
+                          "height": 120,
+                          "fill": "$chrome",
+                          "cornerRadius": 6,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "Ie8ce",
+                              "name": "Reminder",
+                              "width": 260,
+                              "fill": "$raised",
+                              "cornerRadius": 8,
+                              "gap": 12,
+                              "padding": 14,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "GbSKI",
+                                  "name": "Saved",
+                                  "width": 20,
+                                  "height": 20,
+                                  "library": "lucide",
+                                  "icon": "circle-check",
+                                  "fill": "$good"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "iUNRs",
+                                  "name": "Copy",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 2,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "ffV3M",
+                                      "name": "Reminder title",
+                                      "width": "fill_container",
+                                      "fill": "$ink",
+                                      "fontFamily": "$ui",
+                                      "fontSize": "$body",
+                                      "fontWeight": "600",
+                                      "lineHeight": 1.36,
+                                      "content": "Reminder saved",
+                                      "textGrowth": "fixed-width"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "t6lrlG",
+                                      "name": "Reminder time",
+                                      "width": "fill_container",
+                                      "fill": "$muted",
+                                      "fontFamily": "$ui",
+                                      "fontSize": "$actionText",
+                                      "fontWeight": "400",
+                                      "lineHeight": 1.36,
+                                      "content": "Tomorrow at 09:00",
+                                      "textGrowth": "fixed-width"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "snLTZ",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "height": 58,
+                  "fill": "$chrome",
+                  "gap": "$gap",
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "LKZF2",
+                      "name": "Footer note",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "Artifacts stay with the run, not the branch.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "id": "PNLyN",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Request rework",
+                      "variant": {
+                        "state": "secondary"
+                      },
+                      "descendants": {
+                        "b3YJL5": {
+                          "content": "Request rework"
+                        }
+                      }
+                    },
+                    {
+                      "id": "Nkfv2",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Accept locally",
+                      "opacity": 1,
+                      "variant": {
+                        "state": "primary"
+                      },
+                      "descendants": {
+                        "vtvHt": {
+                          "content": "Accept locally"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "kxEqJ",
+          "x": 6328,
+          "y": 6400,
+          "name": "W27c  /  Preview unavailable",
+          "context": "W27c  /  Preview unavailable",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "hxpit",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X6nvw": {
+                  "fill": "$raised"
+                },
+                "Y2auo": {
+                  "fill": "$accent"
+                },
+                "I9dif": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "E8P085",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "Ymy45",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "rhju0",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "n86sRj",
+                      "name": "Back",
+                      "width": 16,
+                      "height": 16,
+                      "library": "lucide",
+                      "icon": "arrow-left",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "jFxmb",
+                      "name": "Run title",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Prevent duplicate reminders"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "AN7bk",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "bqHtI",
+                      "name": "Status",
+                      "fill": "$warn",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "450",
+                      "lineHeight": 1.36,
+                      "content": "Needs answer"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "NQw7g",
+                  "name": "Question and brief",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    20,
+                    22
+                  ],
+                  "clip": true,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "TkaMR",
+                      "name": "Sections",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "zFlfu",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Question",
+                          "variant": {
+                            "state": "selected"
+                          },
+                          "descendants": {
+                            "Z7rBg": {
+                              "content": "Question"
+                            }
+                          }
+                        },
+                        {
+                          "id": "ZkfnD",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Timeline & details",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Timeline & details"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "azyzW",
+                      "name": "Question text",
+                      "width": "fill_container",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": "$heading",
+                      "fontWeight": "600",
+                      "lineHeight": 1.36,
+                      "content": "Is this rollout order right?",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "WAGdI",
+                      "name": "Plan",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": 9,
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "y44anx",
+                          "name": "Plan label",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Plan from foreman",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "text",
+                          "id": "JGYWw",
+                          "name": "Plan text",
+                          "width": "fill_container",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": "$body",
+                          "fontWeight": "400",
+                          "lineHeight": 1.5,
+                          "content": "Release the ID check first, then clean up the existing duplicates.",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "IJvwA",
+                          "name": "Rollout header",
+                          "width": "fill_container",
+                          "gap": 10,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "dzFOF",
+                              "name": "Name",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "tbsas",
+                                  "name": "Artifact name",
+                                  "width": "fill_container",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$body",
+                                  "fontWeight": "600",
+                                  "lineHeight": 1.36,
+                                  "content": "Rollout",
+                                  "textGrowth": "fixed-width"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "V3EVbf",
+                                  "name": "Description",
+                                  "width": "fill_container",
+                                  "fill": "$muted",
+                                  "fontFamily": "$ui",
+                                  "fontSize": "$actionText",
+                                  "fontWeight": "400",
+                                  "lineHeight": 1.36,
+                                  "content": "Order of the two releases",
+                                  "textGrowth": "fixed-width"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "UvzQ4",
+                              "type": "ref",
+                              "ref": "w5aXL",
+                              "name": "Open",
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Open"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "AIHDL",
+                          "name": "Reason",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Can’t draw Gantt charts yet. Here is the source.",
+                          "textGrowth": "fixed-width"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "F9ls1i",
+                          "name": "Source",
+                          "width": "fill_container",
+                          "fill": "$chrome",
+                          "cornerRadius": 6,
+                          "padding": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ITq3m",
+                              "name": "Source text",
+                              "width": "fill_container",
+                              "fill": "$ink",
+                              "fontFamily": "$mono",
+                              "fontSize": 12,
+                              "fontWeight": "400",
+                              "lineHeight": 1.5,
+                              "content": "gantt\n  title Rollout\n  section Fix\n  ID check  :a1, 2026-01-05, 2d\n  Clean up  :after a1, 3d",
+                              "textGrowth": "fixed-width"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "tc62n",
+                  "name": "Your answer",
+                  "width": "fill_container",
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "top": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "fill": "$surface",
+                  "layout": "vertical",
+                  "gap": 7,
+                  "padding": [
+                    12,
+                    22,
+                    14,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "bGA5J",
+                      "name": "Answer title",
+                      "width": "fill_container",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": "$body",
+                      "fontWeight": "600",
+                      "lineHeight": 1.36,
+                      "content": "Your answer",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "text",
+                      "id": "q639CH",
+                      "name": "Answer hint",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "Reply “go”, or give the order you want.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "gyoLH",
+                      "name": "Input box",
+                      "width": "fill_container",
+                      "height": 56,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "fill": "$surface",
+                      "cornerRadius": "$control",
+                      "padding": 10,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "OGx1P",
+                          "name": "Value",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$body",
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Type your answer",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "xuzHj",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "height": 58,
+                  "fill": "$chrome",
+                  "gap": "$gap",
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "Z1zKJd",
+                      "name": "Footer note",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "The run continues after you answer.",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "id": "KaMMA",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Later",
+                      "variant": {
+                        "state": "secondary"
+                      },
+                      "descendants": {
+                        "b3YJL5": {
+                          "content": "Later"
+                        }
+                      }
+                    },
+                    {
+                      "id": "DCZMb",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Submit answer",
+                      "opacity": 0.45,
+                      "variant": {
+                        "state": "primary"
+                      },
+                      "descendants": {
+                        "vtvHt": {
+                          "content": "Submit answer"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },

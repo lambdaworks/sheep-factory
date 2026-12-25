@@ -150,11 +150,12 @@ test("preloaded pages and the Factory draft open before any read finishes", asyn
   };
   Object.assign(globalThis, { __pages: host });
   const modules: Record<string, string> = {
-    "gpui-kit": "export const svg=()=>{},div=svg;export class View{};",
+    "gpui-kit":
+      "export const svg=()=>{},div=svg,image=svg;export class View{};",
     "gpui-base": `const field={new:({value=""}={})=>({value:()=>value,set_value:v=>value=v,focus(){},on(){},set_auto_grow(){},set_diagnostics(){}})};
       export {field as InputState,field as TextareaState,field as EditorState};
       export const Scrollbar={},ScrollHandle={new:()=>({scroll_to_item(){}})},Button={},Popover={},Textarea={},Input={},Editor={},TextView={},v_flex=()=>{},h_flex=()=>{};`,
-    herdr: `export const exec=globalThis.__pages.exec,writeTextFile=async()=>{},props=()=>null,shared=()=>null,setShared=()=>{},pickFolder=()=>null,checking=()=>false,spaces=()=>[{active:true,id:"p",folder:"/p",tabs:[]}],focused=()=>null,panes=()=>[],theme=()=>({}),run=()=>{},terminals=()=>[];`,
+    herdr: `export const settings=()=>({dark:true}),appHome=()=>"/home",exec=globalThis.__pages.exec,writeTextFile=async()=>{},props=()=>null,shared=()=>null,setShared=()=>{},pickFolder=()=>null,checking=()=>false,spaces=()=>[{active:true,id:"p",folder:"/p",tabs:[]}],focused=()=>null,panes=()=>[],theme=()=>({}),run=()=>{},terminals=()=>[];`,
   };
   const hooks = registerHooks({
     resolve(spec, ctx, next) {

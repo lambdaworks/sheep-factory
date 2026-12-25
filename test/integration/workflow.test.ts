@@ -98,7 +98,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   });
   const modules: Record<string, string> = {
     "gpui-kit":
-      "export const svg=path=>globalThis.workflowElement?.(path);export const div=globalThis.workflowElement;",
+      "export const svg=path=>globalThis.workflowElement?.(path);export const div=globalThis.workflowElement,image=div;",
     "gpui-base": `const field={new:({value="",placeholder})=>{
       const handlers={};
       return {placeholder,value:()=>value,set_value:v=>value=v,on:(event,fn)=>handlers[event]=fn,
@@ -113,7 +113,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
  export {widget as Editor,widget as Button,widget as Input,widget as Textarea,widget as Popover};
  export const TextView={},v_flex=globalThis.workflowElement,h_flex=globalThis.workflowElement;`,
     herdr:
-      "export const run=null,terminals=null, theme=()=>({blocked:'#cc4455',ansi2:'#99cc88',ansi4:'#88ccff',ansi1:'#dd8888',accent:'#88bbff',ansi3:'#ffcc88',done:'#88ee99'});",
+      "export const run=null,settings=()=>({dark:true}),terminals=null, theme=()=>({blocked:'#cc4455',ansi2:'#99cc88',ansi4:'#88ccff',ansi1:'#dd8888',accent:'#88bbff',ansi3:'#ffcc88',done:'#88ee99'});",
     "../bridge.js":
       "export const send=async(_,request)=>globalThis.workflowSave(request);",
   };

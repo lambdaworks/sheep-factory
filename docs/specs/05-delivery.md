@@ -110,6 +110,12 @@ The coordinator walks each stage’s gates in YAML order. Build questions follow
 
 `await_gate` exposes `pendingGate` and waits across restarts. Record each response outside worker reports and include its identity in the evidence for final disposition. Reject a stale question or missing evidence. Replaying the same request ID and payload returns the prior receipt. Rework retains planning answers and opens fresh questions for repeated stages. Only `await_owner` permits patch acceptance. See [ADR 0047](../adr/0047-ordered-gates.md).
 
+The panel shows the question, then the worker’s result, then the answer field. The field stays above the footer while the result scrolls. On narrow or short panels it follows the result. Attempt, factory and evidence identities are under **Timeline & details**. See W26–W26b in [Pencil](../design.pen).
+
+Render worker reports as Markdown. Show raw HTML as text and images as links, because a worker could use an image URL to send project content to another server. Mermaid blocks in a report appear as source.
+
+An analysis or build result can include up to four `artifacts`, each with `name`, `type` (`svg` or `mermaid`), `description` and `source`. They are part of the stored stage result and its evidence digest, not the patch. Show them with the question about their stage and in **Artifacts**. If a preview is refused or fails, show the reason and source. The run continues. See [Phase 49](../plans/49-run-artifacts.md).
+
 Use `delivery show RUN` to inspect the pending question. Run `delivery answer RUN GATE_ID "answer text" REQUEST_ID` to answer and continue locally. Keep the same request ID on retry. For private answers use the [panel bridge](03-storage.md#panel-bridge) on stdin.
 
 A Codex task on stdin may include `"target":{"worker":"analyst"}` or `"target":{"stage":"summarize","sourceRun":"fix-retries"}`. Omit the target to use the normal Foreman workflow. A successful direct report ends in `reported` with a summary and no candidate or branch. Direct reports cannot request edits, satisfy review or authorize acceptance.

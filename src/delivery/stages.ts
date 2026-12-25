@@ -12,6 +12,7 @@ import {
   routeEdges,
   visibleReports,
 } from "./blueprint.ts";
+import { artifactContext, recordArtifacts } from "./artifacts.ts";
 import { inventory, validateScope } from "./scope.ts";
 import { randomUUID } from "node:crypto";
 import {
@@ -79,12 +80,15 @@ export function prepare(store: Store, r: Run) {
     const routing = stage === "route";
     const parent =
       item.start && (!routing || r.routing?.entry) ? item.name : item.parent;
-    const reports = visibleReports(r, parent);
-    if (reports?.length)
-      context.stageReports = reports.map(({ name, summary }) => ({
+    const artifacts = artifactContext(store, r);
+    const described = (list: NonNullable<Run["reports"]>) =>
+      list.map(({ name, summary, evidenceKey, index }) => ({
         name,
         summary,
+        ...artifacts(evidenceKey ?? "analysis-" + index),
       }));
+    const reports = visibleReports(r, parent);
+    if (reports?.length) context.stageReports = described(reports);
     if (parent) {
       const scope = named(b, parent);
       context.enclosingScope = {
@@ -94,11 +98,7 @@ export function prepare(store: Store, r: Run) {
       };
       if (scope.inputs) {
         const prior = visibleReports(r, scope.parent);
-        if (prior?.length)
-          context.handoff = prior.map(({ name, summary }) => ({
-            name,
-            summary,
-          }));
+        if (prior?.length) context.handoff = described(prior);
       }
     }
     if (stage === "analysis" || routing) context.stageName = item.name;
@@ -167,6 +167,7 @@ export function prepare(store: Store, r: Run) {
         diff: r.candidate!.diff,
         regression: r.regression,
         check: r.check,
+        ...(!parent && artifacts("build")),
       });
     } else if (stage === "scope" && !r.task.files) {
       context.paths = inventory(r, instructions);
@@ -354,6 +355,7 @@ export function consume(store: Store, r: Run, job: Job) {
       summary: output(stage).summary,
       beforeBuild: !r.candidate,
     });
+    recordArtifacts(r, key, item.name, output(stage), item.parent);
     advance();
   } else if (stage === "build") {
     const build = output(stage);
@@ -394,6 +396,7 @@ export function consume(store: Store, r: Run, job: Job) {
       throw error;
     }
     r.workHead = r.candidate.commit;
+    recordArtifacts(r, key, item.name, build);
     retain(store, r, "patch", Buffer.from(r.candidate.diff));
     if (r.task.files)
       requireState(

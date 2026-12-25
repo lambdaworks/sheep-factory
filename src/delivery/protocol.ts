@@ -10,6 +10,12 @@ export type Task = {
   seconds: number;
 };
 export type Finding = { severity: "blocking" | "note"; evidence: string };
+export type Artifact = {
+  name: string;
+  type: "svg" | "mermaid";
+  description: string;
+  source: string;
+};
 export type Results = {
   scope: {
     behavior: string;
@@ -21,8 +27,8 @@ export type Results = {
     >;
   };
   route: { matches: boolean[]; reason: string };
-  analysis: { summary: string };
-  build: { edits: Edit[]; summary: string };
+  analysis: { summary: string; artifacts?: Artifact[] };
+  build: { edits: Edit[]; summary: string; artifacts?: Artifact[] };
   regression: Check;
   check: Check;
   review: { summary: string; findings: Finding[] };
@@ -102,6 +108,25 @@ export const schemas = {
   regression: check,
   check,
 };
+const artifacts = {
+  ...array(
+    object({
+      name: { ...string, maxLength: 80 },
+      type: { type: "string", enum: ["svg", "mermaid"] },
+      description: { ...string, maxLength: 300 },
+      source: { ...string, maxLength: 65536 },
+    }),
+  ),
+  maxItems: 4,
+};
+export function outputSchema(stage: Stage) {
+  const schema = schemas[stage];
+  if (stage !== "analysis" && stage !== "build") return schema;
+  return object({ ...schema.properties, artifacts });
+}
+function payloadSchema(stage: Stage) {
+  return { ...outputSchema(stage), required: schemas[stage].required };
+}
 export const sessionPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ajv = new Ajv({ ownProperties: true });
@@ -116,7 +141,7 @@ export function result<S extends Stage>(
     executionId: { const: executionId },
     inputDigest: { const: inputDigest },
     stage: { const: stage },
-    payload: schemas[stage],
+    payload: payloadSchema(stage),
     ...(session
       ? { session: { type: "string", pattern: sessionPattern.source } }
       : {}),

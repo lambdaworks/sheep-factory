@@ -1,3 +1,4 @@
+import { artifactOrigin, openArtifact } from "./artifacts.js";
 import { showingConflict } from "./factory-model.js";
 import { theme } from "herdr";
 import {
@@ -535,6 +536,13 @@ export function toolbar(v) {
     header.child(
       s.page === "Schedules" ? newSchedule(v) : newRun(v, "toolbar-new-run"),
     );
+    return header;
+  }
+  const opened =
+    s.selected && d.detail?.runId === s.selected && openArtifact(v, d.detail);
+  if (opened) {
+    header.child(title(opened.name, 19).flex_1().truncate());
+    if (!v.narrow) header.child(note(artifactOrigin(opened)));
     return header;
   }
   header.child(title(name, 19).flex_1().truncate());

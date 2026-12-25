@@ -1,4 +1,4 @@
-import { answers, gateActions, gateView } from "./gates.js";
+import { answers, gateActions, gateDetails, gateView } from "./gates.js";
 import { theme, run, terminals } from "herdr";
 import { label, terminalFor, elapsed } from "../model.js";
 import {
@@ -6,6 +6,7 @@ import {
   row,
   text,
   literalText,
+  markdown,
   note,
   heading,
   section,
@@ -21,6 +22,12 @@ import {
 import { workList, record, status, tab, fact, workFooter } from "./work-ui.js";
 import { groupTitle } from "./improve-ui.js";
 import { diffText } from "./diff.js";
+import {
+  artifactActions,
+  artifactList,
+  artifactPage,
+  openArtifact,
+} from "./artifacts.js";
 import { patch } from "./patch.js";
 import { acceptanceBlocker, canDecide, checkSummary } from "./run-model.js";
 
@@ -193,6 +200,7 @@ function pathEvidence(v, body, r) {
   return false;
 }
 function timeline(v, body, r) {
+  if (r.pendingGate) gateDetails(body, r.pendingGate);
   answers(body, r);
   if (r.replaces) body.child(fact(v, "Replaces", r.replaces));
   if (pathEvidence(v, body, r)) return;
@@ -641,7 +649,9 @@ function checks(v, body, r) {
           (report.beforeBuild && r.attempt > 1
             ? " · REUSED FROM ATTEMPT 1"
             : " · READ ONLY"),
-      ).child(text(report.summary)),
+      ).child(
+        markdown("report-" + report.name + "-" + report.index, report.summary),
+      ),
     );
   if (canDecide(r, "accept") && !v.run.action)
     body.child(
@@ -854,12 +864,14 @@ function dismissView(v, body, r) {
 }
 
 export function detail(v, body, r) {
+  const opened = openArtifact(v, r);
+  if (opened) return artifactPage(v, body, r, opened);
   const view = v.run,
     results = checkSummary(r);
   const accepted = r.state === "accepted" && r.branch;
   const live = ["running", "canceling", "failed", "canceled"].includes(r.state);
   const options = [];
-  if (r.pendingGate) options.push(["gate", "Answer gate"]);
+  if (r.pendingGate) options.push(["gate", "Question"]);
   if (r.state === "reported") options.push(["report", "Report"]);
   if (r.state === "inspection") options.push(["inspection", "Inspection"]);
   if (ended(r)) options.push(["ended", "What happened"]);
@@ -874,6 +886,8 @@ export function detail(v, body, r) {
           (view.files.length === 1 ? " file" : " files")
         : "Patch",
     ]);
+  if (r.artifacts?.length)
+    options.push(["artifacts", "Artifacts  ·  " + r.artifacts.length]);
   if (results.length) options.push(["checks", "Checks & review"]);
   if (
     r.quality?.gates.some((g) => g.action) ||
@@ -957,10 +971,13 @@ export function detail(v, body, r) {
               .join("  ·  "),
           ),
         )
-        .child(text(r.summary)),
+        .child(markdown("report-" + view.key, r.summary)),
     );
+    artifactList(v, body, r);
     return;
   }
+  if (current === "artifacts" && (!view.action || view.reading))
+    return artifactList(v, body, r);
   if (view.action && !view.reading) return reasonForm(v, body, r);
   if (view.dismissing === r.runId) return dismissView(v, body, r);
   if (r.issue || (r.reason && current !== "inspection"))
@@ -1204,6 +1221,8 @@ function endedActions(v, r) {
 }
 
 export function runActions(v, r) {
+  const opened = openArtifact(v, r);
+  if (opened) return artifactActions(v, r, opened);
   if (r.pendingGate) return gateActions(v, r);
   const t = theme(),
     s = v.state;

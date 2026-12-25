@@ -134,6 +134,36 @@ test("Work distinguishes owner review from live work and keeps feedback while re
   assert.ok(
     labels.includes(question.prompt) && labels.includes(question.outputs),
   );
+  assert.ok(!labels.some((l) => l.includes("Evidence abc")));
+  const brief = "**Angle** ![chart](https://example.com/a.png) !![b][c]";
+  Object.assign(r, {
+    gateEvidence: brief,
+    visits: [
+      {
+        name: "plan",
+        worker: "strategist",
+        mode: "child",
+        attempt: 1,
+        at: "2026-12-25T12:00:00.000Z",
+      },
+    ],
+  });
+  for (const narrow of [false, true]) {
+    Object.assign(view, { narrow });
+    render();
+    const at = (value: string) => labels.indexOf(value);
+    const shown = "**Angle** [chart](https://example.com/a.png) [b][c]";
+    assert.ok(at(question.prompt) < at("Plan from strategist"));
+    assert.ok(at("Plan from strategist") < at(shown));
+    assert.ok(at(shown) < at("Your answer"));
+    assert.equal(labels.filter((l) => l === "Your answer").length, 1);
+  }
+  Object.assign(view, { narrow: false });
+  view.run.tab = "timeline";
+  render();
+  assert.ok(labels.some((l) => l.includes("Evidence abc")));
+  view.run.tab = "gate";
+  render();
   assert.ok(!actions.has("accept"));
   actions.get("answer-gate")!();
   assert.deepEqual(submitted, {

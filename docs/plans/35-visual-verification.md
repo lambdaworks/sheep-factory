@@ -52,7 +52,7 @@ Each size covers 187 captures. Use the folder name when comparing repeated IDs.
 | `automations` | 11 | T01–T11 |
 | `events` | 5 | E01–E05 |
 | `blueprints` | 12 | P01–P12 |
-| `gates` | 15 | G01–G15 |
+| `gates` | 23 | G01–G23 |
 | `runners` | 8 | R01–R08 |
 | `imports` | 6 | C01–C06 |
 | `improve` | 9 | I01–I09 |

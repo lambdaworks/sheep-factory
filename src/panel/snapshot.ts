@@ -1,3 +1,4 @@
+import { currentArtifacts } from "../delivery/artifacts.ts";
 import {
   assess,
   issues,
@@ -170,6 +171,20 @@ function blueprint(store: Store, revision: string, base: string) {
   };
 }
 
+function visibleArtifacts(run: ReturnType<typeof load>) {
+  const stage = run.state === "await_gate" && run.pendingGate?.stage;
+  const report = run.reports?.findLast((item) => item.name === stage);
+  const key = report?.evidenceKey ?? (report && "analysis-" + report.index);
+  const shown = currentArtifacts(run).filter((item) => !item.parent);
+  return shown.map(({ key: evidence, ...item }) => ({
+    ...item,
+    asked:
+      !!stage &&
+      item.stage === stage &&
+      (report ? evidence === key : evidence === "build"),
+  }));
+}
+
 export function detail(store: Store, id: string) {
   const run = load(store, id);
   let issue = "";
@@ -203,6 +218,7 @@ export function detail(store: Store, id: string) {
         ? run.work
         : null,
     stage: run.stage,
+    artifacts: visibleArtifacts(run),
     reports: run.reports?.filter((report) => !report.parent),
     gateEvidence:
       run.state === "await_gate"

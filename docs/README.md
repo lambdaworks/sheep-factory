@@ -76,6 +76,7 @@ See [what is supported](compatibility.md) for the current release. Start with th
 | [46 Expand scorer targets and benchmark variants](plans/46-evaluation.md) | Compare named configurations with reproducible task, stage and worker evidence. |
 | [47 Verify end-to-end compatibility](plans/47-conformance.md) | Publish verified support and migration instructions for the chosen upstream pin. |
 | [48 Compare configurations with live models](plans/48-live-trials.md) | Measure two builder configurations with authorized, token-limited model calls. |
+| [49 Review images and diagrams a run produces](plans/49-run-artifacts.md) | Show SVG and Mermaid results before the owner answers or accepts. |
 
 ## Specification index
 
@@ -158,6 +159,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0058 Preload pages and read only their data](adr/0058-page-loading.md)
 - [0059 Disconnect a project without losing its history](adr/0059-disconnect-factory.md)
 - [0060 Run Cursor-format hooks in a sandbox](adr/0060-cursor-hooks.md)
+- [0061 Keep images and diagrams as run evidence](adr/0061-run-artifacts.md)
 
 ## Integration checks
 

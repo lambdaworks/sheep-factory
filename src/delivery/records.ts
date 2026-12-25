@@ -105,6 +105,7 @@ export type Run = {
     evidenceKey?: string;
     parent?: string;
   }[];
+  artifacts?: import("./artifacts.ts").RunArtifact[];
   summary?: string;
   candidate?: ReturnType<typeof freeze>;
   regression?: Results["regression"];

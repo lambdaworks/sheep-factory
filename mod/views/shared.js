@@ -20,6 +20,17 @@ export function literalText(id, value) {
     .min_w(0)
     .flex_none();
 }
+export function markdown(id, value) {
+  return TextView.markdown(id, String(value).replace(/!+\[/g, "["))
+    .raw_html(false)
+    .scrollable(false)
+    .selectable(true)
+    .text_size(13)
+    .text_color(theme().foreground)
+    .w_full()
+    .min_w(0)
+    .flex_none();
+}
 export function note(value) {
   return text(value, theme().muted, 12);
 }

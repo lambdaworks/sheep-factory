@@ -57,6 +57,7 @@ import { basename, join } from "node:path";
 import { CommandError, id } from "../contract.ts";
 import type { Store } from "../storage/store.ts";
 import { type Core } from "../runtime/core.ts";
+import { panelArtifact } from "./artifact.ts";
 import { envelope } from "../commands.ts";
 import { readObject } from "../storage/artifacts.ts";
 
@@ -463,6 +464,8 @@ export function panelCommand(
           },
         };
       }
+      if (command === "artifact")
+        return { ok: true, requestId, result: panelArtifact(store, option) };
       if (command === "pages")
         return { ok: true, requestId, result: panelPages(store, option) };
       if (input)

@@ -1,3 +1,6 @@
+import { artifactCard } from "./artifacts.js";
+import { theme } from "herdr";
+import { label } from "../model.js";
 import {
   button,
   field,
@@ -8,6 +11,8 @@ import {
   trackField,
   notice,
   short,
+  markdown,
+  stack,
   controls,
 } from "./shared.js";
 import { link, title } from "./workflow-ui.js";
@@ -212,28 +217,13 @@ export function answers(body, r, visit) {
   }
   body.child(list);
 }
-export function gateView(v, body, r) {
-  const q = r.pendingGate;
-  body.child(
-    row()
-      .justify_between()
-      .child(title(q.stage + "  /  " + q.name, 17))
-      .child(note("Gate " + (q.index + 1) + " of " + q.total)),
-  );
-  answers(body, r, q.visit);
-  if (q.when) body.child(note("Condition  ·  " + q.when));
-  body.child(title(q.prompt, 17)).child(note(q.outputs));
-  if (v.run.stale) {
-    body
-      .child(
-        notice(
-          "This gate changed. Your previous answer was not submitted.",
-          "warning",
-        ),
-      )
-      .child(text(v.run.stale));
-    return;
-  }
+const docked = (v) => !v.narrow && (v.panelHeight ?? 700) >= 560;
+
+function answerField(v, q) {
+  const group = stack()
+    .gap(7)
+    .child(text("Your answer").font_semibold())
+    .child(note(q.outputs));
   if (q.choices?.length) {
     const choices = row();
     for (const [j, value] of q.choices.entries())
@@ -249,28 +239,66 @@ export function gateView(v, body, r) {
           !controls(v),
         ),
       );
-    body.child(choices);
+    group.child(choices);
   }
-  body.child(field("Your answer", v.reason, true, 84));
-  const evidence = section("WORKER EVIDENCE");
+  return group.child(field("", v.reason, true, "auto"));
+}
+
+export function gateView(v, body, r) {
+  const q = r.pendingGate;
+  answers(body, r, q.visit);
+  const context = [
+    q.total > 1 && "Question " + (q.index + 1) + " of " + q.total,
+    q.when && "Asked because: " + q.when,
+  ].filter(Boolean);
+  if (context.length) body.child(note(context.join("  ·  ")));
+  body.child(title(q.prompt, 17));
+  if (v.run.stale) {
+    body
+      .child(
+        notice(
+          "This question changed. Your previous answer was not submitted.",
+          "warning",
+        ),
+      )
+      .child(text(v.run.stale));
+    return;
+  }
+  const report =
+    r.gateEvidence ?? r.reports?.findLast((a) => a.name === q.stage)?.summary;
   const summary =
-    r.gateEvidence ??
-    r.reports?.findLast((a) => a.name === q.stage)?.summary ??
-    r.review?.summary ??
-    r.summary ??
-    r.scope?.reproduction;
-  if (summary) evidence.child(text(summary));
-  evidence.child(
-    note(
-      "Attempt " +
-        q.attempt +
-        "  ·  Factory " +
-        short(q.revision) +
-        "  ·  Evidence " +
-        short(q.evidenceDigest),
-    ),
+    report ?? r.review?.summary ?? r.summary ?? r.scope?.reproduction;
+  const asked = (r.artifacts ?? []).filter((item) => item.asked);
+  if (summary) {
+    const worker = r.visits?.findLast(
+      (visit) => visit.name === q.stage,
+    )?.worker;
+    const evidence = section(
+      report
+        ? label(q.stage) + (worker ? " from " + worker : "")
+        : "Latest result",
+    ).child(markdown("gate-evidence-" + q.gateId, summary));
+    for (const item of asked) evidence.child(artifactCard(v, r, item, true));
+    body.child(evidence);
+  }
+  if (!docked(v)) body.child(answerField(v, q));
+}
+
+export function gateDetails(body, q) {
+  body.child(
+    section("CURRENT QUESTION")
+      .child(text(label(q.stage) + "  /  " + q.name))
+      .child(
+        note(
+          "Attempt " +
+            q.attempt +
+            "  ·  Factory " +
+            short(q.revision) +
+            "  ·  Evidence " +
+            short(q.evidenceDigest),
+        ),
+      ),
   );
-  body.child(evidence);
 }
 export function gateActions(v, r) {
   const answer = v.reason.value().trim();
@@ -278,10 +306,10 @@ export function gateActions(v, r) {
   if (v.run.stale)
     return workFooter(
       v,
-      note("Earlier gate closed"),
+      note("Earlier question closed"),
       button(
         "open-current-gate",
-        "Open current gate",
+        "Open current question",
         (cx) => {
           v.run.stale = null;
           v.run.tab = "gate";
@@ -313,7 +341,7 @@ export function gateActions(v, r) {
         .child(
           button(
             "return-gate",
-            "Return to gate",
+            "Return to question",
             (cx) => {
               v.run.tab = "gate";
               cx.notify();
@@ -323,12 +351,12 @@ export function gateActions(v, r) {
           ),
         ),
     );
-  return workFooter(
+  const footer = workFooter(
     v,
     note(
       answer.length > 8192
         ? "Limit your answer to 8,192 characters."
-        : "Only this gate will close",
+        : "The run continues after you answer.",
     ),
     row()
       .child(
@@ -363,4 +391,18 @@ export function gateActions(v, r) {
         ),
       ),
   );
+  if (!docked(v)) return footer;
+  const t = theme();
+  return stack()
+    .gap(0)
+    .child(
+      answerField(v, r.pendingGate)
+        .px(22)
+        .pt(12)
+        .pb(14)
+        .bg(t.background)
+        .border_t_1()
+        .border_color(t.border),
+    )
+    .child(footer);
 }

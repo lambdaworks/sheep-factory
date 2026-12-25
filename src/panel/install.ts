@@ -33,7 +33,7 @@ export function desktopHome() {
   return resolve(process.env.HERDR_APP_HOME || join(configHome, "herdr-app"));
 }
 
-function owned(dest: string) {
+export function owned(dest: string) {
   const existing = lstatSync(dest, { throwIfNoEntry: false });
   if (!existing) return false;
   if (

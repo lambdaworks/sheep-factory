@@ -25,11 +25,11 @@ export function panelElements(t: TestContext) {
   const modules: Record<string, string> = {
     "./config.js": 'export const node="node",cli="src/cli.ts"',
     "../config.js": 'export const cli="src/cli.ts"',
-    "gpui-kit": "export const div=globalThis.workElement,svg=div;",
+    "gpui-kit": "export const div=globalThis.workElement,svg=div,image=div;",
     "gpui-base":
-      "export const h_flex=globalThis.workElement,v_flex=h_flex,Button={new:h_flex},Input=Button,Textarea=Button,Popover=Button,Editor=Button,InputState=Button,TextareaState=Button,EditorState=Button,TextView={html:h_flex},ScrollHandle=Button,Scrollbar={vertical:h_flex};",
+      "export const h_flex=globalThis.workElement,v_flex=h_flex,Button={new:h_flex},Input=Button,Textarea=Button,Popover=Button,Editor=Button,InputState=Button,TextareaState=Button,EditorState=Button,TextView={html:h_flex,markdown:(id,text)=>h_flex(id).child(text)},ScrollHandle=Button,Scrollbar={vertical:h_flex};",
     herdr:
-      'export const exec=null,writeTextFile=null,run=()=>{},terminals=()=>[],theme=()=>new Proxy({},{get:()=>"#beddee"});',
+      'export const exec=null,writeTextFile=null,run=()=>{},settings=()=>({dark:true}),terminals=()=>[],theme=()=>new Proxy({},{get:()=>"#beddee"});',
   };
   const hooks = registerHooks({
     resolve(spec, ctx, next) {

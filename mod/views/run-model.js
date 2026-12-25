@@ -94,6 +94,7 @@ export function runView(r) {
             : r?.state === "running" || r?.state === "canceling"
               ? "progress"
               : "patch",
+    artifact: null,
     raw: false,
     reading: false,
     action: null,
