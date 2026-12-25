@@ -1,7 +1,15 @@
 import { theme } from "herdr";
 import { coloredRows } from "./diff.js";
 import { chunkLines } from "../model.js";
-import { row, stack, text, literalText, note, button } from "./shared.js";
+import {
+  row,
+  stack,
+  text,
+  literalText,
+  markdown,
+  note,
+  button,
+} from "./shared.js";
 
 const isTest = (file) => /\.test\.[cm]?js$/.test(file);
 
@@ -9,7 +17,7 @@ export function patch(v, body, r) {
   const t = theme(),
     view = v.run;
   if (!r.candidate) return;
-  if (r.summary) body.child(text(r.summary));
+  if (r.summary) body.child(markdown("patch-summary", r.summary));
   const actions = row();
   if (view.files.length) {
     actions.child(

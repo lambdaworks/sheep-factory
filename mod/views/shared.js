@@ -20,13 +20,13 @@ export function literalText(id, value) {
     .min_w(0)
     .flex_none();
 }
-export function markdown(id, value) {
+export function markdown(id, value, color = theme().foreground) {
   return TextView.markdown(id, String(value).replace(/!+\[/g, "["))
     .raw_html(false)
     .scrollable(false)
     .selectable(true)
     .text_size(13)
-    .text_color(theme().foreground)
+    .text_color(color)
     .w_full()
     .min_w(0)
     .flex_none();

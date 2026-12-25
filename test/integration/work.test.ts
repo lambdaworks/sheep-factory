@@ -187,7 +187,24 @@ test("Work distinguishes owner review from live work and keeps feedback while re
   view.run = runView(r);
   render();
   assert.ok(labels.includes("All checks passed.") && !actions.has("accept"));
-  Object.assign(r, { entry: undefined, pendingGate: undefined });
+  Object.assign(r, {
+    entry: undefined,
+    pendingGate: undefined,
+    state: "running",
+    stage: "build",
+    reports: [
+      {
+        name: "brief",
+        index: 1,
+        beforeBuild: true,
+        summary: "**Angle** ![chart](https://example.com/a.png)",
+      },
+    ],
+  });
+  view.run = runView(r);
+  render();
+  assert.ok(labels.includes("**Angle** [chart](https://example.com/a.png)"));
+  assert.ok(labels.some((l) => l.endsWith("Brief")));
   for (const [state, tab] of [
     ["running", "progress"],
     ["inspection", "inspection"],

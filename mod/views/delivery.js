@@ -102,7 +102,9 @@ function pathEvidence(v, body, r) {
       if (last.inputs) card.child(fact(v, "Declared input", last.inputs));
       if (last.outputs) card.child(fact(v, "Expected result", last.outputs));
       if (last.summary && !last.parent)
-        card.child(fact(v, "Returned", last.summary));
+        card
+          .child(note("Returned"))
+          .child(markdown("returned-" + id, last.summary));
       body.child(card);
     }
     return true;
@@ -177,7 +179,7 @@ function pathEvidence(v, body, r) {
     );
     let branch = 0;
     const path = [];
-    for (const visit of visits) {
+    for (const [index, visit] of visits.entries()) {
       if (visit.mode === "route") {
         if (branches[branch]) path.push(branches[branch++]);
         continue;
@@ -187,9 +189,13 @@ function pathEvidence(v, body, r) {
         record(
           v,
           visit.at.slice(11, 19) + "   " + visit.name,
-          [visit.worker, visit.mode, "Attempt " + visit.attempt, visit.summary]
-            .filter(Boolean)
-            .join("  ·  "),
+          reported(
+            "visit-" + index,
+            visit.summary,
+            [visit.worker, visit.mode, "Attempt " + visit.attempt]
+              .filter(Boolean)
+              .join("  ·  "),
+          ),
         ),
       );
     }
@@ -425,11 +431,24 @@ function inspection(v, body, r) {
     );
 }
 
+function reported(id, value, meta) {
+  if (!value) return meta;
+  const body = markdown(id, value, theme().muted);
+  return meta ? stack().gap(4).child(note(meta)).child(body) : body;
+}
+
 function progress(v, body, r, results) {
+  const rich = (stage, value, fallback) =>
+    reported("progress-" + stage, value) || fallback;
   const reports = (before) =>
     (r.reports ?? [])
       .filter((item) => item.beforeBuild === before)
-      .map((item) => ["analysis-" + item.index, item.name, item, item.summary]);
+      .map((item) => [
+        "analysis-" + item.index,
+        label(item.name),
+        item,
+        rich("analysis-" + item.index, item.summary),
+      ]);
   const analysis = [
     "analysis",
     r.analysisName || "Analysis",
@@ -452,11 +471,16 @@ function progress(v, body, r, results) {
           "scope",
           "Scope",
           r.scope,
-          r.scope?.behavior || "Identify the relevant files.",
+          rich("scope", r.scope?.behavior, "Identify the relevant files."),
         ],
         ...reports(true),
         ...(r.stage === "analysis" && !r.candidate ? [analysis] : []),
-        ["build", "Build", r.candidate, r.summary || "Prepare the patch."],
+        [
+          "build",
+          "Build",
+          r.candidate,
+          rich("build", r.summary, "Prepare the patch."),
+        ],
         ...(r.regression || r.stage === "regression"
           ? [
               [
@@ -479,7 +503,7 @@ function progress(v, body, r, results) {
           "review",
           "Review",
           r.review,
-          r.review?.summary || "Inspect the candidate.",
+          rich("review", r.review?.summary, "Inspect the candidate."),
         ],
         [
           "owner",
@@ -602,11 +626,19 @@ function checks(v, body, r) {
       ok === null ? "neutral" : ok ? "done" : "failed",
     );
     if (key === "review") {
-      entries.push(record(v, "Independent review", r.review.summary, result));
-      for (const f of r.review.findings)
+      entries.push(
+        record(
+          v,
+          "Independent review",
+          reported("review-summary", r.review.summary),
+          result,
+        ),
+      );
+      for (const [index, f] of r.review.findings.entries())
         entries.push(
-          text(
-            label(f.severity) + "  ·  " + f.evidence,
+          markdown(
+            "finding-" + index,
+            "**" + label(f.severity) + "**  ·  " + f.evidence,
             f.severity === "blocking" ? t.blocked : t.foreground,
           ),
         );
@@ -748,9 +780,15 @@ function reviewStatus(body, r, results, current) {
     body.child(line);
   }
   if (current !== "checks")
-    for (const f of r.review?.findings || [])
+    for (const [index, f] of (r.review?.findings || []).entries())
       if (f.severity === "blocking")
-        body.child(text("Blocking  ·  " + f.evidence, theme().blocked));
+        body.child(
+          markdown(
+            "blocking-" + index,
+            "**Blocking**  ·  " + f.evidence,
+            theme().blocked,
+          ),
+        );
 }
 
 function ended(r) {

@@ -112,7 +112,7 @@ The coordinator walks each stage’s gates in YAML order. Build questions follow
 
 The panel shows the question, then the worker’s result, then the answer field. The field stays above the footer while the result scrolls. On narrow or short panels it follows the result. Attempt, factory and evidence identities are under **Timeline & details**. See W26–W26b in [Pencil](../design.pen).
 
-Render worker reports as Markdown. Show raw HTML as text and images as links, because a worker could use an image URL to send project content to another server. Mermaid blocks in a report appear as source.
+Render worker reports, summaries and findings as Markdown wherever a run shows them. Show raw HTML as text and images as links, because a worker could use an image URL to send project content to another server. Mermaid blocks in a report appear as source.
 
 An analysis or build result can include up to four `artifacts`, each with `name`, `type` (`svg` or `mermaid`), `description` and `source`. They are part of the stored stage result and its evidence digest, not the patch. Show them with the question about their stage and in **Artifacts**. If a preview is refused or fails, show the reason and source. The run continues. See [Phase 49](../plans/49-run-artifacts.md).
 

@@ -21,11 +21,13 @@ export function record(v, title, meta, ...actions) {
   const copy = stack()
     .gap(4)
     .child(text(title, theme().foreground, 14).font_medium());
-  if (meta) copy.child(note(meta));
+  const rich = meta && typeof meta !== "string";
+  if (meta) copy.child(rich ? meta : note(meta));
   const line = (v.narrow ? stack() : row().flex_nowrap())
     .gap(v.narrow ? 8 : 14)
     .py(4)
     .flex_none();
+  if (rich && !v.narrow) line.items_start();
   line.child(v.narrow ? copy : copy.flex_1());
   if (actions.length) {
     const buttons = row().gap(10);

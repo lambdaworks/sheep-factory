@@ -201,6 +201,16 @@ export function frame(v, cx, i) {
         regression: null,
         summary: "",
       });
+      if (i === 4)
+        r.reports = [
+          {
+            name: "brief",
+            index: 1,
+            beforeBuild: true,
+            summary:
+              "**Cause**: `save()` never checks the request ID.\n\n**Steps**\n\n- Look up the ID before writing.\n- Return the reminder that already exists.\n\nSee `src/reminders.mjs`.",
+          },
+        ];
       if (i === 12)
         r.reason = "The worker disconnected before reporting a result.";
       d.runs[0].managed = true;
