@@ -9,7 +9,7 @@ import {
   lstatSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const macSandbox = "/usr/bin/sandbox-exec";
 const linuxSandbox = "/usr/bin/bwrap";
@@ -200,6 +200,55 @@ export function isolated(
       env,
     },
   );
+}
+
+export function hookProcess(
+  home: string,
+  project: string,
+  command: string,
+  input: string,
+  timeout: number,
+) {
+  const quote = (path: string) => JSON.stringify(path);
+  const temporary = join(home, "tmp");
+  const profile = `(version 1)
+    (allow default)
+    (deny file-read-data (subpath "/Users") (subpath "/private") (subpath "/Volumes") (subpath "/Applications") (subpath "/Library") (subpath "/System/Volumes/Data"))
+    (deny file-write* process-exec network* mach-lookup signal)
+    (allow signal (target same-sandbox))
+    (allow process-exec (subpath "/bin") (subpath "/usr/bin") (literal ${quote(node)}) (subpath ${quote(project)}))
+    (allow file-read-data (literal ${quote(node)}) (subpath ${quote(home)})
+      (literal "/private/var/select/sh") (subpath "/private/var/db/dyld") (subpath "/Library/Apple"))
+    (allow file-write* (subpath ${quote(temporary)}) (literal "/dev/null"))
+    (allow file-write* (require-all (subpath ${quote(project)}) (regex #"/sh-thd-[0-9]+$")))`;
+  const options = {
+    cwd: project,
+    timeout,
+    input,
+    encoding: "utf8" as const,
+    maxBuffer: 64 * 1024,
+    killSignal: "SIGKILL" as const,
+    detached: true,
+    env: {
+      ...workerEnv(temporary),
+      PATH: "/usr/bin:/bin:" + dirname(node),
+      CURSOR_PROJECT_DIR: project,
+      CURSOR_VERSION: "sheep-factory",
+      CLAUDE_PROJECT_DIR: project,
+    },
+  };
+  const result = spawnSync(
+    macSandbox,
+    ["-p", profile, "/bin/sh", "-c", command],
+    options,
+  );
+  try {
+    if (result.pid) process.kill(-result.pid, "SIGKILL");
+  } catch (error) {
+    if (!["ESRCH", "EPERM"].includes((error as NodeJS.ErrnoException).code!))
+      throw error;
+  }
+  return result;
 }
 
 export function scratch() {

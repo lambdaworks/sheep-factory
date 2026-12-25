@@ -1,9 +1,18 @@
+import { randomUUID } from "node:crypto";
 import { relative } from "node:path";
-import { hash } from "../digest.ts";
 import type { Manifest } from "../factory/resolve.ts";
 import type { Runner, Hook } from "../factory/requirements.ts";
 import type { Entry } from "./entry.ts";
-import { pathFor, requireState, timedGit, type Edit } from "./git.ts";
+import { pathFor, requireState, type Edit } from "./git.ts";
+import {
+  checkoutHooks,
+  HookError,
+  hookFormat,
+  loadHooks,
+  runHook,
+  toolName,
+  type HookSource,
+} from "./hooks.ts";
 
 export const issues = {
   platform: "Requires a native macOS runner.",
@@ -14,10 +23,15 @@ export const issues = {
   shape: "Reserved CPU and memory are unavailable.",
   gui: "Computer use is unavailable.",
   setup: "Setup commands are disabled.",
-  hook: "Cannot load a valid policy.json from the pinned commit.",
+  hook: "Cannot load this workflow's hooks from the pinned commit. Check hooks.json and the files beside it.",
   missing:
-    "A hook's policy.json is not in the commit this run starts from. Commit it, then start the run.",
-  timeout: "Policy loading timed out.",
+    "This workflow runs hooks that are not in the commit this run starts from. Commit the hook folder, then start the run.",
+  event:
+    "These hooks use an event or type Sheep Factory cannot run. Use command hooks for preToolUse.",
+  format:
+    "This workflow uses a hook format Sheep Factory no longer runs. Remove the hook or use the cursor format.",
+  hookPlatform: "Hooks need a macOS runner.",
+  timeout: "Loading hooks timed out.",
 } as const;
 export type Issue = keyof typeof issues;
 export const hostArch =
@@ -42,88 +56,22 @@ export function runnerIssue(
   if (r.computerUse) return "gui";
 }
 
-type Policy = {
-  event: "beforeWrite";
-  action: "log" | "deny" | "ask";
-  paths?: string[];
-};
-function parse(text: string) {
-  const p = JSON.parse(text) as Policy;
-  if (
-    !p ||
-    p.event !== "beforeWrite" ||
-    typeof p.action !== "string" ||
-    !["log", "deny", "ask"].includes(p.action) ||
-    Object.keys(p).some((k) => !["event", "action", "paths"].includes(k)) ||
-    (p.paths !== undefined &&
-      (!Array.isArray(p.paths) ||
-        !p.paths.length ||
-        p.paths.some(
-          (path) =>
-            typeof path !== "string" ||
-            path
-              .split("/")
-              .some(
-                (part) =>
-                  !/^[-\w @()][-.\w @()]*$/.test(part) || part.trim() !== part,
-              ),
-        )))
-  )
-    throw Error("Invalid policy");
-  return {
-    action: p.action,
-    paths: p.paths?.map((s) => s.toLowerCase()),
-    digest: hash(text),
-  };
-}
-
-function readPolicy(
-  root: string,
-  base: string,
-  path: string,
-  deadline: number,
-) {
-  function read(...args: string[]) {
-    const remaining = Math.floor(deadline - performance.now());
-    if (remaining <= 0) throw Error("timeout");
-    return timedGit(root, remaining, "--no-replace-objects", ...args);
-  }
-  const entry = read(
-    "ls-tree",
-    "-l",
-    base,
-    "--",
-    ":(literal)" + path + "/policy.json",
-  );
-  if (!entry.trim()) throw Error("missing");
-  const match = /^100644 blob ([0-9a-f]{40,64}) +([0-9]+)\t/.exec(entry);
-  if (!match || Number(match[2]) > 16384) throw Error("Invalid source");
-  return parse(read("cat-file", "blob", match[1]!));
-}
-
 function loader(root: string, base: string) {
   const deadline = performance.now() + 2000;
-  const seen = new Map<string, ReturnType<typeof parse>>();
-  return (hook: Hook) => {
+  const seen = new Map<string, HookSource>();
+  return (hook: Hook): { source?: HookSource; issue?: Issue } => {
+    if (hook.format !== hookFormat) return { issue: "format" };
+    if (process.platform !== "darwin") return { issue: "hookPlatform" };
     try {
-      let policy = seen.get(hook.path);
-      if (!policy) {
-        policy = readPolicy(root, base, hook.path, deadline);
-        seen.set(hook.path, policy);
+      let source = seen.get(hook.path);
+      if (!source) {
+        source = loadHooks(root, base, hook.path, deadline);
+        seen.set(hook.path, source);
       }
-      return { policy };
-    } catch (e) {
-      const timeout =
-        performance.now() >= deadline ||
-        (e as NodeJS.ErrnoException).code === "ETIMEDOUT" ||
-        (e as Error).message === "timeout";
-      return {
-        issue: timeout
-          ? ("timeout" as const)
-          : (e as Error).message === "missing"
-            ? ("missing" as const)
-            : ("hook" as const),
-      };
+      return { source };
+    } catch (error) {
+      if (error instanceof HookError) return { issue: error.issue };
+      throw error;
     }
   };
 }
@@ -156,7 +104,8 @@ export function assess(
     for (const hook of w.hooks) {
       if (issue) break;
       issue = load(hook).issue;
-      if (issue) hookPath = hook.path + "/policy.json";
+      if (issue)
+        hookPath = hook.path + (issue === "format" ? "" : "/hooks.json");
     }
     return { worker, runner, issue, hookPath };
   });
@@ -191,54 +140,106 @@ export type PolicyEvent = {
   attempt: number;
   order: number;
   digest?: string;
-  outcome: "logged" | "denied" | "unanswered" | "hook" | "timeout";
+  tool?: string;
+  path?: string;
+  blocked?: boolean;
+  outcome:
+    | "logged"
+    | "allowed"
+    | "denied"
+    | "unanswered"
+    | "error"
+    | "hook"
+    | "timeout";
 };
+
+const reasons = {
+  denied: "Proposed write denied.",
+  unanswered: "Approval unavailable. Write denied.",
+  error: "The hook failed. Write denied.",
+  timeout: "The hook timed out. Write denied.",
+};
+
 export function beforeWrite(
   hooks: readonly Hook[],
   root: string,
   base: string,
   work: string,
   edits: Edit[],
-  worker: string,
-  attempt: number,
+  run: { id: string; worker: string; model: string; attempt: number },
 ) {
-  const paths = edits.map((edit) =>
-    relative(work, pathFor(work, edit.path)).toLowerCase(),
-  );
-  const load = loader(root, base);
   const events: PolicyEvent[] = [];
+  const load = loader(root, base);
+  const { worker, attempt } = run;
+  const label = (index: number) =>
+    hooks[index]!.origin + " hook " + (index + 1) + " · ";
+  const loaded: HookSource[] = [];
   for (const [index, hook] of hooks.entries()) {
-    const { policy, issue } = load(hook);
-    if (policy?.paths && !policy.paths.some((path) => paths.includes(path)))
-      continue;
-    const outcome =
-      (issue === "missing" ? "hook" : issue) ??
-      (policy!.action === "ask"
-        ? "unanswered"
-        : policy!.action === "deny"
-          ? "denied"
-          : "logged");
-    events.push({
-      worker,
-      attempt,
-      origin: hook.origin,
-      order: index + 1,
-      digest: policy?.digest,
-      outcome,
-    });
-    if (outcome !== "logged") {
-      const reason = issue
-        ? issues[issue]
-        : outcome === "unanswered"
-          ? "Approval unavailable. Write denied."
-          : "Proposed write denied.";
-      return {
-        events,
-        reason: hook.origin + " hook " + (index + 1) + " · " + reason,
-        fail:
-          !!issue || (outcome === "unanswered" && hook.onAsk === "fail_run"),
-      };
+    const { source, issue } = load(hook);
+    if (!source) {
+      events.push({
+        worker,
+        attempt,
+        origin: hook.origin,
+        order: index + 1,
+        blocked: true,
+        outcome: "hook",
+      });
+      return { events, reason: label(index) + issues[issue!], fail: true };
     }
+    loaded.push(source);
+  }
+  const proposed = edits.map((edit) => ({
+    ...edit,
+    path: relative(work, pathFor(work, edit.path)),
+  }));
+  const place = checkoutHooks(root, loaded);
+  const deadline = performance.now() + 60000;
+  try {
+    for (const [index, hook] of hooks.entries())
+      for (const definition of loaded[index]!.definitions)
+        for (const edit of proposed) {
+          const tool = toolName(edit);
+          if (definition.matcher && !definition.matcher.test(tool)) continue;
+          const decision = runHook(
+            definition,
+            place,
+            edit,
+            { id: run.id, model: run.model, call: randomUUID() },
+            deadline - performance.now(),
+          );
+          const outcome =
+            decision.outcome === "ask" ? "unanswered" : decision.outcome;
+          const failed = outcome === "error" || outcome === "timeout";
+          const proceed =
+            outcome === "allowed" ||
+            (failed && !hook.strict && !definition.failClosed);
+          events.push({
+            worker,
+            attempt,
+            origin: hook.origin,
+            order: index + 1,
+            digest: loaded[index]!.digest,
+            tool,
+            path: edit.path,
+            blocked: !proceed,
+            outcome,
+          });
+          if (proceed) continue;
+          return {
+            events,
+            reason:
+              label(index) +
+              reasons[outcome as keyof typeof reasons] +
+              " (" +
+              edit.path +
+              ")" +
+              (decision.message ? " " + decision.message : ""),
+            fail: outcome === "unanswered" && hook.onAsk === "fail_run",
+          };
+        }
+  } finally {
+    place.remove();
   }
   return { events };
 }

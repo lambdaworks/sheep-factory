@@ -1,6 +1,6 @@
 # 0049 Check one machine for the entire delivery
 
-Accepted 2026-12-22 for [Phase 44](../plans/44-runners.md). Extends [the trust boundary](0005-trust.md) and [routing and sessions](0046-blueprint-routing.md).
+Accepted 2026-12-22 for [Phase 44](../plans/44-runners.md). [0060](0060-cursor-hooks.md) replaces its before-write policies and the refusal to run hook programs. Extends [the trust boundary](0005-trust.md) and [routing and sessions](0046-blueprint-routing.md).
 
 ## Context
 

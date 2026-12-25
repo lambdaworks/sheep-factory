@@ -555,8 +555,8 @@ const declarations: Record<string, Edits> = {
     "runners/mac.yaml": "platform: {os: macos}\nsetupCommands: [npm ci]\n",
     ...builder("runner: mac"),
   },
-  "`sheep-paths-v1` write hooks": hook("sheep-paths-v1"),
-  "Other hook formats": hook("cursor"),
+  "`cursor` write hooks": hook("cursor"),
+  "Other hook formats": hook("sheep-paths-v1"),
   "Network policy": root("networkPolicy: {}"),
   "Managed secrets": builder("secrets: [TOKEN]"),
   "MCP servers": builder("mcpServers: {docs: {url: 'https://example.com'}}"),
@@ -641,8 +641,8 @@ test("the published support table matches the CLI, Desktop and launch checks", (
     for (const [path, text] of Object.entries(edits)) put(tree, path, text);
     put(
       project,
-      "rules/release/policy.json",
-      '{"event":"beforeWrite","action":"log"}',
+      "rules/release/hooks.json",
+      '{"version":1,"hooks":{"preToolUse":[{"command":"exit 0"}]}}',
     );
     git(project, "add", ".");
     git(project, "commit", "-qm", name);

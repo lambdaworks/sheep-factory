@@ -209,11 +209,13 @@ function timeline(v, body, r) {
             " · " +
             e.worker +
             " · Attempt " +
-            e.attempt,
+            e.attempt +
+            (e.path ? " · " + e.tool + " " + e.path : ""),
         ),
       );
     }
-    if (r.policyEvents.at(-1).outcome !== "logged")
+    const last = r.policyEvents.at(-1);
+    if (last.blocked ?? last.outcome !== "logged")
       panel.child(note("Write blocked before any files were changed."));
     body.child(panel);
   }

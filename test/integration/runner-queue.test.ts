@@ -39,12 +39,12 @@ function setup(t: TestContext, policy = false) {
   if (policy) {
     mkdirSync(join(client, "rules"));
     writeFileSync(
-      join(client, "rules/policy.json"),
-      '{"event":"beforeWrite","action":"log"}',
+      join(client, "rules/hooks.json"),
+      '{"version":1,"hooks":{"preToolUse":[{"command":"exit 0"}]}}',
     );
     appendFileSync(
       join(client, ".factory/factory.yaml"),
-      "\nhooks: [{format: sheep-paths-v1, repository: {owner: example, name: reminders}, path: rules}]\n",
+      "\nhooks: [{format: cursor, repository: {owner: example, name: reminders}, path: rules}]\n",
     );
     git(client, "add", ".");
     git(client, "commit", "-qm", "Mandatory hook");

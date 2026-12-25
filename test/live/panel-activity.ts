@@ -69,7 +69,7 @@ for (const group of groups) {
             const config = join(folder, "factory.yaml"),
               builder = join(folder, "workers/builder/worker.md");
             const source =
-              "format: sheep-paths-v1, repository: {owner: example, name: reminders}";
+              "format: cursor, repository: {owner: example, name: reminders}";
             writeFileSync(
               config,
               readFileSync(config, "utf8").replace(

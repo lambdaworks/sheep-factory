@@ -261,17 +261,19 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 - `onlyEdits`: After a crash between applying a build and committing it, the worktree holds either exactly these edits or someone else's changes. Only the first is ours.
 - `materialize`: Checkout through an isolated index. No Git metadata enters the test directory.
 
+`src/delivery/hooks.ts`
+
+- `loadHooks`: Read only regular blobs from the pinned commit. Reject symlinks, submodules and replacement refs. Loading runs no program.
+- `checkoutHooks`: Copy raw blobs instead of using a Git checkout, so repository filters cannot run outside the sandbox.
+
 `src/delivery/isolation.ts`
 
+- `hookProcess`: When shared temporary folders are blocked, macOS shells write here documents to the working directory. Allow only those `sh-thd` files there. Start a process group so a timeout also stops background children.
 - `bundledModels`: The bundled catalog is public metadata. Never give this command the login profile, a worker credential, a project directory or outbound network access.
 
 `src/delivery/models.ts`
 
 - `modelCatalog`: Keep diagnostics private, including raw catalog output and CLI errors.
-
-`src/delivery/policy.ts`
-
-- `readPolicy`: Read only regular blobs from the pinned commit. No checkout, symlink, replacement ref, shell, prompt or hook program is involved.
 
 `src/delivery/records.ts`
 

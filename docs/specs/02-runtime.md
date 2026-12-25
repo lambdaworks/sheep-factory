@@ -110,36 +110,59 @@ The foreground CLI polls cancellation for the current project and experiment. An
 | Computer use, registry credentials, setup commands | Block affected runs. Never pull an image, fetch a secret or run setup. |
 | Repository | One local, non-deferred repository. Builder proposes edits within the approved scope. Other workers have no write authority. |
 | Network, secrets, MCP, custom authentication | Existing sandbox and local credential checks only. Unsupported effective declarations prevent creating an execution plan. |
-| Hooks | Repository-backed `sheep-paths-v1` at the proposed patch boundary. Other formats and absolute sources prevent execution even when non-strict. |
+| Hooks | Repository-backed `cursor` command hooks at the proposed patch boundary, on macOS. Other formats, events and absolute sources prevent execution even when non-strict. |
 | Benchmarks | Separate execution path. Decline revisions with execution policies. |
 
-### Before-write policies
+### Hooks
 
-Set `runner: backend` in worker frontmatter or under `workerDefaults`. Define `runners/backend.yaml` with `platform: {os: macos}`. A missing or null worker runner inherits the default. A missing referenced file is invalid.
+[ADR 0060](../adr/0060-cursor-hooks.md) defines the format. Set `runner: backend` in worker frontmatter or under `workerDefaults`. Define `runners/backend.yaml` with `platform: {os: macos}`. A missing or null worker runner inherits the default. A missing referenced file is invalid.
 
 For the reminders fixture, place this top-level block in `factory.yaml`.
 
 ```yaml
 hooks:
-  - format: sheep-paths-v1
+  - format: cursor
     repository: {owner: example, name: reminders}
-    path: rules/release
+    path: .cursor
     strict: true
     onAsk: deny
 ```
 
-Commit `rules/release/policy.json` under the project root.
+Commit `.cursor/hooks.json` and its scripts. Commands run from the project root.
 
 ```json
-{"event":"beforeWrite","action":"deny","paths":["config/release.json"]}
+{"version":1,"hooks":{"preToolUse":[{"command":"node .cursor/hooks/guard.mjs","matcher":"Write|Delete","timeout":10,"failClosed":true}]}}
 ```
 
-The optional nonempty `paths` list matches exact project-relative file names, case-insensitively. Omitting it matches every patch. The coordinator checks edits, additions and deletions before applying any file. A match affects the entire patch. The first denial stops evaluation. A policy cannot change the scope or access credentials.
+```js
+import { readFileSync } from "node:fs";
 
-- `log` records a match and continues to the next hook.
-- `deny` withholds the patch and pauses for inspection. Resume requests a new proposal subject to the same rules.
-- `ask` has no interactive responder. The default `onAsk: deny` denies the action. `onAsk: fail_run` ends the run as failed.
+const { cwd, tool_input } = JSON.parse(readFileSync(0, "utf8"));
+const path = tool_input.file_path.slice(cwd.length + 1).toLowerCase();
+const blocked = path === "config/release.json";
+console.log(
+  JSON.stringify({
+    permission: blocked ? "deny" : "allow",
+    user_message: blocked ? "Change release settings by hand." : undefined,
+  }),
+);
+```
 
-Worker hooks replace inherited hooks, including an explicit empty list. Factory hooks always follow them. The source must be a regular, non-executable Git blob of at most 16 KiB in the pinned base. The loader shares a two-second budget per assessment. Reject missing, linked, oversized, malformed and timed-out sources, including non-strict ones. `allowDeferred` grants no permission to fetch a checkout. Only an already attached repository qualifies.
+The coordinator runs each matching hook once per proposed file, before applying any file. `tool_name` is `Write` or `Delete`. `tool_input` has an absolute `file_path` and, for a write, the full `content`. `user_email` and `transcript_path` are always null. The first denial stops evaluation and withholds the entire patch.
 
-Keep hook origin, order, attempt, worker, digest and result in policy evidence. Include it in the reviewed evidence digest. Never copy local grants, environment values or command text into the report. The owner-authored source is preserved, so it must contain no secret values.
+| Result | Effect |
+| --- | --- |
+| `permission: allow`, or exit 0 without output | Continue. An allow never overrides a denial or widens the scope. |
+| `permission: deny`, or exit 2 | Withhold the patch and pause for inspection. Resume requests a new proposal subject to the same hooks. |
+| `permission: ask` | Nobody can answer, so the write is denied. `onAsk: fail_run` ends the run as failed. |
+| Another exit code, invalid output or a timeout | Deny if the source is `strict` or the hook sets `failClosed`. Otherwise record the failure and continue. |
+| No output with `failClosed` | Treat as a failure. |
+| `updated_input` | Deny. Sheep Factory cannot apply changed input. |
+
+`timeout` is in seconds, 10 by default and 60 at most. All hooks for one patch share 60 seconds. Only `command`, `type`, `matcher`, `timeout` and `failClosed` are accepted.
+
+Each check runs in a temporary directory that contains only the hook folder from the pinned base. The macOS sandbox denies the network, your files, credentials and writes outside `$TMPDIR`. Commands can use Node and the tools in `/bin` and `/usr/bin` that work without Xcode. The current checkout is not visible, so a hook sees only the proposed change.
+
+Worker hooks replace inherited hooks, including an explicit empty list. Factory hooks always follow them. The folder can hold up to 64 regular files and 1 MiB, with a `hooks.json` of at most 16 KiB. The loader shares a two-second budget per assessment. Reject missing, linked, oversized, malformed and timed-out sources, including non-strict ones. `allowDeferred` grants no permission to fetch a checkout. Only an already attached repository qualifies.
+
+Keep hook origin, order, attempt, worker, tool, path, digest and result in policy evidence. Include it in the reviewed evidence digest. A denial also shows up to 300 characters of the hook's message, so a script must not print secrets. Never copy local grants, environment values or command text into the report.

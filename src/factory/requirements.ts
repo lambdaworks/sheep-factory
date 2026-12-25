@@ -40,11 +40,11 @@ function hooks(
   origin: "worker" | "defaults" | "factory",
 ) {
   return (list ?? []).map((hook, index) => {
-    if (hook.format !== "sheep-paths-v1" || !hook.repository)
+    if (hook.format !== "cursor" || !hook.repository)
       unsupported(
         file,
         field + "/" + index,
-        "This adapter cannot enforce hooks outside repository-backed sheep-paths-v1 policies.",
+        "Sheep Factory runs hooks in the cursor format from the attached repository. Set format: cursor and repository, or remove this hook.",
       );
     const path = hook.path.replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
     if (
@@ -62,7 +62,7 @@ function hooks(
       unsupported(
         file,
         field + "/" + index + "/path",
-        "Use a simple project-relative policy directory.",
+        "Use a simple project-relative hook directory.",
       );
     return {
       origin,

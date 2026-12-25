@@ -157,6 +157,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0057 Open a project from Herdr Spaces](adr/0057-herdr-spaces.md)
 - [0058 Preload pages and read only their data](adr/0058-page-loading.md)
 - [0059 Disconnect a project without losing its history](adr/0059-disconnect-factory.md)
+- [0060 Run Cursor-format hooks in a sandbox](adr/0060-cursor-hooks.md)
 
 ## Integration checks
 

@@ -10,6 +10,8 @@ Explain whether a machine can satisfy a factory’s effective execution policies
 
 [ADR 0049](../adr/0049-runner-requirements.md) keeps each delivery on one machine. The [capability table](../specs/02-runtime.md#runner-and-hook-requirements) covers native macOS, the runtime default and repository-backed before-write policies. Other valid platform declarations remain available for inspection and block affected runs.
 
+[ADR 0060](../adr/0060-cursor-hooks.md) later replaced these write policies with Cursor-format hooks.
+
 ## Desktop flow
 
 See page 13 of [Pencil](../design.pen). R01–R02 show runner definitions in Settings and the selected worker’s effective permissions and hook order. R03 compares the active workflow with a linked Herdr machine. The container in the mockup illustrates an unsupported request. The native captures exercise the macOS adapter.

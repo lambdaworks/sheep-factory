@@ -38,8 +38,8 @@ The [conformance test](../test/integration/conformance.test.ts) checks every row
 | Linux container runner | Blocked at launch | Disk | |
 | Windows runner | Blocked at launch | Disk | |
 | Runner setup commands | Blocked at launch | Disk | Setup scripts never run. |
-| `sheep-paths-v1` write hooks | Runs | Desktop or disk | Checked before a proposed patch is applied. |
-| Other hook formats | Blocked at import | Desktop or disk | Includes `cursor`. A non-strict source is also blocked. |
+| `cursor` write hooks | Runs | Desktop or disk | macOS only. Command hooks for `preToolUse`, run [before a patch is applied](specs/02-runtime.md#hooks). Other events are blocked at launch. |
+| Other hook formats | Blocked at import | Desktop or disk | Includes the removed `sheep-paths-v1`. A non-strict source is also blocked. |
 | Network policy | Blocked at import | Desktop or disk | |
 | Managed secrets | Blocked at import | Desktop or disk | |
 | MCP servers | Blocked at import | Desktop or disk | |

@@ -370,15 +370,12 @@ export function consume(store: Store, r: Run, job: Job) {
     );
     const hooks = manifest.execution?.workers[item.worker]?.hooks;
     if (hooks?.length) {
-      const result = beforeWrite(
-        hooks,
-        r.root,
-        r.base,
-        r.work,
-        build.edits,
-        item.worker,
-        r.attempt,
-      );
+      const result = beforeWrite(hooks, r.root, r.base, r.work, build.edits, {
+        id: r.runId,
+        worker: item.worker,
+        model: manifest.workers[item.worker]!.harness.model ?? "",
+        attempt: r.attempt,
+      });
       (r.policyEvents ??= []).push(...result.events);
       retain(store, r, "policy", Buffer.from(canonical(r.policyEvents)));
       if (result.reason) {

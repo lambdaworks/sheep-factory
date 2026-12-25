@@ -17,10 +17,15 @@ import { preflight } from "../../src/panel/preflight.ts";
 import { snapshot } from "../../src/panel/snapshot.ts";
 
 const hook = (path: string, options = "") =>
-  "{format: sheep-paths-v1, repository: {owner: example, name: reminders}, path: " +
+  "{format: cursor, repository: {owner: example, name: reminders}, path: " +
   path +
   options +
   "}";
+const allow = "exit 0";
+const deny = 'echo \'{"permission":"deny","user_message":"Protected file"}\'';
+const hooksFile = (command: string, options = {}, event = "preToolUse") =>
+  JSON.stringify({ version: 1, hooks: { [event]: [{ command, ...options }] } });
+const mac = { skip: process.platform !== "darwin" };
 function fixture(t: TestContext) {
   const { root, open } = workspace(t);
   const project = join(root, "project");
@@ -138,92 +143,108 @@ test("runner requirements are pinned and valid unavailable profiles block before
   assert.equal(terminals.size, 0);
 });
 
-test("mandatory factory denial stops a whole patch after worker hooks, using the committed base", (t) => {
-  const { project, put, worker, yaml, store, bind, core } = fixture(t);
-  put(
-    "factory.yaml",
-    yaml.replace(
-      "workerDefaults:",
-      "hooks: [" +
-        hook("protect", ", strict: true") +
-        "]\nworkerDefaults:\n  hooks: [" +
-        hook("audit") +
-        "]",
-    ),
-  );
-  worker("reviewer", "hooks: []");
-  worker("builder", "hooks: [" + hook("builder-log") + "]");
-  for (const dir of ["builder-log", "audit", "protect"])
+test(
+  "mandatory factory denial stops a whole patch after worker hooks, using the committed base",
+  mac,
+  (t) => {
+    const { project, put, worker, yaml, store, bind, core } = fixture(t);
     put(
-      "../" + dir + "/policy.json",
-      JSON.stringify({
-        event: "beforeWrite",
-        action: dir === "protect" ? "deny" : "log",
-        paths: ["RETRY.test.mjs"],
-      }),
+      "factory.yaml",
+      yaml.replace(
+        "workerDefaults:",
+        "hooks: [" +
+          hook("protect", ", strict: true") +
+          "]\nworkerDefaults:\n  hooks: [" +
+          hook("audit") +
+          "]",
+      ),
     );
-  const { manifest } = bind();
-  const workers = manifest.execution!.workers;
-  assert.deepEqual(
-    workers.foreman!.hooks.map((h) => h.origin),
-    ["defaults", "factory"],
-  );
-  assert.deepEqual(
-    workers.reviewer!.hooks.map((h) => h.origin),
-    ["factory"],
-  );
-  assert.deepEqual(
-    workers.builder!.hooks.map((h) => h.origin),
-    ["worker", "factory"],
-  );
-  create(store, "denied");
-  put("../protect/policy.json", '{"event":"beforeWrite","action":"log"}');
-  const r = drive(store, core, "denied");
-  assert.equal(r.state, "inspection", r.reason);
-  assert.equal(r.candidate, undefined);
-  assert.equal(git(r.work, "status", "--porcelain"), "");
-  assert.deepEqual(
-    r.policyEvents?.map((e) => [e.origin, e.outcome]),
-    [
-      ["worker", "logged"],
-      ["factory", "denied"],
-    ],
-  );
-  assert.deepEqual(
-    snapshot(store, "denied").detail?.policyEvents,
-    r.policyEvents,
-  );
-  assert.equal(git(project, "rev-parse", "HEAD"), r.base);
-});
+    worker("reviewer", "hooks: []");
+    worker("builder", "hooks: [" + hook("builder-log") + "]");
+    for (const dir of ["builder-log", "audit", "protect"])
+      put(
+        "../" + dir + "/hooks.json",
+        hooksFile(dir === "protect" ? deny : allow, { matcher: "Write" }),
+      );
+    const { manifest } = bind();
+    const workers = manifest.execution!.workers;
+    assert.deepEqual(
+      workers.foreman!.hooks.map((h) => h.origin),
+      ["defaults", "factory"],
+    );
+    assert.deepEqual(
+      workers.reviewer!.hooks.map((h) => h.origin),
+      ["factory"],
+    );
+    assert.deepEqual(
+      workers.builder!.hooks.map((h) => h.origin),
+      ["worker", "factory"],
+    );
+    create(store, "denied");
+    put("../protect/hooks.json", hooksFile(allow));
+    const r = drive(store, core, "denied");
+    assert.equal(r.state, "inspection", r.reason);
+    assert.equal(r.candidate, undefined);
+    assert.equal(git(r.work, "status", "--porcelain"), "");
+    assert.deepEqual(
+      [...new Set(r.policyEvents?.map((e) => e.origin + " " + e.outcome))],
+      ["worker allowed", "factory denied"],
+    );
+    assert.match(
+      r.reason!,
+      /Write denied|Proposed write denied.*Protected file/,
+    );
+    assert.equal(r.policyEvents?.at(-1)?.blocked, true);
+    assert.deepEqual(
+      snapshot(store, "denied").detail?.policyEvents,
+      r.policyEvents,
+    );
+    assert.equal(git(project, "rev-parse", "HEAD"), r.base);
+  },
+);
 
-test("untrusted, missing, linked and deferred hook sources fail closed", (t) => {
-  const { tree, project, put, yaml, store, bind } = fixture(t);
-  put("factory.yaml", yaml + "\nhooks: [{format: sheep-paths-v1, path: /tmp}]");
-  assert.throws(() => resolveFactory(tree), /enforce hooks/);
-  const source =
-    yaml + "\nhooks: [" + hook("rules", ", allowDeferred: true") + "]";
-  put(
-    "factory.yaml",
-    source.replace("name: reminders", "name: reminders\n    deferred: true"),
-  );
-  assert.throws(() => resolveFactory(tree), /non-deferred/);
-  put("factory.yaml", source);
-  const { manifest, base } = bind();
-  assert.equal(assess(manifest, project, base)[0]?.issue, "missing");
-  assert.equal(
-    assess(manifest, project, base)[0]?.hookPath,
-    "rules/policy.json",
-  );
-  mkdirSync(join(project, "rules"));
-  symlinkSync("../reminders.mjs", join(project, "rules/policy.json"));
-  git(project, "add", "rules");
-  git(project, "commit", "-qm", "Link");
-  assert.throws(() => create(store, "linked"), /policy.json/);
-});
+test(
+  "untrusted, missing, linked and deferred hook sources fail closed",
+  mac,
+  (t) => {
+    const { tree, project, put, yaml, store, bind } = fixture(t);
+    put("factory.yaml", yaml + "\nhooks: [{format: cursor, path: /tmp}]");
+    assert.throws(() => resolveFactory(tree), /attached repository/);
+    const source =
+      yaml + "\nhooks: [" + hook("rules", ", allowDeferred: true") + "]";
+    put(
+      "factory.yaml",
+      source.replace("name: reminders", "name: reminders\n    deferred: true"),
+    );
+    assert.throws(() => resolveFactory(tree), /non-deferred/);
+    put(
+      "factory.yaml",
+      source.replace("format: cursor", "format: sheep-paths-v1"),
+    );
+    assert.throws(() => resolveFactory(tree), /format: cursor/);
+    put("factory.yaml", source);
+    const { manifest, base } = bind();
+    assert.equal(assess(manifest, project, base)[0]?.issue, "missing");
+    assert.equal(
+      assess(manifest, project, base)[0]?.hookPath,
+      "rules/hooks.json",
+    );
+    const retired = structuredClone(manifest);
+    for (const w of Object.values(retired.execution!.workers))
+      for (const h of w.hooks) Object.assign(h, { format: "sheep-paths-v1" });
+    assert.equal(assess(retired, project, base)[0]?.issue, "format");
+    mkdirSync(join(project, "rules"));
+    symlinkSync("../reminders.mjs", join(project, "rules/hooks.json"));
+    git(project, "add", "rules");
+    git(project, "commit", "-qm", "Link");
+    assert.throws(() => create(store, "linked"), /hooks.json/);
+  },
+);
 
-for (const action of ["log", "ask", "deny-ask"]) {
+for (const action of ["allow", "ask", "deny-ask"]) {
   test(
-    "beforeWrite " + action + " retains policy evidence without executing code",
+    "hook " + action + " retains evidence without private values",
+    mac,
     (t) => {
       const previous = process.env.SHEEP_TEST_REGISTRY_KEY;
       process.env.SHEEP_TEST_REGISTRY_KEY = "private-value-for-test";
@@ -244,11 +265,10 @@ for (const action of ["log", "ask", "deny-ask"]) {
           "]",
       );
       put(
-        "../rules/policy.json",
-        JSON.stringify({
-          event: "beforeWrite",
-          action: action === "log" ? "log" : "ask",
-        }),
+        "../rules/hooks.json",
+        hooksFile(
+          action === "allow" ? "env" : 'echo \'{"permission":"ask"}\'',
+        ).replace('"env"', '"env >&2"'),
       );
       if (process.platform === "darwin") {
         put(
@@ -269,7 +289,7 @@ for (const action of ["log", "ask", "deny-ask"]) {
         r.state,
         action === "ask"
           ? "failed"
-          : action === "log"
+          : action === "allow"
             ? "await_owner"
             : "inspection",
         r.reason,
@@ -277,7 +297,7 @@ for (const action of ["log", "ask", "deny-ask"]) {
       assert.ok(r.evidence.policy);
       assert.equal(
         r.policyEvents?.[0]?.outcome,
-        action === "log" ? "logged" : "unanswered",
+        action === "allow" ? "allowed" : "unanswered",
       );
       for (const digest of [
         ...manifest.files.map((f) => f.digest),
@@ -288,7 +308,7 @@ for (const action of ["log", "ask", "deny-ask"]) {
           /private-value-for-test/,
         );
       assert.doesNotMatch(JSON.stringify(r), /private-value-for-test/);
-      if (action === "log") {
+      if (action === "allow") {
         verifyEvidence(store, r);
         r.policyEvents![0]!.origin = "worker";
         assert.throws(() => verifyEvidence(store, r), /Changed hook evidence/);
@@ -335,16 +355,29 @@ test("a conditional worker constrains normal delivery but an independent report 
   assert.equal(r.state, "reported", r.reason);
 });
 
-test("malformed policies and a total load timeout block even non-strict sources", (t) => {
-  const { put, yaml, bind, project } = fixture(t);
-  put(
-    "../rules/policy.json",
-    '{"event":"beforeWrite","action":"log","command":"never-run"}',
-  );
-  put("factory.yaml", yaml + "\nhooks: [" + hook("rules") + "]");
-  const { manifest, base } = bind();
-  assert.equal(assess(manifest, project, base)[0]?.issue, "hook");
-  let clock = 0;
-  t.mock.method(performance, "now", () => (clock += 3000));
-  assert.equal(assess(manifest, project, base)[0]?.issue, "timeout");
-});
+test(
+  "unsupported hook files and a total load timeout block even non-strict sources",
+  mac,
+  (t) => {
+    const { put, yaml, bind, project } = fixture(t);
+    put("factory.yaml", yaml + "\nhooks: [" + hook("rules") + "]");
+    for (const [text, issue] of [
+      ["{", "hook"],
+      [hooksFile(allow, { extra: true }), "hook"],
+      [hooksFile(allow, { matcher: "(" }), "hook"],
+      [hooksFile(allow, { timeout: 61 }), "hook"],
+      [hooksFile(allow, {}, "beforeShellExecution"), "event"],
+      [hooksFile(allow, { type: "prompt", prompt: "Safe?" }), "event"],
+    ] as const) {
+      put("../rules/hooks.json", text);
+      const { manifest, base } = bind();
+      assert.equal(assess(manifest, project, base)[0]?.issue, issue, text);
+    }
+    put("../rules/hooks.json", hooksFile(allow));
+    const { manifest, base } = bind();
+    assert.equal(assess(manifest, project, base)[0]?.issue, undefined);
+    let clock = 0;
+    t.mock.method(performance, "now", () => (clock += 3000));
+    assert.equal(assess(manifest, project, base)[0]?.issue, "timeout");
+  },
+);

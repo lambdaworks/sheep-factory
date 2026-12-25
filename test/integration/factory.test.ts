@@ -387,7 +387,7 @@ test("worker overrides replace default hook lists and credential maps", (t) => {
     "workerDefaults:",
     "hooks: [{format: cursor, path: /hooks}]\nworkerDefaults:",
   );
-  assert.throws(() => resolveFactory(tree), /enforce hooks/);
+  assert.throws(() => resolveFactory(tree), /runs hooks in the cursor format/);
 });
 
 test("require local workers, supported credentials, valid settings and nonempty instructions", (t) => {

@@ -35,7 +35,13 @@ function hookRows(body, hooks) {
         row()
           .justify_between()
           .child(
-            text(i + 1 + ".  " + h.path + "/policy.json").font_family("Menlo"),
+            text(
+              i +
+                1 +
+                ".  " +
+                h.path +
+                (h.format === "cursor" ? "/hooks.json" : ""),
+            ).font_family("Menlo"),
           )
           .child(note(origin)),
       )
