@@ -72,7 +72,9 @@ Basics shows the factory name, default model, thinking level and starter destina
 
 [**New run**](../images/27-start-run.png) asks what should change and how to verify it. Both answers grow from 62 px to eight visible lines as text wraps or is pasted, then scroll internally. They shrink as text is removed. **Start run** submits those answers immediately with the active factory revision and Git base. Keep task type, optional bug ID, stage budget and launch settings under **Advanced settings**. The demo uses fixed task text.
 
-Show model warnings and disclose the data sent to Codex and possible charges. Opening the draft and previewing a daily schedule never call a model. Keep the primary action visible while scrolling. Disable duplicate submissions, preserve inputs after validation failures and clear the draft on a project change. See [ADR 0028](../adr/0028-task-intake.md).
+Show model warnings and disclose the data sent to Codex and possible charges. Opening the draft and previewing a daily schedule never call a model. Show at most one blocker, above the form, with the action that fixes it. Repeat the reason beside **Start run**. Check a commit that needs review first, then an invalid commit, missing session support, a machine or hook problem and a run in progress. Hide the others until it is resolved. A daily schedule can still be saved while a commit waits for review. Uncommitted changes are one muted line with **Show files**. Offer **Workflow version** only when factory files on disk differ from the last commit. Keep the starting worker or stage under **Advanced settings**. See W02–W02e in [Pencil](../design.pen).
+
+Keep the primary action visible while scrolling. Disable duplicate submissions, preserve inputs after validation failures and clear the draft on a project change. See [ADR 0028](../adr/0028-task-intake.md).
 
 ```mermaid
 flowchart TD

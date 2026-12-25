@@ -27,8 +27,7 @@ export function sourcePicker(v, state) {
     { field: true, search: "Find an accepted run" },
   );
 }
-export function startingPoint(v, body, options) {
-  const f = v.draft;
+function targets(f, options) {
   const rows = [
     { label: "Foreman · Default", detail: "Start the full workflow" },
     ...options.workers.map((w) => ({
@@ -49,7 +48,12 @@ export function startingPoint(v, body, options) {
       r.target?.worker === f.target?.worker &&
       r.target?.stage === f.target?.stage,
   );
-  const choice = selector(
+  return { rows, current };
+}
+export function startingPoint(v, options) {
+  const f = v.draft;
+  const { rows, current } = targets(f, options);
+  return selector(
     v,
     "entry-target",
     current?.label ?? "Target unavailable",
@@ -70,7 +74,10 @@ export function startingPoint(v, body, options) {
     })),
     { field: true, search: "Find a worker or stage" },
   );
-  body.child(choice);
+}
+export function targetDetails(v, body, options) {
+  const f = v.draft;
+  const { current } = targets(f, options);
   if (!current || current.issue)
     return body.child(
       notice(

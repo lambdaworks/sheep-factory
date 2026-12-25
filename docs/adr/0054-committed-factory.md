@@ -16,7 +16,7 @@ Some changes widen what workers may do: write permissions and hooks, checks, sha
 
 A local **Save & activate** stays in effect until the next commit that changes the factory folder. The first time a store sees a commit, it keeps an active revision that matches the files on disk, so an existing local activation survives the upgrade.
 
-Uncommitted factory edits stay out of runs by default. **Try my uncommitted factory** runs once with the files on disk. That draft revision is registered but not activated, the run carries `draftFactory`, and Quality, Improve and follow-up observation leave it out. A draft with a permission change is refused. Remote runners and schedules never use a draft.
+Uncommitted factory edits stay out of runs by default. **My edits** in New run runs once with the files on disk. That draft revision is registered but not activated, the run carries `draftFactory`, and Quality, Improve and follow-up observation leave it out. A draft with a permission change is refused. Remote runners and schedules never use a draft.
 
 Check the base commit before any stage starts. A symbolic link or submodule anywhere in the tree stops the run with the paths named, because the checks copy regular files only.
 

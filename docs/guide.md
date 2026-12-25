@@ -134,7 +134,7 @@ You can also edit the factory folder directly and commit. When a commit changes 
 
 A commit that changes write permissions or hooks, checks, shared components, automations, webhooks, the repository, or a worker's role or harness is not activated on its own. **New run** shows **Review commit** and blocks runs until you review and activate that revision under **Factory → History**.
 
-Uncommitted edits to the factory never reach a run unless you ask. In **New run**, **Uncommitted factory** lists the changed files. **Try my uncommitted factory** runs once with your files on disk and leaves the active factory unchanged. Quality and Improve leave these runs out. A **Save & activate** from the panel lasts until the next commit that changes the factory folder.
+Uncommitted edits to the factory never reach a run unless you ask. When factory files differ from the last commit, **New run** shows **Workflow version**. Choose **My edits** to run once with your files on disk. The active factory stays unchanged. Quality and Improve leave these runs out. A **Save & activate** from the panel lasts until the next commit that changes the factory folder.
 
 Under **Skills**, use **+ Add shared skill** for instructions that apply across workers. In a worker, use **+ Add skill** or **Override** on a shared skill. Shared skills list the workers that inherit changes. Choose **Manage overrides** to inspect individual copies. To remove a saved override, open the override and choose **Use shared**.
 

@@ -1,4 +1,4 @@
-import { startingPoint, directPreview } from "./entry.js";
+import { startingPoint, targetDetails, directPreview } from "./entry.js";
 import { modelSummary } from "./model-picker.js";
 import { planIssues } from "./model-checks.js";
 import { theme } from "herdr";
@@ -39,67 +39,129 @@ function fields(v, items) {
   return line;
 }
 
-function factoryState(v, body, remote) {
-  const { state: s, draft: f } = v;
-  const c = s.data.committed;
+const sentence = (list) =>
+  list.length > 1
+    ? list.slice(0, -1).join(", ") + " and " + list.at(-1)
+    : list[0];
+
+function blocker(v) {
+  const { data: d } = v.state,
+    f = v.draft,
+    c = d.committed;
+  const local = !f.daily && f.runner === undefined;
   if (c?.status === "review")
-    body
-      .child(
-        notice(
-          "Commit " +
-            short(c.commit) +
-            " changes the factory's " +
-            c.changes.join(", ") +
-            ". Review it before the next run.",
-          "warning",
-        ),
-      )
-      .child(
-        row().child(
-          button(
-            "review-commit",
-            "Review commit",
-            (cx) => v.factoryAction(cx, "revision", c.revision),
-            "",
-            s.pending,
-          ),
-        ),
-      );
-  else if (c?.status === "invalid")
-    body.child(
-      notice("The committed factory can’t be used. " + c.message, "warning"),
-    );
-  else if (c?.status === "activated")
-    body.child(
-      notice(
-        "Factory updated from commit " + short(c.commit) + ".",
-        "success",
-        theme().ansi2,
-      ),
-    );
-  const local = s.data.repository?.activeChanges || [];
-  if (!local.length || remote) {
+    return {
+      message:
+        "Your last commit changes this workflow’s " +
+        sentence(c.changes) +
+        ". Review it before the next run.",
+      reason: !f.daily && "Review the last commit to start.",
+      id: "review-commit",
+      label: "Review commit",
+      act: (cx) => v.factoryAction(cx, "revision", c.revision),
+    };
+  if (c?.status === "invalid")
+    return {
+      message: "The workflow in your last commit can’t be used. " + c.message,
+      reason: !f.daily && "Fix the workflow in your last commit to start.",
+      id: "open-workflow-file",
+      label: "Open factory.yaml",
+      act: (cx) => v.showYaml(cx),
+    };
+  if (local && f.adapter === "codex" && !f.target && d.sessionSupport === false)
+    return {
+      message:
+        "This Mac can’t resume the required Codex sessions. Update Codex or choose another machine.",
+      reason: "Session support unavailable",
+      sessions: true,
+      id: "recheck-sessions",
+      label: "Check again",
+      act: (cx) => v.refresh(cx),
+    };
+  const { issue, hook, match } = placement(d, f);
+  if (issue) {
+    const automatic = match && !f.daily && !f.replaces && !f.target;
+    const here = f.daily || f.runner === undefined;
+    const removed =
+      !f.daily && executionRunner(f.runner, startRunners(d)) !== f.runner;
+    return {
+      message: issue,
+      reason: removed
+        ? "Choose an available runner or This Mac."
+        : hook
+          ? "Fix the workflow’s hook to start."
+          : here
+            ? "This Mac can’t run this workflow."
+            : "Choose another machine to start.",
+      ...(automatic
+        ? {
+            id: "automatic-placement",
+            label: "Switch to automatic",
+            act: (cx) => toggle(v, cx, "runner", null),
+          }
+        : here
+          ? {
+              id: "open-workflow-file",
+              label: "Open factory.yaml",
+              act: (cx) => v.showYaml(cx),
+            }
+          : {}),
+    };
+  }
+  const busy = local && d.runs.find(active);
+  if (busy)
+    return {
+      message: "Another run is in progress. Your draft stays here.",
+      reason: "Finish the current run to start.",
+      id: "busy-run",
+      label: "Open run",
+      act: (cx) => v.navigate(cx, "Runs", busy.runId),
+    };
+}
+
+function blockerNotice(v, body, hit) {
+  const box = notice(hit.message, "warning");
+  const action =
+    hit.act && button(hit.id, hit.label, hit.act, "", v.state.pending);
+  if (action && !v.narrow) box.child(action.flex_none());
+  body.child(box);
+  if (action && v.narrow) body.child(row().child(action));
+}
+
+function workflowVersion(v, body, hidden) {
+  const { state: s, draft: f } = v;
+  const repo = s.data.repository;
+  const files = repo?.uncommitted ?? repo?.activeChanges ?? [];
+  if (!files.length || hidden) {
     f.draftFactory = false;
     return;
   }
+  const more = files.length - 2;
+  const names = more > 0 ? [...files.slice(0, 2), more + " more"] : files;
   body.child(
-    section("UNCOMMITTED FACTORY")
+    (v.narrow ? stack() : row().flex_nowrap().justify_between())
+      .gap(12)
       .child(
-        note(
-          local.slice(0, 4).join(", ") +
-            (local.length > 4 ? " and " + (local.length - 4) + " more" : "") +
-            (f.draftFactory
-              ? " · This run uses your files on disk. The active factory stays the same."
-              : " · Runs use the active factory until you commit."),
-        ),
+        stack()
+          .gap(3)
+          .flex_1()
+          .child(text("Workflow version").font_medium())
+          .child(
+            note(
+              sentence(names) +
+                (files.length > 1 ? " have" : " has") +
+                " changes you haven’t committed.",
+            ),
+          ),
       )
       .child(
         row()
           .gap(5)
+          .flex_none()
           .child(
             tab(
               "factory-active",
-              "Active factory",
+              repo.activeCommitted === false ? "Active" : "Last commit",
               (cx) => toggle(v, cx, "draftFactory", false),
               !f.draftFactory,
               s.pending,
@@ -108,7 +170,7 @@ function factoryState(v, body, remote) {
           .child(
             tab(
               "factory-draft",
-              "Try my uncommitted factory",
+              "My edits",
               (cx) => toggle(v, cx, "draftFactory", true),
               !!f.draftFactory,
               s.pending,
@@ -116,6 +178,47 @@ function factoryState(v, body, remote) {
           ),
       ),
   );
+}
+
+function uncommittedFiles(v, body) {
+  const { data: d } = v.state,
+    f = v.draft;
+  if (!d.dirty) return;
+  const files = d.dirtyFiles ?? [],
+    count = d.dirtyCount ?? files.length;
+  const label = count
+    ? count + " uncommitted " + (count === 1 ? "change" : "changes")
+    : "Uncommitted changes";
+  body.child(
+    row()
+      .gap(8)
+      .child(
+        note(
+          label +
+            (f.draftFactory
+              ? " outside the workflow won’t be included."
+              : " won’t be included."),
+        ),
+      )
+      .child(
+        files.length
+          ? button(
+              "dirty-files",
+              f.showFiles ? "Hide files" : "Show files",
+              (cx) => toggle(v, cx, "showFiles", !f.showFiles),
+              "link",
+            )
+              .px(0)
+              .text_color(theme().accent)
+          : null,
+      ),
+  );
+  if (!f.showFiles) return;
+  const list = stack().gap(4);
+  for (const file of files) list.child(path(file, v.narrow));
+  if (count > files.length)
+    list.child(note("and " + (count - files.length) + " more"));
+  body.child(list);
 }
 
 function toggle(v, cx, key, value) {
@@ -308,6 +411,8 @@ export function intake(v, body) {
         ),
       ),
   );
+  const hit = blocker(v);
+  if (hit) blockerNotice(v, body, hit);
   if (f.copiedFrom)
     body.child(
       notice(
@@ -359,15 +464,7 @@ export function intake(v, body) {
       ),
     );
   }
-  if (machineIssue) {
-    body.child(notice(machineIssue, "warning"));
-    if (match && !f.daily && !f.replaces && !f.target)
-      body.child(
-        button("automatic-placement", "Switch to automatic", (cx) =>
-          toggle(v, cx, "runner", null),
-        ),
-      );
-  } else if (!f.daily && f.runner !== undefined) {
+  if (!machineIssue && !f.daily && f.runner !== undefined) {
     const selected =
       f.runner === null ? match : runners.find((r) => r.name === f.runner);
     if (selected) {
@@ -392,8 +489,10 @@ export function intake(v, body) {
       body.child(card);
     }
   }
-  if (!f.daily && !f.replaces && f.runner === undefined && b.entryOptions)
-    startingPoint(v, body, b.entryOptions);
+  const entries =
+    !f.daily && !f.replaces && f.runner === undefined && b.entryOptions;
+  if (entries && demo) body.child(startingPoint(v, entries));
+  if (entries) targetDetails(v, body, entries);
   if (f.replaces)
     body.child(
       note(
@@ -402,19 +501,7 @@ export function intake(v, body) {
           " · Review the task before starting a new local run.",
       ),
     );
-  if (
-    !demo &&
-    !f.daily &&
-    f.runner === undefined &&
-    !f.target &&
-    d.sessionSupport === false
-  ) {
-    body.child(
-      notice(
-        "This Mac can’t resume the required Codex sessions. Update Codex or choose another machine.",
-        "warning",
-      ),
-    );
+  if (hit?.sessions) {
     const requirements = section("WORKFLOW REQUIREMENTS");
     for (const stage of b.stages.filter(
       (s) => !s.offPath && s.mode === "inline",
@@ -422,56 +509,16 @@ export function intake(v, body) {
       requirements.child(
         fact(v, stage.name, "Continue " + stage.worker + " session"),
       );
-    body
-      .child(requirements)
-      .child(
-        row().child(
-          button(
-            "recheck-sessions",
-            "Check again",
-            (cx) => v.refresh(cx),
-            "",
-            s.pending,
-          ),
-        ),
-      );
+    body.child(requirements);
   }
-  const busy = d.runs.find(active);
-  if (busy && !f.daily && f.runner === undefined)
-    body.child(
-      row()
-        .child(
-          text(
-            "Finish the current delivery first. Your draft stays here.",
-            theme().blocked,
-          ),
-        )
-        .child(
-          button(
-            "busy-run",
-            "Open run",
-            (cx) => v.navigate(cx, "Runs", busy.runId),
-            "",
-            s.pending,
-          ),
-        ),
-    );
-  factoryState(v, body, f.daily || f.runner !== undefined);
-  const files = d.dirtyFiles || [];
-  if (d.dirty)
-    body.child(
-      notice(
-        "Uncommitted changes stay out of this run. It starts from commit " +
-          short(d.base) +
-          (files.length
-            ? ": " +
-              files.slice(0, 5).join(", ") +
-              (files.length > 5 ? " and " + (files.length - 5) + " more" : "")
-            : "") +
-          ".",
-        "warning",
-      ),
-    );
+  const committed = d.committed;
+  workflowVersion(
+    v,
+    body,
+    f.daily ||
+      f.runner !== undefined ||
+      ["review", "invalid"].includes(committed?.status),
+  );
   if (demo && d.demo) {
     body.child(
       section("DETERMINISTIC DEMO")
@@ -532,13 +579,27 @@ export function intake(v, body) {
           note(
             f.advanced
               ? "Local branch only"
-              : f.type.value() + "  ·  " + f.seconds.value() + "s per stage",
+              : f.type.value() +
+                  "  ·  " +
+                  f.seconds.value() +
+                  "s per stage" +
+                  (f.target
+                    ? "  ·  Starts at " + (f.target.worker ?? f.target.stage)
+                    : ""),
           ),
         ),
     );
     if (f.advanced) {
+      const settings = section("ADVANCED SETTINGS");
+      if (entries)
+        settings.child(
+          stack()
+            .gap(8)
+            .child(note("Start from"))
+            .child(startingPoint(v, entries)),
+        );
       body.child(
-        section("ADVANCED SETTINGS")
+        settings
           .child(
             fields(v, [
               ["Task type", f.type],
@@ -568,6 +629,12 @@ export function intake(v, body) {
         ),
       );
   }
+  if (hit) return;
+  if (committed?.status === "activated")
+    body.child(
+      note("Workflow updated from commit " + short(committed.commit) + "."),
+    );
+  uncommittedFiles(v, body);
 }
 
 export function intakeActions(v) {
@@ -577,27 +644,18 @@ export function intakeActions(v) {
   const runner = executionRunner(f.runner, startRunners(d));
   const invalidRunner = !f.daily && runner !== f.runner;
   const refreshing = !f.daily && runner !== undefined && s.remotePoll;
-  const busy = !f.daily && f.runner === undefined && d.runs.some(active);
+  const hit = blocker(v);
   const unavailable =
     !f.daily && f.runner === undefined && f.adapter === "codex" && !d.codex;
   const issue =
-    !f.daily &&
-    f.runner === undefined &&
-    f.adapter === "codex" &&
-    !f.target &&
-    d.sessionSupport === false
-      ? "Session support unavailable"
-      : invalidRunner
-        ? "Choose an available runner or This Mac."
-        : placement(d, f).issue
-          ? "Launch blocked"
-          : refreshing
-            ? "Runner refresh in progress."
-            : unavailable
-              ? "Codex unavailable"
-              : busy
-                ? "Project busy"
-                : draftIssue(launchInput(f, d));
+    hit?.reason ||
+    (invalidRunner
+      ? "Choose an available runner or This Mac."
+      : refreshing
+        ? "Runner refresh in progress."
+        : unavailable
+          ? "Codex unavailable"
+          : draftIssue(launchInput(f, d)));
   const blocked =
     !controls(v) ||
     s.loading ||
@@ -614,7 +672,15 @@ export function intakeActions(v) {
   return workFooter(
     v,
     issue
-      ? text(issue, unavailable ? theme().blocked : theme().muted, 12)
+      ? text(
+          issue,
+          hit?.reason
+            ? theme().foreground
+            : unavailable
+              ? theme().blocked
+              : theme().muted,
+          12,
+        )
       : note(hint),
     row().child(
       button(

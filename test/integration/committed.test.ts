@@ -77,6 +77,8 @@ test("uncommitted factory edits stay out until a commit or a draft run", (t) => 
   assert.equal(view.committed.status, "current");
   assert.ok(view.dirtyFiles.includes(".factory/" + prompt));
   assert.deepEqual(view.repository?.activeChanges, [prompt]);
+  assert.deepEqual(view.repository?.uncommitted, [prompt]);
+  assert.equal(view.repository?.activeCommitted, true);
 
   const run = create(store, "draft-run", demoTask, undefined, {
     base: view.base,
@@ -106,6 +108,10 @@ test("a commit that widens permissions waits for owner review", (t) => {
     text.replace("name: reminders", "name: reminder-app"),
   );
   const head = commit("Rename the repository");
+  const { repository } = snapshot(store);
+  assert.ok(repository?.activeChanges?.includes("factory.yaml"));
+  assert.deepEqual(repository?.uncommitted, []);
+  assert.equal(repository?.activeCommitted, false);
   const result = followCommit(store);
   assert.equal(result.status, "review");
   assert.ok(

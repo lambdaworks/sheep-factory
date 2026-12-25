@@ -52,7 +52,9 @@ for (const group of groups) {
       if (
         group.some(
           ({ section }) =>
-            !["work", "machines", "improve", "evaluation"].includes(section),
+            !["work", "launch", "machines", "improve", "evaluation"].includes(
+              section,
+            ),
         )
       ) {
         const db = new Store(store, Date.now, project);

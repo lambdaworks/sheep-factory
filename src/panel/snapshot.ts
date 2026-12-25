@@ -11,7 +11,11 @@ import { recoverSave } from "../factory/save.ts";
 import { committedTree, followCommit, type Follow } from "../factory/follow.ts";
 import { existsSync } from "node:fs";
 import { basename } from "node:path";
-import { repositoryStatus } from "../factory/repository.ts";
+import {
+  checkout,
+  committedFiles,
+  repositoryStatus,
+} from "../factory/repository.ts";
 import { recoverPublication } from "../factory/publication.ts";
 import { passesReview } from "../delivery/decision.ts";
 import { qualityDetail } from "../quality/report.ts";
@@ -88,7 +92,10 @@ function blueprint(store: Store, revision: string, base: string) {
     ...row,
     reason:
       row.issue &&
-      issues[row.issue] + (row.hookPath ? " (" + row.hookPath + ")" : ""),
+      issues[row.issue] +
+        (row.hookPath && row.issue !== "format"
+          ? " (" + row.hookPath + ")"
+          : ""),
   }));
   const prompts = promptSources(store, manifest);
   const stages = blueprint.stages.map((stage) => {
@@ -254,7 +261,7 @@ function changedPaths(status: string[]) {
     else if (line.startsWith("u ")) paths.push(parts.slice(10).join(" "));
     else if (line.startsWith("? ")) paths.push(line.slice(2));
   }
-  return paths.slice(0, 50);
+  return paths;
 }
 
 export function snapshot(
@@ -272,6 +279,7 @@ export function snapshot(
     ?.slice("# branch.oid ".length);
   if (!base || !/^[0-9a-f]{40,64}$/.test(base))
     throw Error("The checkout has no commit.");
+  const dirtyFiles = changedPaths(status);
   const cached = commitCache(store, base);
   let committed: Follow;
   try {
@@ -286,6 +294,15 @@ export function snapshot(
     };
   }
   const { activeRevision, generation } = active(store);
+  const repository = repositoryStatus(
+    store,
+    activeRevision,
+    committed.status === "none"
+      ? undefined
+      : cached("files:" + checkout(store)?.directory, () =>
+          committedFiles(store, base),
+        ),
+  );
   const removal = !activeRevision && disconnected(store);
   const savedRevisions = listRevisions(store);
   const revisions = removal
@@ -322,10 +339,11 @@ export function snapshot(
     machine: machineName(store.db),
     base,
     dirty: status.some((line) => line && !line.startsWith("#")),
-    dirtyFiles: changedPaths(status),
+    dirtyFiles: dirtyFiles.slice(0, 50),
+    dirtyCount: dirtyFiles.length,
     committed,
     revisions,
-    repository: repositoryStatus(store, activeRevision),
+    repository,
     ...(interruptedSave ? { interruptedSave } : {}),
     discovered:
       !activeRevision && !revisions.length ? discoverFactories(store) : [],

@@ -84,13 +84,20 @@ test("changed files select relevant screens and viewport overrides take preceden
     plan.map((x) => x.size),
     ["388x700", "820x700"],
   );
-  assert.ok(plan[0]?.selected.every((x) => x.section === "work"));
+  assert.ok(
+    plan[0]?.selected.every((x) => ["work", "launch"].includes(x.section)),
+  );
   assert.ok(plan[1]?.selected.some((x) => x.id === "I02"));
   assert.deepEqual(
     visualPlan(["--changed", "W02", "522x600"], ["mod/views/intake.js"]).map(
       (x) => x.selected.map(key),
     ),
-    [["work/W02", "work/W03", "work/W13", "work/W14", "work/W17"]],
+    [
+      [
+        ...["W02", "W03", "W13", "W14", "W17"].map((id) => "work/" + id),
+        ...["U01", "U02", "U03", "U04", "U05"].map((id) => "launch/" + id),
+      ],
+    ],
   );
   assert.deepEqual(
     visualPlan(["--changed"], ["mod/ui.js"]).map((x) => x.size),

@@ -29,7 +29,7 @@ export const issues = {
   event:
     "These hooks use an event or type Sheep Factory cannot run. Use command hooks for preToolUse.",
   format:
-    "This workflow uses a hook format Sheep Factory no longer runs. Remove the hook or use the cursor format.",
+    "This workflow uses a hook that Sheep Factory can’t run. Remove it or change it to the cursor format.",
   hookPlatform: "Hooks need a macOS runner.",
   timeout: "Loading hooks timed out.",
 } as const;

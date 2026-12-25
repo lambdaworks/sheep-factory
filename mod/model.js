@@ -288,7 +288,7 @@ export function placement(data, draft) {
         a.snapshot.runner.used - b.snapshot.runner.used,
     );
   const choice = draft.daily ? undefined : draft.runner;
-  let issue;
+  let issue, hook;
   if (choice === undefined) {
     const target = !draft.daily && draft.target;
     const worker =
@@ -299,11 +299,14 @@ export function placement(data, draft) {
     const blocked = (
       worker ? data.graph?.workerChecks : data.graph?.compatibility
     )?.find((row) => (!worker || row.worker === worker) && row.reason);
-    if (blocked) issue = blocked.worker + " · " + blocked.reason;
+    if (blocked) {
+      hook = !!blocked.hookPath;
+      issue = (hook ? "" : blocked.worker + " · ") + blocked.reason;
+    }
   } else if (choice === null) {
     if (!available.length) issue = "No linked machine can run every worker.";
   } else issue = runners.find((r) => r.name === choice)?.issue;
-  return { runners, match: available[0], issue };
+  return { runners, match: available[0], issue, hook };
 }
 
 export function executionRunner(choice, runners) {

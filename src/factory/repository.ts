@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { checkDirectory, safePath } from "./paths.ts";
 import type { Store } from "../storage/store.ts";
 import { hash } from "../digest.ts";
+import { git } from "../delivery/git.ts";
 import { canonical } from "./profile.ts";
 import { discoverResources, skippedIssues } from "./portable.ts";
 import { Source, rootFile } from "./source.ts";
@@ -60,7 +62,46 @@ export function readTree(
   return source.files;
 }
 
-export function repositoryStatus(store: Store, active: string | null) {
+export function committedFiles(store: Store, commit: string) {
+  const root = checkout(store);
+  if (!root) return {};
+  const folder = relative(store.projectRoot, root.directory);
+  const files: Record<string, string> = {};
+  let listing: string;
+  try {
+    const prefix = git(store.projectRoot, "rev-parse", "--show-prefix");
+    listing = git(
+      store.projectRoot,
+      "ls-tree",
+      "-rz",
+      "--full-tree",
+      commit + ":" + prefix + folder,
+    );
+  } catch {
+    return files;
+  }
+  for (const line of listing.split("\0")) {
+    const match = /^\d+ blob ([0-9a-f]+)\t([^]+)$/.exec(line);
+    if (match) files[match[2]!] = match[1]!;
+  }
+  return files;
+}
+
+function uncommitted(files: Files, commit: Record<string, string>) {
+  return [...files].flatMap(([path, bytes]) => {
+    const id = createHash(commit[path]?.length === 64 ? "sha256" : "sha1")
+      .update("blob " + bytes.length + "\0")
+      .update(bytes)
+      .digest("hex");
+    return id === commit[path] ? [] : [path];
+  });
+}
+
+export function repositoryStatus(
+  store: Store,
+  active: string | null,
+  commit?: Record<string, string>,
+) {
   const root = checkout(store);
   if (!root || !active) return null;
   const { directory, saved } = root;
@@ -85,6 +126,9 @@ export function repositoryStatus(store: Store, active: string | null) {
     } catch (e) {
       issue = e instanceof Error ? e.message : "Review the files on disk.";
     }
+    const current = pinned(store, active);
+    const activeChanges = differences(current, disk);
+    const edited = commit && new Set(uncommitted(disk, commit));
     return {
       directory,
       saved,
@@ -92,7 +136,15 @@ export function repositoryStatus(store: Store, active: string | null) {
       source,
       changed,
       deleted: changed.filter((path) => !disk.has(path)),
-      activeChanges: differences(pinned(store, active), disk),
+      activeChanges,
+      uncommitted: edited
+        ? activeChanges.filter((path) =>
+            disk.has(path) ? edited.has(path) : path in commit,
+          )
+        : undefined,
+      activeCommitted: commit
+        ? !uncommitted(current, commit).length
+        : undefined,
       fingerprint: fingerprint(disk),
       issue,
       skipped,
