@@ -90,7 +90,7 @@ flowchart TD
   Probe -->|Fail| Stop
 ```
 
-The foreman receives up to 300 eligible names ranked by task terms from the pinned commit. The coordinator validates 1–24 exact paths before reading content. Existing paths must match the inventory. New paths must be unoccupied. Reject traversal, hidden entries, links, case collisions, sensitive names and non-text inputs. The builder receives only selected text under the stage budget. Both edits and the frozen diff must stay inside that scope.
+The foreman receives up to 300 eligible names from the pinned commit. Files and folders named in the task or the stage instructions come first, then names that match task terms. The list is a guide, not a limit. The coordinator validates 1–24 exact paths before reading content. Existing paths must match an eligible committed file, listed or not. A rejection names the path and the reason. New paths must be unoccupied. Reject traversal, hidden entries, links, case collisions, sensitive names and non-text inputs. The builder receives only selected text under the stage budget. Both edits and the frozen diff must stay inside that scope.
 
 When the candidate adds new `.test.js`, `.test.mjs` or `.test.cjs` files, run them on the base for comparison. Skip this stage otherwise. Always run the candidate Node suite on a disposable copy and record the command, version, duration, exit and bounded log. A successful empty TAP suite is labeled **No tests found** and can reach owner approval. A failing suite blocks acceptance. Infrastructure errors stop execution. Require evidence for every performed stage. For deliveries created under the old contract, preserve their original path restrictions and reproduction gate.
 

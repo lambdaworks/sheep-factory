@@ -54,8 +54,8 @@ A one-time run goes directly to [submit](../src/delivery/submit.ts).
 [Repository schedules](../src/machine/automation-schedules.ts) derive from the active revision.
 The editor and [scheduler](../src/machine/schedules.ts) share the [UTC evaluator](../src/machine/cron.ts).
 The scheduler checks the local grant against the pinned definition before admitting each occurrence.
-The [scope stage](../src/delivery/scope.ts) ranks committed names for the foreman
-after launch. The coordinator validates the selection before reading text for
+The [scope stage](../src/delivery/scope.ts) lists committed names for the foreman
+after launch, starting with those the task or workflow names. The coordinator validates the selection before reading text for
 the builder. Neither the panel nor the launch command takes a list of files.
 
 Keep feature code independent of the panel. [Biome](../biome.json) checks imports in delivery,

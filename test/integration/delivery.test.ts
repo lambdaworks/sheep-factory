@@ -345,7 +345,7 @@ test("a worker cannot select hidden, linked, untracked, ambiguous or excluded co
   git(root, "add", credential);
   git(root, "commit", "-qm", "fixture");
   run.base = git(root, "rev-parse", "HEAD");
-  assert.deepEqual(inventory(run).paths, ["reminders.mjs"]);
+  assert.deepEqual(inventory(run), ["reminders.mjs"]);
   validateScope(run, ["reminders.mjs", "lib/new.mjs"]);
   for (const file of [
     "../outside",
@@ -376,6 +376,46 @@ test("a worker cannot select hidden, linked, untracked, ambiguous or excluded co
   const obsolete = { ...demoTask, files: ["reminders.mjs"] };
   assert.throws(() => create(store, "invalid", obsolete), /Use task/);
   assert.equal(store.db.prepare("SELECT 1 FROM deliveries").get(), undefined);
+});
+
+test("scope lists files the instructions name first and accepts committed files beyond the list", (t) => {
+  const { root } = setup(t);
+  mkdirSync(join(root, "guides/templates"), { recursive: true });
+  mkdirSync(join(root, "src"));
+  for (let i = 0; i < 320; i++)
+    writeFileSync(join(root, "src/reminder-" + i + ".js"), "");
+  for (const file of ["guides/style.md", "guides/templates/culture.md"])
+    writeFileSync(join(root, file), "Guide");
+  writeFileSync(join(root, "guides/large.md"), "x".repeat(65536));
+  git(root, "add", ".");
+  git(root, "commit", "-qm", "guides");
+  const run = {
+    work: root,
+    base: git(root, "rev-parse", "HEAD"),
+    task: { ...demoTask, task: "Change a reminder." },
+  };
+  const hidden = inventory(run);
+  assert.equal(hidden.length, 300);
+  assert.ok(!hidden.includes("guides/style.md"));
+  validateScope(run, ["guides/style.md", "guides/templates/culture.md"]);
+
+  const listed = inventory(
+    run,
+    "Read `guides/style.md`. Pick one template in `guides/templates/`.",
+  );
+  assert.equal(listed.length, 300);
+  assert.deepEqual(listed.slice(0, 2), [
+    "guides/style.md",
+    "guides/templates/culture.md",
+  ]);
+  assert.throws(
+    () => validateScope(run, ["guides/large.md"]),
+    /guides\/large\.md.*under 64 KB/,
+  );
+  assert.throws(
+    () => validateScope(run, ["guides/Style.md"]),
+    /guides\/Style\.md.*exact name/,
+  );
 });
 
 for (const auth of ["api-key", "chatgpt"] as const)

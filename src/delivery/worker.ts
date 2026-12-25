@@ -144,7 +144,7 @@ function complete(input: Input, confirm: (id: string) => void) {
         : stage === "build"
           ? "Edit only the paths in context.files. Edits replace complete files. An empty string clears a file and null deletes it. Add a test only when useful for this task."
           : stage === "scope"
-            ? "Choose 1 to 24 exact relative paths needed for the task from context.paths or propose new paths. For legacy tasks stay within context.files. Use only regular text files, no hidden or sensitive paths. Tests are optional. For documentation changes select just the relevant documents. For each possible future disposition propose the first applicable edge from context.edges with a reason. Do not choose a disposition."
+            ? "Choose 1 to 24 exact relative paths needed for the task from context.paths, choose other committed paths your instructions name, or propose new paths. For legacy tasks stay within context.files. Use only regular text files, no hidden or sensitive paths. Tests are optional. For documentation changes select just the relevant documents. For each possible future disposition propose the first applicable edge from context.edges with a reason. Do not choose a disposition."
             : "Check the acceptance criteria and evidence. No new test is required. Record unresolved issues as blocking findings.") +
     "\n" +
     JSON.stringify(context);

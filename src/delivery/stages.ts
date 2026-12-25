@@ -156,7 +156,7 @@ export function prepare(store: Store, r: Run) {
           r.entry.sourceRun,
           r.entry.digest,
         );
-      else context.paths = inventory(r).paths;
+      else context.paths = inventory(r, instructions);
     } else if (routing && !r.scope) {
       context.entry = true;
     } else if (
@@ -169,7 +169,7 @@ export function prepare(store: Store, r: Run) {
         check: r.check,
       });
     } else if (stage === "scope" && !r.task.files) {
-      context.paths = inventory(r).paths;
+      context.paths = inventory(r, instructions);
     } else {
       requireState(
         git(r.work, "rev-parse", "HEAD") === r.workHead &&

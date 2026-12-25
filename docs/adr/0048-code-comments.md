@@ -283,7 +283,7 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 `src/delivery/scope.ts`
 
-- `validateScope`: A worker can choose existing files only from the committed inventory it saw. New paths must be unoccupied and pass the same exclusions.
+- `validateScope`: A worker can choose any eligible committed file, including one beyond the 300 names it saw. The cap limits prompt size and is not a permission. New paths must be unoccupied and pass the same exclusions.
 
 `src/delivery/stages.ts`
 
