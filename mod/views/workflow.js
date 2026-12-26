@@ -273,11 +273,10 @@ export function diagram(v, control, read = null) {
   const compact = v.compactWorkflow || v.narrow;
   const count = form.stages.length;
   const locked = v.state.pending || !!p || !!read?.summary;
-  const full = !!v.state.data.activeRevision || !!read || e.pane === "rework";
   const configured = !!v.state.data.activeRevision;
-  const width = configured ? 172 : full ? 200 : 212;
-  const extra = count > 3 || p?.kind === "insert";
-  const step = compact ? 34 : extra ? 43 : configured ? 64 : full ? 54 : 46;
+  const width = 172;
+  const step = compact ? 34 : 44;
+  const gap = compact ? 32 : 52;
   const nav = (compact ? stack() : stack().w(width).relative()).gap(
     compact ? 4 : 0,
   );
@@ -338,41 +337,53 @@ export function diagram(v, control, read = null) {
   };
   let y = 0,
     top = 0;
-  const connector = (height, afterBuild, add, i, name) => {
-    const el = row().justify_center().gap(4).h(height).relative();
-    if (!compact && add)
-      el.child(
-        stack()
-          .absolute()
-          .top(0)
-          .left(width / 2)
-          .h(height)
-          .w(1)
-          .bg(t.muted),
-      );
+  const connector = (afterBuild, add, i, name) => {
+    const hover = add && e.hover === i;
+    const el = compact
+      ? row().justify_center().gap(4).h(gap)
+      : stack()
+          .relative()
+          .h(gap)
+          .w(width)
+          .child(
+            stack()
+              .absolute()
+              .top(0)
+              .left(width / 2)
+              .h(gap - 1)
+              .w(1)
+              .bg(t.muted),
+          )
+          .child(
+            row()
+              .absolute()
+              .top(gap - 10)
+              .left(width / 2 - 6.5)
+              .child(icon("down", t.muted, 14)),
+          );
     if (add) {
-      const hover = e.hover === i;
-      const plus = text("+", t.accent, configured ? 14 : 12)
-        .w(configured ? 22 : 16)
-        .h(configured ? 22 : 16)
-        .rounded(configured ? 11 : 8)
-        .bg(t.raised)
-        .flex()
-        .items_center()
-        .justify_center();
       const btn = button(
         "add-stage-" + i,
-        hover ? "+ Add stage" : plus,
+        hover
+          ? "+ Add stage"
+          : text("+", t.accent, 14)
+              .w(21)
+              .h(21)
+              .rounded(11)
+              .bg(t.raised)
+              .flex()
+              .items_center()
+              .justify_center(),
         (cx) => startPreview(v, cx, control, "insert", i),
         "link",
         locked,
       )
-        .h(hover ? 24 : 28)
-        .w(hover ? 96 : 30)
+        .h(hover ? 24 : 21)
+        .w(hover ? 97 : 21)
         .px(0)
-        .rounded(6)
+        .rounded(12)
         .text_color(t.accent)
-        .bg(hover ? t.selected : t.surface)
+        .bg(t.raised)
         .on_hover((over, cx) => {
           if (over || e.hover === i) {
             e.hover = over ? i : null;
@@ -381,25 +392,25 @@ export function diagram(v, control, read = null) {
         })
         .accessibility_label("Add stage after " + name);
       if (hover) btn.border_1().border_color(t.accent);
-      if (height === 59)
+      if (!compact)
         btn
           .absolute()
-          .left(width / 2 - (hover ? 48 : 15))
-          .top(hover ? 29 : 27);
+          .left(width / 2 - (hover ? 48 : 10))
+          .top(hover ? 13 : 14);
       el.child(btn);
-    } else el.child(text("↓", t.muted, 17));
-    if (afterBuild && !(add && e.hover === i && height !== 59)) {
+    } else if (compact) el.child(text("↓", t.muted, 17));
+    if (afterBuild && !hover) {
       const check = text("›_ node --test", t.muted, 11).font_family("Menlo");
       if (!compact)
         check
           .absolute()
-          .top(height === 59 ? 1 : height / 2 - 9)
-          .left(width / 2 + 15)
+          .top(17)
+          .left(width / 2 + (add ? 19 : 12))
           .w(104);
       el.child(check);
     }
     nav.child(compact ? stageRow.child(el) : el);
-    y += height;
+    y += gap;
   };
   for (const [i, name, worker] of workflowSections(form).slice(1)) {
     const decision = i === count;
@@ -424,26 +435,7 @@ export function diagram(v, control, read = null) {
     y += step;
     const add =
       i < count - 1 && p?.kind !== "insert" && !read && e.pane !== "rework";
-    const roomy = count === 3 && kind === "build" && !p;
-    connector(
-      compact
-        ? 32
-        : extra
-          ? 32
-          : configured
-            ? 46
-            : full
-              ? 34
-              : roomy
-                ? 59
-                : i === count - 1
-                  ? 32
-                  : 42,
-      kind === "build",
-      add,
-      i,
-      name,
-    );
+    connector(kind === "build", add, i, name);
     if (i === index && p?.kind === "insert") {
       tile(
         -1,
@@ -453,14 +445,14 @@ export function diagram(v, control, read = null) {
         true,
       );
       y += step;
-      connector(32, false, false);
+      connector(false, false);
     }
   }
   if (!compact) {
     const height = y + step / 2 - top;
     const selected = e.pane === "rework";
     const color = selected ? t.accent : t.muted;
-    const turn = configured ? 208 : 277;
+    const turn = 212;
     nav
       .child(
         stack()
@@ -476,15 +468,15 @@ export function diagram(v, control, read = null) {
           .rounded_r(12),
       )
       .child(
-        text("‹", color, 19)
+        row()
           .absolute()
-          .left(width)
-          .top(top - 16),
+          .left(width - 4)
+          .top(top - 6.5)
+          .child(icon("left", color, 14)),
       );
     const rework = read
-      ? text("Rework", t.accent, 13)
-          .w(72)
-          .h(28)
+      ? text("Rework", t.accent, 12)
+          .h(24)
           .flex()
           .items_center()
           .justify_center()
@@ -495,20 +487,20 @@ export function diagram(v, control, read = null) {
           selected ? "selected" : "link",
           locked,
         )
-          .h(28)
-          .px(7)
+          .h(24)
+          .px(0)
           .border_1()
           .border_color(selected ? t.accent : t.surface)
           .opacity(1)
           .text_color(t.accent)
-          .text_size(13);
+          .text_size(12);
     nav.child(
       rework
         .absolute()
-        .bg(selected ? t.selected : t.surface)
-        .w(76)
-        .left(turn - 38)
-        .top(top + height / 2 - 14),
+        .bg(selected ? t.raised : t.surface)
+        .w(56)
+        .left(turn - 28)
+        .top(top + height / 2 - 12),
     );
   } else
     nav.child(
@@ -524,17 +516,22 @@ export function diagram(v, control, read = null) {
             ),
       ),
     );
-  nav.child(
-    stack()
-      .items_center()
-      .gap(configured && !compact ? 12 : 0)
-      .child(text("↓", t.muted, 17))
-      .child(row().child(icon("stop")).child(label("Accept or discard"))),
-  );
-  if (compact) return nav;
+  const finish = row()
+    .justify_center()
+    .child(icon("stop"))
+    .child(label("Accept or discard"));
+  if (compact)
+    return nav.child(
+      stack()
+        .items_center()
+        .child(text("↓", t.muted, 17))
+        .child(finish),
+    );
+  connector(false, false);
+  nav.child(finish.h(20));
   return stack()
-    .w(configured ? 244 : 342)
-    .min_h(configured ? 526 : full ? 376 : 405)
+    .w(256)
+    .min_h(configured ? 526 : 405)
     .border_r_1()
     .border_color(t.border)
     .child(
