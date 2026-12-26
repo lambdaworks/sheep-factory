@@ -13,3 +13,5 @@ Give failed and canceled runs a **What happened** view with the reason, stage, t
 ## Consequences
 
 Quality, Improve and history read dismissed runs as before. A dismissed run cannot be dismissed again or revived. The designs are W22 to W25 in `docs/design.pen`.
+
+Since 2026-12-26 a discarded run also offers **Run again**, in Runs and on the run itself. It starts from the latest commit, while **Request rework** keeps the original one.

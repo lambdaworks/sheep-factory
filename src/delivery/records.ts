@@ -248,6 +248,8 @@ export function inboxRuns(store: Store) {
    json_extract(e.snapshot,'$.pendingGate.stage') AS gateStage,
    json_extract(e.snapshot,'$.branch') AS branch,c.run_id AS managed,
    json_extract(e.snapshot,'$.dismissed') IS NOT NULL AS dismissed,
+   json_extract(e.snapshot,'$.dismissed.kept') AS worktreeKept,
+   json_extract(e.snapshot,'$.candidate') IS NOT NULL AS hasPatch,
    json_extract(e.snapshot,'$.task') AS taskJson,json_extract(e.snapshot,'$.taskType') AS taskType,
    json_extract(e.snapshot,'$.adapter') AS adapter,json_extract(e.snapshot,'$.reason') AS reason
    FROM deliveries d JOIN delivery_events e USING(project_id,run_id,version)

@@ -35,7 +35,10 @@ test("dismissing a failed run removes its clean worktree and keeps history", (t)
   assert.equal(after.dismissed?.kept, false);
   assert.equal(load(store, "gone").state, "failed");
   assert.equal(load(store, "gone").reason, "Stopped.");
-  assert.equal(inboxRuns(store).find((r) => r.runId === "gone")?.dismissed, 1);
+  const listed = inboxRuns(store).find((r) => r.runId === "gone");
+  assert.equal(listed?.dismissed, 1);
+  assert.equal(listed?.worktreeKept, 0);
+  assert.equal(listed?.hasPatch, 0);
   assert.throws(
     () => dismiss(store, "gone", after.version),
     /Only a failed or canceled run can be dismissed/,
@@ -48,6 +51,7 @@ test("dismissing keeps a worktree that has changes", (t) => {
   const after = dismiss(store, "edited", run.version);
   assert.equal(existsSync(join(run.work, "notes.txt")), true);
   assert.equal(after.dismissed?.kept, true);
+  assert.equal(inboxRuns(store)[0]?.worktreeKept, 1);
   assert.notEqual(after.cleaned, true);
 });
 

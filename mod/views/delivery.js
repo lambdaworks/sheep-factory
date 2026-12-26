@@ -1370,6 +1370,18 @@ export function runActions(v, r) {
             locked,
           ),
         );
+    if (r.state === "discarded") {
+      status ||= "Discarded";
+      ops.child(
+        button(
+          "run-again",
+          "Run again",
+          (cx) => v.runAgain(cx, r),
+          "primary",
+          s.pending,
+        ),
+      );
+    }
     if (canDecide(r, "close"))
       ops.child(
         button(

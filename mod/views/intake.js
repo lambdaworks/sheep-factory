@@ -419,14 +419,18 @@ export function intake(v, body) {
         "Copied from “" +
           f.copiedFrom.title +
           "”" +
-          (f.copiedFrom.reason
-            ? ", which failed: " + f.copiedFrom.reason.replace(/\.?$/, ".")
-            : ".") +
-          (/\b(seconds?|time ?limit|timed out|timeout)\b/i.test(
-            f.copiedFrom.reason ?? "",
-          )
-            ? " Edit the task or raise the time per stage in Advanced settings before you start."
-            : " Fix that first, then edit the task if needed."),
+          (f.copiedFrom.discarded
+            ? ", which you discarded."
+            : f.copiedFrom.reason
+              ? ", which failed: " + f.copiedFrom.reason.replace(/\.?$/, ".")
+              : ".") +
+          (f.copiedFrom.discarded
+            ? " This run starts from your latest commit. Edit the task if needed."
+            : /\b(seconds?|time ?limit|timed out|timeout)\b/i.test(
+                  f.copiedFrom.reason ?? "",
+                )
+              ? " Edit the task or raise the time per stage in Advanced settings before you start."
+              : " Fix that first, then edit the task if needed."),
       ),
     );
   body.child(options);

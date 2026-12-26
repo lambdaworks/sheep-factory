@@ -79,7 +79,21 @@ export function frame(v, cx, i) {
         stage: "build",
         title: "Handle daylight saving time",
       });
-    } else s.page = "Runs";
+    } else {
+      s.page = "Runs";
+      v.showDismissed = true;
+      const failed = { ...run, state: "failed", hasPatch: 0 };
+      d.runs.push(
+        { ...failed, runId: "retry-sends", title: "Retry failed sends" },
+        {
+          ...failed,
+          runId: "calendar",
+          title: "Sync calendar exports",
+          dismissed: 1,
+          worktreeKept: 0,
+        },
+      );
+    }
   } else if ([2, 3, 13, 14, 17].includes(i)) {
     s.page = "New run";
     d.runs = [];

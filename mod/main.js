@@ -1549,6 +1549,7 @@ export default class Factory extends View {
     this.draft.copiedFrom = {
       runId: r.runId,
       title: task.task.split("\n")[0],
+      discarded: r.state === "discarded",
       reason: r.reason,
     };
     this.fillDraft(r.taskType, task);

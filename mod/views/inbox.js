@@ -168,14 +168,34 @@ function runRow(v, r) {
       ready ? t.ansi3 : t.blocked,
     );
   }
+  const ended = ["failed", "canceled"].includes(r.state);
+  const progress =
+    ended && !r.hasPatch
+      ? "No patch recorded"
+      : ended || active(r)
+        ? "Attempt " + r.attempt
+        : "";
+  const actions = [badge(r.state)];
+  if (r.state === "discarded") actions.push(again(v, r));
   return record(
     v,
     r.title,
-    [r.runId, time, "Attempt " + r.attempt].join("  ·  "),
-    badge(r.state),
+    [r.runId, time, progress].filter(Boolean).join("  ·  "),
+    ...actions,
     action,
   );
 }
+
+function again(v, r) {
+  return button(
+    "again-" + r.runId,
+    "Run again",
+    (cx) => v.runAgain(cx, r),
+    "",
+    v.state.pending,
+  );
+}
+
 function dismissedRuns(v, body, runs) {
   const s = v.state,
     t = theme();
@@ -191,7 +211,9 @@ function dismissedRuns(v, body, runs) {
         cx.notify();
       },
       "link",
-    ).px(0),
+    )
+      .px(0)
+      .justify_start(),
   );
   if (!v.showDismissed) return;
   body.child(
@@ -200,17 +222,14 @@ function dismissedRuns(v, body, runs) {
         record(
           v,
           r.title,
-          [r.runId, runTime(r.updated, s.data.refreshed), label(r.state)].join(
-            "  ·  ",
-          ),
+          [
+            r.runId,
+            runTime(r.updated, s.data.refreshed),
+            label(r.state) +
+              (r.worktreeKept ? ", worktree kept" : ", worktree removed"),
+          ].join("  ·  "),
           badge("dismissed"),
-          button(
-            "again-" + r.runId,
-            "Run again",
-            (cx) => v.runAgain(cx, r),
-            "",
-            s.pending,
-          ),
+          again(v, r),
           button(
             "open-" + r.runId,
             "Open",

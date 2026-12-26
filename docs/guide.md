@@ -128,6 +128,8 @@ To run a UTC schedule, choose **Foreman** or an [eligible read-only target](oper
 
 A failed or canceled run opens on **What happened**, with the reason, the stage and the run's worktree. **Run again** opens New run with the same task and settings, so you can adjust them first. **Dismiss** asks for confirmation, removes the worktree and moves the run to the collapsed **Dismissed** group under Runs. A worktree with changes is kept, and the run says where. Dismissed runs keep their timeline, and Quality still counts them.
 
+A discarded run also offers **Run again**. The new run starts from your latest commit, so commit any fixes first.
+
 ### Edit factory files in your editor
 
 You can also edit the factory folder directly and commit. When a commit changes the factory folder, Sheep Factory activates it before the next run, on the next panel refresh or schedule tick, and records it under **History** as **From commit**. Enabled schedules and event triggers keep running when their definition is unchanged.

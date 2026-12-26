@@ -51833,7 +51833,21 @@
                               }
                             },
                             {
-                              "id": "wy0fa",
+                              "id": "aovBx",
+                              "type": "ref",
+                              "ref": "w5aXL",
+                              "name": "Run again",
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Run again"
+                                }
+                              }
+                            },
+                            {
+                              "id": "a0vnaN",
                               "type": "ref",
                               "ref": "w5aXL",
                               "name": "Open",
@@ -57784,7 +57798,21 @@
                               }
                             },
                             {
-                              "id": "oymx7",
+                              "id": "U1pCl",
+                              "type": "ref",
+                              "ref": "w5aXL",
+                              "name": "Run again",
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Run again"
+                                }
+                              }
+                            },
+                            {
+                              "id": "G2ci7",
                               "type": "ref",
                               "ref": "w5aXL",
                               "name": "Open",
@@ -57969,6 +57997,20 @@
                                   "descendants": {
                                     "b3YJL5": {
                                       "content": "Run again"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "owkuB",
+                                  "type": "ref",
+                                  "ref": "w5aXL",
+                                  "name": "Open",
+                                  "variant": {
+                                    "state": "secondary"
+                                  },
+                                  "descendants": {
+                                    "b3YJL5": {
+                                      "content": "Open"
                                     }
                                   }
                                 }
