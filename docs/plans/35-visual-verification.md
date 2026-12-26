@@ -41,7 +41,7 @@ Run `npm run test:visual -- 520x600 768x700` for the drawer and rail immediately
 
 ## Capture map
 
-Each size covers 187 captures. Use the folder name when comparing repeated IDs.
+Each size covers 203 captures. Use the folder name when comparing repeated IDs.
 
 | Folder | PNGs | Pencil reference or state |
 | --- | ---: | --- |

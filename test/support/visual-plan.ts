@@ -2,7 +2,7 @@ export const sections = [
   ["Navigation", "N", 11],
   ["Machines", "B", 3],
   ["Work", "W", 21],
-  ["Launch", "U", 5],
+  ["Launch", "U", 4],
   ["Improve", "I", 9],
   ["Factory", "F", 44],
   ["Automations", "T", 11],
@@ -137,11 +137,7 @@ export const sizes = ["388x700", "522x600", "770x700", reference, "1040x740"];
 const shell = "N01 N02 W01 W02 W10 F19 F20 T04 I01 B01";
 const rules: [RegExp, string, string[]?][] = [
   [/^(sidebar|ui|shared|workflow-ui)$/, shell, sizes],
-  [
-    /^intake$/,
-    "W02 W03 W13 W14 W17 U01 U02 U03 U04 U05",
-    ["388x700", reference],
-  ],
+  [/^intake$/, "W02 W03 W13 W14 W17 U01 U02 U03 U04", ["388x700", reference]],
   [/^(inbox|work-ui)$/, "W01 W10 W16 W04"],
   [/^(delivery|patch|run-model)$/, "W04 W05 W07 W08 W11 W12 V01"],
   [/^schedules$/, "W13 W15 W19 W20 W21"],

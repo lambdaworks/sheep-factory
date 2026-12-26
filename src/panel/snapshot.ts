@@ -267,19 +267,6 @@ export function detail(store: Store, id: string) {
   };
 }
 
-function changedPaths(status: string[]) {
-  const paths = [];
-  for (const line of status) {
-    const parts = line.split(" ");
-    if (line.startsWith("1 ")) paths.push(parts.slice(8).join(" "));
-    else if (line.startsWith("2 "))
-      paths.push(parts.slice(9).join(" ").split("\t")[0]!);
-    else if (line.startsWith("u ")) paths.push(parts.slice(10).join(" "));
-    else if (line.startsWith("? ")) paths.push(line.slice(2));
-  }
-  return paths;
-}
-
 export function snapshot(
   store: Store,
   selected?: string,
@@ -295,7 +282,6 @@ export function snapshot(
     ?.slice("# branch.oid ".length);
   if (!base || !/^[0-9a-f]{40,64}$/.test(base))
     throw Error("The checkout has no commit.");
-  const dirtyFiles = changedPaths(status);
   const cached = commitCache(store, base);
   let committed: Follow;
   try {
@@ -355,8 +341,6 @@ export function snapshot(
     machine: machineName(store.db),
     base,
     dirty: status.some((line) => line && !line.startsWith("#")),
-    dirtyFiles: dirtyFiles.slice(0, 50),
-    dirtyCount: dirtyFiles.length,
     committed,
     revisions,
     repository,

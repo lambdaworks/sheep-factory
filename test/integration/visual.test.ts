@@ -95,7 +95,7 @@ test("changed files select relevant screens and viewport overrides take preceden
     [
       [
         ...["W02", "W03", "W13", "W14", "W17"].map((id) => "work/" + id),
-        ...["U01", "U02", "U03", "U04", "U05"].map((id) => "launch/" + id),
+        ...["U01", "U02", "U03", "U04"].map((id) => "launch/" + id),
       ],
     ],
   );

@@ -53257,7 +53257,7 @@
                               "width": "fill_container",
                               "descendants": {
                                 "dfaUV": {
-                                  "content": "IANA zone"
+                                  "content": "IANA time zone"
                                 },
                                 "N01hyx": {
                                   "content": "Europe/Belgrade"
@@ -53276,7 +53276,7 @@
                           "fontSize": "$actionText",
                           "fontWeight": "400",
                           "lineHeight": 1.36,
-                          "content": "The scheduler uses the latest committed HEAD at dispatch.",
+                          "content": "Each run uses the latest commit. Review the next three times before saving.",
                           "textGrowth": "fixed-width"
                         }
                       ]
@@ -53314,6 +53314,19 @@
                           "content": "Bug fix  ·  90s per stage"
                         }
                       ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "KtLX1",
+                      "name": "Codex disclosure",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "Codex receives the task, project file names, selected file contents and review evidence. Model calls may incur charges.",
+                      "textGrowth": "fixed-width"
                     }
                   ]
                 },
@@ -69956,362 +69969,10 @@
         },
         {
           "type": "frame",
-          "id": "y1Fa5",
+          "id": "S9PtW",
           "x": 3616,
           "y": 0,
-          "name": "W02b  /  New run · Uncommitted files",
-          "context": "Ready to start. Uncommitted files are information, so they get one muted line and never a warning. Show files expands the list.",
-          "width": 820,
-          "height": 700,
-          "stroke": "$line",
-          "strokeWidth": 1,
-          "strokeAlignment": "inner",
-          "fill": "$surface",
-          "cornerRadius": "$panelRadius",
-          "clip": true,
-          "children": [
-            {
-              "id": "Fy1Jx",
-              "type": "ref",
-              "ref": "l9mkvz",
-              "name": "Navigation",
-              "descendants": {
-                "WlaUI": {
-                  "fill": "$raised"
-                },
-                "MoWSB": {
-                  "fill": "$ink"
-                },
-                "aasoH": {
-                  "fill": "$ink"
-                }
-              }
-            },
-            {
-              "type": "frame",
-              "id": "zJHVu",
-              "name": "Workspace",
-              "width": "fill_container",
-              "height": "fill_container",
-              "layout": "vertical",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "KGVsg",
-                  "name": "Workspace toolbar",
-                  "width": "fill_container",
-                  "height": 64,
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "strokeAlignment": "inner",
-                  "gap": 14,
-                  "padding": [
-                    0,
-                    22
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "C9LAn",
-                      "name": "Collapse sidebar",
-                      "width": 17,
-                      "height": 17,
-                      "library": "lucide",
-                      "icon": "panel-left-close",
-                      "fill": "$muted"
-                    },
-                    {
-                      "type": "icon",
-                      "id": "NskWu",
-                      "name": "Back",
-                      "width": 16,
-                      "height": 16,
-                      "library": "lucide",
-                      "icon": "arrow-left",
-                      "fill": "$muted"
-                    },
-                    {
-                      "type": "text",
-                      "id": "xtIob",
-                      "name": "New run",
-                      "fill": "$ink",
-                      "fontFamily": "$ui",
-                      "fontSize": 19,
-                      "fontWeight": "600",
-                      "lineHeight": 1.34,
-                      "content": "New run"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "T9o2HZ",
-                      "name": "Flexible space",
-                      "width": "fill_container",
-                      "height": 1
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "Uf2FM",
-                  "name": "New run content",
-                  "width": "fill_container",
-                  "height": "fill_container",
-                  "layout": "vertical",
-                  "gap": 21,
-                  "padding": [
-                    20,
-                    22
-                  ],
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "mn5Jq",
-                      "name": "Pair",
-                      "width": "fill_container",
-                      "gap": "$gap",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "ojG8c",
-                          "name": "Codex  ·  3 attempts  ·  Local branch only",
-                          "fill": "$muted",
-                          "fontFamily": "$ui",
-                          "fontSize": "$actionText",
-                          "fontWeight": "450",
-                          "lineHeight": 1.36,
-                          "content": "Codex  ·  3 attempts  ·  Local branch only"
-                        },
-                        {
-                          "type": "frame",
-                          "id": "zQ8Wa",
-                          "name": "Flexible space",
-                          "width": "fill_container",
-                          "height": 1,
-                          "layout": "vertical"
-                        },
-                        {
-                          "type": "frame",
-                          "id": "y9RDCw",
-                          "name": "Sections",
-                          "gap": 5,
-                          "alignItems": "center",
-                          "children": [
-                            {
-                              "id": "kmTgt",
-                              "type": "ref",
-                              "ref": "ZUfHk",
-                              "name": "Run once",
-                              "variant": {
-                                "state": "selected"
-                              },
-                              "descendants": {
-                                "Z7rBg": {
-                                  "content": "Run once"
-                                }
-                              }
-                            },
-                            {
-                              "id": "Ai75Z",
-                              "type": "ref",
-                              "ref": "ZUfHk",
-                              "name": "Daily schedule",
-                              "variant": {
-                                "state": "idle"
-                              },
-                              "descendants": {
-                                "bUlPd": {
-                                  "content": "Daily schedule"
-                                }
-                              }
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "id": "bUyvK",
-                      "type": "ref",
-                      "ref": "k51XH",
-                      "name": "What should change?",
-                      "context": "Start at 62 px. Grow with wrapped lines, returns or pasted text up to eight visible lines, then scroll inside the field. Shrink when text is removed. Keep the action bar pinned.",
-                      "width": "fill_container",
-                      "variant": {
-                        "state": "default"
-                      },
-                      "descendants": {
-                        "dfaUV": {
-                          "content": "What should change?"
-                        },
-                        "W1MRFF": {
-                          "height": 62,
-                          "alignItems": "start"
-                        },
-                        "N01hyx": {
-                          "content": "Prevent duplicate reminders when a client retries a request."
-                        }
-                      }
-                    },
-                    {
-                      "id": "xYS2D",
-                      "type": "ref",
-                      "ref": "k51XH",
-                      "name": "How will we know it works?",
-                      "context": "Start at 62 px. Grow with wrapped lines, returns or pasted text up to eight visible lines, then scroll inside the field. Shrink when text is removed. Keep the action bar pinned.",
-                      "width": "fill_container",
-                      "variant": {
-                        "state": "default"
-                      },
-                      "descendants": {
-                        "dfaUV": {
-                          "content": "How will we know it works?"
-                        },
-                        "W1MRFF": {
-                          "height": 62,
-                          "alignItems": "start"
-                        },
-                        "N01hyx": {
-                          "content": "Retrying a request with the same ID creates just one reminder."
-                        }
-                      }
-                    },
-                    {
-                      "type": "text",
-                      "id": "Ag4fm",
-                      "name": "The foreman selects relevant files after launch. Cod",
-                      "width": "fill_container",
-                      "fill": "$muted",
-                      "fontFamily": "$ui",
-                      "fontSize": "$actionText",
-                      "fontWeight": "400",
-                      "lineHeight": 1.36,
-                      "content": "The foreman selects relevant files after launch. Codex receives the task and project context.",
-                      "textGrowth": "fixed-width"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "bCe3A",
-                      "name": "Actions",
-                      "gap": "$gap",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "id": "Q3Kke",
-                          "type": "ref",
-                          "ref": "w5aXL",
-                          "name": "Advanced settings",
-                          "variant": {
-                            "state": "secondary"
-                          },
-                          "descendants": {
-                            "b3YJL5": {
-                              "content": "Advanced settings"
-                            }
-                          }
-                        },
-                        {
-                          "type": "text",
-                          "id": "lC0Vr",
-                          "name": "Bug fix  ·  90s per stage",
-                          "fill": "$muted",
-                          "fontFamily": "$ui",
-                          "fontSize": "$actionText",
-                          "fontWeight": "450",
-                          "lineHeight": 1.36,
-                          "content": "Bug fix  ·  90s per stage"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "nOlBU",
-                      "name": "Uncommitted files",
-                      "width": "fill_container",
-                      "gap": 8,
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "iFkaI",
-                          "name": "Count",
-                          "fill": "$muted",
-                          "fontFamily": "$ui",
-                          "fontSize": "$actionText",
-                          "fontWeight": "400",
-                          "lineHeight": 1.36,
-                          "content": "40 uncommitted changes won’t be included."
-                        },
-                        {
-                          "type": "text",
-                          "id": "pDJGb",
-                          "name": "Show files",
-                          "fill": "$accent",
-                          "fontFamily": "$ui",
-                          "fontSize": "$actionText",
-                          "fontWeight": "500",
-                          "lineHeight": 1.36,
-                          "content": "Show files"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "UGLvs",
-                  "name": "Pinned actions",
-                  "width": "fill_container",
-                  "height": 58,
-                  "fill": "$chrome",
-                  "gap": "$gap",
-                  "padding": [
-                    12,
-                    16
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "Vb77r",
-                      "name": "Model calls may incur charges.",
-                      "width": "fill_container",
-                      "fill": "$muted",
-                      "fontFamily": "$ui",
-                      "fontSize": "$actionText",
-                      "fontWeight": "400",
-                      "lineHeight": 1.36,
-                      "content": "Model calls may incur charges.",
-                      "textGrowth": "fixed-width"
-                    },
-                    {
-                      "id": "DSCa1",
-                      "type": "ref",
-                      "ref": "w5aXL",
-                      "name": "Start run",
-                      "variant": {
-                        "state": "primary"
-                      },
-                      "descendants": {
-                        "vtvHt": {
-                          "content": "Start run"
-                        }
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "S9PtW",
-          "x": 4520,
-          "y": 0,
-          "name": "W02c  /  New run · Commit needs review",
+          "name": "W02b  /  New run · Commit needs review",
           "context": "Show one blocker at a time, above the form, with the action that fixes it. Hide problems this action also resolves. Repeat the reason beside Start run.",
           "width": 820,
           "height": 700,
@@ -70682,9 +70343,9 @@
         {
           "type": "frame",
           "id": "xPpJr",
-          "x": 5424,
+          "x": 4520,
           "y": 0,
-          "name": "W02d  /  New run · Workflow can’t run",
+          "name": "W02c  /  New run · Workflow can’t run",
           "context": "The same position and component for every blocker. The button opens the place to fix it.",
           "width": 820,
           "height": 700,
@@ -71055,9 +70716,9 @@
         {
           "type": "frame",
           "id": "kZdp9",
-          "x": 6328,
+          "x": 5424,
           "y": 0,
-          "name": "W02e  /  New run · Uncommitted workflow edits",
+          "name": "W02d  /  New run · Uncommitted workflow edits",
           "context": "Show this choice only when .factory/ on disk differs from the last commit. The last commit is the default.",
           "width": 820,
           "height": 700,

@@ -75,7 +75,7 @@ test("uncommitted factory edits stay out until a commit or a draft run", (t) => 
   const view = snapshot(store);
   assert.equal(view.activeRevision, revision);
   assert.equal(view.committed.status, "current");
-  assert.ok(view.dirtyFiles.includes(".factory/" + prompt));
+  assert.equal(view.dirty, true);
   assert.deepEqual(view.repository?.activeChanges, [prompt]);
   assert.deepEqual(view.repository?.uncommitted, [prompt]);
   assert.equal(view.repository?.activeCommitted, true);

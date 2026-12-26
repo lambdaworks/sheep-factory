@@ -180,47 +180,6 @@ function workflowVersion(v, body, hidden) {
   );
 }
 
-function uncommittedFiles(v, body) {
-  const { data: d } = v.state,
-    f = v.draft;
-  if (!d.dirty) return;
-  const files = d.dirtyFiles ?? [],
-    count = d.dirtyCount ?? files.length;
-  const label = count
-    ? count + " uncommitted " + (count === 1 ? "change" : "changes")
-    : "Uncommitted changes";
-  body.child(
-    row()
-      .gap(8)
-      .child(
-        note(
-          label +
-            (f.draftFactory
-              ? " outside the workflow won’t be included."
-              : " won’t be included."),
-        ),
-      )
-      .child(
-        files.length
-          ? button(
-              "dirty-files",
-              f.showFiles ? "Hide files" : "Show files",
-              (cx) => toggle(v, cx, "showFiles", !f.showFiles),
-              "link",
-            )
-              .px(0)
-              .text_color(theme().accent)
-          : null,
-      ),
-  );
-  if (!f.showFiles) return;
-  const list = stack().gap(4);
-  for (const file of files) list.child(path(file, v.narrow));
-  if (count > files.length)
-    list.child(note("and " + (count - files.length) + " more"));
-  body.child(list);
-}
-
 function toggle(v, cx, key, value) {
   v.draft[key] = value;
   v.state.notice = "";
@@ -638,7 +597,6 @@ export function intake(v, body) {
     body.child(
       note("Workflow updated from commit " + short(committed.commit) + "."),
     );
-  uncommittedFiles(v, body);
 }
 
 export function intakeActions(v) {

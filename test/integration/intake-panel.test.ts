@@ -91,7 +91,6 @@ test("rendering an unavailable remote choice keeps it until the user picks a tar
       type: input("Content"),
       seconds: input("300"),
       bugId: input(""),
-      showFiles: false,
       draftFactory: true,
     },
     state: { online: true, data: {} },
@@ -115,9 +114,6 @@ test("rendering an unavailable remote choice keeps it until the user picks a tar
       runs: [],
       codex: true,
       remoteRunners: [],
-      dirty: true,
-      dirtyCount: 40,
-      dirtyFiles: ["AGENTS.md"],
       ...extra,
     };
     labels.length = 0;
@@ -165,12 +161,8 @@ test("rendering an unavailable remote choice keeps it until the user picks a tar
   assert.deepEqual(opened, ["revision next", "yaml", "Runs r1"]);
 
   const ready = show({ repository: { ...edits, uncommitted: [] } });
-  assert.ok(ready.includes("40 uncommitted changes won’t be included."));
   assert.ok(!ready.includes("My edits"));
   assert.ok(!ready.includes("Foreman · Default"));
-  assert.ok(!ready.includes("AGENTS.md"));
-  actions.get("dirty-files")!();
-  assert.ok(show({}).includes("AGENTS.md"));
 
   const choice = show({ repository: edits });
   assert.ok(choice.includes("Last commit"));
