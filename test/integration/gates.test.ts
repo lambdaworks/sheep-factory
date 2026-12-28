@@ -1,7 +1,7 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { writeFileSync, readFileSync, mkdirSync } from "node:fs";
+import { existsSync, writeFileSync, readFileSync, mkdirSync } from "node:fs";
 import { workspace } from "../support/checkout.ts";
 import { branchFixture } from "../support/blueprint.ts";
 import { localCore } from "../support/core.ts";
@@ -238,6 +238,8 @@ test("targets cannot manufacture patch authority or supply their own stage conte
   assert.equal(report.state, "reported", report.reason);
   assert.ok(!report.branch && !report.candidate && !report.gate);
   assert.match(report.summary!, /summarize/);
+  assert.equal(load(store, "stage").cleaned, true);
+  assert.ok(!existsSync(report.work));
 });
 
 test("Visual preserves the order of decisions and the protected final disposition", (t) => {

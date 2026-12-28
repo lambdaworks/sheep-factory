@@ -94,6 +94,17 @@ export function elapsed(run, now) {
     ? seconds + "s"
     : Math.floor(seconds / 60) + "m " + (seconds % 60) + "s";
 }
+export function viewerTab(runId, terminals, panes) {
+  const addresses = new Set(
+    terminals
+      .filter((t) => t.labels?.["factory.viewer"] === runId)
+      .map((t) => t.address),
+  );
+  return (
+    panes.find((p) => p.terminal && addresses.has(p.terminal))?.tab ?? null
+  );
+}
+
 export function terminalFor(event, terminals) {
   return (
     typeof event.executionId === "string" &&

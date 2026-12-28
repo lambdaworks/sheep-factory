@@ -52,13 +52,17 @@ node "$cli" event pause "$id" "$review"
 
 ## Watch a run in Herdr panes
 
-To see each step of a run in its own pane, start the viewer in a Herdr space on the target checkout. Use the run ID from **Work → Runs** or the command that started the run.
+While Herdr Desktop is open, every active local run gets its own space on its worktree. The Spaces list shows it under the project's space, like a Herdr worktree, marked detached. Sheep Factory opens it in the background, so focus stays where it is. **Show run in Herdr** on the run page selects it. The first pane lists the steps and shows when the run needs a decision. Every other pane shows one step and its result. The panes only read the run, so closing one never stops it. Answer gates and review the patch in the panel or the CLI. Don't edit files in the worktree or use **Remove worktree** on it: changes there make the run stop for inspection and keep the worktree after the run ends.
+
+The space closes when the worktree is removed. Accepting or discarding a patch removes a clean worktree automatically, and so does the end of a report-only run. A failed or canceled run keeps its worktree and space until you dismiss it in **Work → Runs**. A worktree with changes is kept and its first pane says where it is. Remove it with `node "$cli" delivery cleanup "$run"` after you have saved what you need. If you add your own terminals to a run space, only the viewer panes close.
+
+To open the viewer for a run by hand, for example a run on a machine without Desktop:
 
 ```sh
-herdr-app do tab.new --name run --folder "$PWD" --argv "[\"node\",\"$factory/examples/herdr-panes/follow.mjs\",\"--run\",\"$run\"]"
+herdr-app do tab.new --name run --folder "$PWD" --argv "[\"node\",\"$factory/src/panel/run-panes.ts\",\"--run\",\"$run\",\"--project\",\"$PWD\"]"
 ```
 
-Set `factory` to the Sheep Factory folder and `run` to the run ID. The first pane lists the steps and shows when the run needs a decision. Every other pane shows one step and its result and stays open. The panes only read the run, so closing one never stops it. Answer gates and review the patch in the panel or the CLI. If the run uses another state directory, add `--home` and its path.
+Set `factory` to the Sheep Factory folder and `run` to the run ID. If the run uses another state directory, add `--home` and its path.
 
 ## GitHub webhooks
 

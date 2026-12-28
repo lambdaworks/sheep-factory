@@ -145,12 +145,14 @@ export function field(title, state, multi = false, height, feedback) {
   if (feedback?.helper) group.child(text(feedback.helper, t.muted, 13));
   return group;
 }
-export const icon = (name, color = theme().muted, size = 15) =>
-  svg("mods/sheep-factory/icons/" + name + ".svg")
+export const icon = (name, color = theme().muted, size = 15) => {
+  const glyph = svg("mods/sheep-factory/icons/" + name + ".svg")
     .w(size)
     .h(size)
     .flex_none()
     .text_color(color);
+  return name === "progress" ? glyph.spin(1200) : glyph;
+};
 
 export function projectMark(large = false) {
   const t = theme();

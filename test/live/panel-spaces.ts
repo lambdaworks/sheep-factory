@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { seed } from "../../src/delivery/demo.ts";
-import { create, drive } from "../../src/delivery/engine.ts";
+import { create, decide, drive } from "../../src/delivery/engine.ts";
 import { active, importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { install } from "../../src/panel/install.ts";
@@ -215,7 +215,8 @@ test("Herdr opens a space tab and follows a native notification back to its exac
   remote("shot", join(output, "H10.png"));
   remote("do", "space.new", JSON.stringify({ folder: home, name: "Other" }));
   create(db, "retry");
-  assert.equal(drive(db, localCore().core, "retry").state, "await_owner");
+  const retry = drive(db, localCore().core, "retry");
+  assert.equal(retry.state, "await_owner");
   const command = await reached("alert");
   await delay(450);
   remote("shot", join(output, "H11.png"));
@@ -226,6 +227,20 @@ test("Herdr opens a space tab and follows a native notification back to its exac
     state: "await_owner",
   });
   remote("shot", join(output, "H12.png"));
+  const spaceNames = (): string[] =>
+    JSON.parse(remote("ls")).spaces.map(
+      (space: { name: string }) => space.name,
+    );
+  async function runSpace(present: boolean) {
+    const shown = () => spaceNames().some((name) => name.startsWith("Run · "));
+    for (let i = 0; i < 150 && shown() !== present; i++) await delay(200);
+    assert.equal(shown(), present, JSON.stringify(spaceNames()));
+  }
+  await runSpace(true);
+  remote("shot", join(output, "run-space.png"));
+  decide(db, "retry", retry.gate!, "discard", "Desktop run tab check");
+  assert.ok(!existsSync(retry.work));
+  await runSpace(false);
   remote(
     "do",
     "space.new",

@@ -1,2 +1,3 @@
 export const node = null,
-  cli = null;
+  cli = null,
+  panes = null;

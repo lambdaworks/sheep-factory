@@ -130,3 +130,100 @@ export function reviewTarget(data, target) {
       c.comparison === target.comparison,
   );
 }
+
+function shorten(text) {
+  return text.length <= 40
+    ? text
+    : text.slice(0, 40).replace(/\s+\S*$/, "") + "…";
+}
+
+export function viewerRuns(terminalList, viewer) {
+  const runs = new Map();
+  if (!viewer) return runs;
+  for (const terminal of terminalList) {
+    const argv = Array.isArray(terminal.argv) ? terminal.argv : [];
+    const at = argv[1] === viewer ? argv.indexOf("--run") : -1;
+    const runId =
+      terminal.labels?.["factory.viewer"] ?? (at > 1 ? argv[at + 1] : null);
+    if (typeof runId !== "string" || !terminal.address) continue;
+    if (!runs.has(runId)) runs.set(runId, new Set());
+    runs.get(runId).add(terminal.address);
+  }
+  return runs;
+}
+
+export function runSpacePlan(
+  rows,
+  spaceList,
+  paneList,
+  terminalList,
+  launch,
+  opened,
+) {
+  const runs = viewerRuns(terminalList, launch.viewer);
+  const shown = new Map();
+  for (const pane of paneList)
+    for (const [runId, addresses] of runs)
+      if (pane.terminal && addresses.has(pane.terminal)) {
+        if (!shown.has(runId)) shown.set(runId, []);
+        shown.get(runId).push(pane);
+      }
+  const open = [],
+    close = [],
+    released = new Set(),
+    projects = new Set();
+  for (const row of rows.values()) {
+    const project = row.project;
+    for (const runId of project.released ?? []) released.add(runId);
+    if (!launch.viewer || !launch.node || projects.has(project.projectId))
+      continue;
+    projects.add(project.projectId);
+    for (const run of project.runTabs ?? []) {
+      if (shown.has(run.runId) || opened.has(run.runId)) continue;
+      open.push({
+        runId: run.runId,
+        args: {
+          name: "Run · " + (shorten(run.title) || run.runId),
+          folder: run.worktree,
+          tab: "Steps",
+          argv: [
+            launch.node,
+            launch.viewer,
+            "--run",
+            run.runId,
+            "--home",
+            project.home,
+            "--project",
+            project.root,
+          ],
+          focus: false,
+        },
+      });
+    }
+  }
+  const spaceOf = new Map(
+    spaceList.flatMap((space) => space.tabs.map((tab) => [tab.id, space.id])),
+  );
+  for (const runId of released) {
+    const ours = shown.get(runId);
+    if (!ours) continue;
+    for (const space of new Set(ours.map((pane) => spaceOf.get(pane.tab)))) {
+      if (!space) continue;
+      const inSpace = (pane) => spaceOf.get(pane.tab) === space;
+      const mine = ours.filter(inSpace);
+      if (mine.length === paneList.filter(inSpace).length)
+        close.push({
+          command: "space.close",
+          args: { id: space, confirmed: true },
+        });
+      else
+        for (const pane of mine)
+          close.push({ command: "pane.close", args: { pane: pane.pane } });
+    }
+  }
+  return { open, close };
+}
+
+export function runSpace(folder, project) {
+  return !!project.home && folder.startsWith(project.home + "/delivery-");
+}

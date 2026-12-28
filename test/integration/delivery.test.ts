@@ -26,6 +26,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   symlinkSync,
   mkdirSync,
   rmSync,
@@ -128,6 +129,8 @@ test("deliver one retry fix, rework offline case and accept only the frozen seco
       .map((row) => row.decision),
     ["rework", "accept"],
   );
+  assert.equal(load(store, "fix").cleaned, true);
+  assert.ok(!existsSync(done.work));
   assert.equal(clean(store, "fix").cleaned, true);
 });
 
@@ -147,11 +150,13 @@ test("worktree edits, branch collisions and missing evidence block acceptance", 
   writeFileSync(file, bytes);
   rmSync(join(store.root, "objects", run.evidence.check!));
   assert.throws(accept, /Missing or changed/);
+  writeFileSync(file, "user edits");
   assert.equal(
     decide(store, "risk", gate, "discard", "Lost evidence").state,
     "discarded",
   );
-  writeFileSync(file, "user edits");
+  assert.equal(readFileSync(file, "utf8"), "user edits");
+  assert.equal(load(store, "risk").cleaned, undefined);
   assert.throws(() => clean(store, "risk"), /unexpected/);
 });
 

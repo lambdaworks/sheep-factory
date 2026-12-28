@@ -15,11 +15,18 @@ import { load, save } from "./records.ts";
 import { consume, prepare } from "./stages.ts";
 import { current, update, stop, requestCancel, resume } from "./transitions.ts";
 import { finishAcceptance } from "./decision.ts";
+import { tidy, unchanged } from "./cleanup.ts";
 
 export { create } from "./intake.ts";
+export { clean } from "./cleanup.ts";
 export { decide } from "./decision.ts";
 
 export function drive(store: Store, core: Core, runId: string) {
+  const r = advance(store, core, runId);
+  return r.state === "reported" ? tidy(store, r) : r;
+}
+
+function advance(store: Store, core: Core, runId: string) {
   let r = load(store, runId);
   if (r.state === "accepting") return finishAcceptance(store, r);
   if (
@@ -268,40 +275,13 @@ export function dismiss(store: Store, runId: string, expectedVersion: unknown) {
   update(store, r, () => {
     let kept = false;
     if (!r.cleaned && existsSync(r.work)) {
-      verifyWorktree(r.root, r.work, store.root);
-      if (
-        !git(r.work, "status", "--porcelain", "--ignored") &&
-        git(r.work, "rev-parse", "HEAD") === r.workHead
-      ) {
+      if (unchanged(store, r)) {
         git(r.root, "worktree", "remove", r.work);
         r.cleaned = true;
       } else kept = true;
     }
     r.dismissed = { at: new Date().toISOString(), kept };
     save(store, r, "dismissed");
-  });
-  return r;
-}
-
-export function clean(store: Store, runId: string) {
-  const r = load(store, runId);
-  requireState(
-    ["reported", "discarded", "accepted", "canceled", "failed"].includes(
-      r.state,
-    ),
-    "Delivery is still active.",
-  );
-  if (r.cleaned) return r;
-  update(store, r, () => {
-    verifyWorktree(r.root, r.work, store.root);
-    requireState(
-      !git(r.work, "status", "--porcelain", "--ignored") &&
-        git(r.work, "rev-parse", "HEAD") === r.workHead,
-      "Preserve unexpected worktree edits for inspection.",
-    );
-    git(r.root, "worktree", "remove", r.work);
-    r.cleaned = true;
-    save(store, r, "cleaned");
   });
   return r;
 }

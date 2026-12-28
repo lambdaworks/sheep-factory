@@ -10,7 +10,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { install } from "../../src/panel/install.ts";
 import { seed } from "../../src/delivery/demo.ts";
@@ -80,6 +80,8 @@ export function privateDesktop(t: TestContext) {
         JSON.stringify(process.execPath) +
         ",cli=" +
         JSON.stringify(runner) +
+        ",panes=" +
+        JSON.stringify(resolve("src/panel/run-panes.ts")) +
         ";",
     );
 

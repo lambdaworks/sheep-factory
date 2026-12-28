@@ -1,11 +1,12 @@
 import { disconnected } from "../factory/revisions.ts";
-import { existsSync, lstatSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { pendingChanges } from "../activation/service.ts";
 import { CommandError } from "../contract.ts";
 import { validCheckout } from "./checkout.ts";
 import { projects } from "../projects/registry.ts";
 import {
+  mainCheckout,
   owningProject,
   projectIdentity,
   projectRoot,
@@ -19,8 +20,50 @@ const decisionStates = new Set([
   "exhausted",
 ]);
 
-function activity(store: Store) {
-  const project = { root: store.projectRoot, projectId: store.projectId };
+const endedStates = "'reported','accepted','discarded','failed','canceled'";
+
+function runTabs(store: Store, watched: string[]) {
+  const open = store.db
+    .prepare(
+      `SELECT d.run_id AS runId, substr(json_extract(e.snapshot,'$.task.task'),1,80) AS title,
+       json_extract(e.snapshot,'$.work') AS worktree
+     FROM deliveries d JOIN delivery_events e USING(project_id,run_id,version)
+     WHERE d.project_id=? AND d.state NOT IN (${endedStates}) ORDER BY d.rowid`,
+    )
+    .all(store.projectId)
+    .filter((r) => typeof r.worktree === "string" && existsSync(r.worktree));
+  const released = watched.length
+    ? store.db
+        .prepare(
+          `SELECT d.run_id AS runId, json_extract(e.snapshot,'$.work') AS worktree,
+       json_extract(e.snapshot,'$.cleaned') OR json_extract(e.snapshot,'$.dismissed') IS NOT NULL AS done
+     FROM deliveries d JOIN delivery_events e USING(project_id,run_id,version)
+     WHERE d.project_id=? AND d.run_id IN (SELECT value FROM json_each(?)) AND d.state IN (${endedStates})`,
+        )
+        .all(store.projectId, JSON.stringify(watched))
+        .filter(
+          (r) =>
+            r.done || typeof r.worktree !== "string" || !existsSync(r.worktree),
+        )
+        .map((r) => String(r.runId))
+    : [];
+  return {
+    home: store.root,
+    runTabs: open.map((r) => ({
+      runId: String(r.runId),
+      title: String(r.title ?? "").split("\n")[0] ?? "",
+      worktree: String(r.worktree),
+    })),
+    released,
+  };
+}
+
+function activity(store: Store, watched: string[]) {
+  const project = {
+    root: store.projectRoot,
+    projectId: store.projectId,
+    ...runTabs(store, watched),
+  };
   const row = store.db
     .prepare(
       "SELECT counts FROM factory_bindings JOIN project_settings USING(project_id) WHERE project_id=?",
@@ -53,12 +96,12 @@ function activity(store: Store) {
   };
 }
 
-function lookup(home: string, root: string) {
+function lookup(home: string, root: string, watched: string[]) {
   if (existsSync(home)) {
     try {
       const store = new Store(home, Date.now, root, "observe");
       try {
-        const data = activity(store);
+        const data = activity(store, watched);
         if (data) return data;
         if (disconnected(store))
           return validCheckout(root, 1500) ? { root, setup: true } : null;
@@ -111,12 +154,36 @@ export function panelProjects(store: Store, folders: unknown) {
   return { ...directory, projects: [...directory.projects, ...candidates] };
 }
 
-export function spaceActivity(home: string, folders: unknown) {
+function watchedRuns(runs: unknown) {
+  if (runs === undefined) return [];
+  if (
+    !Array.isArray(runs) ||
+    runs.length > 256 ||
+    !runs.every((r) => typeof r === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(r))
+  )
+    throw new CommandError("invalid", "Expected run IDs.");
+  return runs as string[];
+}
+
+function storeCheckout(home: string, root: string) {
+  if (!existsSync(home)) return root;
+  const store = realpathSync(home);
+  return root.startsWith(store + "/delivery-")
+    ? (mainCheckout(root) ?? root)
+    : root;
+}
+
+export function spaceActivity(home: string, request: unknown) {
+  const { folders, runs } =
+    request && !Array.isArray(request) && typeof request === "object"
+      ? (request as { folders?: unknown; runs?: unknown })
+      : { folders: request, runs: undefined };
+  const watched = watchedRuns(runs);
   const results = new Map<string, ReturnType<typeof lookup>>();
   return localFolders(folders).map((folder) => {
     try {
-      const root = projectRoot(folder);
-      if (!results.has(root)) results.set(root, lookup(home, root));
+      const root = storeCheckout(home, projectRoot(folder));
+      if (!results.has(root)) results.set(root, lookup(home, root, watched));
       return results.get(root) ?? null;
     } catch {
       return null;

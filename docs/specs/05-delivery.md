@@ -69,6 +69,8 @@ Any active stage can pause for input or inspection. Preserve the previous stage 
 
 Remove only factory-owned clean worktrees after confirming all processes stopped and the owner retained or discarded the patch. Keep unexpected edits for inspection. Never force cleanup of the user's checkout.
 
+Remove the worktree automatically after acceptance retains the branch, after a discard and when a report-only run ends, if no stage job remains and the worktree is unchanged. Do this after the decision commits, so a failed removal never changes the decision or its receipt. A failed or canceled run keeps its worktree until the owner dismisses it. A kept worktree stays until `delivery cleanup` succeeds. See [ADR 0062](../adr/0062-run-tabs.md).
+
 ## Iteration 04 CLI contract
 
 Codex tasks may include an optional `bugId` of 1–64 letters, digits, underscores or dashes. Use one stable ID for variants of a bug to exclude them from the same threshold comparison.

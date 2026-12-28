@@ -17,7 +17,7 @@ import { create, decide, drive } from "../../src/delivery/engine.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 
-const script = resolve("examples/herdr-panes/follow.mjs");
+const script = resolve("src/panel/run-panes.ts");
 
 function viewer(
   t: TestContext,
@@ -79,15 +79,26 @@ else {
 `,
   );
   chmodSync(join(bin, "herdr-app"), 0o755);
+  writeFileSync(
+    join(bin, "hc"),
+    `#!${process.execPath}
+require("node:fs").appendFileSync(${JSON.stringify(log)}, JSON.stringify(["hc", ...process.argv.slice(2)]) + "\\n");
+`,
+  );
+  chmodSync(join(bin, "hc"), 0o755);
   const env = { PATH: bin + ":" + process.env.PATH, HC_TERMINAL_ID: "t9" };
-  const home = ["--run", "watched", "--home", store.root];
-  const overview = await viewer(t, project, env, ...home);
+  const home = ["--run", "watched", "--home", store.root, "--project", project];
+  const overview = await viewer(t, root, env, ...home);
   assert.match(overview, /discarded/);
+  assert.match(overview, /Worktree removed/);
   assert.ok(existsSync(log), overview);
-  const calls = readFileSync(log, "utf8")
+  const lines = readFileSync(log, "utf8")
     .trim()
     .split("\n")
-    .map((line) => JSON.parse(line))
+    .map((line) => JSON.parse(line));
+  assert.deepEqual(lines[0], ["hc", "label", "t9", "factory.viewer=watched"]);
+  const calls = lines
+    .filter(([first]) => first !== "hc")
     .map(([, command, input]) => ({ command, ...JSON.parse(input) }));
   assert.deepEqual(
     calls.filter((c) => c.command === "pane.rename").map((c) => c.name),

@@ -9,6 +9,7 @@ import { ready } from "../factory/revisions.ts";
 import { verifyWorktree, git, publish, requireState, tree } from "./git.ts";
 import { load, save, verifyEvidence, type Run } from "./records.ts";
 import { current, stop, update } from "./transitions.ts";
+import { tidy } from "./cleanup.ts";
 
 export function passesReview(r: Run) {
   return (
@@ -48,7 +49,7 @@ export function finishAcceptance(store: Store, r: Run) {
         )
         .run(JSON.stringify(r), store.projectId, r.decision.requestId);
   });
-  return r;
+  return tidy(store, r);
 }
 
 export function decide(
@@ -219,5 +220,5 @@ export function decide(
         .run(store.projectId, requestId, payload, JSON.stringify(r));
   });
   if (r.branch && !store.db.isTransaction) return finishAcceptance(store, r);
-  return r;
+  return action === "discard" ? tidy(store, r) : r;
 }

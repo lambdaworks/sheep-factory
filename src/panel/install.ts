@@ -131,6 +131,8 @@ export function install(home: string, remove = false, runtimeRoot = root) {
           JSON.stringify(process.execPath) +
           ",cli=" +
           JSON.stringify(join(runtimeRoot, "src/cli.ts")) +
+          ",panes=" +
+          JSON.stringify(join(runtimeRoot, "src/panel/run-panes.ts")) +
           ";\n",
       );
       function check(path: string) {

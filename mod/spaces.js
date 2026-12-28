@@ -11,9 +11,10 @@ import {
   run,
   setShared,
   spaces,
+  terminals,
   window,
 } from "herdr";
-import { node, cli } from "./config.js";
+import * as config from "./config.js";
 import {
   localSpaces,
   decisionCount,
@@ -21,7 +22,10 @@ import {
   viewingProject,
   visibleKey,
   openSpace,
+  runSpace,
+  runSpacePlan,
   summary,
+  viewerRuns,
 } from "./space-model.js";
 
 const mark = "mods/sheep-factory/icons/crown-wave-16.svg";
@@ -32,6 +36,8 @@ const labels = {
   exhausted: "Attempt limit reached",
 };
 const menuKey = "sheep-factory.menu";
+const { node, cli } = config;
+const launch = { node, viewer: config.panes };
 const current = () => localSpaces(spaces(), panes(), focused());
 
 export function openFactoryAction(target) {
@@ -53,6 +59,7 @@ export class FactorySpaces {
     this.rows = new Map();
     this.baselines = new Map();
     this.alerts = new Map();
+    this.openedRuns = new Set();
     if (checking()) return;
     cx.spawn(async (cx) => {
       for (;;) {
@@ -111,11 +118,12 @@ export class FactorySpaces {
       return;
     }
     this.busy = true;
+    const runs = [...viewerRuns(terminals(), launch.viewer).keys()];
     cx.spawn(async (cx) => {
       try {
         const result = await exec(
           node,
-          [cli, "panel", "spaces", JSON.stringify(paths)],
+          [cli, "panel", "spaces", JSON.stringify({ folders: paths, runs })],
           { timeout: 10000 },
         );
         if (result.code !== 0) throw Error();
@@ -141,6 +149,7 @@ export class FactorySpaces {
         }
         this.baselines = baselines;
         this.rows = next;
+        this.followRuns(next);
       } catch {
         this.rows.clear();
       } finally {
@@ -149,9 +158,29 @@ export class FactorySpaces {
       }
     });
   }
+  followRuns(rows) {
+    const plan = runSpacePlan(
+      rows,
+      spaces(),
+      panes(),
+      terminals(),
+      launch,
+      this.openedRuns,
+    );
+    for (const space of plan.open) {
+      this.openedRuns.add(space.runId);
+      run("space.new", space.args);
+    }
+    for (const step of plan.close) run(step.command, step.args);
+  }
   menuAction(space) {
     const row = this.rows.get(space.id);
-    if (!row || space.machine || (!row.project.setup && !row.project.projectId))
+    if (
+      !row ||
+      space.machine ||
+      runSpace(row.folder, row.project) ||
+      (!row.project.setup && !row.project.projectId)
+    )
       return null;
     const { id } = space;
     if (current().find((s) => s.id === id)?.folder !== row.folder) return null;
@@ -165,7 +194,13 @@ export class FactorySpaces {
   }
   indicator(space, t) {
     const row = this.rows.get(space.id);
-    if (!row || row.project.setup || space.machine) return div().size(0);
+    if (
+      !row ||
+      row.project.setup ||
+      space.machine ||
+      runSpace(row.folder, row.project)
+    )
+      return div().size(0);
     const p = row.project;
     const count = decisionCount(p);
     const color = count ? t.ansi3 : p.running ? t.accent : t.muted;

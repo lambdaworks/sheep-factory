@@ -1,6 +1,7 @@
 import { answers, gateActions, gateDetails, gateView } from "./gates.js";
+import * as host from "herdr";
 import { theme, run, terminals } from "herdr";
-import { label, terminalFor, elapsed } from "../model.js";
+import { label, terminalFor, elapsed, viewerTab } from "../model.js";
 import {
   short,
   row,
@@ -34,6 +35,34 @@ import { acceptanceBlocker, canDecide, checkSummary } from "./run-model.js";
 function spaceName(r) {
   const title = (r.task?.task ?? r.runId).split("\n")[0].trim();
   return title.length > 40 ? title.slice(0, 39).trimEnd() + "…" : title;
+}
+
+function runTab(r) {
+  return viewerTab(r.runId, terminals(), host.panes?.() ?? []);
+}
+
+function worktreeButton(r) {
+  return button(
+    "open-worktree",
+    runTab(r) ? "Show run in Herdr" : "Open worktree in Herdr",
+    () => {
+      const tab = runTab(r);
+      const space = tab
+        ? host.spaces?.().find((s) => s.tabs.some((t) => t.id === tab))
+        : null;
+      if (!space)
+        return run("space.new", {
+          name: spaceName(r),
+          folder: r.worktree,
+          focus: true,
+        });
+      run("space.select", { id: space.id });
+      run("tab.select", { id: tab });
+    },
+  ).tooltip(
+    r.worktree +
+      " · Look, don’t edit: changes here make the run fail its checks.",
+  );
 }
 
 function terminalButton(id, event) {
@@ -855,19 +884,7 @@ function endedView(v, body, r) {
         cx.notify();
       }),
     );
-  if (r.worktree)
-    actions.child(
-      button("open-worktree", "Open worktree in Herdr", () =>
-        run("space.new", {
-          name: spaceName(r),
-          folder: r.worktree,
-          focus: true,
-        }),
-      ).tooltip(
-        r.worktree +
-          " · Look, don’t edit: changes here make the run fail its checks.",
-      ),
-    );
+  if (r.worktree) actions.child(worktreeButton(r));
   body.child(actions);
 }
 
@@ -966,21 +983,7 @@ export function detail(v, body, r) {
           ". Quality and Improve leave this run out.",
       ),
     );
-  if (r.worktree && !ended(r))
-    body.child(
-      row().child(
-        button("open-worktree", "Open worktree in Herdr", () =>
-          run("space.new", {
-            name: spaceName(r),
-            folder: r.worktree,
-            focus: true,
-          }),
-        ).tooltip(
-          r.worktree +
-            " · Look, don’t edit: changes here make the run fail its checks.",
-        ),
-      ),
-    );
+  if (r.worktree && !ended(r)) body.child(row().child(worktreeButton(r)));
   const tabs = row().gap(5);
   for (const [key, title] of options)
     tabs.child(

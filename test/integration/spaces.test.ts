@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { existsSync, mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { seed } from "../../src/delivery/demo.ts";
-import { create, drive } from "../../src/delivery/engine.ts";
+import { create, decide, drive } from "../../src/delivery/engine.ts";
+import { load } from "../../src/delivery/records.ts";
 import { git } from "../../src/delivery/git.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
@@ -126,8 +127,21 @@ test("space discovery does not enroll checkouts and reports only opted-in decisi
     resolveFactory(join(project, ".factory")),
     true,
   );
-  const privateProject = { root: project, projectId: store.projectId };
   create(store, "retry");
+  const retry = load(store, "retry");
+  const privateProject = {
+    root: project,
+    projectId: store.projectId,
+    home: store.root,
+    runTabs: [
+      {
+        runId: "retry",
+        title: retry.task.task.slice(0, 80),
+        worktree: retry.work,
+      },
+    ],
+    released: [],
+  };
   assert.deepEqual(spaceActivity(home, folders), [
     privateProject,
     { root: other },
@@ -291,4 +305,173 @@ test("missing comparison evidence keeps the last verified baseline while deliver
     ).items,
     [],
   );
+});
+
+test("run tabs follow active runs, resolve worktree folders and release removed worktrees", (t) => {
+  const { root, open } = workspace(t);
+  const project = join(root, "reminders"),
+    home = join(root, "state");
+  seed(project, { factory: true });
+  const store = open(project);
+  importFactory(store, resolveFactory(join(project, ".factory")), true);
+  create(store, "watched");
+  const run = drive(store, localCore().core, "watched");
+  assert.equal(run.state, "await_owner");
+  type Activity = {
+    root: string;
+    runTabs: { runId: string; worktree: string }[];
+    released: string[];
+  };
+  const [inside] = spaceActivity(home, {
+    folders: [run.work],
+    runs: [],
+  }) as Activity[];
+  assert.equal(inside!.root, project);
+  assert.deepEqual(
+    inside!.runTabs.map((r) => r.runId),
+    ["watched"],
+  );
+  assert.equal(inside!.runTabs[0]!.worktree, run.work);
+  assert.deepEqual(inside!.released, []);
+  decide(store, "watched", run.gate!, "discard", "Not needed");
+  assert.ok(!existsSync(run.work));
+  const [after] = spaceActivity(home, {
+    folders: [project],
+    runs: ["watched", "elsewhere"],
+  }) as Activity[];
+  assert.deepEqual(after!.runTabs, []);
+  assert.deepEqual(after!.released, ["watched"]);
+  assert.throws(
+    () => spaceActivity(home, { folders: [project], runs: ["../x"] }),
+    /run IDs/,
+  );
+});
+
+test("run space plans open each active run once and close only viewer panes after release", () => {
+  const launch = { node: "/node", viewer: "/factory/src/panel/run-panes.ts" };
+  const viewer = (address: string, runId: string, step?: string) => ({
+    address,
+    argv: [
+      "/node",
+      launch.viewer,
+      "--run",
+      runId,
+      "--home",
+      "/state",
+      ...(step ? ["--step", step] : []),
+    ],
+  });
+  const project = (runTabs: object[], released: string[] = []) => ({
+    folder: "/repo",
+    project: {
+      root: "/repo",
+      projectId: "p",
+      home: "/state",
+      runTabs,
+      released,
+    },
+  });
+  const active = {
+    runId: "new",
+    title: "Fix duplicate reminders after retrying a lost save response",
+    worktree: "/state/delivery-1/work",
+  };
+  const rows = new Map([
+    ["s1", project([active])],
+    ["s2", project([active])],
+  ]);
+  const opened = new Set<string>();
+  const first = model.runSpacePlan(rows, [], [], [], launch, opened);
+  assert.deepEqual(first.open, [
+    {
+      runId: "new",
+      args: {
+        name: "Run · Fix duplicate reminders after retrying…",
+        folder: active.worktree,
+        tab: "Steps",
+        argv: [
+          "/node",
+          launch.viewer,
+          "--run",
+          "new",
+          "--home",
+          "/state",
+          "--project",
+          "/repo",
+        ],
+        focus: false,
+      },
+    },
+  ]);
+  assert.deepEqual(first.close, []);
+  opened.add("new");
+  assert.deepEqual(
+    model.runSpacePlan(rows, [], [], [], launch, opened).open,
+    [],
+  );
+  assert.deepEqual(
+    model.runSpacePlan(
+      rows,
+      [],
+      [],
+      [],
+      { node: "/node", viewer: null },
+      new Set(),
+    ).open,
+    [],
+  );
+
+  const terminals = [
+    viewer("t1", "old"),
+    viewer("t2", "old", "e1"),
+    viewer("t3", "mixed"),
+    { address: "t4", argv: ["/bin/zsh"] },
+    { address: "t5", labels: { "factory.viewer": "kept" } },
+  ];
+  const panes = [
+    { pane: "p1", tab: "a", terminal: "t1" },
+    { pane: "p2", tab: "a", terminal: "t2" },
+    { pane: "p3", tab: "b", terminal: "t3" },
+    { pane: "p4", tab: "b", terminal: "t4" },
+    { pane: "p5", tab: "c", terminal: "t5" },
+  ];
+  assert.deepEqual(
+    [...model.viewerRuns(terminals, launch.viewer).keys()],
+    ["old", "mixed", "kept"],
+  );
+  const spaceList = [
+    { id: "run-old", tabs: [{ id: "a" }] },
+    { id: "run-mixed", tabs: [{ id: "b" }] },
+    { id: "run-kept", tabs: [{ id: "c" }] },
+  ];
+  const released = new Map([["s1", project([], ["old", "mixed"])]]);
+  assert.deepEqual(
+    model.runSpacePlan(released, spaceList, panes, terminals, launch, new Set())
+      .close,
+    [
+      { command: "space.close", args: { id: "run-old", confirmed: true } },
+      { command: "pane.close", args: { pane: "p3" } },
+    ],
+  );
+  const home = { home: "/state" };
+  assert.equal(model.runSpace("/state/delivery-1/work", home), true);
+  assert.equal(model.runSpace("/repo", home), false);
+  assert.equal(model.runSpace("/state/delivery-1/work", {}), false);
+});
+
+test("the run page finds the run tab by its viewer label", async () => {
+  const { viewerTab } = await import(
+    new URL("../../mod/model.js", import.meta.url).href
+  );
+  const terminals = [
+    { address: "t1", labels: { "factory.viewer": "run-a" } },
+    { address: "t2", labels: { "factory.execution": "e1" } },
+  ];
+  const panes = [
+    { pane: "p0", tab: "mine", terminal: null },
+    { pane: "p1", tab: "viewer", terminal: "t1" },
+    { pane: "p2", tab: "job", terminal: "t2" },
+  ];
+  assert.equal(viewerTab("run-a", terminals, panes), "viewer");
+  assert.equal(viewerTab("run-b", terminals, panes), null);
 });
