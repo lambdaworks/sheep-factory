@@ -136,6 +136,7 @@ function thinkingChoices(
         s.pending,
       )
         .h(27)
+        .bg(selected ? t.solid : t.chrome)
         .px(choices.length > 4 ? 4 : 8)
         .flex_auto()
         .selected(selected),
@@ -149,7 +150,7 @@ function thinkingChoices(
     heading.child(
       button(
         "reasoning-inherit",
-        "↶  Reset",
+        row().gap(7).child(icon("reset", t.accent)).child("Reset"),
         select("inherit"),
         "link",
         s.pending || current === "inherit",
@@ -270,7 +271,11 @@ export function modelField(v, title, input, settings, options = {}) {
     .disabled(s.pending)
     .cursor_pointer()
     .hover((el) => el.bg(t.selected))
-    .accessibility_label(description)
+    .accessibility_label(description);
+  const value = row()
+    .gap(11)
+    .flex_nowrap()
+    .min_w(0)
     .child(
       text(model)
         .font_medium()
@@ -280,13 +285,21 @@ export function modelField(v, title, input, settings, options = {}) {
   if (open || error)
     trigger.border_1().border_color(open ? t.accent : t.blocked);
   if (reasoning)
-    trigger.child(
-      text("  │  " + levelName(settings.reasoning), t.foreground, 12)
-        .truncate()
-        .min_w(0),
-    );
-  if (overrides.length) trigger.child(text("  ●", t.accent, 10));
-  trigger.child(icon(open ? "up" : "down", t.muted, 14));
+    value
+      .child(stack().w(1).h(14).flex_none().bg(t.muted))
+      .child(
+        text(levelName(settings.reasoning), t.foreground, 12)
+          .truncate()
+          .min_w(0),
+      );
+  if (overrides.length)
+    value.child(stack().w(7).h(7).flex_none().rounded(4).bg(t.accent));
+  trigger.child(value).child(
+    row()
+      .flex_none()
+      .pl(11)
+      .child(icon(open ? "up" : "down", t.muted, 14)),
+  );
   if (width) trigger.w(width).justify_between();
   const worker = options.workerProfile && !options.inline;
   const below = worker
@@ -327,7 +340,7 @@ export function modelField(v, title, input, settings, options = {}) {
     const height = above ? 320 : below;
     const visibleRows = height < 280 ? 2 : height < 350 ? 3 : 6;
     const frame = stack()
-      .w(stackFields(v) ? 316 : 370)
+      .w(stackFields(v) ? 316 : Math.max(370, (right && width) || 0))
       .max_h(height)
       .gap(3)
       .p(12)
@@ -346,10 +359,13 @@ export function modelField(v, title, input, settings, options = {}) {
       header.child(head);
     }
     frame.child(header.child(searchModels(v)));
+    const rows =
+      results.length + (query ? 0 : Number(!!defaults) + Number(!!allowCodex));
+    const scrolls = rows > visibleRows;
     const list = stack()
       .id("model-results")
       .gap(3)
-      .pr(5)
+      .pr(scrolls ? 14 : 0)
       .flex_initial()
       .min_h(28)
       .overflow_y_scroll()
@@ -399,22 +415,23 @@ export function modelField(v, title, input, settings, options = {}) {
       );
     if (!query && allowCodex)
       choice("codex", "Codex default", "", !id && !inherited);
-    if (query || models.length || defaults || allowCodex)
-      frame.child(
-        stack()
-          .relative()
-          .gap(0)
-          .flex_initial()
-          .min_h(28)
-          .max_h(visibleRows * 31 - 3)
-          .child(list)
-          .child(
-            Scrollbar.vertical("model-results")
-              .absolute()
-              .inset_0()
-              .mode("always"),
-          ),
-      );
+    if (query || models.length || defaults || allowCodex) {
+      const box = stack()
+        .relative()
+        .gap(0)
+        .flex_initial()
+        .min_h(28)
+        .max_h(visibleRows * 31 - 3)
+        .child(list);
+      if (scrolls)
+        box.child(
+          Scrollbar.vertical("model-results")
+            .absolute()
+            .inset_0()
+            .mode("always"),
+        );
+      frame.child(box);
+    }
     const menu = stack().gap(3);
     if (s.customModel || custom) {
       menu.child(

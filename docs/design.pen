@@ -4006,34 +4006,43 @@
                   "alignItems": "center",
                   "children": [
                     {
-                      "type": "text",
-                      "id": "V23Ne",
-                      "name": "Label",
-                      "fill": "$ink",
-                      "fontFamily": "$ui",
-                      "fontSize": "$actionText",
-                      "fontWeight": "550",
-                      "lineHeight": 1.36,
-                      "content": "gpt-5"
-                    },
-                    {
-                      "type": "rectangle",
-                      "id": "RONOl",
-                      "name": "Divider",
-                      "width": 1,
-                      "height": 14,
-                      "fill": "$dim"
-                    },
-                    {
-                      "type": "text",
-                      "id": "Rm4bx",
-                      "name": "Thinking",
-                      "fill": "$ink",
-                      "fontFamily": "$ui",
-                      "fontSize": "$actionText",
-                      "fontWeight": "500",
-                      "lineHeight": 1.36,
-                      "content": "Medium"
+                      "type": "frame",
+                      "id": "N4HPRX",
+                      "name": "Value",
+                      "gap": 11,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "V23Ne",
+                          "name": "Label",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "550",
+                          "lineHeight": 1.36,
+                          "content": "gpt-5"
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "RONOl",
+                          "name": "Divider",
+                          "width": 1,
+                          "height": 14,
+                          "fill": "$dim"
+                        },
+                        {
+                          "type": "text",
+                          "id": "Rm4bx",
+                          "name": "Thinking",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "500",
+                          "lineHeight": 1.36,
+                          "content": "Medium"
+                        }
+                      ]
                     },
                     {
                       "type": "icon",
@@ -4065,43 +4074,52 @@
                   "alignItems": "center",
                   "children": [
                     {
-                      "type": "text",
-                      "id": "O7Zu2",
-                      "name": "Label",
-                      "fill": "$ink",
-                      "fontFamily": "$ui",
-                      "fontSize": "$actionText",
-                      "fontWeight": "550",
-                      "lineHeight": 1.36,
-                      "content": "gpt-5"
-                    },
-                    {
-                      "type": "rectangle",
-                      "id": "COeVd",
-                      "name": "Divider",
-                      "width": 1,
-                      "height": 14,
-                      "fill": "$dim"
-                    },
-                    {
-                      "type": "text",
-                      "id": "iEKsy",
-                      "name": "Thinking",
-                      "fill": "$ink",
-                      "fontFamily": "$ui",
-                      "fontSize": "$actionText",
-                      "fontWeight": "500",
-                      "lineHeight": 1.36,
-                      "content": "Medium"
-                    },
-                    {
-                      "type": "rectangle",
-                      "id": "q0k8Kh",
-                      "name": "Worker override",
-                      "width": 7,
-                      "height": 7,
-                      "fill": "$accent",
-                      "cornerRadius": 4
+                      "type": "frame",
+                      "id": "i6bCRW",
+                      "name": "Value",
+                      "gap": 11,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "O7Zu2",
+                          "name": "Label",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "550",
+                          "lineHeight": 1.36,
+                          "content": "gpt-5"
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "COeVd",
+                          "name": "Divider",
+                          "width": 1,
+                          "height": 14,
+                          "fill": "$dim"
+                        },
+                        {
+                          "type": "text",
+                          "id": "iEKsy",
+                          "name": "Thinking",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "500",
+                          "lineHeight": 1.36,
+                          "content": "Medium"
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "q0k8Kh",
+                          "name": "Worker override",
+                          "width": 7,
+                          "height": 7,
+                          "fill": "$accent",
+                          "cornerRadius": 4
+                        }
+                      ]
                     },
                     {
                       "type": "icon",

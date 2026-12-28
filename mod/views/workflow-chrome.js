@@ -170,10 +170,10 @@ export function editorHeading(v, info, toolbar) {
         .child(
           link(
             "undo-stage",
-            "↶  Undo",
+            "Undo",
             (cx) =>
               v.factoryAction(cx, "workflow", { kind: "undo", stage: added }),
-            null,
+            "reset",
             s.pending,
           ).h(22),
         ),
