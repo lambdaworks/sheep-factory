@@ -8,7 +8,11 @@ Entity: `deliveries.state` with `version`. The latest full snapshot is in `deliv
 
 | From | To | Trigger | Code |
 | --- | --- | --- | --- |
-| none | running (scope, attempt 1) | Owner starts a run | `create`, `src/delivery/intake.ts` |
+| none | running (scope, attempt 1) | Owner starts a run while the project and machine have a working slot | `create`, `src/delivery/intake.ts` |
+| none | queued | Owner starts a run while either limit is reached | `create` |
+| queued | running | A slot frees up and the run is oldest in its project queue | `admit`, `src/delivery/queue.ts` |
+| queued | failed | The worktree can’t be created on admission | `admit` |
+| queued | canceled | Owner cancels before it starts | `requestCancel`, `src/delivery/transitions.ts` |
 | running | running, job claimed | Coordinator prepares the next stage | `prepare`, `src/delivery/stages.ts` via `drive` |
 | running | running, next stage, job cleared | Verified result consumed | `consume`, `src/delivery/stages.ts` |
 | running | inspection | Route conflict, isolation or credential lost, Core unavailable, no unique terminal, blocked worker, unconfirmed wait, unknown Core state | `consume`, `drive`, `src/delivery/engine.ts` |
@@ -81,7 +85,7 @@ Entities: `schedules.enabled` and `cursor`, and `occurrences.status` keyed by pr
 
 - A schedule is added paused. Enable, pause and disable change `enabled` and reset `cursor` only when the value changes. Authorizing sets `enabled=1` and `cursor=now`. A factory or automation change, activation or rebind disables it.
 - An occurrence is inserted as `missed` (slot before the tick time), `coalesced` (one already pending) or `pending`. At most one is pending per schedule.
-- `pending` moves to `stale`, `disabled`, `submitted`, `failed` or `claimed`. It stays `pending` while no delivery slot is free. `claimed` (benchmarks) records the running process in `occurrences.pid` and moves to `completed`, `failed` or the report state. A tick closes a claim whose process is gone: it cancels the unfinished plan and records `failed`, or keeps the result of a plan that finished.
+- `pending` moves to `stale`, `disabled`, `submitted`, `failed` or `claimed`. A delivery occurrence submits its run, which queues when no slot is free. A benchmark stays `pending` while no slot is free. `claimed` (benchmarks) records the running process in `occurrences.pid` and moves to `completed`, `failed` or the report state. A tick closes a claim whose process is gone: it cancels the unfinished plan and records `failed`, or keeps the result of a plan that finished.
 - The cursor follows the clock. When the clock moves back past the cursor, the tick resets it. Occurrence keys stop a slot from running twice.
 - A tick claims every enabled schedule at the same time before it runs any claimed benchmark. A long benchmark cannot turn later slots into misses.
 - The tick re-wakes submitted runs that are still active, which covers a crash between commit and wake.

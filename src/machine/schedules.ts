@@ -16,7 +16,8 @@ export { history, schedules } from "./schedule-list.ts";
 import { submit } from "../delivery/submit.ts";
 import { wake } from "../delivery/coordinator.ts";
 import type { Core } from "../runtime/core.ts";
-import { capacity } from "../projects/registry.ts";
+import { hasSlot } from "../projects/registry.ts";
+import { admit } from "../delivery/queue.ts";
 import { calendar, minute, preview } from "./calendar.ts";
 import { cancelBenchmark, runBenchmark } from "../benchmark/project.ts";
 import { prepare } from "../benchmark/plan.ts";
@@ -259,6 +260,9 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
   try {
     tickEvents(store, core, dispatch);
   } catch {}
+  try {
+    for (const runId of admit(store)) dispatch(store, runId);
+  } catch {}
   const p = store.projectId,
     db = store.db;
   let plan:
@@ -394,15 +398,17 @@ export async function tick(store: Store, core: Core, dispatch = wake) {
         ).run(p, key);
         return;
       }
-      const { used, limit } = capacity(store);
       if (
-        used >= limit ||
         db
           .prepare(
-            "SELECT 1 FROM deliveries WHERE project_id=? AND state NOT IN ('reported','accepted','discarded','canceled','failed')",
+            "SELECT 1 FROM occurrences o JOIN schedules s USING(project_id,id) JOIN deliveries d ON d.project_id=o.project_id AND d.run_id=o.run_id WHERE o.project_id=? AND (o.id=? OR json_extract(s.spec,'$.automation')=?) AND d.state IN ('queued','running','canceling','accepting')",
           )
-          .get(p)
+          .get(p, key, "automation" in spec ? (spec.automation ?? null) : null)
       ) {
+        record("pending", "Waiting for the previous run of this schedule.");
+        return;
+      }
+      if (spec.adapter === "benchmark" && !hasSlot(store)) {
         record("pending", "Waiting for a delivery slot.");
         return;
       }

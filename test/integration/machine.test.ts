@@ -26,6 +26,7 @@ import { benchmarkDemo } from "../../src/benchmark/demo.ts";
 import { active, importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { projects, manage, capacity } from "../../src/projects/registry.ts";
+import { admit } from "../../src/delivery/queue.ts";
 import { calendar } from "../../src/machine/calendar.ts";
 import {
   configure,
@@ -91,10 +92,10 @@ test("same-name checkout isolation, aliases, capacity, stale actions and explici
       }),
     /Project changed/,
   );
-  assert.throws(() => create(b.store, "same"), /limit/);
+  assert.equal(create(b.store, "same").state, "queued");
   manage(b.store, "limit", "2");
-  create(b.store, "same");
-  assert.throws(() => create(b.store, "second"), /owns/);
+  assert.deepEqual(admit(b.store), ["same"]);
+  assert.equal(create(b.store, "second").state, "queued");
   const listing = projects(b.store);
   assert.equal(listing.used, 2);
   assert.deepEqual(
@@ -1093,16 +1094,22 @@ test("a queued event survives an unavailable Core and links its retries to the r
       false,
       observe,
     );
-  create(store, "holder");
-  emit("late");
-  assert.equal(eventHistory(store, trigger.id)[0]?.status, "pending");
-  cancel(store, offline, "holder");
   const down = {
     ...offline,
     capabilities: (): never => {
       throw Error("spawn hc ENOENT");
     },
   };
+  emitEvent(
+    store,
+    down,
+    "deployment.failed",
+    "late",
+    { service: "reminders" },
+    false,
+    observe,
+  );
+  assert.equal(eventHistory(store, trigger.id)[0]?.status, "pending");
   await tick(store, down, observe);
   const waiting = eventHistory(store, trigger.id)[0];
   assert.equal(waiting?.status, "pending");
@@ -1176,7 +1183,7 @@ test("upgrading from schema 22 keeps the owner of a running benchmark claim", (t
     adapter: "demo",
   });
   store.db.exec(
-    "DROP TABLE factory_disconnects; DROP TABLE live_events; DROP TABLE webhook_receipts; ALTER TABLE occurrences DROP COLUMN pid; ALTER TABLE factory_checkout DROP COLUMN committed; ALTER TABLE factory_checkout DROP COLUMN pending; PRAGMA user_version=22",
+    "ALTER TABLE project_settings DROP COLUMN parallel; DROP TABLE factory_disconnects; DROP TABLE live_events; DROP TABLE webhook_receipts; ALTER TABLE occurrences DROP COLUMN pid; ALTER TABLE factory_checkout DROP COLUMN committed; ALTER TABLE factory_checkout DROP COLUMN pending; PRAGMA user_version=22",
   );
   const insert = store.db.prepare(
     "INSERT INTO occurrences VALUES(?,?,?,?,?,NULL)",

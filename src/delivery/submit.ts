@@ -89,7 +89,17 @@ export function submitRemote(
 ) {
   return withReceipt(store, data, fields, () => {
     try {
-      return transaction(store.db, () => start(store, core, data));
+      return transaction(store.db, () => {
+        if (
+          store.db
+            .prepare(
+              "SELECT 1 FROM deliveries WHERE project_id=? AND state NOT IN ('reported','accepted','discarded','failed','canceled')",
+            )
+            .get(store.projectId)
+        )
+          throw new CommandError("busy", "Another delivery owns this project.");
+        return start(store, core, data);
+      });
     } catch (error) {
       if (error instanceof CommandError)
         return { noStart: error.message.slice(0, 256) };

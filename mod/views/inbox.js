@@ -1,7 +1,7 @@
 import { eventList } from "./event-deliveries.js";
 import { ready } from "./setup.js";
 import { theme } from "herdr";
-import { active, elapsed, label } from "../model.js";
+import { active, elapsed, label, parallelNote, queueLine } from "../model.js";
 import { stack, row, text, note, button, badge, icon } from "./shared.js";
 
 import { workList, record, runTime, status } from "./work-ui.js";
@@ -102,6 +102,59 @@ function group(items) {
   return box;
 }
 
+function cancelQueued(v, r) {
+  return button(
+    "cancel-" + r.runId,
+    "Cancel",
+    (cx) =>
+      v.submit(cx, {
+        command: "cancel",
+        runId: r.runId,
+        expectedVersion: r.version,
+      }),
+    "",
+    v.state.pending,
+  );
+}
+
+function queuedRuns(v, body, runs) {
+  const t = theme();
+  body.child(
+    row()
+      .justify_between()
+      .flex_none()
+      .child(note("Queued  ·  " + runs.length))
+      .child(
+        button(
+          "parallel-runs",
+          row()
+            .gap(6)
+            .child(icon("gauge", t.accent, 14))
+            .child(text("Change parallel runs", t.accent, 13)),
+          (cx) => v.navigate(cx, "Machines"),
+          "link",
+        ).px(0),
+      ),
+  );
+  body.child(
+    workList(
+      runs.map((r) =>
+        record(
+          v,
+          r.title,
+          [
+            r.runId,
+            "Queued " + runTime(r.started, v.state.data.refreshed),
+            queueLine(r.queuePosition),
+          ].join("  ·  "),
+          badge("queued"),
+          cancelQueued(v, r),
+        ),
+      ),
+    ),
+  );
+}
+
 function runRow(v, r) {
   const s = v.state;
   const time = runTime(r.updated, s.data.refreshed);
@@ -127,6 +180,15 @@ function runRow(v, r) {
   if (s.page === "Work") {
     const t = theme();
     if (live) return liveRow(v, r, action);
+    if (r.state === "queued")
+      return inboxItem(
+        v,
+        r.title,
+        "Queued  ·  " + queueLine(r.queuePosition),
+        action,
+        "pause",
+        t.muted,
+      );
     if (!active(r)) {
       const record = row()
         .flex_1()
@@ -249,16 +311,24 @@ export function listing(v, body, work) {
   if (s.page === "Work" && remoteRuns(v, body)) return;
   if (s.page === "Runs") {
     eventList(v, body);
-    const shown = d.runs.filter((r) => !r.dismissed),
+    const queued = d.runs
+        .filter((r) => r.state === "queued")
+        .sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0)),
+      shown = d.runs.filter((r) => !r.dismissed && r.state !== "queued"),
       hidden = d.runs.filter((r) => r.dismissed);
     if (!d.runs.length)
       body.child(note("Your first delivery will appear here."));
     else {
+      if (queued.length) queuedRuns(v, body, queued);
       if (shown.length) body.child(workList(shown.map((r) => runRow(v, r))));
       if (hidden.length) dismissedRuns(v, body, hidden);
+      const working = parallelNote(d.parallel);
       body.child(
         note(
-          "Each run keeps its original factory revision and decisions." +
+          (queued.length && working
+            ? working +
+              " Queued runs start in order when a run stops working. Runs waiting for you don’t take a slot."
+            : "Each run keeps its original factory revision and decisions.") +
             (hidden.length
               ? " Dismissed runs stay out of the list, not out of history."
               : ""),

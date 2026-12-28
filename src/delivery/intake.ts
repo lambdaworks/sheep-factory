@@ -1,7 +1,7 @@
 import { requireExecution } from "../delivery/policy.ts";
 import { resolveEntry } from "./entry.ts";
 import { assertCheckout } from "../projects/identity.ts";
-import { capacity } from "../projects/registry.ts";
+import { hasSlot } from "../projects/registry.ts";
 import { evaluator } from "../quality/score.ts";
 import { execFileSync } from "node:child_process";
 import { lstatSync, mkdtempSync, realpathSync, statSync } from "node:fs";
@@ -158,19 +158,10 @@ export function checkTree(root: string, base: string) {
 }
 
 export function checkSlot(store: Store, runId: string) {
-  const deliveries = store.db.prepare(
-    "SELECT run_id FROM deliveries WHERE project_id=? AND (run_id=? OR state NOT IN ('reported','accepted','discarded','failed','canceled')) ORDER BY (run_id=?) DESC LIMIT 1",
-  );
-  const existing = deliveries.get(store.projectId, runId, runId);
-  requireState(existing?.run_id !== runId, "Delivery ID taken.");
-  if (existing)
-    throw new CommandError("busy", "Another delivery owns this project.");
-  const { used, limit } = capacity(store);
-  if (used >= limit)
-    throw new CommandError(
-      "busy",
-      "This machine has reached its delivery limit.",
-    );
+  const existing = store.db
+    .prepare("SELECT 1 FROM deliveries WHERE project_id=? AND run_id=?")
+    .get(store.projectId, runId);
+  requireState(!existing, "Delivery ID taken.");
 }
 
 export function create(
@@ -271,7 +262,8 @@ export function create(
       mkdtempSync(join(store.root, "delivery-")),
       worktreeName(task.task),
     );
-    git(root, "worktree", "add", "--detach", work, base);
+    const queued = !hasSlot(store);
+    if (!queued) git(root, "worktree", "add", "--detach", work, base);
     const run: Run = {
       projectId: store.projectId,
       runId,
@@ -313,7 +305,7 @@ export function create(
       adapter: binary ? "codex" : "demo",
       binary,
       auth: adapter?.auth,
-      state: "running",
+      state: queued ? "queued" : "running",
       evidence: {},
     };
     save(store, run, "queued");

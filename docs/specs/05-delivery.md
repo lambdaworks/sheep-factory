@@ -34,7 +34,7 @@ stateDiagram-v2
 
 | Step | Inputs and durable outputs |
 | --- | --- |
-| Queue | Bind task, trusted check plan, active revision and Git base. Allow one active writer per project initially. |
+| Queue | Bind task, trusted check plan, active revision and Git base. Start when the project and machine have a free working slot, otherwise wait in the project queue. See [ADR 0063](../adr/0063-run-queue.md). |
 | Scope | Foreman records expected behavior, verification steps and intended files. Require a nonempty acceptance case before queueing. |
 | Build | Create a separate worktree at the pinned base. Preserve prior changes during rework. Capture the patch and any test edits. |
 | Check | Freeze the candidate tree including new files, deletions and modes. Run required checks on a clean materialization of that tree. |

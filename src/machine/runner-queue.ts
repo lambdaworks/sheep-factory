@@ -265,7 +265,11 @@ function compatible(snapshot: Snapshot, request: Request, count: number) {
 }
 
 function available(snapshot: Snapshot) {
-  return snapshot.runner.used < snapshot.runner.limit && !snapshot.runner.busy;
+  return (
+    (snapshot.runner.unlimited ||
+      snapshot.runner.used < snapshot.runner.limit) &&
+    !snapshot.runner.busy
+  );
 }
 
 function queueRow(store: Store, requestId: string) {

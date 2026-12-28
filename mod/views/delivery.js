@@ -1,7 +1,13 @@
 import { answers, gateActions, gateDetails, gateView } from "./gates.js";
 import * as host from "herdr";
 import { theme, run, terminals } from "herdr";
-import { label, terminalFor, elapsed, viewerTab } from "../model.js";
+import {
+  label,
+  terminalFor,
+  elapsed,
+  viewerTab,
+  parallelNote,
+} from "../model.js";
 import {
   short,
   row,
@@ -566,9 +572,11 @@ function progress(v, body, r, results) {
         : result?.ok === null
           ? status(result.title, "neutral")
           : status("Complete", "done")
-      : current
-        ? badge(r.state)
-        : status(stage === "owner" ? "Waiting" : "Queued", "neutral");
+      : r.state === "queued"
+        ? status("Not started", "neutral")
+        : current
+          ? badge(r.state)
+          : status(stage === "owner" ? "Waiting" : "Queued", "neutral");
     const open =
       current &&
       ["running", "canceling"].includes(r.state) &&
@@ -588,6 +596,17 @@ function progress(v, body, r, results) {
         "Live terminal unavailable. Recorded events are in Timeline & details.",
       ),
     );
+  if (r.state === "queued") {
+    const working = parallelNote(v.state.data.parallel);
+    body.child(
+      note(
+        (working
+          ? working + " This run starts on its own when one stops working."
+          : "This run starts on its own when a slot frees up.") +
+          " The task, factory and base commit are fixed now.",
+      ),
+    );
+  }
   if (
     r.state === "running" &&
     v.state.data.runs.find((item) => item.runId === r.runId)?.managed
@@ -924,7 +943,13 @@ export function detail(v, body, r) {
   const view = v.run,
     results = checkSummary(r);
   const accepted = r.state === "accepted" && r.branch;
-  const live = ["running", "canceling", "failed", "canceled"].includes(r.state);
+  const live = [
+    "queued",
+    "running",
+    "canceling",
+    "failed",
+    "canceled",
+  ].includes(r.state);
   const options = [];
   if (r.pendingGate) options.push(["gate", "Question"]);
   if (r.state === "reported") options.push(["report", "Report"]);
@@ -965,11 +990,19 @@ export function detail(v, body, r) {
     const start = r.events[0]?.occurred;
     body.child(
       note(
-        [
-          r.runId,
-          "Attempt " + r.attempt + " of " + r.limit,
-          start && "Started " + start.slice(11, 16) + " UTC",
-        ]
+        (r.state === "queued"
+          ? [
+              r.runId,
+              start && "Queued " + start.slice(11, 16) + " UTC",
+              "Factory " + short(r.revision),
+              "Base " + short(r.base),
+            ]
+          : [
+              r.runId,
+              "Attempt " + r.attempt + " of " + r.limit,
+              start && "Started " + start.slice(11, 16) + " UTC",
+            ]
+        )
           .filter(Boolean)
           .join("  ·  "),
       ),
@@ -1347,10 +1380,12 @@ export function runActions(v, r) {
           ? "Waiting for inspection"
           : r.state === "running" && summary
             ? elapsed(summary, s.data.refreshed) + " elapsed"
-            : "";
+            : r.state === "queued" && summary
+              ? "Waiting " + elapsed(summary, s.data.refreshed)
+              : "";
     for (const [command, title, states] of [
       ["resume", "Resume", ["inspection", "running", "canceling", "accepting"]],
-      ["cancel", "Cancel run", ["running", "inspection"]],
+      ["cancel", "Cancel run", ["queued", "running", "inspection"]],
     ])
       if (states.includes(r.state) && !(command === "resume" && r.routeBlocked))
         ops.child(

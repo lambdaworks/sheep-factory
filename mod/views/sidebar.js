@@ -3,6 +3,7 @@ import { showingConflict } from "./factory-model.js";
 import { theme } from "herdr";
 import {
   badge,
+  queuedBadge,
   button,
   row,
   stack,
@@ -557,7 +558,9 @@ export function toolbar(v) {
               r.limit +
               (r.runId.length <= 12 ? "  ·  " + r.runId : ""),
           ).truncate()
-        : badge(r.state),
+        : r.state === "queued"
+          ? queuedBadge(d.runs.find((item) => item.runId === r.runId))
+          : badge(r.state),
     );
   } else if (!s.selected && s.page === "Schedules")
     header.child(newSchedule(v));

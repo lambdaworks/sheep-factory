@@ -39,7 +39,9 @@ import {
   listRevisions,
   revisionSource,
 } from "../factory/revisions.ts";
-import { wake } from "../delivery/coordinator.ts";
+import { startQueued, wake } from "../delivery/coordinator.ts";
+import { queuePositions } from "../delivery/queue.ts";
+import { capacity, projectCapacity } from "../projects/registry.ts";
 import { mapping, rootFile } from "../factory/source.ts";
 import { readObject } from "../storage/artifacts.ts";
 import type { Manifest } from "../factory/resolve.ts";
@@ -326,7 +328,16 @@ export function snapshot(
         "Factory evidence is missing or invalid. Restore the original imported files.";
     }
   }
+  if (recover)
+    try {
+      startQueued(store, false);
+    } catch {}
+  const positions = queuePositions(store);
   const runs = inboxRuns(store);
+  for (const run of runs) {
+    const position = positions.get(String(run.runId));
+    if (position) run.queuePosition = position;
+  }
   for (const run of runs)
     if (
       recover &&
@@ -358,6 +369,7 @@ export function snapshot(
     demo: cached("demo", () => demoCommit(root, base)) ? demoTask : null,
     codex: !!findCodex(store.root, root),
     runs,
+    parallel: { project: projectCapacity(store), machine: capacity(store) },
     detail: selected ? detail(store, selected) : null,
     refreshed: new Date().toISOString(),
   };

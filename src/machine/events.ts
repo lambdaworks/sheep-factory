@@ -192,12 +192,15 @@ function drain(store: Store, core: Core, rows: Row[]) {
     const runId =
       "event-" +
       hash(canonical([p, item.automation, item.delivery_id])).slice(0, 32);
-    try {
-      checkSlot(store, runId);
-    } catch (error) {
-      if (error instanceof CommandError && error.code === "busy") break;
-      throw error;
-    }
+    if (
+      db
+        .prepare(
+          "SELECT 1 FROM event_deliveries e JOIN deliveries d USING(project_id,run_id) WHERE e.project_id=? AND e.automation=? AND d.state IN ('queued','running','canceling','accepting')",
+        )
+        .get(p, item.automation!)
+    )
+      continue;
+    checkSlot(store, runId);
     try {
       checkCore(core);
       const codex = requireCodex(store, core);

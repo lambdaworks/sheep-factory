@@ -4,13 +4,16 @@ From the Factory repository set `cli="$PWD/src/cli.ts"`. Keep that shell open an
 
 ## Projects
 
-The panel follows the focused local checkout. Select its name in the header to open another project by full path. A change of space, tab or focused folder returns to the current Herdr context. Each project has one delivery slot. A gate waiting for an owner still holds its slot.
+The panel follows the focused local checkout. Select its name in the header to open another project by full path. A change of space, tab or focused folder returns to the current Herdr context. By default 2 runs of a project and 4 runs on this Mac work at once. Only working runs count. A run waiting for your review or answer takes no slot. Starting a run while either limit is reached puts it in the project queue. **Work → Runs** lists queued runs with their place in line and **Cancel**. They start in order on their own. Change both limits in **Machines** under **Parallel runs**, or from the CLI. Each accepts 1–32 or `unlimited`. Neither is written to `factory.yaml`.
 
 ```sh
 node "$cli" projects list
 node "$cli" projects counts on
-node "$cli" projects limit 2
+node "$cli" projects parallel 2
+node "$cli" projects limit 4
 ```
+
+A schedule or event automation doesn't start a new run while its previous run is queued or working. Remote runners keep refusing a start while they have an unfinished run, and the controller places the run elsewhere or waits.
 
 Counts start private. In each participating project, open **Factory → Settings → Defaults** and turn on **Project counts on this Mac**. The switcher shows delivery totals and how many need attention. A shared category needs ten distinct defects in each of at least two participating projects. Open an affected project to investigate. Use `projects counts off` to leave the summary.
 

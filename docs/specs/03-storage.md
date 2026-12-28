@@ -197,3 +197,5 @@ Schema 25 adds `live_events`, the append-only plan, approval, claims, answers an
 Schema 26 adds `factory_checkout.committed`, the factory folder tree in the last commit the store handled, and `factory_checkout.pending`, a committed revision that waits for owner review or the error that made it unusable. Delivery snapshots may carry `draftFactory` for a run that used uncommitted factory files. See [ADR 0054](../adr/0054-committed-factory.md).
 
 Schema 27 adds `factory_disconnects`. A disconnected project retains its generation, checkout-relative folder and receipt ID for recovery. A new import records the setup revision. Rebinding advances the previous generation and clears the disconnected state. See [ADR 0059](../adr/0059-disconnect-factory.md).
+
+Schema 28 drops the `delivery_writer` index, allows a machine capacity of 0 for Unlimited and adds `project_settings.parallel`. See [ADR 0063](../adr/0063-run-queue.md).

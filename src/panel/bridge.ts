@@ -73,7 +73,7 @@ import {
 } from "../factory/revisions.ts";
 import { close, control, dismiss } from "../delivery/engine.ts";
 import { requireState } from "../delivery/git.ts";
-import { register, wake } from "../delivery/coordinator.ts";
+import { register, startQueued, wake } from "../delivery/coordinator.ts";
 import { snapshot, promptPaths } from "./snapshot.ts";
 import { changesFor, improvePage, panelPages } from "./pages.ts";
 
@@ -98,6 +98,8 @@ const fields = {
   eventAccess: ["key", "operation", "review"],
   schedule: ["key", "operation", "spec", "revision", "generation"],
   counts: ["value"],
+  limit: ["value"],
+  parallel: ["value"],
   removeFactory: ["mode", "comparison"],
   linkMachine: ["name", "project", "identity"],
   rebind: ["value"],
@@ -327,7 +329,12 @@ export function mutate(
         "Refresh the factory revision.",
       );
       result = configure(store, id(data.key), id(data.operation), data.spec);
-    } else if (command === "counts" || command === "rebind")
+    } else if (
+      command === "counts" ||
+      command === "rebind" ||
+      command === "limit" ||
+      command === "parallel"
+    )
       result = manage(store, command, id(data.value));
     else if (command === "draft")
       result = draft(store, id(data.pattern), data.protocol);
@@ -366,6 +373,8 @@ export function mutate(
     return result;
   });
   if (result && "runId" in result && result.runId) wake(store, result.runId);
+  if (data.command === "limit" || data.command === "parallel")
+    startQueued(store, data.command === "limit");
   return result;
 }
 

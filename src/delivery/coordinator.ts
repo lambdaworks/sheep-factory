@@ -5,6 +5,7 @@ import { transaction } from "../storage/database.ts";
 import { herdrCore } from "../runtime/core.ts";
 import { drive } from "./engine.ts";
 import { load, type Run } from "./records.ts";
+import { admit, waitingProjects } from "./queue.ts";
 
 function owner(store: Store, runId: string) {
   const row = store.db
@@ -36,18 +37,29 @@ export function wake(store: Store, runId: string) {
     !r.work.startsWith(store.root + "/delivery-")
   )
     return;
+  spawnSelf(r.root, store.root, [runId]);
+}
+
+function spawnSelf(root: string, home: string, args: string[]) {
   const child = spawn(
     process.execPath,
-    [fileURLToPath(import.meta.url), runId],
+    [fileURLToPath(import.meta.url), ...args],
     {
-      cwd: r.root,
-      env: { ...process.env, SHEEP_FACTORY_HOME: store.root },
+      cwd: root,
+      env: { ...process.env, SHEEP_FACTORY_HOME: home },
       stdio: "ignore",
       detached: true,
     },
   );
   child.on("error", () => {});
   child.unref();
+}
+
+export function startQueued(store: Store, others = true) {
+  for (const runId of admit(store)) wake(store, runId);
+  if (others)
+    for (const root of waitingProjects(store))
+      spawnSelf(root, store.root, ["--admit"]);
 }
 
 export function exclusive(
@@ -85,12 +97,14 @@ function observe(store: Store, runId: string) {
       ? drive(store, herdrCore(), runId)
       : current;
   });
+  startQueued(store);
 }
 
 if (import.meta.main) {
   const store = new Store(process.env.SHEEP_FACTORY_HOME!);
   try {
-    observe(store, process.argv[2]!);
+    if (process.argv[2] === "--admit") startQueued(store, false);
+    else observe(store, process.argv[2]!);
   } finally {
     store.close();
   }

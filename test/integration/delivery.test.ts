@@ -52,6 +52,8 @@ import {
 import { prepare, consume } from "../../src/delivery/stages.ts";
 import { finishAcceptance } from "../../src/delivery/decision.ts";
 import { exclusive, register } from "../../src/delivery/coordinator.ts";
+import { admit, queuePositions } from "../../src/delivery/queue.ts";
+import { manage } from "../../src/projects/registry.ts";
 import {
   load,
   history,
@@ -79,7 +81,6 @@ test("deliver one retry fix, rework offline case and accept only the frozen seco
   writeFileSync(join(root, "owner.txt"), "unstaged");
   const index = git(root, "write-tree");
   create(store, "fix");
-  assert.throws(() => create(store, "another"), /owns/);
   const first = drive(store, core, "fix");
   assert.equal(first.state, "await_owner", JSON.stringify(first));
   assert.equal(first.regression?.exit, 1);
@@ -197,6 +198,39 @@ test("the third rework exhausts the budget and only a fresh discard closes the g
   cancel(store, core, "replacement");
 });
 
+test("runs beyond the parallel limits queue, start in order and cancel before they start", (t) => {
+  const { store, core } = setup(t);
+  assert.equal(create(store, "first").state, "running");
+  assert.equal(create(store, "second").state, "running");
+  const third = create(store, "third");
+  const fourth = create(store, "fourth");
+  assert.equal(third.state, "queued");
+  assert.equal(fourth.state, "queued");
+  assert.ok(!existsSync(third.work));
+  assert.deepEqual(
+    [...queuePositions(store)],
+    [
+      ["third", 1],
+      ["fourth", 2],
+    ],
+  );
+  assert.deepEqual(admit(store), []);
+  assert.equal(cancel(store, core, "fourth").state, "canceled");
+  assert.ok(!existsSync(dirname(fourth.work)));
+  assert.equal(drive(store, core, "first").state, "await_owner");
+  assert.deepEqual(admit(store), ["third"]);
+  assert.equal(load(store, "third").state, "running");
+  assert.ok(existsSync(third.work));
+  assert.equal(git(third.work, "rev-parse", "HEAD"), third.base);
+  manage(store, "parallel", "1");
+  assert.equal(create(store, "fifth").state, "queued");
+  manage(store, "parallel", "unlimited");
+  assert.deepEqual(admit(store), ["fifth"]);
+  manage(store, "limit", "2");
+  assert.equal(create(store, "sixth").state, "queued");
+  assert.throws(() => manage(store, "parallel", "33"), /Use projects/);
+});
+
 test("cancellation during a check waits for confirmed exit and never launches review", (t) => {
   const { store, core, root, terminals } = setup(t);
   const launch = core.launch;
@@ -221,7 +255,8 @@ test("cancellation during a check waits for confirmed exit and never launches re
   assert.equal(drive(store, core, "stop").state, "inspection");
   assert.equal(cancel(store, core, "stop").state, "canceling");
   assert.throws(() => clean(store, "stop"), /active/);
-  assert.throws(() => create(store, "blocked"), /owns/);
+  assert.equal(create(store, "next").state, "running");
+  assert.equal(cancel(store, core, "next").state, "canceled");
   pending!.state = "finished";
   assert.equal(drive(store, core, "stop").state, "canceled");
   assert.equal(signals, 1);

@@ -165,6 +165,64 @@ function machineRow(v, name, location, detail, action) {
     )
     .child(action);
 }
+const parallelChoices = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 0];
+const atOnce = (n) => (n === 0 ? "Unlimited" : n + " at once");
+function parallelControl(v, command, name, help, current, disabled) {
+  const id = "parallel-" + command;
+  return row()
+    .flex_nowrap()
+    .gap(14)
+    .child(
+      stack()
+        .gap(4)
+        .flex_1()
+        .child(text(name, theme().foreground, 14).font_medium())
+        .child(note(help)),
+    )
+    .child(
+      selector(
+        v,
+        id,
+        atOnce(current),
+        "gauge",
+        parallelChoices.map((n) => ({
+          id: id + "-" + (n || "unlimited"),
+          label: atOnce(n),
+          selected: n === current,
+          pick: (cx) =>
+            v.submit(cx, { command, value: n ? String(n) : "unlimited" }),
+        })),
+        { right: true, width: 180, disabled },
+      ),
+    );
+}
+function parallelRuns(v, dir, project, disabled) {
+  const box = stack()
+    .gap(14)
+    .pl(v.narrow ? 0 : 31)
+    .child(note("PARALLEL RUNS"));
+  if (dir.project)
+    box.child(
+      parallelControl(
+        v,
+        "parallel",
+        project + " on this Mac",
+        "Runs of this project that work at once. Extra runs wait in its queue. Runs waiting for you don’t count.",
+        dir.project.limit,
+        disabled,
+      ),
+    );
+  return box.child(
+    parallelControl(
+      v,
+      "limit",
+      "All projects on this Mac",
+      "Runs that work at once across every project.",
+      dir.limit,
+      disabled,
+    ),
+  );
+}
 const caption = (d) =>
   d.snapshot.machine === d.name
     ? d.name
@@ -202,7 +260,13 @@ function compatibility(v, dialog, entry) {
   if (r)
     card
       .child(fact(v, "Platform", platformName(r)))
-      .child(fact(v, "Capacity", r.used + " of " + r.limit + " slots in use"))
+      .child(
+        fact(
+          v,
+          "Capacity",
+          r.used + " of " + (r.unlimited ? "unlimited" : r.limit) + " working",
+        ),
+      )
       .child(fact(v, "Adapters", r.adapters.join(", ") || "None"));
   card
     .child(
@@ -331,7 +395,10 @@ function directory(v, dialog, project, dir) {
         v,
         "This Mac",
         s.data.root.replace(/^\/Users\/[^/]+/, "~"),
-        dir.used + " of " + dir.limit + " slots in use",
+        dir.used +
+          " of " +
+          (dir.unlimited ? "unlimited" : dir.limit) +
+          " working",
         status(
           s.location?.expected
             ? "Selected"
@@ -342,6 +409,7 @@ function directory(v, dialog, project, dir) {
         ),
       ),
     )
+    .child(parallelRuns(v, dir, project, disabled))
     .child(rule());
   for (const d of entries.filter((d) => d.linked)) {
     card.child(

@@ -125,6 +125,33 @@ export function newId() {
     Math.random().toString(36).slice(2, 12)
   );
 }
+export function ordinal(n) {
+  const tens = n % 100,
+    ones = n % 10;
+  const suffix =
+    tens >= 11 && tens <= 13
+      ? "th"
+      : ones === 1
+        ? "st"
+        : ones === 2
+          ? "nd"
+          : ones === 3
+            ? "rd"
+            : "th";
+  return n + suffix;
+}
+export function queueLine(position) {
+  return position ? ordinal(position) + " in line" : "In line";
+}
+export function parallelNote(parallel) {
+  const p = parallel?.project,
+    m = parallel?.machine;
+  if (!p || !m) return "";
+  const limit = p.unlimited ? m : m.unlimited ? p : p.limit <= m.limit ? p : m;
+  return limit.unlimited
+    ? ""
+    : limit.used + " of " + limit.limit + " parallel runs are working.";
+}
 export function label(value) {
   return (
     {
@@ -278,7 +305,7 @@ export function machineStatus(data, entry, adapter) {
     } else if (adapter ? !r.adapters?.includes(adapter) : !r.adapters?.length)
       issue = (adapter ?? "Worker") + " unavailable.";
   }
-  const busy = r?.busy || r?.used >= r?.limit;
+  const busy = r?.busy || (!r?.unlimited && r?.used >= r?.limit);
   return {
     issue,
     busy,

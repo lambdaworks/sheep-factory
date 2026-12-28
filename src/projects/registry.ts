@@ -38,21 +38,50 @@ function sharedPatterns(store: Store) {
     return support.length > 1 ? [{ category, support }] : [];
   });
 }
+export const workingStates = ["running", "canceling", "accepting"];
+const working = "('" + workingStates.join("','") + "')";
+export const defaultMachineLimit = 4;
+export const defaultProjectLimit = 2;
+
 export function capacity(store: Store) {
   const machine = machineName(store.db);
   const limit = Number(
     store.db
       .prepare("SELECT capacity FROM machine_limits WHERE machine=?")
-      .get(machine)?.capacity ?? 2,
+      .get(machine)?.capacity ?? defaultMachineLimit,
   );
   const used = Number(
     store.db
       .prepare(
-        "SELECT count(*) AS n FROM deliveries JOIN projects USING(project_id) WHERE machine=? AND state NOT IN ('reported','accepted','discarded','failed','canceled')",
+        `SELECT count(*) AS n FROM deliveries JOIN projects USING(project_id) WHERE machine=? AND state IN ${working}`,
       )
       .get(machine)?.n,
   );
-  return { limit, used };
+  return { limit, used, unlimited: limit === 0 };
+}
+
+export function projectCapacity(store: Store) {
+  const setting = store.db
+    .prepare("SELECT parallel FROM project_settings WHERE project_id=?")
+    .get(store.projectId)?.parallel;
+  const limit =
+    setting === null || setting === undefined
+      ? defaultProjectLimit
+      : Number(setting);
+  const used = Number(
+    store.db
+      .prepare(
+        `SELECT count(*) AS n FROM deliveries WHERE project_id=? AND state IN ${working}`,
+      )
+      .get(store.projectId)?.n,
+  );
+  return { limit, used, unlimited: limit === 0 };
+}
+
+export function hasSlot(store: Store) {
+  return [capacity(store), projectCapacity(store)].every(
+    (c) => c.unlimited || c.used < c.limit,
+  );
 }
 
 export function projects(store: Store) {
@@ -67,6 +96,7 @@ export function projects(store: Store) {
     .all(machineName(store.db), store.projectId);
   return {
     ...capacity(store),
+    project: projectCapacity(store),
     shared: sharedPatterns(store),
     projects: rows.map(({ identity, ...row }) => {
       const root = String(row.root);
@@ -99,6 +129,11 @@ export function hasActiveWork({ db }: Store, project: string) {
     .get(project, project, project, project);
 }
 
+function parallelValue(value: string) {
+  if (value === "unlimited") return 0;
+  return /^([1-9]|[12][0-9]|3[0-2])$/.test(value) ? Number(value) : undefined;
+}
+
 export function manage(store: Store, action: string, value: string) {
   const db = store.db;
   return transaction(db, () => {
@@ -107,11 +142,15 @@ export function manage(store: Store, action: string, value: string) {
         Number(value === "on"),
         store.projectId,
       );
-    else if (action === "limit" && /^([1-9]|[12][0-9]|3[0-2])$/.test(value))
+    else if (action === "limit" && parallelValue(value) !== undefined)
       db.prepare("INSERT OR REPLACE INTO machine_limits VALUES(?,?)").run(
         machineName(store.db),
-        Number(value),
+        parallelValue(value)!,
       );
+    else if (action === "parallel" && parallelValue(value) !== undefined)
+      db.prepare(
+        "UPDATE project_settings SET parallel=? WHERE project_id=?",
+      ).run(parallelValue(value)!, store.projectId);
     else if (action === "rebind") {
       const previous = id(value),
         root = store.projectRoot;
@@ -179,7 +218,7 @@ export function manage(store: Store, action: string, value: string) {
     } else
       throw new CommandError(
         "invalid",
-        "Use projects list, counts on|off, limit 1–32 or rebind PROJECT_ID.",
+        "Use projects list, counts on|off, limit 1–32|unlimited, parallel 1–32|unlimited or rebind PROJECT_ID.",
       );
     return projects(store);
   });

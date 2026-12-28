@@ -36,7 +36,13 @@ test("Setup imports the reviewed revision and links only the selected enrollment
     remote: null as string | null,
     data: {
       refreshed: snapshot.at,
-      directory: { used: 1, limit: 2, destinations: [entry] },
+      directory: {
+        used: 1,
+        limit: 4,
+        unlimited: false,
+        project: { used: 1, limit: 2, unlimited: false },
+        destinations: [entry],
+      },
     },
   };
   const state = {
@@ -114,6 +120,20 @@ test("Setup imports the reviewed revision and links only the selected enrollment
   assert.equal(state.setup, "create");
   assert.deepEqual(requests, []);
   state.setup = "machines";
+  const machines = render();
+  assert.match(machines, /1 of 4 working/);
+  assert.match(machines, /PARALLEL RUNS reminders on this Mac/);
+  assert.match(machines, /2 at once/);
+  assert.match(machines, /All projects on this Mac/);
+  Object.assign(state, { menu: "parallel-parallel" });
+  render();
+  actions.get("parallel-parallel-unlimited")!();
+  assert.deepEqual(requests.pop(), { command: "parallel", value: "unlimited" });
+  Object.assign(state, { menu: "parallel-limit" });
+  render();
+  actions.get("parallel-limit-8")!();
+  assert.deepEqual(requests.pop(), { command: "limit", value: "8" });
+  Object.assign(state, { menu: null });
   render();
   actions.get("link-machine")!();
   assert.deepEqual(requests.pop(), {

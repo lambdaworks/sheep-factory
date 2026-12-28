@@ -1,7 +1,7 @@
 import { div, svg } from "gpui-kit";
 import { Button, Input, Textarea, TextView, v_flex, h_flex } from "gpui-base";
 import { theme } from "herdr";
-import { label, chunkLines } from "../model.js";
+import { label, chunkLines, queueLine } from "../model.js";
 
 export const short = (id) => id?.slice(0, 10) || "Unbound";
 export const row = () => h_flex().items_center().flex_wrap().gap(8).min_w(0);
@@ -185,6 +185,20 @@ export function badge(state) {
     .flex_nowrap()
     .child(icon(symbol, color))
     .child(text(label(state), color, 12).font_medium());
+}
+export function queuedBadge(summary) {
+  const t = theme();
+  return row()
+    .gap(6)
+    .flex_nowrap()
+    .child(icon("pause", t.muted))
+    .child(
+      text(
+        "Queued  ·  " + queueLine(summary?.queuePosition),
+        t.muted,
+        12,
+      ).font_medium(),
+    );
 }
 export function notice(message, tone = "info", tint) {
   const t = theme();

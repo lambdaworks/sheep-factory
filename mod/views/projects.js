@@ -147,8 +147,8 @@ export function projectList(v, body) {
               " · " +
               dir.used +
               " of " +
-              dir.limit +
-              " delivery slots in use",
+              (dir.unlimited ? "unlimited" : dir.limit) +
+              " runs working",
           ),
         ),
     );

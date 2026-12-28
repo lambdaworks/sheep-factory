@@ -161,6 +161,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0060 Run Cursor-format hooks in a sandbox](adr/0060-cursor-hooks.md)
 - [0061 Keep images and diagrams as run evidence](adr/0061-run-artifacts.md)
 - [0062 Show each run as a worktree space and remove finished worktrees](adr/0062-run-tabs.md)
+- [0063 Queue runs and limit only working runs](adr/0063-run-queue.md)
 
 ## Integration checks
 

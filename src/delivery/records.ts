@@ -36,6 +36,7 @@ export type Run = {
   measurement?: { threshold?: number; rate: number; version: string };
   stage: Stage;
   state:
+    | "queued"
     | "running"
     | "canceling"
     | "inspection"
