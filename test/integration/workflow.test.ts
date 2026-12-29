@@ -1057,6 +1057,66 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   });
   assert.ok(labels.has("Save to") && labels.has(bound));
   assert.ok(labels.has("factory.yaml"));
+  await t.test(
+    "compare disk edits directly and review all files with one click",
+    async () => {
+      const { repositoryFooter } = await load("repository.js");
+      const conflicts = ["a", "b"].map((path) => ({
+        path,
+        original: "keep\nold",
+        disk: "keep\nnew",
+        draft: "keep\nold",
+        canReplace: true,
+      }));
+      const review = {
+        repository: { directory: bound, conflicts, fingerprint: "files" },
+      };
+      const requests: object[] = [];
+      const panel = {
+        ...view,
+        narrow: false,
+        state: { ...view.state, factoryReview: review },
+        submit: (_: object, request: object) => requests.push(request),
+      };
+      function draw() {
+        actions.clear();
+        labels.clear();
+        reviewChanges(panel, element("review"), review);
+        repositoryFooter(panel, review);
+      }
+      draw();
+      assert.ok(labels.has("-old") && labels.has("+new"));
+      assert.ok(!labels.has("keep\nold"));
+      assert.ok(labels.has("Use disk for all"));
+      for (const hint of ["Esc", "⌘E", "⌘↩", "⇧⌘↩"])
+        assert.ok(labels.has(hint));
+      panel.narrow = true;
+      draw();
+      assert.ok(labels.has("Use disk for all"));
+      assert.ok(!labels.has("⇧⌘↩") && !labels.has("Esc"));
+      panel.narrow = false;
+      panel.state.pending = true;
+      draw();
+      assert.ok(!labels.has("⌘↩") && !labels.has("Esc"));
+      panel.state.pending = false;
+      draw();
+      assert.ok(!actions.has("resolve-combine"));
+      actions.get("compare-full")!({}, cx);
+      draw();
+      assert.ok(labels.has("keep\nold") && labels.has("keep\nnew"));
+      assert.equal(requests.length, 0);
+      actions.get("resolve-all")!({}, cx);
+      assert.deepEqual(requests, [
+        {
+          command: "reviewFactory",
+          resolution: {
+            fingerprint: "files",
+            choices: { a: "disk", b: "disk" },
+          },
+        },
+      ]);
+    },
+  );
   const { optionsHeight } = await load("model-picker.js");
   const { measure } = await load("workflow-ui.js");
   const sizing = {

@@ -169,7 +169,9 @@ harness:
   reasoningLevel: high
 ```
 
-If a file changes outside Desktop, compare the original, the copy on disk and your draft. **Reload from disk** previews the file while keeping your draft. Use **Review as new file** to recreate a deleted file. Changing branches with identical factory files leaves a review valid. Run `node src/cli.ts factory status` in the checkout to see the active revision, draft paths and disk changes.
+If a factory file changes outside Desktop, **Compare changes** shows the edits on disk and in your draft. **Show full files** includes the original. Choose **Use disk** (⌘↩), **Use draft** (⌘E) or **Combine** (⇧⌘C) for independent additions. **Use disk for all** (⇧⌘↩) takes all remaining disk versions and keeps any choices you already made. A deleted file requires a separate decision. Choose **Review as new file** (⌘E) to recreate it. If your draft removes a file, **⌘⌫** proposes the removal for review. Esc leaves the comparison without saving.
+
+Review the resulting changes before you save or activate. Changing branches with identical factory files leaves a review valid. Run `node src/cli.ts factory status` in the checkout to see the active revision, draft paths and disk changes.
 
 ### Restore an earlier factory
 

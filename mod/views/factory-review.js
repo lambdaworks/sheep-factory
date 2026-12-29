@@ -14,7 +14,7 @@ import {
 } from "./shared.js";
 import { repositoryConflict } from "./repository.js";
 import { coloredRows, diffText } from "./diff.js";
-import { unifiedRows, instructionRows } from "./diff-model.js";
+import { unifiedRows, changedRows } from "./diff-model.js";
 import { modelSummary } from "./model-picker.js";
 import { skillPath } from "./factory-navigation.js";
 
@@ -233,11 +233,7 @@ export function draftConflict(v, body, edits, patch) {
         .child(note("Draft from " + short(d.source))),
     );
   function compare(name, before, after) {
-    const pair = instructionRows({ before: before ?? "", after: after ?? "" });
-    const rows = [
-      ...pair.before.filter((r) => r.kind === "removed"),
-      ...pair.after.filter((r) => r.kind === "added"),
-    ];
+    const rows = changedRows(before, after);
     const card = changeCard(
       name,
       before == null ? "Added" : after == null ? "Removed" : "Modified",

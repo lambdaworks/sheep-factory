@@ -12,6 +12,7 @@ import { dismissMenu } from "./views/selector.js";
 import { initModelSearch } from "./views/model-picker.js";
 import { armed, armWindow, trackField } from "./views/shared.js";
 import { decisionReady, runTabs, selectRunTab } from "./views/delivery.js";
+import { conflictKey } from "./views/repository.js";
 import { launchState } from "./views/intake.js";
 import { showPane } from "./views/workflow.js";
 import { flushDraft, unsaved } from "./views/draft-save.js";
@@ -782,7 +783,11 @@ export default class Factory extends View {
       cx.notify();
       if (key === "escape") return cx.stop_propagation();
     }
-    if (this.reviewKeyboard(cx, key) || this.launchKeyboard(cx, key))
+    if (
+      conflictKey(this, cx, key) ||
+      this.reviewKeyboard(cx, key) ||
+      this.launchKeyboard(cx, key)
+    )
       return cx.stop_propagation();
     if (key === "escape" && s.modelPicker) {
       cx.stop_propagation();

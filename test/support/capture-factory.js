@@ -102,25 +102,34 @@ export function frame(v, cx, i, target) {
         },
       ],
       kind: i === 39 ? "disk" : "manual",
-      reload: i === 38,
       repository: {
         directory,
-        writes: i === 39 ? 0 : 2,
+        writes: i === 35 ? 2 : 0,
         canActivate: true,
         activation: [],
         conflicts:
-          i >= 36 && i <= 38
-            ? [
-                {
-                  path: "stages/implement.md",
-                  original,
-                  disk: i === 37 ? null : disk,
-                  draft,
+          i === 38
+            ? ["factory.yaml", "stages/implement.md", "stages/review.md"].map(
+                (path) => ({
+                  path,
+                  original: "name: reminders\nmaxAttempts: 3",
+                  draft: "name: reminders\nmaxAttempts: 3",
+                  disk: "name: reminders\nmaxAttempts: 4",
                   canReplace: true,
-                  combined: i === 37 ? null : disk + "\nVerify.",
-                },
-              ]
-            : [],
+                }),
+              )
+            : i === 36 || i === 37
+              ? [
+                  {
+                    path: "stages/implement.md",
+                    original,
+                    disk: i === 37 ? null : disk,
+                    draft,
+                    canReplace: true,
+                    combined: i === 37 ? null : disk + "\nVerify.",
+                  },
+                ]
+              : [],
       },
     });
     return;

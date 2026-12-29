@@ -211,7 +211,10 @@ export function renderPanel(v, cx) {
       "factory-" +
         ((switching && (s.picker.remote || "projects")) ||
           (conflict && "draft-conflict") ||
-          (s.factoryReview && "factory-diff") ||
+          (s.factoryReview &&
+            (s.factoryReview.repository?.conflicts.length
+              ? "compare-" + (s.factoryReview.index ?? 0)
+              : "factory-diff")) ||
           (s.editing &&
             "factory-editor-" +
               (automation?.panel?.kind ??

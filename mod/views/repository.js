@@ -12,6 +12,8 @@ import {
   stack,
   text,
 } from "./shared.js";
+import { coloredRows } from "./diff.js";
+import { changedRows } from "./diff-model.js";
 import { workFooter } from "./work-ui.js";
 
 export function repositoryNotice(v, body, draft, compact = false) {
@@ -113,112 +115,164 @@ export function repositoryHistory(v, body, locked) {
 }
 
 export function repositoryConflict(v, body, r) {
-  const conflict = r.repository.conflicts[r.index ?? 0];
+  const { conflicts } = r.repository;
+  const index = r.index ?? 0;
+  const c = conflicts[index];
   const t = theme();
-  const version = (title, value, color) =>
-    stack()
-      .gap(6)
-      .child(text(title, color, 13).font_medium())
+  body.child(
+    row()
+      .justify_between()
       .child(
-        stack()
-          .p(10)
-          .rounded(6)
-          .bg(color.slice(0, 7) + "16")
-          .child(
-            text(value ?? "File absent", t.foreground, 13).font_family("Menlo"),
-          ),
-      );
-  body.child(path(conflict.path, v.narrow));
-  if (r.reload) {
-    body
-      .child(
-        notice(
-          "Showing the file from disk. Your private draft is still available.",
-        ),
+        row()
+          .child(note("File " + (index + 1) + " of " + conflicts.length))
+          .child(path(c.path, v.narrow)),
       )
-      .child(version("On disk · Read only", conflict.disk, t.accent));
-    return;
+      .child(
+        button(
+          "compare-full",
+          r.full ? "Show changes" : "Show full files",
+          (cx) => {
+            r.full = !r.full;
+            cx.notify();
+          },
+          "link",
+        ),
+      ),
+  );
+  body.child(
+    text(
+      c.disk === null
+        ? "Deleted on disk. Review as a new file to restore it."
+        : c.draft === c.original
+          ? "Only the file on disk changed. Your draft matches the original."
+          : "Choose a version to review. Nothing is saved yet.",
+    ),
+  );
+  function version(title, value) {
+    const card = stack()
+      .gap(6)
+      .py(10)
+      .rounded(6)
+      .bg(t.background)
+      .border_1()
+      .border_color(t.border)
+      .child(text(title).font_medium().px(12));
+    if (value === null) card.child(note("File absent").px(12));
+    else if (r.full)
+      card.child(
+        text(value || "Empty file", t.foreground, 12)
+          .font_family("Menlo")
+          .px(12),
+      );
+    else {
+      const rows = changedRows(c.original, value);
+      card.child(rows.length ? coloredRows(rows) : note("Empty file").px(12));
+    }
+    body.child(card);
   }
-  body
-    .child(
-      notice(
-        conflict.disk === null
-          ? "Deleted on disk. Review this file as an addition to recreate it."
-          : "Changed on disk. Compare both versions before saving.",
-        "warning",
-      ),
-    )
-    .child(version("When you started", conflict.original, t.muted))
-    .child(version("On disk", conflict.disk ?? "Deleted on disk", t.accent))
-    .child(version("Your draft", conflict.draft ?? "Remove file", t.ansi2));
-  if (conflict.combined)
-    body.child(
-      note(
-        "Combine both additions in the next review, or reload to inspect the file on disk.",
-      ),
-    );
-  else if (conflict.disk !== null)
-    body.child(
-      note(
-        "Reload to inspect the file on disk. You can return to your private draft at any time.",
-      ),
-    );
+  if (r.full) version("Original", c.original);
+  if (r.full || c.disk !== null) version("On disk", c.disk);
+  if (r.full || c.draft !== c.original) version("Your draft", c.draft);
+  if (c.combined) body.child(note("Combine keeps both additions, disk first."));
+}
+
+function conflictActions(r) {
+  const { conflicts } = r.repository;
+  const index = r.index ?? 0;
+  const c = conflicts[index];
+  const actions = [];
+  if (c.canReplace) {
+    if (c.draft === null)
+      actions.push(["draft", "Remove file", "cmd-backspace", "⌘⌫"]);
+    else
+      actions.push([
+        "draft",
+        c.disk === null ? "Review as new file" : "Use draft",
+        "cmd-e",
+        "⌘E",
+      ]);
+  }
+  if (c.combined) actions.push(["combine", "Combine", "cmd-shift-c", "⇧⌘C"]);
+  if (
+    index + 1 < conflicts.length &&
+    conflicts.slice(index).every((file) => file.disk !== null)
+  )
+    actions.push([
+      "all",
+      index ? "Use disk for rest" : "Use disk for all",
+      "cmd-shift-enter",
+      "⇧⌘↩",
+    ]);
+  if (c.disk !== null) actions.push(["disk", "Use disk", "cmd-enter", "⌘↩"]);
+  return actions;
+}
+
+function choose(v, cx, r, choice) {
+  if (!controls(v) || v.state.factoryReview !== r) return;
+  const { conflicts, fingerprint } = r.repository;
+  const index = r.index ?? 0;
+  const choices = { ...r.choices };
+  if (choice === "all") {
+    for (const file of conflicts.slice(index)) choices[file.path] = "disk";
+  } else {
+    choices[conflicts[index].path] = choice;
+    if (index + 1 < conflicts.length) {
+      v.state.factoryReview = { ...r, choices, index: index + 1, full: false };
+      return cx.notify();
+    }
+  }
+  v.submit(cx, {
+    ...r.input,
+    command: "reviewFactory",
+    resolution: { fingerprint, choices },
+  });
+}
+
+export function conflictKey(v, cx, key) {
+  const s = v.state,
+    r = s.factoryReview;
+  if (
+    !r?.repository?.conflicts.length ||
+    s.picker ||
+    s.drawer ||
+    s.menu ||
+    s.modelPicker
+  )
+    return false;
+  const action = conflictActions(r).find(([, , binding]) => key === binding);
+  if (!action) return false;
+  choose(v, cx, r, action[0]);
+  return true;
 }
 
 function conflictFooter(v, r) {
-  const { conflicts, fingerprint } = r.repository;
-  const index = r.index ?? 0,
-    c = conflicts[index],
-    locked = !controls(v);
-  const buttons = row();
-  const choose = (cx, choice) => {
-    const choices = { ...r.choices, [c.path]: choice };
-    if (index + 1 < conflicts.length) {
-      Object.assign(r, { choices, index: index + 1, reload: false });
-      cx.notify();
-    } else
-      v.submit(cx, {
-        ...r.input,
-        command: "reviewFactory",
-        resolution: { fingerprint, choices },
-      });
-  };
-  const toggle = (cx) => {
-    r.reload = !r.reload;
-    cx.notify();
-  };
-  const add = (name, id, click, style = "") =>
-    buttons.child(button("resolve-" + id, name, click, style, locked));
-  if (r.reload) {
-    add("Return to draft", "return", toggle);
-    add("Use disk version", "disk", (cx) => choose(cx, "disk"), "primary");
-  } else {
-    add("Back", "back", (cx) => v.back(cx), "link");
-    if (c.disk !== null) add("Reload from disk", "reload", toggle);
-    if (c.canReplace)
-      add(
-        c.disk === null ? "Review as new file" : "Use draft",
-        "draft",
-        (cx) => choose(cx, "draft"),
-        c.combined ? "" : "primary",
-      );
-    if (c.combined)
-      add(
-        "Combine in draft",
-        "combine",
-        (cx) => choose(cx, "combine"),
-        "primary",
-      );
+  const buttons = row()
+    .w_full()
+    .justify_end()
+    .child(
+      button(
+        "resolve-back",
+        "Back",
+        (cx) => v.back(cx),
+        "link",
+        v.state.pending,
+        v.narrow || v.state.pending ? "" : "Esc",
+      ),
+    );
+  const locked = !controls(v);
+  for (const [id, title, , shortcut] of conflictActions(r)) {
+    buttons.child(
+      button(
+        "resolve-" + id,
+        title,
+        (cx) => choose(v, cx, r, id),
+        id === "disk" ? "primary" : "",
+        locked,
+        v.narrow || locked ? "" : shortcut,
+      ),
+    );
   }
-  return workFooter(
-    v,
-    note(
-      conflicts.length > 1
-        ? "File " + (index + 1) + " of " + conflicts.length
-        : "Draft saved privately",
-    ),
-    buttons,
-  );
+  return workFooter(v, null, buttons);
 }
 
 export function repositoryFooter(v, r, action) {

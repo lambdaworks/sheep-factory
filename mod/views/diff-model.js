@@ -68,6 +68,14 @@ export function instructionRows({ before, after }) {
   };
 }
 
+export function changedRows(before, after) {
+  const pair = instructionRows({ before: before ?? "", after: after ?? "" });
+  return [
+    ...pair.before.filter((r) => r.kind === "removed"),
+    ...pair.after.filter((r) => r.kind === "added"),
+  ];
+}
+
 export function patchFiles(diff) {
   if (!diff?.startsWith("diff --git ")) return [];
   const files = [];

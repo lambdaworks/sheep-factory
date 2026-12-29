@@ -979,6 +979,76 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   const { default: Panel } = await import(
     new URL("../../mod/main.js", import.meta.url).href
   );
+  await t.test(
+    "comparison keys submit only a fresh review and preserve earlier file choices",
+    () => {
+      const panel = new Panel();
+      const requests: object[] = [];
+      const context = { notify() {}, stop_propagation() {} };
+      const conflicts = ["a", "b", "c"].map((path) => ({
+        path,
+        disk: "new" as string | null,
+        draft: "editing" as string | null,
+        canReplace: true,
+        combined: "both",
+      }));
+      const review = () => ({
+        input: { mode: "edit" },
+        repository: { conflicts, fingerprint: "disk-snapshot" },
+      });
+      panel.state = { data: {}, online: true, factoryReview: review() };
+      panel.sync = () => false;
+      panel.submit = (_: object, request: object) => requests.push(request);
+      const press = (key: string) => panel.keyboard(context, key);
+      const expected = (choices: object) => ({
+        mode: "edit",
+        command: "reviewFactory",
+        resolution: { fingerprint: "disk-snapshot", choices },
+      });
+      for (const key of ["cmd-1", "cmd-2", "cmd-3", "cmd-4"]) press(key);
+      assert.equal(panel.state.factoryReview.index, undefined);
+      panel.state.pending = true;
+      press("cmd-shift-enter");
+      panel.state.pending = false;
+      panel.state.drawer = true;
+      press("cmd-shift-enter");
+      panel.state.drawer = false;
+      assert.equal(requests.length, 0);
+      press("cmd-shift-enter");
+      assert.deepEqual(
+        requests.pop(),
+        expected({ a: "disk", b: "disk", c: "disk" }),
+      );
+      panel.state.factoryReview = review();
+      press("cmd-e");
+      press("cmd-shift-enter");
+      assert.deepEqual(
+        requests.pop(),
+        expected({ a: "draft", b: "disk", c: "disk" }),
+      );
+      panel.state.factoryReview = review();
+      conflicts[1]!.disk = null;
+      press("cmd-shift-enter");
+      press("cmd-enter");
+      press("cmd-enter");
+      assert.equal(panel.state.factoryReview.index, 1);
+      press("cmd-e");
+      press("cmd-shift-c");
+      assert.deepEqual(
+        requests.pop(),
+        expected({ a: "disk", b: "draft", c: "combine" }),
+      );
+      panel.state.factoryReview = review();
+      conflicts[0]!.draft = null;
+      press("cmd-e");
+      assert.equal(panel.state.factoryReview.index, undefined);
+      press("cmd-backspace");
+      assert.equal(panel.state.factoryReview.index, 1);
+      press("escape");
+      assert.equal(panel.state.factoryReview, null);
+      assert.equal(requests.length, 0);
+    },
+  );
   const view = new Panel();
   const jobs: Promise<void>[] = [];
   let tick: () => void;
