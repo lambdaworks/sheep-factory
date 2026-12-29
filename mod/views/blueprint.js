@@ -374,7 +374,8 @@ export function blueprint(v, body) {
     .child(
       note(
         [
-          b.settings.checks.map((c) => c.argv.join(" ")).join(", "),
+          b.settings.checks.map((c) => c.argv.join(" ")).join(", ") ||
+            "No automated checks",
           b.settings.maxAttempts +
             (b.settings.maxAttempts === 1 ? " attempt" : " attempts"),
           b.settings.shadowThreshold === undefined

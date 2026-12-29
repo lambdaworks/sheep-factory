@@ -8,7 +8,7 @@ import { git } from "../../src/delivery/git.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { mcpFactoryEdit } from "../../src/factory/visual.ts";
-import { requireMcp, workerServers } from "../../src/mcp/approvals.ts";
+import { approve, requireMcp, workerServers } from "../../src/mcp/approvals.ts";
 import { mcpPanel } from "../../src/mcp/panel.ts";
 import {
   approveServer,
@@ -106,6 +106,29 @@ test("a changed entry needs a new approval", async (t) => {
   const [server] = listServers(store);
   assert.equal(server!.state, "approve");
   assert.equal(server!.detail, "The entry changed since you approved it.");
+});
+
+test("approving a changed entry keeps the approval of the entry older runs use", async (t) => {
+  const { store, checkout, resolved } = project(t, entry("echo"));
+  const [old] = workerServers(resolved.manifest as never);
+  await approveServer(store, "fix");
+  await setSecret(store, "fix", "FIXTURE_TOKEN", "s3");
+  const path = join(checkout, builder);
+  writeFileSync(
+    path,
+    readFileSync(path, "utf8").replace(
+      "x-herdr-tools: [echo]",
+      "x-herdr-tools: [echo, secret]",
+    ),
+  );
+  git(checkout, "commit", "-qam", "Allow another tool");
+  const next = resolveFactory(join(checkout, ".factory"));
+  const [changed] = workerServers(next.manifest as never);
+  assert.notEqual(changed!.digest, old!.digest);
+  assert.throws(() => requireMcp(store, [changed!]), /isn't approved/);
+  approve(store, changed!);
+  requireMcp(store, [old!]);
+  requireMcp(store, [changed!]);
 });
 
 test("adding a server writes a standard entry and secret names into worker.md", (t) => {

@@ -85,9 +85,10 @@ export function checkPlan(store: Store, digest?: string) {
   const factory = showFactory(store, digest);
   const { manifest, revision } = factory;
   requireState(
-    manifest.settings.checks.length === 1 &&
-      manifest.settings.checks[0]?.id === "node-test",
-    "A trusted node-test plan is required.",
+    manifest.settings.checks.length === 0 ||
+      (manifest.settings.checks.length === 1 &&
+        manifest.settings.checks[0]?.id === "node-test"),
+    "Use the node-test check or no automated checks.",
   );
   requireState(
     ready(store, revision),
@@ -124,40 +125,6 @@ export function worktreeName(task: string) {
   return name || words[0]?.slice(0, 40) || "run";
 }
 
-export function checkTree(root: string, base: string) {
-  const special = execFileSync(
-    "/usr/bin/git",
-    [
-      "-c",
-      "core.hooksPath=/dev/null",
-      "ls-tree",
-      "-r",
-      "-z",
-      "--full-tree",
-      base,
-    ],
-    {
-      cwd: root,
-      encoding: "utf8",
-      timeout: 30000,
-      maxBuffer: 256 * 1024 * 1024,
-    },
-  )
-    .split("\0")
-    .filter((e) => e && !/^100(644|755) /.test(e))
-    .map((e) => e.slice(e.indexOf("\t") + 1));
-  if (special.length)
-    throw new CommandError(
-      "invalid",
-      "Checks need a tree of regular files. Remove " +
-        special.slice(0, 3).join(", ") +
-        (special.length > 3 ? " and " + (special.length - 3) + " more" : "") +
-        " from commit " +
-        base.slice(0, 7) +
-        " (git rm --cached), then commit. No work started.",
-    );
-}
-
 export function checkSlot(store: Store, runId: string) {
   const existing = store.db
     .prepare("SELECT 1 FROM deliveries WHERE project_id=? AND run_id=?")
@@ -188,7 +155,6 @@ export function create(
     "Run from a trusted local Git checkout.",
   );
   const base = git(root, "rev-parse", "HEAD");
-  checkTree(root, base);
   let binary = adapter?.binary;
   if (binary) {
     requireState(

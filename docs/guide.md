@@ -356,7 +356,7 @@ node "$cli" delivery start retry-model --codex <<'JSON'
 JSON
 ```
 
-Omit the old `files` field from launch and schedule requests. The foreman selects relevant paths from the pinned commit and can name new files. The coordinator applies validated replacements in a detached worktree. Tests run without network access, child processes, dependencies outside the committed tree or writes to the checkout. The initial profile supports regular files only. See [trust boundaries](adr/0005-trust.md) and [gate rules](specs/05-delivery.md).
+Omit the old `files` field from launch and schedule requests. The foreman selects relevant paths from the pinned commit and can name new files. The coordinator applies validated replacements in a detached worktree. Tests run without network access, child processes, dependencies outside the committed tree or writes to the checkout. Symbolic links and submodules are left out of the test copy. Set `checks: []` under `x-herdr` for a repository without tests. See [trust boundaries](adr/0005-trust.md) and [gate rules](specs/05-delivery.md).
 
 ## Try the example factory
 

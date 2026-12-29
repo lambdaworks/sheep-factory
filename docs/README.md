@@ -164,6 +164,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0062 Show each run as a worktree space and remove finished worktrees](adr/0062-run-tabs.md)
 - [0063 Queue runs and limit only working runs](adr/0063-run-queue.md)
 - [0064 Run approved MCP servers through a broker on every machine](adr/0064-mcp-servers.md)
+- [0065 Let runs work on content repositories and design files](adr/0065-content-repositories.md)
 
 ## Integration checks
 

@@ -3,7 +3,6 @@ import { modelSummary } from "./model-picker.js";
 import { planIssues } from "./model-checks.js";
 import { theme } from "herdr";
 import {
-  active,
   draftIssue,
   executionRunner,
   intakeAction,
@@ -108,15 +107,6 @@ function blocker(v) {
           : {}),
     };
   }
-  const busy = local && d.runs.find(active);
-  if (busy)
-    return {
-      message: "Another run is in progress. Your draft stays here.",
-      reason: "Finish the current run to start.",
-      id: "busy-run",
-      label: "Open run",
-      act: (cx) => v.navigate(cx, "Runs", busy.runId),
-    };
 }
 
 function blockerNotice(v, body, hit) {
@@ -279,7 +269,12 @@ function launchSettings(v, body, base, revision) {
             : plan.stages.map((st) => st.worker).join(" → ")),
       ),
     )
-    .child(text(plan.settings.checks.map((c) => c.argv.join(" ")).join(", ")));
+    .child(
+      text(
+        plan.settings.checks.map((c) => c.argv.join(" ")).join(", ") ||
+          "No automated checks",
+      ),
+    );
   if (v.draft.adapter === "codex") {
     modelSummary(v, settings, plan);
     settings.child(
@@ -612,7 +607,7 @@ export function intakeActions(v) {
   const issue =
     hit?.reason ||
     (!f.daily && f.runner === undefined && f.adapter === "codex"
-      ? mcpIssue(d)
+      ? mcpIssue(d, f)
       : null) ||
     (invalidRunner
       ? "Choose an available runner or This Mac."
@@ -659,9 +654,13 @@ export function intakeActions(v) {
   );
 }
 
-function mcpIssue(d) {
+function mcpIssue(d, f) {
   const blocked = (d.mcpServers ?? []).find(
-    (m) => !["ready", "unchecked"].includes(m.state),
+    (m) =>
+      !["ready", "unchecked"].includes(m.state) &&
+      (f.target?.worker
+        ? m.workers?.includes(f.target.worker)
+        : m.workflow !== false),
   );
   if (!blocked) return null;
   const verb = {

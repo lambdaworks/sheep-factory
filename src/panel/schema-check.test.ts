@@ -95,7 +95,7 @@ for (const [title, before, after, expected] of [
       [
         15,
         "/x-herdr/checks",
-        "Supply a nonempty list of distinct trusted check IDs.",
+        "Supply a list of distinct trusted check IDs, or an empty list for no automated checks.",
       ],
       [
         15,

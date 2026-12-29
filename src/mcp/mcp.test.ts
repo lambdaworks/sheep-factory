@@ -120,6 +120,23 @@ test("the path guard refuses paths outside the worktree", (t) => {
     outsidePath(root, { code: "x = 1/2; https://example.com/a" }),
     undefined,
   );
+  assert.equal(
+    outsidePath(root, {
+      input: "// hero card\nconst a = 1 /2; Insert('<div></div>');",
+      description: "Price is $9 /month, see /pricing and ~/notes",
+    }),
+    undefined,
+  );
+  assert.equal(
+    outsidePath(root, { filePath: "/tmp/other.pen" }),
+    "/tmp/other.pen",
+  );
+  assert.equal(
+    outsidePath(root, { uri: "~/Desktop/a.pen" }),
+    "~/Desktop/a.pen",
+  );
+  assert.equal(outsidePath(root, { documentUri: "design/a.pen" }), undefined);
+  assert.equal(outsidePath(root, { url: "https://example.com/x" }), undefined);
 });
 
 test("the broker exposes allowed tools, refuses others and logs calls", async (t) => {

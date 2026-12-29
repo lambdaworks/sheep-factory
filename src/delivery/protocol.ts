@@ -21,6 +21,7 @@ export type Results = {
     behavior: string;
     reproduction: string;
     files: string[];
+    references?: string[];
     routes: Record<
       "rework" | "accept" | "discard",
       { to: string; reason: string }
@@ -35,6 +36,7 @@ export type Results = {
 };
 export type Check = {
   empty?: boolean;
+  skipped?: boolean;
   argv: string[];
   nodeVersion: string;
   exit: number;
@@ -120,8 +122,10 @@ const artifacts = {
   ),
   maxItems: 4,
 };
+const references = { ...array(string), maxItems: 24 };
 export function outputSchema(stage: Stage) {
   const schema = schemas[stage];
+  if (stage === "scope") return object({ ...schema.properties, references });
   if (stage !== "analysis" && stage !== "build") return schema;
   return object({ ...schema.properties, artifacts });
 }

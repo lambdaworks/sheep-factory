@@ -1,5 +1,7 @@
 import { homedir } from "node:os";
 import { CommandError } from "../contract.ts";
+import { workflowWorkers } from "../delivery/policy.ts";
+import type { Manifest } from "../factory/resolve.ts";
 import { showFactory } from "../factory/revisions.ts";
 import type { Store } from "../storage/store.ts";
 import {
@@ -36,7 +38,11 @@ function manifestServers(store: Store) {
   for (const [worker, w] of Object.entries(m.workers))
     for (const s of w.mcp ?? [])
       users.set(s.name, [...(users.get(s.name) ?? []), worker]);
-  return { servers, users };
+  let flow = new Set<string>();
+  try {
+    flow = new Set(workflowWorkers(manifest as unknown as Manifest));
+  } catch {}
+  return { servers, users, flow };
 }
 
 function find(store: Store, name: unknown) {
@@ -93,8 +99,14 @@ export function describe(
 }
 
 export function listServers(store: Store) {
-  const { servers, users } = manifestServers(store);
-  return servers.map((s) => describe(store, s, users.get(s.name)));
+  const { servers, users, flow } = manifestServers(store);
+  return servers.map((s) => {
+    const workers = users.get(s.name) ?? [];
+    return {
+      ...describe(store, s, workers),
+      workflow: workers.some((w) => flow.has(w)),
+    };
+  });
 }
 
 export function machineReadiness(store: Store) {

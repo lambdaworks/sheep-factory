@@ -201,3 +201,5 @@ Schema 27 adds `factory_disconnects`. A disconnected project retains its generat
 Schema 28 drops the `delivery_writer` index, allows a machine capacity of 0 for Unlimited and adds `project_settings.parallel`. See [ADR 0063](../adr/0063-run-queue.md).
 
 Schema 29 adds `mcp_approvals` and `mcp_probes`, keyed by project and server name. An approval holds the digest of the approved entry. A probe holds the digest it checked, whether the server answered, a short state and detail, and the tool names it offered. Neither table holds a secret. Secret values and sign-ins live in `mcp-credentials/` in the store root, a private folder with one owner-only file for each project and server. See [ADR 0064](../adr/0064-mcp-servers.md).
+
+Schema 30 adds the entry digest to the key of both tables, so a project keeps one approval and one probe per server entry. A run started on an older entry keeps its approval when the entry changes. See [ADR 0065](../adr/0065-content-repositories.md).

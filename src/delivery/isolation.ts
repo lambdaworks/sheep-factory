@@ -191,7 +191,7 @@ export function isolated(
     timeout,
     input,
     encoding: "utf8" as const,
-    maxBuffer: 1024 * 1024,
+    maxBuffer: 64 * 1024 * 1024,
     killSignal: "SIGKILL" as const,
   };
   if (process.platform === "linux") {

@@ -13,7 +13,14 @@ import {
   visibleReports,
 } from "./blueprint.ts";
 import { artifactContext, recordArtifacts } from "./artifacts.ts";
-import { inventory, validateScope } from "./scope.ts";
+import {
+  inventory,
+  references,
+  text,
+  textLimit,
+  validateReferences,
+  validateScope,
+} from "./scope.ts";
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -40,7 +47,9 @@ import {
   changedPaths,
   onlyEdits,
   requireState,
+  readable,
   restoreWork,
+  tidy,
 } from "./git.ts";
 import { save, retain, type Run } from "./records.ts";
 import { brokerLog, type StageMcp } from "../mcp/launch.ts";
@@ -172,7 +181,7 @@ export function prepare(store: Store, r: Run) {
       ((stage === "analysis" || routing) && r.candidate)
     ) {
       Object.assign(context, {
-        diff: r.candidate!.diff,
+        diff: readable(r.candidate!.diff),
         regression: r.regression,
         check: r.check,
         ...(!parent && artifacts("build")),
@@ -180,27 +189,40 @@ export function prepare(store: Store, r: Run) {
     } else if (stage === "scope" && !r.task.files) {
       context.paths = inventory(r, instructions);
     } else {
+      tidy(r.work);
       requireState(
         git(r.work, "rev-parse", "HEAD") === r.workHead &&
           !git(r.work, "status", "--porcelain", "--ignored"),
         "Unexpected worktree edits before reading source.",
       );
+      const opaque: { path: string; bytes: number; reason: string }[] = [];
       context.files = Object.fromEntries(
-        (stage === "scope" ? r.task.files! : r.scope!.files).map((path) => {
-          const full = pathFor(r.work, path);
-          if (!existsSync(full)) return [path, null];
-          requireState(
-            lstatSync(full).isFile() && lstatSync(full).size < 65536,
-            "Select small regular files.",
-          );
-          const bytes = readFileSync(full);
-          requireState(
-            !bytes.includes(0) && Buffer.from(bytes.toString()).equals(bytes),
-            "Only UTF-8 text files can be edited.",
-          );
-          return [path, bytes.toString()];
-        }),
+        (stage === "scope" ? r.task.files! : r.scope!.files).flatMap(
+          (path): [string, string | null][] => {
+            const full = pathFor(r.work, path);
+            if (!existsSync(full)) return [[path, null]];
+            const size = lstatSync(full).size;
+            requireState(lstatSync(full).isFile(), "Select regular files.");
+            if (size > textLimit) {
+              opaque.push({ path, bytes: size, reason: "large" });
+              return [];
+            }
+            const bytes = readFileSync(full);
+            if (!text(bytes)) {
+              opaque.push({ path, bytes: size, reason: "binary" });
+              return [];
+            }
+            return [[path, bytes.toString()]];
+          },
+        ),
       );
+      if (opaque.length) context.opaque = opaque;
+    }
+    if (r.scope && stage !== "scope") {
+      const found = references(r);
+      if (Object.keys(found.references).length)
+        context.references = found.references;
+      if (found.skipped.length) context.skippedReferences = found.skipped;
     }
   }
   const executionId = randomUUID();
@@ -222,7 +244,7 @@ export function prepare(store: Store, r: Run) {
   };
   const bytes = JSON.stringify(input);
   requireState(
-    Buffer.byteLength(bytes) <= 512 * 1024,
+    Buffer.byteLength(bytes) <= 4 * 1024 * 1024,
     "Stage input exceeds the local budget.",
   );
   writeFileSync(join(dir, "input.json"), bytes, {
@@ -259,7 +281,7 @@ export function consume(store: Store, r: Run, job: Job) {
   const path = join(job.directory, "result.json"),
     info = lstatSync(path);
   requireState(
-    info.isFile() && info.nlink === 1 && info.size <= 512 * 1024,
+    info.isFile() && info.nlink === 1 && info.size <= 4 * 1024 * 1024,
     "Invalid result file.",
   );
   const bytes = readFileSync(path);
@@ -298,8 +320,19 @@ export function consume(store: Store, r: Run, job: Job) {
   if (usedMcp) {
     const log = readFileSync(calls);
     if (log.length) retain(store, r, key + "-mcp", log.subarray(0, 512 * 1024));
-    if (stage !== "build" && changedPaths(r.work, r.workHead).length)
+    const discarded = stage !== "build" ? changedPaths(r.work, r.workHead) : [];
+    if (discarded.length) {
       restoreWork(r.work, r.workHead);
+      const note =
+        "\n\nDiscarded MCP changes to " +
+        discarded.slice(0, 5).join(", ") +
+        (discarded.length > 5
+          ? " and " + (discarded.length - 5) + " more"
+          : "") +
+        ". Only the build stage keeps file changes.";
+      if ("summary" in payload && typeof payload.summary === "string")
+        payload.summary += note;
+    }
   }
   if (r.claimedSession) {
     confirmSession(
@@ -341,6 +374,7 @@ export function consume(store: Store, r: Run, job: Job) {
         "Foreman exceeded original scope.",
       );
     else validateScope(r, r.scope.files);
+    if (r.scope.references?.length) validateReferences(r, r.scope.references);
     const edges = review.to;
     const routes = r.scope.routes;
     if (
@@ -378,6 +412,7 @@ export function consume(store: Store, r: Run, job: Job) {
     const build = output(stage);
     r.summary = build.summary;
     verifyWorktree(r.root, r.work, store.root);
+    tidy(r.work);
     const clean = () =>
       git(r.work, "rev-parse", "HEAD") === r.workHead &&
       !git(r.work, "status", "--porcelain", "--ignored");
@@ -432,7 +467,18 @@ export function consume(store: Store, r: Run, job: Job) {
         r.candidate.tests.length,
         "Legacy delivery needs the original regression evidence.",
       );
-    r.stage = r.candidate.tests.length ? "regression" : "check";
+    if (!manifest.settings.checks.length && !r.task.files) {
+      r.check = {
+        empty: true,
+        skipped: true,
+        argv: [],
+        nodeVersion: "",
+        exit: 0,
+        log: "This factory has no automated checks.",
+        durationMs: 0,
+      };
+      advance();
+    } else r.stage = r.candidate.tests.length ? "regression" : "check";
   } else if (stage === "regression") {
     r.regression = output(stage);
     r.stage = "check";

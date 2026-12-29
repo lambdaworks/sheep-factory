@@ -142,14 +142,11 @@ test("a local activation survives the first commit check", (t) => {
   assert.equal(active(store).activeRevision, local);
 });
 
-test("a symbolic link in the base commit stops the run before any stage", (t) => {
+test("a symbolic link in the base commit doesn't stop the run", (t) => {
   const { store, project, commit } = fixture(t);
   symlinkSync("../elsewhere", join(project, "node_modules"));
   commit("Add a link");
-  assert.throws(
-    () => create(store, "linked"),
-    /Checks need a tree of regular files\. Remove node_modules from commit [0-9a-f]{7}/,
-  );
+  assert.doesNotThrow(() => create(store, "linked"));
 });
 
 test("only permission-bearing fields count as trust changes", () => {

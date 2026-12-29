@@ -39,8 +39,13 @@ import type { Terminal } from "../../src/runtime/core.ts";
 import { importFactory, showFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { demoTask, demoEdits, seed } from "../../src/delivery/demo.ts";
-import { git } from "../../src/delivery/git.ts";
-import { inventory, validateScope } from "../../src/delivery/scope.ts";
+import { apply, git, readable } from "../../src/delivery/git.ts";
+import {
+  inventory,
+  references,
+  validateReferences,
+  validateScope,
+} from "../../src/delivery/scope.ts";
 import {
   create,
   drive,
@@ -422,7 +427,7 @@ test("scope lists files the instructions name first and accepts committed files 
   const { root } = setup(t);
   mkdirSync(join(root, "guides/templates"), { recursive: true });
   mkdirSync(join(root, "src"));
-  for (let i = 0; i < 320; i++)
+  for (let i = 0; i < 1020; i++)
     writeFileSync(join(root, "src/reminder-" + i + ".js"), "");
   for (const file of ["guides/style.md", "guides/templates/culture.md"])
     writeFileSync(join(root, file), "Guide");
@@ -435,7 +440,7 @@ test("scope lists files the instructions name first and accepts committed files 
     task: { ...demoTask, task: "Change a reminder." },
   };
   const hidden = inventory(run);
-  assert.equal(hidden.length, 300);
+  assert.equal(hidden.length, 1000);
   assert.ok(!hidden.includes("guides/style.md"));
   validateScope(run, ["guides/style.md", "guides/templates/culture.md"]);
 
@@ -443,18 +448,95 @@ test("scope lists files the instructions name first and accepts committed files 
     run,
     "Read `guides/style.md`. Pick one template in `guides/templates/`.",
   );
-  assert.equal(listed.length, 300);
+  assert.equal(listed.length, 1000);
   assert.deepEqual(listed.slice(0, 2), [
     "guides/style.md",
     "guides/templates/culture.md",
   ]);
-  assert.throws(
-    () => validateScope(run, ["guides/large.md"]),
-    /guides\/large\.md.*under 64 KB/,
-  );
+  validateScope(run, ["guides/large.md"]);
   assert.throws(
     () => validateScope(run, ["guides/Style.md"]),
     /guides\/Style\.md.*exact name/,
+  );
+});
+
+test("a factory without automated checks goes from build straight to review", (t) => {
+  const { root: base, open } = workspace(t);
+  const root = join(base, "project");
+  seed(root, { factory: true });
+  const yaml = join(root, ".factory/factory.yaml");
+  writeFileSync(
+    yaml,
+    readFileSync(yaml, "utf8").replace("checks: [node-test]", "checks: []"),
+  );
+  git(root, "commit", "-qam", "No checks");
+  const input = resolveFactory(join(root, ".factory"));
+  assert.deepEqual(input.manifest.settings.checks, []);
+  const store = open(root);
+  importFactory(store, input, true);
+  const { core } = localCore(process.env);
+  create(store, "unchecked", {
+    ...demoTask,
+    task: "Make saves idempotent without the regression test.",
+  });
+  const r = drive(store, core, "unchecked");
+  assert.equal(r.check?.skipped, true, JSON.stringify(r));
+  assert.equal(r.check?.exit, 0);
+  assert.ok(r.review);
+});
+
+test("content repositories can scope images, unicode names and read guides without editing them", (t) => {
+  const { root } = setup(t);
+  mkdirSync(join(root, "posts"), { recursive: true });
+  mkdirSync(join(root, ".claude/skills"), { recursive: true });
+  mkdirSync(join(root, "auth"), { recursive: true });
+  writeFileSync(join(root, "AGENTS.md"), "Write plainly.");
+  writeFileSync(join(root, "posts/AGENTS.md"), "Posts use the template.");
+  writeFileSync(join(root, ".claude/skills/post.md"), "Post skill.");
+  writeFileSync(join(root, "posts/Q&A über.md"), "Draft");
+  writeFileSync(join(root, "posts/card.png"), Buffer.from([137, 80, 0, 1]));
+  writeFileSync(join(root, "auth/login.md"), "Login copy");
+  writeFileSync(join(root, "secrets.json"), "{}");
+  git(root, "add", "-f", ".");
+  git(root, "commit", "-qm", "content");
+  const run = {
+    work: root,
+    base: git(root, "rev-parse", "HEAD"),
+    task: { ...demoTask, task: "Write a post." },
+  };
+  validateScope(run, ["posts/Q&A über.md", "posts/card.png", "auth/login.md"]);
+  assert.throws(() => validateScope(run, ["secrets.json"]), /excluded/);
+  assert.throws(() => validateScope(run, [".claude/skills/post.md"]));
+  assert.ok(inventory(run).includes(".claude/skills/post.md"));
+  validateReferences(run, [".claude/skills/post.md"]);
+  assert.throws(() => validateReferences(run, ["secrets.json"]));
+  assert.throws(() => validateReferences(run, ["missing.md"]));
+  const scoped = {
+    ...run,
+    scope: {
+      files: ["posts/Q&A über.md", "posts/card.png"],
+      references: [".claude/skills/post.md"],
+    },
+  };
+  assert.deepEqual(references(scoped).references, {
+    ".claude/skills/post.md": "Post skill.",
+    "AGENTS.md": "Write plainly.",
+    "posts/AGENTS.md": "Posts use the template.",
+  });
+  assert.throws(
+    () =>
+      apply(
+        root,
+        [{ path: "posts/card.png", content: "text", executable: false }],
+        ["posts/card.png"],
+      ),
+    /through its MCP server/,
+  );
+  const diff =
+    "diff --git a/a.md b/a.md\n+text\ndiff --git a/c.pen b/c.pen\nindex 1..2\nGIT binary patch\nliteral 9\nzcmV\n";
+  assert.equal(
+    readable(diff),
+    "diff --git a/a.md b/a.md\n+text\ndiff --git a/c.pen b/c.pen\nindex 1..2\nBinary file changed. Content not shown.\n",
   );
 });
 

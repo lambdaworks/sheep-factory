@@ -46,12 +46,19 @@ The [conformance test](../test/integration/conformance.test.ts) checks every row
 | MCP servers at the top level, on scorers or as automation overrides | Blocked at import | Desktop or disk | Declare them in `workerDefaults` or `worker.md`. |
 | Harnesses other than Codex | Blocked at import | Desktop or disk | |
 | Several repositories | Blocked at import | Desktop or disk | Use one repository that is not deferred. |
-| Skills with auxiliary files | Blocked at import | Disk | Use a standalone `SKILL.md`. |
+| Skills with auxiliary files | Blocked at import | Disk | Use a standalone `SKILL.md`. System files such as `.DS_Store` are ignored. |
 | Git imports without a selected source | Unresolved | Desktop or disk | Choose a local checkout or mirror for each source. |
 | Warp-hosted components | Unresolved | Desktop or disk | |
 | Benchmark suites without local limits | Blocked at import | Disk | Add the [`x-herdr` limits and frozen builder](specs/04-factory.md#offline-benchmark-suites). |
 | Another schema version | Rejected | Desktop or disk | |
 | Missing references | Rejected | Desktop or disk | |
+
+More limits outside the table:
+
+- An automation that sets `model`, `harness`, `runner`, `secrets` or `requiredRepos` imports, but each occurrence is held until the override is removed.
+- `integrations`, `cloudProviders` and harness `auth` block the factory at import. Codex uses its own sign-in or the Core API key.
+- YAML anchors, aliases and merge keys are rejected. Repeat the value instead.
+- `checks: []` under `x-herdr` runs without automated checks. See [ADR 0065](adr/0065-content-repositories.md).
 
 A YAML or Markdown file in a resource folder that matches no upstream path, such as `webhooks/alerts.yml`, has no effect. `factory validate`, the import preview and the Factory page name the file and the expected path. The warning never changes the revision.
 

@@ -6,6 +6,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -49,6 +50,7 @@ export function timedGit(root: string, timeout: number, ...args: string[]) {
       timeout,
       stdio: ["ignore", "pipe", "pipe"],
       env,
+      maxBuffer: 256 * 1024 * 1024,
     },
   ).trimEnd();
 }
@@ -75,8 +77,8 @@ export function pathFor(root: string, path: string) {
       "Hidden files and directories are excluded.",
     );
     requireState(
-      /^[\w. @()-]+$/.test(part) && part === part.trim(),
-      "Use letters, numbers, internal spaces or . _ - @ ( ) in file names.",
+      safeName.test(part) && part === part.trim(),
+      "Use letters, numbers, internal spaces or . _ - @ ( ) & + , ' ! # = ~ % in file names.",
     );
     current = join(current, part);
     const stat = lstatSync(current, { throwIfNoEntry: false });
@@ -99,6 +101,41 @@ export function pathFor(root: string, path: string) {
   return current;
 }
 
+export const safeName = /^[\p{L}\p{M}\p{N}_. @()&+,'!#=~%\u2013\u2014-]+$/u;
+
+export function text(bytes: Buffer) {
+  return !bytes.includes(0) && Buffer.from(bytes.toString()).equals(bytes);
+}
+
+export const textLimit = 256 * 1024;
+
+export function readable(diff: string) {
+  return diff
+    .split(/(?=^diff --git )/m)
+    .map((part) => {
+      const at = part.indexOf("\nGIT binary patch\n");
+      if (at < 0) return part;
+      return part.slice(0, at) + "\nBinary file changed. Content not shown.\n";
+    })
+    .join("");
+}
+
+export const systemFile = /^(\.DS_Store|\._.*|Thumbs\.db|desktop\.ini)$/i;
+
+export function tidy(work: string) {
+  git(work, "clean", "-qfdX");
+  for (const path of git(
+    work,
+    "ls-files",
+    "--others",
+    "--exclude-standard",
+    "-z",
+  )
+    .split("\0")
+    .filter(Boolean))
+    if (systemFile.test(path.split("/").pop()!)) unlinkSync(join(work, path));
+}
+
 export type Edit = {
   path: string;
   content: string | null;
@@ -112,6 +149,13 @@ export function apply(root: string, edits: Edit[], allow: string[]) {
   for (const e of edits) {
     requireState(allow.includes(e.path), "Edit outside the work scope.");
     const path = pathFor(root, e.path);
+    if (e.content !== null && existsSync(path))
+      requireState(
+        statSync(path).size <= textLimit && text(readFileSync(path)),
+        "Change " +
+          e.path +
+          " through its MCP server. It's binary or too large to edit as text.",
+      );
     if (e.content === null) {
       if (existsSync(path)) unlinkSync(path);
     } else {
@@ -128,6 +172,7 @@ export function restoreWork(work: string, head: string) {
 }
 
 export function changedPaths(work: string, head: string) {
+  tidy(work);
   git(work, "add", "-f", "-A", "--", ".");
   const changed = git(
     work,
@@ -145,6 +190,7 @@ export function changedPaths(work: string, head: string) {
 }
 
 export function onlyEdits(work: string, head: string, edits: Edit[]) {
+  tidy(work);
   git(work, "add", "-f", "-A", "--", ".");
   const changed = git(
     work,
@@ -191,6 +237,7 @@ export function verifyWorktree(root: string, work: string, storeRoot: string) {
 }
 
 export function tree(work: string) {
+  tidy(work);
   git(work, "add", "-f", "-A", "--", ".");
   return git(work, "write-tree");
 }
@@ -281,6 +328,7 @@ export function materialize(
       env: { ...env, GIT_INDEX_FILE: index },
       timeout: 30000,
       stdio: "pipe",
+      maxBuffer: 256 * 1024 * 1024,
     });
   run("read-tree", ref);
   if (regression)
@@ -291,19 +339,29 @@ export function materialize(
       "--",
       ...candidate.tests,
     );
-  const special = run("ls-files", "--stage", "-z")
+  const regular = run("ls-files", "--stage", "-z")
     .toString()
     .split("\0")
-    .filter((e) => e && !/^100(644|755) /.test(e))
+    .filter((e) => /^100(644|755) /.test(e))
     .map((e) => e.slice(e.indexOf("\t") + 1));
-  requireState(
-    !special.length,
-    "Checks need a tree of regular files. The patch adds " +
-      special.slice(0, 3).join(", ") +
-      (special.length > 3 ? " and " + (special.length - 3) + " more" : "") +
-      ".",
+  execFileSync(
+    "/usr/bin/git",
+    [
+      "-c",
+      "core.hooksPath=/dev/null",
+      "checkout-index",
+      "--stdin",
+      "-z",
+      "--prefix=" + realpathSync(dest) + "/",
+    ],
+    {
+      cwd: work,
+      env: { ...env, GIT_INDEX_FILE: index },
+      timeout: 30000,
+      stdio: "pipe",
+      input: regular.map((p) => p + "\0").join(""),
+    },
   );
-  run("checkout-index", "--all", "--prefix=" + realpathSync(dest) + "/");
   unlinkSync(index);
 }
 

@@ -90,7 +90,7 @@ The [example factory](../../examples/reminders/factory.yaml) uses the local prof
 | --- | --- |
 | `version` | Required when the mapping is present. Use `1`. |
 | `maxAttempts` | Positive integer. Defaults to 3. |
-| `checks` | Nonempty distinct IDs. The initial trusted registry contains `node-test`, which maps to `node --test`. |
+| `checks` | Distinct IDs. The initial trusted registry contains `node-test`, which maps to `node --test`. An empty list means no automated checks. |
 | `shadowThreshold` | Optional number from 0 to 10. Omission disables shadow predictions. |
 | `shadowSamplingRate` | Percentage from 0 to 100 for the local evaluator. Defaults to 100. |
 

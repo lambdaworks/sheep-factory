@@ -29,9 +29,9 @@
         },
         "checks": {
           "description": "Trusted checks Herdr runs between the builder and the reviewer.",
-          "errorMessage": "Supply a nonempty list of distinct trusted check IDs.",
+          "errorMessage": "Supply a list of distinct trusted check IDs, or an empty list for no automated checks.",
           "type": "array",
-          "minItems": 1,
+          "minItems": 0,
           "uniqueItems": true,
           "default": ["node-test"],
           "items": {

@@ -33,7 +33,7 @@ export function startBroker(
   storeRoot: string,
   stageDir: string,
   mcp: StageMcp,
-  timeoutMs = 120000,
+  timeoutMs = 360000,
 ) {
   const token = randomBytes(24).toString("hex");
   const configPath = join(stageDir, "mcp-config.json");
@@ -97,6 +97,6 @@ export function instructions(mcp: StageMcp, build: boolean) {
     ". Name only files inside it." +
     (build
       ? " Files they change in that worktree are part of the change when their paths are in context.files. Don't repeat those files in edits."
-      : " Don't change files with them in this stage.")
+      : " This stage is read-only. Any file they change is discarded when it ends. Only the build stage keeps file changes.")
   );
 }

@@ -53,7 +53,11 @@ export function checkSummary(r) {
       r.check,
       r.check?.empty ? null : r.check?.exit === 0,
       "Tests passed",
-      r.check?.empty ? "No tests found" : "Tests failed",
+      r.check?.skipped
+        ? "No automated checks"
+        : r.check?.empty
+          ? "No tests found"
+          : "Tests failed",
     ],
     [
       "review",

@@ -222,6 +222,8 @@ export function markdown(file: string, text: string, allowEmpty = false) {
   return { meta: mapping(file, match[1]!, true), body };
 }
 
+const systemFile = /^(\.DS_Store|\._.*|Thumbs\.db|desktop\.ini|Icon\r)$/i;
+
 export class Source {
   root: string;
   files = new Map<string, Buffer>();
@@ -284,7 +286,9 @@ export class Source {
     const stat = lstatSync(path, { throwIfNoEntry: false });
     if (!stat) return [];
     if (!stat.isDirectory()) invalid(directory, "/", "Use a directory here.");
-    const names = readdirSync(path).sort();
+    const names = readdirSync(path)
+      .filter((name) => !systemFile.test(name))
+      .sort();
     const unique = new Set<string>();
     for (const name of names) {
       const normalized = name.normalize("NFC").toLowerCase();

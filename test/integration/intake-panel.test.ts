@@ -156,9 +156,8 @@ test("rendering an unavailable remote choice keeps it until the user picks a tar
   actions.get("open-workflow-file")!();
 
   const busy = show({ runs: [{ runId: "r1", state: "running" }] });
-  assert.ok(busy.includes("Finish the current run to start."));
-  actions.get("busy-run")!();
-  assert.deepEqual(opened, ["revision next", "yaml", "Runs r1"]);
+  assert.ok(!busy.includes("Finish the current run to start."));
+  assert.deepEqual(opened, ["revision next", "yaml"]);
 
   const ready = show({ repository: { ...edits, uncommitted: [] } });
   assert.ok(!ready.includes("My edits"));

@@ -42,12 +42,12 @@ export function workerServers(
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function approval(store: Store, name: string) {
-  return store.db
+export function approval(store: Store, server: McpServer) {
+  return (store.db
     .prepare(
-      "SELECT digest, approved_at FROM mcp_approvals WHERE project_id=? AND server=?",
+      "SELECT digest, approved_at FROM mcp_approvals WHERE project_id=? AND server=? ORDER BY digest=? DESC, approved_at DESC LIMIT 1",
     )
-    .get(store.projectId, name) as
+    .get(store.projectId, server.name, server.digest) ?? undefined) as
     | { digest: string; approved_at: number }
     | undefined;
 }
@@ -90,9 +90,9 @@ export function recordProbe(
 export function lastProbe(store: Store, server: McpServer) {
   const row = store.db
     .prepare(
-      "SELECT digest, ok, state, detail, tools, probed_at FROM mcp_probes WHERE project_id=? AND server=?",
+      "SELECT digest, ok, state, detail, tools, probed_at FROM mcp_probes WHERE project_id=? AND server=? AND digest=?",
     )
-    .get(store.projectId, server.name) as
+    .get(store.projectId, server.name, server.digest) as
     | {
         digest: string;
         ok: number;
@@ -113,7 +113,7 @@ export function lastProbe(store: Store, server: McpServer) {
 }
 
 export function readiness(store: Store, server: McpServer) {
-  const granted = approval(store, server.name);
+  const granted = approval(store, server);
   const credential = readCredential(store.root, store.projectId, server.name);
   const cred = credentialState(credential, needs(server));
   const probe = lastProbe(store, server);

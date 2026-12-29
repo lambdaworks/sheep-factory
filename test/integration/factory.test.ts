@@ -347,7 +347,7 @@ test("opening a phase 2 store backs it up before migrating", (t) => {
   db.close();
   const store = new Store(home);
   t.after(() => store.close());
-  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 29);
+  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 30);
   assert.equal(active(store).activeRevision, null);
   const dir = readdirSync(home).find((name) =>
     name.startsWith("pre-migration-"),
@@ -559,12 +559,6 @@ for (const [controls, code, field, message] of [
     /positive integer/,
   ],
   [
-    "x-herdr: {version: 1, checks: []}\n",
-    "invalid",
-    "/x-herdr/checks",
-    /nonempty list/,
-  ],
-  [
     "x-herdr: {version: 1, checks: [node-test, node-test]}\n",
     "invalid",
     "/x-herdr/checks",
@@ -679,4 +673,13 @@ test("factory schemas refuses a linked bundle folder", (t) => {
   symlinkSync(join(dir, "elsewhere"), join(tree, ".schemas"));
   assert.throws(() => writeSchemas(tree), /Links are not followed/);
   assert.deepEqual(readdirSync(join(dir, "elsewhere")), []);
+});
+
+test("system files from Finder or Windows don't block a factory", (t) => {
+  const { tree } = setup(t);
+  const clean = resolveFactory(tree).revision;
+  for (const dir of ["", "workers/builder", "skills/retry"])
+    writeFileSync(join(tree, dir, ".DS_Store"), "finder");
+  writeFileSync(join(tree, "workers/builder/Thumbs.db"), "windows");
+  assert.equal(resolveFactory(tree).revision, clean);
 });

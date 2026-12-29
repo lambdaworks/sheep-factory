@@ -46,38 +46,44 @@ export type CallRecord = {
   path?: string;
 };
 
-const pathLike =
-  /(?:file:\/\/)?(?:~\/|\/)[^\s"'`<>|;,()[\]{}]*|(?:\.\.\/)+[^\s"'`<>|;,()[\]{}]*/g;
+const pathKey =
+  /(path|file|filename|dir|directory|folder|uri|url|cwd|root|target|destination|location)s?$/i;
+const wholePath = /^(?:file:\/\/|~\/|\/|(?:\.\.\/)+)\S*$/;
+const fileUri = /file:\/\/[^\s"'`<>|;,()[\]{}]+/g;
 
-export function strings(value: unknown, out: string[] = []) {
-  if (typeof value === "string") out.push(value);
-  else if (Array.isArray(value)) for (const v of value) strings(v, out);
+function candidates(value: unknown, key = "", out: string[] = []) {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (
+      !trimmed.includes("\n") &&
+      (wholePath.test(trimmed) ||
+        (pathKey.test(key) &&
+          trimmed &&
+          !/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)))
+    )
+      out.push(trimmed);
+    for (const m of value.matchAll(fileUri)) out.push(m[0]);
+  } else if (Array.isArray(value))
+    for (const v of value) candidates(v, key, out);
   else if (value && typeof value === "object")
-    for (const v of Object.values(value)) strings(v, out);
+    for (const [k, v] of Object.entries(value)) candidates(v, k, out);
   return out;
 }
 
 export function outsidePath(root: string, args: unknown) {
-  for (const s of strings(args))
-    for (const m of s.matchAll(pathLike)) {
-      const raw = m[0];
-      const at = m.index ?? 0;
-      const before = s.slice(Math.max(0, at - 1), at);
-      if (/[A-Za-z0-9:/.]/.test(before) && !raw.startsWith("file://")) continue;
-      if (raw.startsWith("~/")) return raw;
-      let p = raw.startsWith("file://")
-        ? decodeURIComponent(raw.slice(7))
-        : raw;
-      if (!p || p === "/") continue;
-      p = isAbsolute(p) ? resolve(p) : resolve(root, p);
-      if (p === "/dev/null") continue;
-      let real = p;
-      try {
-        real = realpathSync(p);
-      } catch {}
-      const rel = relative(root, real);
-      if (rel.startsWith("..") || isAbsolute(rel)) return raw;
-    }
+  for (const raw of new Set(candidates(args))) {
+    if (raw.startsWith("~")) return raw;
+    let p = raw.startsWith("file://") ? decodeURIComponent(raw.slice(7)) : raw;
+    if (!p) continue;
+    p = isAbsolute(p) ? resolve(p) : resolve(root, p);
+    if (p === "/dev/null") continue;
+    let real = p;
+    try {
+      real = realpathSync(p);
+    } catch {}
+    const rel = relative(root, real);
+    if (rel.startsWith("..") || isAbsolute(rel)) return raw;
+  }
   return undefined;
 }
 
@@ -98,8 +104,8 @@ export async function startUpstreams(
       stderr("[" + server.name + "] " + s),
     );
     try {
-      await initialize(connection, 60000);
-      const tools = await listTools(connection, 60000);
+      await initialize(connection, 180000);
+      const tools = await listTools(connection, 120000);
       const names = new Set(tools.map((t) => t.name));
       const missing = server.tools.filter((t) => !names.has(t));
       if (missing.length)

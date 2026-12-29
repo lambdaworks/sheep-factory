@@ -104,7 +104,7 @@ export type ProbeResult = {
 export async function probe(
   server: McpServer,
   ctx: Context,
-  timeoutMs = 30000,
+  timeoutMs = 120000,
 ): Promise<ProbeResult> {
   let c: Connection | undefined;
   let stderr = "";
