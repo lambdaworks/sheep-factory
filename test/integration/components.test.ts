@@ -325,7 +325,7 @@ test("worker edits change only the local prompt and permissions are checked afte
     baseWorker.replace("workerRole:", "secrets: [TOKEN]\nworkerRole:"),
   );
   commit();
-  assert.throws(resolve, /Secret provisioning/);
+  assert.throws(resolve, /Secrets reach MCP servers only/);
   local(worker, "---\nextends: tools/builder\nsecrets: []\n---\nBe precise.");
   const input = resolve();
   importFactory(store, input, true);

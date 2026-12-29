@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { isolated, scratch } from "./isolation.ts";
+import { isolated, type McpAccess, scratch } from "./isolation.ts";
 import { sessionPattern, type Input } from "./protocol.ts";
 export class CodexFailure extends Error {}
 export type Usage = { input: number; cached: number; output: number };
@@ -85,6 +85,7 @@ export function codexJson(
   prompt: string,
   confirm?: (id: string) => void,
   measure?: (usage: Usage | null) => void,
+  mcp?: McpAccess & { servers: { name: string; tools: string[] }[] },
 ): unknown {
   if (!input.binary) throw Error("Missing Codex adapter");
   const cwd = scratch();
@@ -125,6 +126,7 @@ export function codexJson(
         "-c",
         "model_reasoning_effort=" + JSON.stringify(input.reasoning),
       );
+    if (mcp) args.push(...mcpArgs(mcp));
     const proc = isolated(
       cwd,
       [...args, ...(session?.id ? ["resume", session.id] : []), "-"],
@@ -133,6 +135,7 @@ export function codexJson(
       input.seconds * 1000,
       input.auth === "chatgpt" ? { storeRoot } : process.env.CODEX_API_KEY,
       home,
+      mcp && { port: mcp.port, token: mcp.token },
     );
     if ((proc.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT")
       throw new CodexFailure("timeout");
@@ -163,4 +166,31 @@ export function codexJson(
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+}
+
+export function mcpArgs(mcp: {
+  port: number;
+  servers: { name: string; tools: string[] }[];
+}) {
+  const args = ["-c", 'approval_policy="never"'];
+  for (const s of mcp.servers) {
+    const key = "mcp_servers." + s.name + ".";
+    args.push(
+      "-c",
+      key +
+        "url=" +
+        JSON.stringify("http://127.0.0.1:" + mcp.port + "/" + s.name),
+      "-c",
+      key + 'bearer_token_env_var="HERDR_MCP_TOKEN"',
+      "-c",
+      key + 'default_tools_approval_mode="approve"',
+      "-c",
+      key + "enabled_tools=" + JSON.stringify(s.tools),
+      "-c",
+      key + "startup_timeout_sec=60",
+      "-c",
+      key + "tool_timeout_sec=600",
+    );
+  }
+  return args;
 }

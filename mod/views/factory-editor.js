@@ -1,3 +1,4 @@
+import { mcpReply } from "./mcp.js";
 import {
   automationSection,
   visualAutomation,
@@ -716,6 +717,33 @@ export function editorReply(v, cx, request, result) {
   const { command } = request;
   if (command === "visualFactory") {
     visualReply(v, cx, request, result);
+    return true;
+  }
+  if (
+    command === "mcpAdd" ||
+    command === "mcpAttach" ||
+    command === "mcpRemove"
+  ) {
+    const d = v.factoryEdit;
+    if (!d) return true;
+    if (result.edits) mergeEdits(d, result.edits);
+    if (result.diagnostic) {
+      const issue = result.diagnostic;
+      s.notice = issue.file + " · " + issue.field + " · " + issue.message;
+      if (!result.form) return true;
+    }
+    d.formKey = editsKey(d);
+    d.diagnostic = null;
+    d.visual = visualState(v, result.form, d.visual?.index ?? 0);
+    restoreDestination(v);
+    if (command === "mcpAdd") s.mcpServer = s.mcpAdd?.draft?.name ?? null;
+    if (command === "mcpRemove" && request.everywhere) s.mcpServer = null;
+    s.mcpAdd = null;
+    s.nextEditorAction = "save";
+    return true;
+  }
+  if (command === "mcpHarnesses" || command === "mcpProbe") {
+    mcpReply(v, request, result);
     return true;
   }
   if (command === "openFactoryDraft") {

@@ -385,7 +385,7 @@ export function intake(v, body) {
               : ".") +
           (f.copiedFrom.discarded
             ? " This run starts from your latest commit. Edit the task if needed."
-            : /\b(seconds?|time ?limit|timed out|timeout)\b/i.test(
+            : /\b(seconds?|minutes?|time ?limit|timed out|timeout)\b/i.test(
                   f.copiedFrom.reason ?? "",
                 )
               ? " Edit the task or raise the time per stage in Advanced settings before you start."
@@ -567,7 +567,7 @@ export function intake(v, body) {
             fields(v, [
               ["Task type", f.type],
               ["Bug ID · optional", f.bugId],
-              ["Seconds per stage · 1–300", f.seconds],
+              ["Seconds per stage · 1–1800", f.seconds],
             ]),
           )
           .child(
@@ -611,6 +611,9 @@ export function intakeActions(v) {
     !f.daily && f.runner === undefined && f.adapter === "codex" && !d.codex;
   const issue =
     hit?.reason ||
+    (!f.daily && f.runner === undefined && f.adapter === "codex"
+      ? mcpIssue(d)
+      : null) ||
     (invalidRunner
       ? "Choose an available runner or This Mac."
       : refreshing
@@ -654,4 +657,18 @@ export function intakeActions(v) {
       ),
     ),
   );
+}
+
+function mcpIssue(d) {
+  const blocked = (d.mcpServers ?? []).find(
+    (m) => !["ready", "unchecked"].includes(m.state),
+  );
+  if (!blocked) return null;
+  const verb = {
+    approve: "Approve " + blocked.name,
+    token: "Add the token for " + blocked.name,
+    signin: "Sign in to " + blocked.name,
+    missing: "Set up " + blocked.name,
+  }[blocked.state];
+  return verb + " in MCP servers to start.";
 }

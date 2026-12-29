@@ -259,6 +259,11 @@ function compatible(snapshot: Snapshot, request: Request, count: number) {
         snapshot.runner.policy.every((issue: unknown) => issue === null))) &&
     snapshot.capabilities.includes("start") &&
     snapshot.runner?.adapters?.includes(request.adapter) &&
+    (request.adapter === "demo" ||
+      (snapshot.runner.mcp ?? []).every(
+        (s: { state: string }) =>
+          s.state === "ready" || s.state === "unchecked",
+      )) &&
     snapshot.revision === request.revision &&
     snapshot.base === request.base
   );

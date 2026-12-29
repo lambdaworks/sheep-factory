@@ -3,6 +3,7 @@ import { button, note, row, section, stack, text } from "./shared.js";
 import { fact, tab } from "./work-ui.js";
 import { rule, title, link } from "./workflow-ui.js";
 import { selector } from "./selector.js";
+import { mcpSection } from "./mcp.js";
 import { displayName, factoryDestination } from "./factory-navigation.js";
 
 function details(v, body, r) {
@@ -243,8 +244,19 @@ export function executionTabs(v, body, w) {
       )
       .child(fact(v, "Network", "Demo offline · Codex HTTPS"))
       .child(fact(v, "Computer use", "Off"))
-      .child(fact(v, "Secrets and MCP", "None")),
+      .child(
+        fact(
+          v,
+          "Secrets and MCP",
+          w.mcp?.length
+            ? w.mcp.length +
+                (w.mcp.length === 1 ? " MCP server" : " MCP servers") +
+                " through Sheep Factory"
+            : "None",
+        ),
+      ),
   );
+  body.child(mcpSection(v, w));
   const hooks = section("HOOKS IN EXECUTION ORDER").gap(5);
   const edit = link("worker-hooks-source", "Edit worker hooks", (cx) =>
     v.editFactory(cx, w.file),

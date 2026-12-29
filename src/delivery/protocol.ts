@@ -55,6 +55,7 @@ export type Input = {
   binary?: string;
   auth?: import("./codex.ts").CodexAdapter["auth"];
   tests?: string[];
+  mcp?: import("../mcp/launch.ts").StageMcp;
 };
 
 const object = (properties: Record<string, unknown>) => ({

@@ -306,7 +306,7 @@ test("onboarding databases gain runner support without replaying factory migrati
   const original = new Store(home);
   const { revision } = importFactory(original, resolveFactory(example));
   original.db.exec(`
-    ALTER TABLE project_settings DROP COLUMN parallel; ALTER TABLE occurrences DROP COLUMN pid;
+    DROP TABLE mcp_probes; DROP TABLE mcp_approvals; ALTER TABLE project_settings DROP COLUMN parallel; ALTER TABLE occurrences DROP COLUMN pid;
     DROP TABLE machine_identity;
     DROP TABLE factory_disconnects; DROP TABLE live_events; DROP TABLE webhook_receipts; DROP TABLE event_deliveries; DROP TABLE event_intake; DROP TABLE event_grants; DROP TABLE IF EXISTS factory_checkout;
     DROP TABLE runner_queue;
@@ -347,7 +347,7 @@ test("opening a phase 2 store backs it up before migrating", (t) => {
   db.close();
   const store = new Store(home);
   t.after(() => store.close());
-  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 28);
+  assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 29);
   assert.equal(active(store).activeRevision, null);
   const dir = readdirSync(home).find((name) =>
     name.startsWith("pre-migration-"),
@@ -390,6 +390,78 @@ test("worker overrides replace default hook lists and credential maps", (t) => {
   assert.throws(() => resolveFactory(tree), /runs hooks in the cursor format/);
 });
 
+test("workers declare MCP servers with a tool list and inherit them from defaults", (t) => {
+  const { tree, edit } = setup(t);
+  const file = join(tree, builder);
+  const original = readFileSync(file, "utf8");
+  const reject = (pattern: RegExp, field?: string) =>
+    assert.throws(
+      () => resolveFactory(tree),
+      (error: unknown) =>
+        error instanceof FactoryError &&
+        error.diagnostic.code === "unsupported" &&
+        pattern.test(error.diagnostic.message) &&
+        (!field || error.diagnostic.field === field),
+    );
+  writeFileSync(
+    file,
+    original.replace(
+      "---\n",
+      "---\nsecrets: [TOKEN]\nmcpServers:\n  files: {command: files-mcp, args: [serve], x-herdr-tools: [read, write]}\n",
+    ),
+  );
+  const resolved = resolveFactory(tree);
+  const [files] = resolved.manifest.workers.builder!.mcp!;
+  assert.deepEqual(
+    [files!.name, files!.transport, files!.tools, files!.secrets],
+    ["files", "command", ["read", "write"], ["TOKEN"]],
+  );
+  assert.equal(resolved.manifest.adapters.mcp, "broker-v1");
+  assert.equal(resolved.manifest.workers.reviewer!.mcp, undefined);
+  writeFileSync(
+    file,
+    original.replace(
+      "---\n",
+      "---\nmcpServers:\n  files: {command: files-mcp}\n",
+    ),
+  );
+  reject(/x-herdr-tools/, "/mcpServers/files/x-herdr-tools");
+  writeFileSync(
+    file,
+    original.replace(
+      "---\n",
+      "---\nsecrets: [TOKEN]\nmcpServers:\n  docs: {url: https://mcp.example.com/mcp, x-herdr-tools: [search]}\n",
+    ),
+  );
+  reject(/Secrets reach MCP servers only/, "/secrets");
+  writeFileSync(
+    file,
+    original.replace(
+      "---\n",
+      "---\nsecrets: [TOKEN]\nmcpServers:\n  docs: {url: https://mcp.example.com/mcp, x-herdr-tools: [search], x-herdr-auth: {header: Authorization, scheme: Bearer, secret: TOKEN}}\n",
+    ),
+  );
+  const docs = resolveFactory(tree).manifest.workers.builder!.mcp![0]!;
+  assert.deepEqual(docs.secrets, ["TOKEN"]);
+  writeFileSync(file, original);
+  edit(
+    root,
+    "workerDefaults:",
+    "workerDefaults:\n  mcpServers: {pen: {command: pen-mcp, x-herdr-tools: [open]}}",
+  );
+  const inherited = resolveFactory(tree).manifest.workers;
+  assert.deepEqual(
+    Object.values(inherited).map((w) => w.mcp?.[0]?.name),
+    Object.values(inherited).map(() => "pen"),
+  );
+  edit(
+    root,
+    "workerDefaults:",
+    "mcpServers: {pen: {command: pen-mcp, x-herdr-tools: [open]}}\nworkerDefaults:",
+  );
+  reject(/Declare MCP servers in workerDefaults or worker.md/, "/mcpServers");
+});
+
 test("require local workers, supported credentials, valid settings and nonempty instructions", (t) => {
   const { tree } = setup(t);
   const file = join(tree, builder);
@@ -397,6 +469,7 @@ test("require local workers, supported credentials, valid settings and nonempty 
     "extends: warp/demo/builder@v1",
     "secrets: [TOKEN]",
     "mcpServers: {files: {command: test}}",
+    "mcpServers: {files: {command: test, x-herdr-tools: [a], x-herdr-x: 1}}",
     "harness: {auth: {source: environment}}",
     "harness: {reasoningLevel: unknown}",
     "x-herdr: {version: 1}",

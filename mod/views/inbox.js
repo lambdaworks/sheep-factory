@@ -1,3 +1,4 @@
+import { factoryDestination } from "./factory-navigation.js";
 import { eventList } from "./event-deliveries.js";
 import { ready } from "./setup.js";
 import { theme } from "herdr";
@@ -394,6 +395,33 @@ export function listing(v, body, work) {
       ),
     );
   }
+  const setupText = {
+    approve: "Needs approval",
+    token: "Needs token",
+    signin: "Needs sign-in",
+    missing: "Not installed",
+  };
+  for (const n of work.setup ?? [])
+    pending.push(
+      inboxItem(
+        v,
+        n.server + " isn't set up on " + n.machine,
+        "MCP server  ·  " + (setupText[n.state] ?? n.state),
+        button(
+          "mcp-setup-" + n.machine + "-" + n.server,
+          "Set up",
+          (cx) => {
+            s.mcpServer = n.server;
+            s.mcpAdd = null;
+            factoryDestination(v, cx, "MCP servers");
+          },
+          "",
+          s.pending,
+        ),
+        "plug",
+        theme().ansi3,
+      ),
+    );
   if (pending.length) body.child(group(pending));
   if (work.running.length) {
     body.child(

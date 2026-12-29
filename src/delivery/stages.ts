@@ -37,11 +37,14 @@ import {
   freeze,
   materialize,
   pathFor,
+  changedPaths,
   onlyEdits,
   requireState,
   restoreWork,
 } from "./git.ts";
 import { save, retain, type Run } from "./records.ts";
+import { brokerLog, type StageMcp } from "../mcp/launch.ts";
+import { requireMcp } from "../mcp/approvals.ts";
 import { result, type Input } from "./protocol.ts";
 
 export function prepare(store: Store, r: Run) {
@@ -61,7 +64,8 @@ export function prepare(store: Store, r: Run) {
   let session: Input["session"];
   let instructions = "",
     model = "",
-    reasoning: string | null = null;
+    reasoning: string | null = null,
+    mcp: StageMcp | undefined;
   if (stage === "check" || stage === "regression") {
     requireState(
       manifest.settings.checks.length === 1 &&
@@ -78,6 +82,10 @@ export function prepare(store: Store, r: Run) {
     session = binding?.session;
     const worker = manifest.workers[binding?.worker ?? item.worker]!;
     const routing = stage === "route";
+    if (worker.mcp && r.adapter === "codex" && !routing) {
+      requireMcp(store, worker.mcp);
+      mcp = { root: r.work, scope: store.projectId, servers: worker.mcp };
+    }
     const parent =
       item.start && (!routing || r.routing?.entry) ? item.name : item.parent;
     const artifacts = artifactContext(store, r);
@@ -210,6 +218,7 @@ export function prepare(store: Store, r: Run) {
     context,
     model,
     reasoning,
+    ...(mcp ? { mcp } : {}),
   };
   const bytes = JSON.stringify(input);
   requireState(
@@ -284,6 +293,14 @@ export function consume(store: Store, r: Run, job: Job) {
           : first
         : stage;
   retain(store, r, key, bytes);
+  const calls = join(job.directory, brokerLog);
+  const usedMcp = existsSync(calls);
+  if (usedMcp) {
+    const log = readFileSync(calls);
+    if (log.length) retain(store, r, key + "-mcp", log.subarray(0, 512 * 1024));
+    if (stage !== "build" && changedPaths(r.work, r.workHead).length)
+      restoreWork(r.work, r.workHead);
+  }
   if (r.claimedSession) {
     confirmSession(
       r,
@@ -364,10 +381,22 @@ export function consume(store: Store, r: Run, job: Job) {
     const clean = () =>
       git(r.work, "rev-parse", "HEAD") === r.workHead &&
       !git(r.work, "status", "--porcelain", "--ignored");
-    if (!clean() && onlyEdits(r.work, r.workHead, build.edits))
+    const served = usedMcp ? changedPaths(r.work, r.workHead) : [];
+    const outside = served.find((p) => !r.scope!.files.includes(p));
+    requireState(
+      !outside,
+      "An MCP server changed " +
+        outside +
+        ", which is outside the scope. Preserve it for inspection.",
+    );
+    if (
+      !served.length &&
+      !clean() &&
+      onlyEdits(r.work, r.workHead, build.edits)
+    )
       restoreWork(r.work, r.workHead);
     requireState(
-      clean(),
+      served.length || clean(),
       "Unexpected worktree edits. Preserve them for inspection.",
     );
     const hooks = manifest.execution?.workers[item.worker]?.hooks;

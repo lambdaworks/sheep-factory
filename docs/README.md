@@ -77,6 +77,7 @@ See [what is supported](compatibility.md) for the current release. Start with th
 | [47 Verify end-to-end compatibility](plans/47-conformance.md) | Publish verified support and migration instructions for the chosen upstream pin. |
 | [48 Compare configurations with live models](plans/48-live-trials.md) | Measure two builder configurations with authorized, token-limited model calls. |
 | [49 Review images and diagrams a run produces](plans/49-run-artifacts.md) | Show SVG and Mermaid results before the owner answers or accepts. |
+| [50 Let workers use approved MCP servers on any machine](plans/50-mcp.md) | Use approved command and URL MCP servers from worker stages on any connected machine without loosening the sandbox. |
 
 ## Specification index
 
@@ -162,6 +163,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0061 Keep images and diagrams as run evidence](adr/0061-run-artifacts.md)
 - [0062 Show each run as a worktree space and remove finished worktrees](adr/0062-run-tabs.md)
 - [0063 Queue runs and limit only working runs](adr/0063-run-queue.md)
+- [0064 Run approved MCP servers through a broker on every machine](adr/0064-mcp-servers.md)
 
 ## Integration checks
 

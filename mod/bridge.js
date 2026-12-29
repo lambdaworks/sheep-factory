@@ -82,10 +82,14 @@ export async function send(cwd, request) {
     const reply = await invoke(
       cwd,
       ["send", result.token],
-      request.command.startsWith("remote") ||
-        request.command === "configureRunner"
-        ? 120000
-        : 30000,
+      request.command === "mcpSignIn" ||
+        (request.command === "mcpRemote" && request.op === "signin")
+        ? 360000
+        : request.command.startsWith("remote") ||
+            request.command.startsWith("mcp") ||
+            request.command === "configureRunner"
+          ? 120000
+          : 30000,
     );
     if (reply.requestId !== request.requestId)
       throw Error("The response did not match the request.");

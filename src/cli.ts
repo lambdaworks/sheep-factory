@@ -50,8 +50,11 @@ async function main() {
       const { panelSchedules } = await import("./panel/checkout.ts");
       return panelSchedules(root);
     }
-    const { panelCommand } = await import("./panel/bridge.ts");
-    return panelCommand(root, core, name, option);
+    const { panelCommand, panelMcp } = await import("./panel/bridge.ts");
+    return (
+      (await panelMcp(root, name, option)) ??
+      panelCommand(root, core, name, option)
+    );
   }
   if (action === "delivery") {
     const { deliveryCommand } = await import("./delivery/cli.ts");
@@ -62,6 +65,10 @@ async function main() {
     )
       process.exitCode = 1;
     return result;
+  }
+  if (action === "factory" && name === "mcp") {
+    const { mcpCommand } = await import("./mcp/cli.ts");
+    return mcpCommand(root, process.argv.slice(4));
   }
   if (action === "factory") {
     const { factoryCommand } = await import("./factory/cli.ts");

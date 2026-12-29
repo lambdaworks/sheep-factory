@@ -41,8 +41,9 @@ The [conformance test](../test/integration/conformance.test.ts) checks every row
 | `cursor` write hooks | Runs | Desktop or disk | macOS only. Command hooks for `preToolUse`, run [before a patch is applied](specs/02-runtime.md#hooks). Other events are blocked at launch. |
 | Other hook formats | Blocked at import | Desktop or disk | Includes the removed `sheep-paths-v1`. A non-strict source is also blocked. |
 | Network policy | Blocked at import | Desktop or disk | |
-| Managed secrets | Blocked at import | Desktop or disk | |
-| MCP servers | Blocked at import | Desktop or disk | |
+| Managed secrets | Blocked at import | Desktop or disk | Worker secrets used by MCP servers run. Other secrets are blocked. |
+| MCP servers on workers | Runs | Desktop or disk | Needs `x-herdr-tools`, approval on each machine, and secrets or sign-in there. See [MCP servers](specs/02-runtime.md#mcp-servers). |
+| MCP servers at the top level, on scorers or as automation overrides | Blocked at import | Desktop or disk | Declare them in `workerDefaults` or `worker.md`. |
 | Harnesses other than Codex | Blocked at import | Desktop or disk | |
 | Several repositories | Blocked at import | Desktop or disk | Use one repository that is not deferred. |
 | Skills with auxiliary files | Blocked at import | Disk | Use a standalone `SKILL.md`. |

@@ -267,7 +267,7 @@ test("upgrading from schema 10 preserves existing decision history and append-on
   const { store, revision, checkout } = fixture(t);
   const db = store.db;
   db.exec(
-    "ALTER TABLE project_settings DROP COLUMN parallel; ALTER TABLE occurrences DROP COLUMN pid; DROP TABLE machine_identity; DROP TABLE factory_disconnects; DROP TABLE live_events; DROP TABLE webhook_receipts; DROP TABLE event_deliveries; DROP TABLE event_intake; DROP TABLE event_grants; DROP TABLE factory_checkout; DROP TABLE runner_queue; ALTER TABLE remote_permissions DROP COLUMN manage; ALTER TABLE factory_imports DROP COLUMN starter_destination; DROP TABLE project_destinations; DROP TABLE factory_drafts; DROP TABLE revision_events;",
+    "DROP TABLE mcp_probes; DROP TABLE mcp_approvals; ALTER TABLE project_settings DROP COLUMN parallel; ALTER TABLE occurrences DROP COLUMN pid; DROP TABLE machine_identity; DROP TABLE factory_disconnects; DROP TABLE live_events; DROP TABLE webhook_receipts; DROP TABLE event_deliveries; DROP TABLE event_intake; DROP TABLE event_grants; DROP TABLE factory_checkout; DROP TABLE runner_queue; ALTER TABLE remote_permissions DROP COLUMN manage; ALTER TABLE factory_imports DROP COLUMN starter_destination; DROP TABLE project_destinations; DROP TABLE factory_drafts; DROP TABLE revision_events;",
   );
   db.exec(
     readFileSync(
@@ -304,7 +304,7 @@ test("upgrading from schema 10 preserves existing decision history and append-on
   t.after(() => updated.close());
   assert.equal(
     updated.db.prepare("PRAGMA user_version").get()?.user_version,
-    28,
+    29,
   );
   assert.equal(revisionHistory(updated).history[0]?.digest, prior.digest);
   assert.throws(

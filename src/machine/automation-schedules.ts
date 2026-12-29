@@ -53,7 +53,7 @@ function delivery(prompt: string, value: unknown) {
     task: {
       task: prompt,
       acceptance: "Complete the automation prompt and verify the result.",
-      seconds: 120,
+      seconds: 600,
     },
   };
   if (value === undefined) return defaults;
@@ -67,7 +67,7 @@ function delivery(prompt: string, value: unknown) {
     !acceptance.trim() ||
     !Number.isInteger(seconds) ||
     seconds < 1 ||
-    seconds > 300 ||
+    seconds > 1800 ||
     (bugId !== undefined &&
       (typeof bugId !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(bugId))) ||
     Object.keys(other).length

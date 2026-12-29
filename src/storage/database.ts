@@ -44,6 +44,7 @@ const migrations = [
   new URL("../factory/committed.sql", import.meta.url),
   new URL("../factory/disconnect.sql", import.meta.url),
   new URL("../delivery/queue.sql", import.meta.url),
+  new URL("../mcp/mcp.sql", import.meta.url),
 ];
 
 export function transaction<T>(db: DatabaseSync, work: () => T): T {

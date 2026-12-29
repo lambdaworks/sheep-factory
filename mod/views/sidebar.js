@@ -17,6 +17,7 @@ import { sectionOf, factoryDestination } from "./factory-navigation.js";
 import { qualityControls, qualitySelection } from "./quality.js";
 import { changeTitle } from "./change-model.js";
 import { overview } from "../model.js";
+import { mcpAttention } from "./mcp.js";
 
 const groups = [
   [
@@ -33,6 +34,7 @@ const groups = [
       ["Workflow", "Workflow", "visual"],
       ["Workers", "Workers", "worker"],
       ["Skills", "Skills", "skills"],
+      ["MCP servers", "MCP servers", "plug"],
       ["Automations", "Automations", "zap"],
       ["Settings", "Settings", "settings"],
       ["Revisions", "History", "history"],
@@ -228,6 +230,10 @@ export function sidebar(v, rail, drawerWidth) {
             .px(6)
             .py(2),
         );
+    }
+    if (page === "MCP servers" && mcpAttention(s.data)) {
+      const dot = stack().rounded(4).w(7).h(7).bg(t.ansi3);
+      item.relative().child(rail ? dot.absolute().right(-4).top(-2) : dot);
     }
     const id =
       page === "Settings"

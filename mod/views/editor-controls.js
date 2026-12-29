@@ -1,3 +1,4 @@
+import { serverPicker, factoryServers } from "./mcp.js";
 import { hasConflict } from "./factory-model.js";
 import { invalidAttempts } from "../model.js";
 import { theme } from "herdr";
@@ -163,6 +164,7 @@ function scopePicker(v, section, raw) {
       items,
     );
   }
+  if (section === "MCP servers" && e) return serverPicker(v);
   if (section === "Skills") {
     const items = e.skills.map((a, i) => ({
       label:
@@ -198,6 +200,9 @@ export function openSource(v, cx) {
     const a = selectedSkill(v);
     path = s.skill = skillPath(a.worker, a.name.value());
   }
+  if (section === "MCP servers" && s.mcpServer)
+    path =
+      factoryServers(v).find((m) => m.name === s.mcpServer)?.files[0] ?? path;
   if (section === "Settings" && s.scoring && d.visual.form.scorer)
     path = d.visual.form.scorer;
   if (

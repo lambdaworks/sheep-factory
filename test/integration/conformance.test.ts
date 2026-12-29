@@ -559,7 +559,12 @@ const declarations: Record<string, Edits> = {
   "Other hook formats": hook("sheep-paths-v1"),
   "Network policy": root("networkPolicy: {}"),
   "Managed secrets": builder("secrets: [TOKEN]"),
-  "MCP servers": builder("mcpServers: {docs: {url: 'https://example.com'}}"),
+  "MCP servers on workers": builder(
+    "mcpServers: {docs: {url: 'https://example.com', x-herdr-tools: [search]}}",
+  ),
+  "MCP servers at the top level, on scorers or as automation overrides": root(
+    "mcpServers: {docs: {url: 'https://example.com', x-herdr-tools: [search]}}",
+  ),
   "Harnesses other than Codex": builder(
     "harness: {type: claude, model: example}",
   ),

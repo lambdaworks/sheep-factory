@@ -124,7 +124,7 @@ export function factoryCommand(root: string, args: string[]) {
       }
       throw new CommandError(
         "invalid",
-        "Use factory validate DIR, schemas DIR, import DIR [--bind] [--source ID=PATH], refresh --source ID=PATH, bind DIGEST, status, show [DIGEST] or graph [DIGEST].",
+        "Use factory validate DIR, schemas DIR, import DIR [--bind] [--source ID=PATH], refresh --source ID=PATH, bind DIGEST, status, show [DIGEST], graph [DIGEST] or mcp.",
       );
     } finally {
       store.close();

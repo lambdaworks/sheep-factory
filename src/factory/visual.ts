@@ -204,11 +204,29 @@ function project(resolved: Prepared) {
       const origin = manifest.components?.origins.find(
         (o) => o.file === w.file,
       );
+      const servers = "mcp" in w ? w.mcp : undefined;
       return {
         name,
         role: w.role,
         file: w.file,
         prefix,
+        ...(servers
+          ? {
+              mcp: servers.map((m) => ({
+                name: m.name,
+                transport: m.transport,
+                command: m.command ?? null,
+                args: m.args,
+                url: m.url ?? null,
+                tools: m.tools,
+                secrets: m.secrets,
+                digest: m.digest,
+                inherited: !/^---[\s\S]*?^mcpServers:/m.test(
+                  resolved.effective.read(w.file),
+                ),
+              })),
+            }
+          : {}),
         ...(origin
           ? {
               shared: {
@@ -800,5 +818,173 @@ export function visualFactory(store: Store, input: Record<string, unknown>) {
   const updated = [...edits].map(([path, content]) => ({ path, content }));
   const after = prepareDraft(store, { ...draft, edits: updated }, false);
   if (!after.resolved) return { diagnostic: after.diagnostic };
+  return { form: project(after.resolved), edits: updated };
+}
+
+type Doc = ReturnType<typeof parseDocument>;
+
+function valueAt(doc: Doc, path: string[]): unknown {
+  let value: unknown = doc.toJS();
+  for (const key of path)
+    value =
+      value && typeof value === "object"
+        ? (value as Record<string, unknown>)[key]
+        : undefined;
+  return value;
+}
+
+function pruneSecrets(doc: Doc, at: string[]) {
+  const left = Object.values(
+    (valueAt(doc, [...at, "mcpServers"]) ?? {}) as Record<
+      string,
+      { url?: string; "x-herdr-auth"?: { secret?: string } }
+    >,
+  );
+  if (left.some((e) => !e.url)) return;
+  const keep = new Set(left.flatMap((e) => e["x-herdr-auth"]?.secret ?? []));
+  const current = (valueAt(doc, [...at, "secrets"]) as string[]) ?? [];
+  const next = current.filter((x) => keep.has(x));
+  if (next.length === current.length) return;
+  if (next.length) doc.setIn([...at, "secrets"], next);
+  else doc.deleteIn([...at, "secrets"]);
+}
+
+function addSecrets(doc: Doc, at: string[], wanted: string[]) {
+  if (!wanted.length) return;
+  const current = (valueAt(doc, [...at, "secrets"]) as string[]) ?? [];
+  doc.setIn([...at, "secrets"], [...new Set([...current, ...wanted])]);
+}
+
+export function mcpFactoryEdit(store: Store, input: Record<string, unknown>) {
+  const draft = { ...input, mode: "edit" };
+  const before = prepareDraft(store, draft, false);
+  if (!before.resolved) return { diagnostic: before.diagnostic };
+  const { name, remove, everywhere } = input;
+  requireState(
+    typeof name === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(name),
+    "Name the server with letters, digits, dashes or underscores.",
+  );
+  const manifest = before.resolved.manifest;
+  const listed = Array.isArray(input.workers)
+    ? input.workers
+    : typeof input.worker === "string"
+      ? [input.worker]
+      : [];
+  const defaults = input.defaults === true;
+  const workers = everywhere
+    ? Object.keys(manifest.workers)
+    : listed.filter((w): w is string => typeof w === "string");
+  requireState(
+    defaults || everywhere || workers.length,
+    "Choose at least one worker.",
+  );
+  for (const w of workers)
+    requireState(manifest.workers[w], "Choose a worker in this factory.");
+  const edits = new Map(
+    (input.edits as Edit[]).map((e) => [e.path, e.content]),
+  );
+  const read = (file: string) =>
+    edits.get(file) ??
+    before.resolved!.source.files.get(file)?.toString("utf8") ??
+    null;
+  const rootText = read(rootFile) ?? before.resolved.effective.read(rootFile);
+  const root = documentFor(rootFile, rootText);
+  const key = root.doc.has("agentDefaults")
+    ? "agentDefaults"
+    : "workerDefaults";
+  const inheritedServers = root.doc.getIn([key, "mcpServers"]);
+  const inheritedSecrets = root.doc.getIn([key, "secrets"]);
+  let entry = input.entry;
+  let secrets = ((input.secrets as string[] | undefined) ?? []).slice();
+  if (!remove && entry === undefined) {
+    const found = Object.values(manifest.workers)
+      .flatMap((w) => w.mcp ?? [])
+      .find((s) => s.name === name);
+    requireState(found, "No worker uses an MCP server named " + name + ".");
+    const fromDefaults = isMap(inheritedServers)
+      ? inheritedServers.get(name, true)
+      : undefined;
+    let node: unknown = fromDefaults;
+    for (const w of Object.values(manifest.workers)) {
+      if (node) break;
+      const text = read(w.file);
+      if (text === null) continue;
+      const servers = documentFor(w.file, text).doc.get("mcpServers");
+      if (isMap(servers) && servers.has(name)) node = servers.get(name, true);
+    }
+    requireState(node, "No worker uses an MCP server named " + name + ".");
+    entry = (node as { toJSON(): unknown }).toJSON();
+    secrets = found.url ? [] : found.secrets;
+  }
+  if (!remove)
+    requireState(
+      entry && typeof entry === "object" && !Array.isArray(entry),
+      "Supply the server entry.",
+    );
+  const auth = (
+    entry as { "x-herdr-auth"?: { secret?: string } } | undefined
+  )?.["x-herdr-auth"]?.secret;
+  const wanted = [...new Set([...secrets, ...(auth ? [auth] : [])])];
+  const change = (doc: Doc, at: string[]) => {
+    const path = [...at, "mcpServers"];
+    if (remove) {
+      const servers = doc.getIn(path);
+      if (!isMap(servers) || !servers.has(name)) return false;
+      servers.delete(name);
+      pruneSecrets(doc, at);
+      return true;
+    }
+    if (!isMap(doc.getIn(path))) doc.setIn(path, new YAMLMap());
+    (doc.getIn(path) as YAMLMap).set(name, doc.createNode(entry));
+    addSecrets(doc, at, wanted);
+    return true;
+  };
+  let rootChanged = false;
+  if (defaults || (remove && everywhere)) {
+    rootChanged = change(root.doc, [key]);
+    const servers = root.doc.getIn([key, "mcpServers"]);
+    if (isMap(servers) && !servers.items.length)
+      root.doc.deleteIn([key, "mcpServers"]);
+    const block = root.doc.get(key);
+    if (isMap(block) && !block.items.length) root.doc.delete(key);
+  }
+  if (rootChanged) edits.set(rootFile, root.write());
+  for (const worker of workers) {
+    const file = manifest.workers[worker]!.file;
+    const text = read(file);
+    if (text === null) {
+      if (everywhere) continue;
+      requireState(
+        false,
+        "This shared worker is read-only. Add a local override to edit it.",
+      );
+    }
+    const part = documentFor(file, text!);
+    const doc = part.doc;
+    if (!doc.has("mcpServers")) {
+      if (everywhere) continue;
+      doc.set(
+        "mcpServers",
+        isMap(inheritedServers) ? inheritedServers.clone() : new YAMLMap(),
+      );
+      if (!doc.has("secrets") && inheritedSecrets)
+        doc.set(
+          "secrets",
+          (inheritedSecrets as YAMLMap).clone?.() ?? inheritedSecrets,
+        );
+    }
+    if (!change(doc, []) && !doc.has("mcpServers")) continue;
+    const servers = doc.get("mcpServers");
+    if (
+      isMap(servers) &&
+      !servers.items.length &&
+      !isMap(root.doc.getIn([key, "mcpServers"]))
+    )
+      doc.delete("mcpServers");
+    edits.set(file, part.write());
+  }
+  const updated = [...edits].map(([path, content]) => ({ path, content }));
+  const after = prepareDraft(store, { ...draft, edits: updated }, false);
+  if (!after.resolved) return { diagnostic: after.diagnostic, edits: updated };
   return { form: project(after.resolved), edits: updated };
 }

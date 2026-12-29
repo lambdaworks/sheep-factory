@@ -3,6 +3,7 @@ import { relative } from "node:path";
 import type { Manifest } from "../factory/resolve.ts";
 import type { Runner, Hook } from "../factory/requirements.ts";
 import type { Entry } from "./entry.ts";
+import { workerServers } from "../mcp/approvals.ts";
 import { pathFor, requireState, type Edit } from "./git.ts";
 import {
   checkoutHooks,
@@ -242,4 +243,11 @@ export function beforeWrite(
     place.remove();
   }
   return { events };
+}
+
+export function runServers(manifest: Manifest, entry?: Entry) {
+  return workerServers(
+    manifest,
+    entry ? [entry.worker] : workflowWorkers(manifest),
+  );
 }

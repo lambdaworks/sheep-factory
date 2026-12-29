@@ -22,12 +22,24 @@ import { assertCheckout } from "../projects/identity.ts";
 import { probe, sessionSupport } from "../delivery/isolation.ts";
 import { requireCodex } from "../delivery/codex.ts";
 import { checkLinuxRunnerDirectories } from "../delivery/intake.ts";
+import {
+  machineReadiness,
+  mcpOperation,
+  remoteReadiness,
+} from "../mcp/service.ts";
 
 type Message = {
   version: 1;
   projectId: string;
   identity: string;
-  action: "status" | "start" | "detail" | "decide" | "cancel" | "resume";
+  action:
+    | "status"
+    | "start"
+    | "detail"
+    | "decide"
+    | "cancel"
+    | "resume"
+    | "mcp";
   runId?: string;
   checkout?: string;
   placement?: true;
@@ -370,6 +382,7 @@ export function serve(
           platform: process.platform,
           arch: hostArch,
           policy: checks?.map((c) => c.issue ?? "ready"),
+          mcp: machineReadiness(store),
           needsSessions: !!manifest?.blueprint.plan,
           adapters: [] as string[],
           ...capacity(store),
@@ -435,7 +448,7 @@ function serveRequest(store: Store, core: Core, message: Message) {
   }
 }
 
-export function serveMachine(home: string, core: Core) {
+export async function serveMachine(home: string, core: Core) {
   const message = input() as Message;
   const projectId = id(message?.projectId);
   const identity = id(message?.identity);
@@ -477,10 +490,80 @@ export function serveMachine(home: string, core: Core) {
         new CommandError("stale", "Enrolled checkout changed."),
         machine,
       );
+    if (message.action === "mcp") return await serveMcp(store, message);
     return serveRequest(store, core, message);
   } finally {
     store.close();
   }
+}
+
+async function serveMcp(store: Store, message: Message) {
+  const binding = {
+    version: 1,
+    projectId: store.projectId,
+    identity: message.identity,
+    machine: machineName(store.db),
+  };
+  try {
+    const permission = store.db
+      .prepare(
+        "SELECT identity,manage FROM remote_permissions WHERE project_id=?",
+      )
+      .get(store.projectId);
+    requireState(
+      permission?.identity === message.identity && permission.manage === 1,
+      "Remote management permission required.",
+    );
+    return { ...binding, server: await mcpOperation(store, message.request) };
+  } catch (error) {
+    if (error instanceof CommandError)
+      return {
+        ...binding,
+        error: { code: error.code, message: error.message },
+      };
+    throw error;
+  }
+}
+
+export function remoteMcp(
+  store: Store,
+  name: string,
+  request: Record<string, unknown>,
+  transport: Transport = ssh,
+) {
+  const row = store.db
+    .prepare("SELECT * FROM destinations WHERE machine=? AND name=?")
+    .get(machineName(store.db), id(name));
+  requireState(row, "Choose a connected machine.");
+  const previous = JSON.parse(String(row.cached));
+  requireState(
+    previous?.capabilities?.includes("detail"),
+    "Remote management permission required.",
+  );
+  const message: Message = {
+    version: 1,
+    projectId: String(row.project),
+    identity: String(row.identity),
+    action: "mcp",
+    request,
+  };
+  const reply = transport(String(row.target), message);
+  if (!reply) throw new CommandError("unavailable", "Destination unavailable.");
+  requireState(
+    reply.version === 1 &&
+      reply.identity === message.identity &&
+      reply.projectId === message.projectId &&
+      reply.machine === previous.machine,
+    "Bridge identity, capability or protocol changed.",
+  );
+  if (reply.error)
+    throw new CommandError(
+      typeof reply.error.code === "string" ? reply.error.code : "unavailable",
+      typeof reply.error.message === "string"
+        ? reply.error.message.slice(0, 300)
+        : "The machine refused the request.",
+    );
+  return remoteReadiness([reply.server])[0] ?? null;
 }
 export function linkDestination(
   store: Store,
@@ -717,6 +800,7 @@ export function remote(
             (item: unknown) => item === "demo" || item === "codex",
           )
         : [],
+      mcp: remoteReadiness(reply.runner.mcp),
       limit: Number(reply.runner.limit),
       used: Number(reply.runner.used),
       busy: reply.runner.busy === true,

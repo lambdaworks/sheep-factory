@@ -1565,7 +1565,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.deepEqual(pendingRequest.task, {
     task: "Fix save",
     acceptance: "One save",
-    seconds: 90,
+    seconds: 600,
   });
   assert.equal(posted, 5);
 

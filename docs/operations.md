@@ -67,6 +67,27 @@ herdr-app do tab.new --name run --folder "$PWD" --argv "[\"node\",\"$factory/src
 
 Set `factory` to the Sheep Factory folder and `run` to the run ID. If the run uses another state directory, add `--home` and its path.
 
+## MCP servers
+
+Add a server on **Factory → Workers → worker → Execution → Add MCP server**. The list shows the servers set up in the harnesses on this Mac: Codex, Claude Code, Claude Desktop, Cursor, Gemini CLI, opencode, Zed, VS Code and Windsurf. Choose one, or **Custom MCP server…** for a command or URL. Factory checks the server, lists its tools and leaves tools that change things unticked. **Add to worker.md** writes the entry and its `x-herdr-tools` list into the draft. Secret values stay in the private store on this Mac and only their names go into the file. Save the factory as usual.
+
+Each machine approves a server for this project before a run can use it. The approval covers that exact entry: changing the command, arguments, environment, URL, headers or tools needs a new approval. On the Execution tab each server lists This Mac and every linked machine with its state: Ready, Needs approval, Needs token, Needs sign-in or Not installed. Approve, add a token or sign in from that row. A linked machine needs the manage grant. Sign-in runs in the browser on this Mac and sends the result to the other machine over the bridge.
+
+The same steps work from the command line:
+
+```sh
+node src/cli.ts factory mcp list
+node src/cli.ts factory mcp harnesses
+node src/cli.ts factory mcp approve pencil
+printf %s "$TOKEN" | node src/cli.ts factory mcp token railway RAILWAY_TOKEN
+node src/cli.ts factory mcp sign-in linear
+node src/cli.ts factory mcp check pencil
+node src/cli.ts factory mcp revoke pencil
+node src/cli.ts factory mcp forget linear
+```
+
+`token` reads the value from standard input so it never appears in the process list or shell history. A desktop app server such as Pencil must be installed and running on each machine that runs the stage.
+
 ## GitHub webhooks
 
 A verified GitHub event can start an authorized automation. Sheep Factory does not listen on the network or fetch events. You, or a [relay you set up](webhook-relay.md), pass each request to the CLI. That page has a prompt for building one with an agent in Herdr.

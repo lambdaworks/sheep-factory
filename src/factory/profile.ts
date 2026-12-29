@@ -36,6 +36,7 @@ export function workflowAdapters(
   gates = false,
   policy = false,
   shared = false,
+  mcp = false,
 ): Record<string, string> {
   const pinned: Record<string, string> = gates
     ? { blueprint: "ordered-gates-v1" }
@@ -49,5 +50,6 @@ export function workflowAdapters(
     ...pinned,
     ...(shared ? { components: "shared-git-v1" } : {}),
     ...(policy ? { execution: "native-paths-v1" } : {}),
+    ...(mcp ? { mcp: "broker-v1" } : {}),
   };
 }

@@ -1016,8 +1016,7 @@ export function detail(v, body, r) {
           ". Quality and Improve leave this run out.",
       ),
     );
-  if (r.worktree && !ended(r)) body.child(row().child(worktreeButton(r)));
-  const tabs = row().gap(5);
+  const tabs = row().gap(5).items_center().flex_wrap();
   for (const [key, title] of options)
     tabs.child(
       tab(
@@ -1033,6 +1032,8 @@ export function detail(v, body, r) {
         !!view.action && key === "history",
       ),
     );
+  if (r.worktree && !ended(r))
+    tabs.child(row().flex_1().justify_end().child(worktreeButton(r)));
   body.child(tabs);
   if (current === "gate") return gateView(v, body, r);
   if (current === "report") {
@@ -1177,12 +1178,23 @@ function reasonForm(v, body, r) {
         "A confirmed defect counts toward quality metrics. Choose Scope change if the requirements changed.",
       ),
     );
-  if (action === "rework" && !last)
+  if (action === "rework" && !last) {
+    const active = v.state.data.activeRevision;
+    if (active && r.revision && active !== r.revision)
+      body.child(
+        notice(
+          "The factory changed since this run started. Rework keeps revision " +
+            short(r.revision) +
+            ", so new workers, skills and MCP servers aren't used. To use the active factory, discard this patch and start a new run.",
+          "warning",
+        ),
+      );
     body.child(
       note(
-        "The builder receives the reason and the evidence from this attempt.",
+        "The builder receives the reason and the evidence from this attempt. Rework uses the factory revision this run started with.",
       ),
     );
+  }
 }
 
 function confirmation(v, r) {
@@ -1387,7 +1399,13 @@ export function runActions(v, r) {
       ["resume", "Resume", ["inspection", "running", "canceling", "accepting"]],
       ["cancel", "Cancel run", ["queued", "running", "inspection"]],
     ])
-      if (states.includes(r.state) && !(command === "resume" && r.routeBlocked))
+      if (
+        states.includes(r.state) &&
+        !(
+          command === "resume" &&
+          (r.routeBlocked || (r.state !== "inspection" && r.coordinated))
+        )
+      )
         ops.child(
           button(
             command,

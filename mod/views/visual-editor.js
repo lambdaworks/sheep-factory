@@ -1,3 +1,4 @@
+import { mcpPage } from "./mcp.js";
 import { dangerZone } from "./removal.js";
 import { sharedImports } from "./imports.js";
 import { runnerSettings } from "./execution.js";
@@ -417,6 +418,7 @@ export function visualEditor(v, body) {
         return issue ? notice(issue, "warning") : null;
       });
     if (section === "Skills") return skillView(v, body, addSkill, changed);
+    if (section === "MCP servers") return mcpPage(v, body);
     if (section === "Settings")
       return v.state.importSettings
         ? sharedImports(v, body, control)

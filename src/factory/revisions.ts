@@ -92,6 +92,7 @@ export function ready(store: Store, revision: string) {
             manifest.blueprint.stages.some((s) => s.gateOrder),
             !!manifest.execution,
             !!manifest.components,
+            Object.values(manifest.workers).some((w) => "mcp" in w),
           ),
         ) &&
       manifest.settings.checks.every(

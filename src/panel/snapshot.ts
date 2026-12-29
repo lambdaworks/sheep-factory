@@ -39,7 +39,7 @@ import {
   listRevisions,
   revisionSource,
 } from "../factory/revisions.ts";
-import { startQueued, wake } from "../delivery/coordinator.ts";
+import { owner, startQueued, wake } from "../delivery/coordinator.ts";
 import { queuePositions } from "../delivery/queue.ts";
 import { capacity, projectCapacity } from "../projects/registry.ts";
 import { mapping, rootFile } from "../factory/source.ts";
@@ -202,6 +202,7 @@ export function detail(store: Store, id: string) {
   return {
     runId: id,
     hasJob: !!run.job,
+    coordinated: owner(store, id),
     entry: run.entry,
     answers: run.answers,
     pendingGate: run.state === "await_gate" ? run.pendingGate : undefined,

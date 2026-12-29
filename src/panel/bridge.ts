@@ -8,6 +8,16 @@ import { saveDraft, discardDraft, draftInfo } from "../factory/editor.ts";
 import { preflight } from "./preflight.ts";
 import { submit } from "../delivery/submit.ts";
 import { validateRequest, withReceipt } from "../storage/receipts.ts";
+import { isMcpCommand, mcpPanel } from "../mcp/panel.ts";
+import { listServers } from "../mcp/service.ts";
+
+function panelServers(store: Store) {
+  try {
+    return listServers(store);
+  } catch {
+    return [];
+  }
+}
 import { execFileSync } from "node:child_process";
 import { eventAccess, eventRows, eventTriggers } from "../machine/events.ts";
 import {
@@ -414,6 +424,9 @@ function request(home: string, token?: string) {
           "reviewFactory",
           "activateFactory",
           "visualFactory",
+          "mcpAdd",
+          "mcpAttach",
+          "mcpRemove",
         ].includes(data?.command),
       "Expected a small regular request file.",
     );
@@ -513,6 +526,7 @@ export function panelCommand(
         remoteRunners: linkedRunners(store),
         remoteQueue: runnerQueue(store),
         factoryDraft: draftInfo(store),
+        mcpServers: panelServers(store),
         changes: changesFor(store, evidence),
         scheduleCounts: scheduleCounts(store),
         ...(command === "events" && { eventRows: eventRows(store) }),
@@ -546,30 +560,81 @@ export function panelCommand(
       store.close();
     }
   } catch (error) {
-    if (error instanceof FactoryError) {
-      const { file, field, code, message } = error.diagnostic;
-      return {
-        ok: false,
-        requestId,
-        error: {
-          code,
-          message: file + "  " + field + "  " + message,
-          diagnostic: error.diagnostic,
-        },
-      };
-    }
-    const detail =
-      error instanceof CommandError
-        ? { code: error.code, message: error.message }
-        : error instanceof RevisionError
-          ? { code: "conflict", message: error.message }
-          : error instanceof SyntaxError
-            ? { code: "invalid", message: "Invalid panel JSON." }
-            : {
-                code: "unavailable",
-                message:
-                  "Check Herdr Core, project access and factory storage.",
-              };
-    return { ok: false, requestId, error: detail };
+    const { ok, error: detail } = failure(error, requestId);
+    return { ok, requestId, error: detail };
   }
+}
+
+export async function panelMcp(
+  home: string,
+  command?: string,
+  option?: string,
+) {
+  if (command !== "send" || !/^panel-[a-zA-Z0-9]{6}$/.test(option ?? ""))
+    return undefined;
+  try {
+    const peek = JSON.parse(
+      readFileSync(join(realpathSync(home), option!, "request.json"), "utf8"),
+    );
+    if (!isMcpCommand(peek?.command)) return undefined;
+  } catch {
+    return undefined;
+  }
+  let input: Record<string, unknown>;
+  try {
+    input = request(home, option);
+  } catch (error) {
+    return failure(error, null);
+  }
+  let requestId: string | null = null;
+  try {
+    requestId = id(input.requestId);
+  } catch (error) {
+    return failure(error, null);
+  }
+  return mcpEnvelope(home, input, requestId);
+}
+
+async function mcpEnvelope(
+  home: string,
+  input: Record<string, unknown>,
+  requestId: string | null,
+) {
+  try {
+    const store = openPanelStore(home);
+    try {
+      return { ok: true, requestId, result: await mcpPanel(store, input) };
+    } finally {
+      store.close();
+    }
+  } catch (error) {
+    return failure(error, requestId);
+  }
+}
+
+function failure(error: unknown, requestId: string | null) {
+  if (error instanceof FactoryError) {
+    const { file, field, code, message } = error.diagnostic;
+    return {
+      ok: false,
+      requestId,
+      error: {
+        code,
+        message: file + "  " + field + "  " + message,
+        diagnostic: error.diagnostic,
+      },
+    };
+  }
+  const detail =
+    error instanceof CommandError
+      ? { code: error.code, message: error.message }
+      : error instanceof RevisionError
+        ? { code: "conflict", message: error.message }
+        : error instanceof SyntaxError
+          ? { code: "invalid", message: "Invalid panel JSON." }
+          : {
+              code: "unavailable",
+              message: "Check Herdr Core, project access and factory storage.",
+            };
+  return { ok: false, requestId, error: detail };
 }

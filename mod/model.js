@@ -36,8 +36,23 @@ export function active(run) {
     run.state,
   );
 }
-export function overview({ runs, changes }) {
+const mcpSetup = (state) => !["ready", "unchecked"].includes(state);
+
+export function mcpNotices(d) {
+  const out = [];
+  for (const m of d?.mcpServers ?? [])
+    if (mcpSetup(m.state))
+      out.push({ server: m.name, machine: "This Mac", state: m.state });
+  for (const r of d?.remoteRunners ?? [])
+    for (const m of r.snapshot?.runner?.mcp ?? [])
+      if (mcpSetup(m.state))
+        out.push({ server: m.name, machine: r.name, state: m.state });
+  return out;
+}
+
+export function overview({ runs, changes, mcpServers, remoteRunners }) {
   const decisions = inbox(runs);
+  const setup = mcpNotices({ mcpServers, remoteRunners });
   const running = runs.filter((r) => active(r) && !priority.includes(r.state));
   const recent = runs.filter((r) => !active(r) && !r.dismissed).slice(0, 3);
   return {
@@ -45,7 +60,9 @@ export function overview({ runs, changes }) {
     running,
     recent,
     changes: changes ?? [],
-    count: changes == null ? null : decisions.length + changes.length,
+    setup,
+    count:
+      changes == null ? null : decisions.length + changes.length + setup.length,
   };
 }
 
@@ -304,6 +321,20 @@ export function machineStatus(data, entry, adapter) {
           ".";
     } else if (adapter ? !r.adapters?.includes(adapter) : !r.adapters?.length)
       issue = (adapter ?? "Worker") + " unavailable.";
+    else {
+      const server =
+        adapter !== "demo" &&
+        (r.mcp ?? []).find((m) => !["ready", "unchecked"].includes(m.state));
+      if (server)
+        issue =
+          "MCP server " +
+          server.name +
+          " · " +
+          server.label +
+          " on " +
+          entry.name +
+          ".";
+    }
   }
   const busy = r?.busy || (!r?.unlimited && r?.used >= r?.limit);
   return {
@@ -391,8 +422,12 @@ export function draftIssue({ task, taskType, daily, target }) {
     return "Use a task type of 1–64 characters in Advanced settings.";
   if (task.bugId && !validId(task.bugId))
     return "Use 1–64 letters, digits, dashes or underscores for the bug ID.";
-  if (!Number.isInteger(task.seconds) || task.seconds < 1 || task.seconds > 300)
-    return "Use 1–300 whole seconds per stage in Advanced settings.";
+  if (
+    !Number.isInteger(task.seconds) ||
+    task.seconds < 1 ||
+    task.seconds > 1800
+  )
+    return "Use 1–1800 whole seconds per stage in Advanced settings.";
   if (daily && !validId(daily.key))
     return "Use 1–64 letters, digits, dashes or underscores for the schedule ID.";
   if (daily && (!/^([01]\d|2[0-3]):[0-5]\d$/.test(daily.time) || !daily.zone))

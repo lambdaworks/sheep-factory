@@ -11,6 +11,7 @@ import {
   canonical,
 } from "./profile.ts";
 import { hash } from "../digest.ts";
+import { entryProblem, type McpEntry, serverMap } from "../mcp/entry.ts";
 import {
   Source,
   invalid,
@@ -98,14 +99,47 @@ function checkPermissions(
     );
   if (!worker && p.hooks?.length)
     unsupported(file, path + "/hooks", "This adapter cannot enforce hooks.");
-  if (p.secrets?.length)
+  if (!worker && p.secrets?.length)
     unsupported(file, path + "/secrets", "Secret provisioning is unavailable.");
-  if (p.mcpServers && Object.keys(p.mcpServers).length)
+  if (!worker && p.mcpServers && Object.keys(p.mcpServers).length)
     unsupported(
       file,
       path + "/mcpServers",
-      "MCP server provisioning is unavailable.",
+      path
+        ? "MCP servers are available to workers only."
+        : "Declare MCP servers in workerDefaults or worker.md.",
     );
+}
+
+function mcp(
+  file: string,
+  path: string,
+  servers: Record<string, unknown> | undefined,
+  secrets: string[],
+  secretsAt: [string, string],
+) {
+  const entries = Object.entries(servers ?? {}) as [string, McpEntry][];
+  for (const [name, entry] of entries) {
+    const problem = entryProblem(entry, secrets, name);
+    if (problem)
+      unsupported(file, path + "/" + name + problem.path, problem.message);
+  }
+  const used = new Set<string>();
+  for (const [, entry] of entries) {
+    if (entry.url) {
+      const auth = entry["x-herdr-auth"];
+      if (auth) used.add(auth.secret);
+    } else for (const s of secrets) used.add(s);
+  }
+  const unused = secrets.find((s) => !used.has(s));
+  if (unused)
+    unsupported(
+      ...secretsAt,
+      "Secrets reach MCP servers only. Use " +
+        unused +
+        " in a command server or in x-herdr-auth.",
+    );
+  return serverMap(servers as Record<string, McpEntry>, secrets);
 }
 
 function harness(file: string, tree: ResolvedFactory) {
@@ -162,15 +196,27 @@ function workers(tree: ResolvedFactory) {
         "/",
         "Use worker.md and a local skills directory only.",
       );
+    const defaultsAt = f.agentDefaults ? "/agentDefaults" : "/workerDefaults";
     checkPermissions(
       rootFile,
       {
         secrets: w.secrets === undefined ? defaults.secrets : [],
         mcpServers: w.mcpServers === undefined ? defaults.mcpServers : {},
       },
-      f.agentDefaults ? "/agentDefaults" : "/workerDefaults",
+      defaultsAt,
+      true,
     );
     checkPermissions(file, w, "", true);
+    const secrets = w.secrets ?? defaults.secrets ?? [];
+    const servers = mcp(
+      w.mcpServers === undefined ? rootFile : file,
+      w.mcpServers === undefined ? defaultsAt + "/mcpServers" : "/mcpServers",
+      w.mcpServers ?? defaults.mcpServers,
+      secrets,
+      w.secrets === undefined
+        ? [rootFile, defaultsAt + "/secrets"]
+        : [file, "/secrets"],
+    );
     const local = skills(source, file.slice(0, -"worker.md".length) + "skills");
     return [
       name,
@@ -180,6 +226,7 @@ function workers(tree: ResolvedFactory) {
         body,
         harness: harness(file, tree),
         skills: { ...shared, ...local },
+        ...(servers.length ? { mcp: servers } : {}),
       },
     ] as const;
   });
@@ -237,6 +284,7 @@ function executionPlan(
       blueprint.stages.some((s) => s.gateOrder),
       !!execution,
       !!components,
+      Object.values(staff).some((w) => "mcp" in w),
     ),
     ...(tree.diagnostics.length ? { diagnostics: tree.diagnostics } : {}),
     name: f.name,

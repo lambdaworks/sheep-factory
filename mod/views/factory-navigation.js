@@ -19,6 +19,7 @@ export function sectionOf(v) {
   )
     return "Workers";
   if (e.pane === "skills" || e.pane === "shared") return "Skills";
+  if (e.pane === "mcp") return "MCP servers";
   if (e.index > e.form.stages.length || e.pane === "scoring") return "Settings";
   return "Workflow";
 }
@@ -94,9 +95,11 @@ export function factoryDestination(v, cx, destination) {
       ? "worker"
       : destination === "Skills"
         ? "skills"
-        : destination === "Settings" && s.scoring
-          ? "scoring"
-          : null;
+        : destination === "MCP servers"
+          ? "mcp"
+          : destination === "Settings" && s.scoring
+            ? "scoring"
+            : null;
   cx.notify();
 }
 
@@ -107,6 +110,7 @@ export function restoreDestination(v) {
   if (s.factorySection === "Workflow") e.pane = null;
   if (s.factorySection === "Workers") e.pane = "worker";
   if (s.factorySection === "Skills") e.pane = "skills";
+  if (s.factorySection === "MCP servers") e.pane = "mcp";
   if (s.factorySection === "Settings") {
     e.index = e.form.stages.length + (s.scoring ? 0 : 1);
     e.pane = s.scoring ? "scoring" : null;
@@ -185,6 +189,13 @@ export function sectionFiles(v, section = sectionOf(v)) {
         label: displayName(w.name),
         worker: w.name,
       }));
+  if (section === "MCP servers")
+    return [
+      { path: "factory.yaml", label: "Defaults" },
+      ...form.workers
+        .filter((w) => w.mcp?.some((m) => !m.inherited))
+        .map((w) => ({ path: w.file, label: displayName(w.name) })),
+    ];
   if (section === "Skills")
     return form.skills
       .map((a) => ({

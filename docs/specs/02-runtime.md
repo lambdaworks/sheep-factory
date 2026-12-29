@@ -109,9 +109,18 @@ The foreground CLI polls cancellation for the current project and experiment. An
 | Linux container, Windows, pinned OS version, reserved CPU or memory | Preserve the definition and block affected runs. The Linux demo cannot satisfy a container request. |
 | Computer use, registry credentials, setup commands | Block affected runs. Never pull an image, fetch a secret or run setup. |
 | Repository | One local, non-deferred repository. Builder proposes edits within the approved scope. Other workers have no write authority. |
-| Network, secrets, MCP, custom authentication | Existing sandbox and local credential checks only. Unsupported effective declarations prevent creating an execution plan. |
+| MCP servers | Worker servers with an `x-herdr-tools` list run through the MCP broker on the machine that runs the stage. Each machine approves the entry and keeps its own secrets and sign-ins. See [MCP servers](#mcp-servers). |
+| Network, secrets, custom authentication | Existing sandbox and local credential checks only. Worker secrets reach only MCP servers. Unsupported effective declarations prevent creating an execution plan. |
 | Hooks | Repository-backed `cursor` command hooks at the proposed patch boundary, on macOS. Other formats, events and absolute sources prevent execution even when non-strict. |
 | Benchmarks | Separate execution path. Decline revisions with execution policies. |
+
+### MCP servers
+
+[ADR 0064](../adr/0064-mcp-servers.md) defines the rules. A worker declares servers under `mcpServers` in `worker.md` or inherits them from `workerDefaults`. Each entry lists the tools the worker may call in `x-herdr-tools`. A URL entry that needs a token names it with `x-herdr-auth: {header, scheme, secret}`, and the worker lists the secret in `secrets`. A command server receives every worker secret as an environment variable.
+
+Before a stage, the machine checks that each server is approved for this entry, has its secrets or sign-in, and passed its last check. The stage starts a broker outside the sandbox. The broker starts command servers in the run's worktree, connects to URL servers with the stored credential, and serves each server on one loopback port with a random token. Codex reaches only that port. The broker lists only the allowed tools and refuses a call to another tool or with a path outside the worktree. It records each call's tool, size, digest, duration and outcome, plus the refused path, as stage evidence.
+
+Files a server changes in the worktree during the build stage join the candidate when they are in the scope. A change outside the scope stops the run for inspection. Changes in other stages are discarded.
 
 ### Hooks
 

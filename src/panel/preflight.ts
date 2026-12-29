@@ -1,5 +1,6 @@
 import { runOverrides } from "../factory/automation.ts";
-import { requireExecution } from "../delivery/policy.ts";
+import { requireExecution, runServers } from "../delivery/policy.ts";
+import { requireMcp } from "../mcp/approvals.ts";
 import { resolveEntry } from "../delivery/entry.ts";
 import { active, showFactory } from "../factory/revisions.ts";
 import { CommandError } from "../contract.ts";
@@ -55,6 +56,7 @@ export function preflight(
     );
   const entry = resolveEntry(store, manifest, data.target);
   requireExecution(manifest, store.projectRoot, base, entry);
+  if (adapter !== "demo") requireMcp(store, runServers(manifest, entry));
   const summary = {
     entry,
     base,

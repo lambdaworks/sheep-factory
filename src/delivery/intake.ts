@@ -1,4 +1,5 @@
-import { requireExecution } from "../delivery/policy.ts";
+import { requireExecution, runServers } from "../delivery/policy.ts";
+import { requireMcp } from "../mcp/approvals.ts";
 import { resolveEntry } from "./entry.ts";
 import { assertCheckout } from "../projects/identity.ts";
 import { hasSlot } from "../projects/registry.ts";
@@ -55,8 +56,8 @@ export function checkDescription(store: Store, task: Task) {
     "Provide a task and acceptance criteria.",
   );
   requireState(
-    Number.isInteger(task.seconds) && task.seconds >= 1 && task.seconds <= 300,
-    "Set a per-stage budget of 1 to 300 seconds.",
+    Number.isInteger(task.seconds) && task.seconds >= 1 && task.seconds <= 1800,
+    "Set a per-stage budget of 1 to 1800 seconds.",
   );
   if (task.bugId !== undefined) id(task.bugId);
   requireState(
@@ -211,6 +212,7 @@ export function create(
     const revision = active(store).activeRevision!;
     const entry = resolveEntry(store, manifest, submission?.target);
     requireExecution(manifest, root, base, entry);
+    if (binary) requireMcp(store, runServers(manifest, entry));
     if (!entry) checkSessions(manifest, binary);
     if (
       submission &&

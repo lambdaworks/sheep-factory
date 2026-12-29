@@ -7,7 +7,7 @@ import { drive } from "./engine.ts";
 import { load, type Run } from "./records.ts";
 import { admit, waitingProjects } from "./queue.ts";
 
-function owner(store: Store, runId: string) {
+export function owner(store: Store, runId: string) {
   const row = store.db
     .prepare(
       "SELECT pid FROM delivery_coordinators WHERE project_id=? AND run_id=?",

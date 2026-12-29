@@ -73,6 +73,7 @@ test("artifacts stay with the run, reach review and are bound to its evidence", 
   assert.equal(run.state, "await_owner");
   verifyEvidence(store, run);
   assert.doesNotMatch(run.candidate!.diff, /#123456/);
+  assert.equal(detail(store, "fix").coordinated, false);
   const shown = detail(store, "fix").artifacts;
   assert.equal(shown.length, 3);
   assert.ok(shown.every((item) => !item.asked && !("source" in item)));

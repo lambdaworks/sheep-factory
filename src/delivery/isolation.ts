@@ -43,11 +43,37 @@ export function profileDirectory(storeRoot: string) {
   return dir;
 }
 
+export type McpAccess = { port: number; token: string };
+
+export function codeModeHost(executable: string) {
+  const host = join(dirname(executable), "codex-code-mode-host");
+  try {
+    accessSync(host, constants.X_OK);
+    return realpathSync(host);
+  } catch {
+    return undefined;
+  }
+}
+
+function mcpRules(executable: string, mcp?: McpAccess) {
+  if (!mcp) return "";
+  const host = codeModeHost(executable);
+  return `
+    (allow network-outbound (remote tcp "localhost:${mcp.port}"))${
+      host
+        ? `
+    (allow process-fork)
+    (allow process-exec file-read-data (literal ${JSON.stringify(host)}))`
+        : ""
+    }`;
+}
+
 function policy(
   executable: string,
   cwd: string,
   api: boolean,
   profile?: string,
+  mcp?: McpAccess,
 ) {
   const program = JSON.stringify(executable),
     root = JSON.stringify(cwd);
@@ -70,7 +96,7 @@ function policy(
       (allow network-outbound (remote tcp "*:443") (literal "/private/var/run/mDNSResponder"))
       (allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo")
         (global-name "com.apple.dnssd.service") (global-name "com.apple.trustd.agent"))
-      (allow file-read-data (subpath "/private/etc/ssl") (subpath "/Library/Keychains"))`
+      (allow file-read-data (subpath "/private/etc/ssl") (subpath "/Library/Keychains"))${mcpRules(executable, mcp)}`
         : ""
     }`;
 }
@@ -155,9 +181,11 @@ export function isolated(
   credential: string | { storeRoot: string } | undefined = process.env
     .CODEX_API_KEY,
   sessionHome?: string,
+  mcp?: McpAccess,
 ) {
   cwd = realpathSync(cwd);
   requireIsolation(!!apiBinary);
+  if (mcp && !apiBinary) throw Error("MCP servers need the Codex adapter.");
   const options = {
     cwd,
     timeout,
@@ -191,10 +219,11 @@ export function isolated(
       profile = sessionHome;
     }
     env.CODEX_HOME = profile ?? cwd;
+    if (mcp) env.HERDR_MCP_TOKEN = mcp.token;
   }
   return spawnSync(
     macSandbox,
-    ["-p", policy(program, cwd, !!apiBinary, profile), program, ...argv],
+    ["-p", policy(program, cwd, !!apiBinary, profile, mcp), program, ...argv],
     {
       ...options,
       env,

@@ -1,4 +1,5 @@
 import { safeFailure } from "./codex-json.ts";
+import { failureMessage } from "../mcp/launch.ts";
 import { predict } from "../quality/events.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { userInfo } from "node:os";
@@ -11,7 +12,7 @@ import { matches } from "../runtime/recover.ts";
 import { ready } from "../factory/revisions.ts";
 import { verifyWorktree, git, requireState } from "./git.ts";
 import { findCodex, factoryLogin } from "./codex.ts";
-import { load, save } from "./records.ts";
+import { load, type Run, save } from "./records.ts";
 import { consume, prepare } from "./stages.ts";
 import { current, update, stop, requestCancel, resume } from "./transitions.ts";
 import { finishAcceptance } from "./decision.ts";
@@ -168,8 +169,11 @@ function advance(store: Store, core: Core, runId: string) {
         "Worker exited unsuccessfully. Inspect the recorded terminal.";
       try {
         const reason = readFileSync(join(job.directory, "failure.txt"), "utf8");
-        if (r.adapter === "codex" && safeFailure(reason))
+        if (r.adapter === "codex" && reason.trim() === "timeout")
+          detail = timeoutMessage(r);
+        else if (r.adapter === "codex" && safeFailure(reason))
           detail = "Codex " + r.stage + " failed. " + reason;
+        else if (failureMessage(reason)) detail = failureMessage(reason)!;
       } catch {}
       return stop(store, r, "failed", detail);
     }
@@ -191,6 +195,25 @@ function advance(store: Store, core: Core, runId: string) {
     }
   }
   return r;
+}
+
+export function timeoutMessage(r: Run) {
+  const worker =
+    [...(r.visits ?? [])].reverse().find((v) => v.name === r.cursor)?.worker ??
+    r.stage;
+  const seconds = r.task.seconds;
+  const limit =
+    seconds >= 60 && seconds % 60 === 0
+      ? seconds / 60 + "-minute"
+      : seconds + "-second";
+  return (
+    "The " +
+    worker +
+    " stopped after its " +
+    limit +
+    " limit without " +
+    (r.stage === "build" ? "returning a patch." : "finishing.")
+  );
 }
 
 export function cancel(store: Store, core: Core, runId: string) {

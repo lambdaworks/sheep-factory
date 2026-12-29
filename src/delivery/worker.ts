@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { hash } from "../digest.ts";
 import { redact } from "../storage/artifacts.ts";
 import { codexJson, CodexFailure } from "./codex-json.ts";
+import { instructions, McpStartFailure, startBroker } from "../mcp/launch.ts";
 import { isolated } from "./isolation.ts";
 import { demoEdits } from "./demo.ts";
 import { outputSchema, result, type Input, type Task } from "./protocol.ts";
@@ -153,13 +154,32 @@ function complete(input: Input, confirm: (id: string) => void) {
             : "Check the acceptance criteria and evidence. No new test is required. Record unresolved issues as blocking findings.") +
     "\n" +
     JSON.stringify(context);
-  return codexJson(
-    input,
-    dirname(process.cwd()),
-    outputSchema(stage),
-    prompt,
-    confirm,
-  );
+  if (!input.mcp)
+    return codexJson(
+      input,
+      dirname(process.cwd()),
+      outputSchema(stage),
+      prompt,
+      confirm,
+    );
+  const broker = startBroker(dirname(process.cwd()), process.cwd(), input.mcp);
+  try {
+    return codexJson(
+      input,
+      dirname(process.cwd()),
+      outputSchema(stage),
+      prompt + instructions(input.mcp, stage === "build"),
+      confirm,
+      undefined,
+      {
+        port: broker.port,
+        token: broker.token,
+        servers: input.mcp.servers,
+      },
+    );
+  } finally {
+    broker.stop();
+  }
 }
 
 try {
@@ -188,7 +208,7 @@ try {
   });
   console.log(input.stage + " complete");
 } catch (error) {
-  if (error instanceof CodexFailure) {
+  if (error instanceof CodexFailure || error instanceof McpStartFailure) {
     console.error(error.message);
     writeFileSync("failure.txt", error.message, { flag: "wx", mode: 0o600 });
   } else

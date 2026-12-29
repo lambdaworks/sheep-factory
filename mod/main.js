@@ -1599,7 +1599,7 @@ export default class Factory extends View {
         rows: 2,
         placeholder: "Which observable behavior proves the fix?",
       }),
-      seconds: InputState.new({ value: "90" }),
+      seconds: InputState.new({ value: "600" }),
     };
     for (const input of [this.draft.task, this.draft.acceptance])
       input.set_auto_grow(2, 8);

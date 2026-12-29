@@ -199,3 +199,5 @@ Schema 26 adds `factory_checkout.committed`, the factory folder tree in the last
 Schema 27 adds `factory_disconnects`. A disconnected project retains its generation, checkout-relative folder and receipt ID for recovery. A new import records the setup revision. Rebinding advances the previous generation and clears the disconnected state. See [ADR 0059](../adr/0059-disconnect-factory.md).
 
 Schema 28 drops the `delivery_writer` index, allows a machine capacity of 0 for Unlimited and adds `project_settings.parallel`. See [ADR 0063](../adr/0063-run-queue.md).
+
+Schema 29 adds `mcp_approvals` and `mcp_probes`, keyed by project and server name. An approval holds the digest of the approved entry. A probe holds the digest it checked, whether the server answered, a short state and detail, and the tool names it offered. Neither table holds a secret. Secret values and sign-ins live in `mcp-credentials/` in the store root, a private folder with one owner-only file for each project and server. See [ADR 0064](../adr/0064-mcp-servers.md).

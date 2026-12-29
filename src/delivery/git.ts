@@ -127,6 +127,23 @@ export function restoreWork(work: string, head: string) {
   git(work, "clean", "-qfdx");
 }
 
+export function changedPaths(work: string, head: string) {
+  git(work, "add", "-f", "-A", "--", ".");
+  const changed = git(
+    work,
+    "diff",
+    "--cached",
+    "--no-renames",
+    "--name-only",
+    "-z",
+    head,
+  )
+    .split("\0")
+    .filter(Boolean);
+  git(work, "reset", "-q");
+  return changed;
+}
+
 export function onlyEdits(work: string, head: string, edits: Edit[]) {
   git(work, "add", "-f", "-A", "--", ".");
   const changed = git(

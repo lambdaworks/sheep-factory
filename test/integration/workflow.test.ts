@@ -660,7 +660,9 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   render();
   assert.ok(
     labels.has("EFFECTIVE ACCESS") &&
-      labels.has("Runtime default  ·  All stages stay on one machine."),
+      labels.has("Runtime default  ·  All stages stay on one machine.") &&
+      labels.has("MCP SERVERS") &&
+      labels.has("None. The worker uses only the repository."),
   );
   await click("worker-instructions");
   await click("worker-stage");
