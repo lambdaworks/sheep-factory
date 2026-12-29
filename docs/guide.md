@@ -29,7 +29,7 @@ Open **Factory → Settings → Defaults → Runners** to inspect runner definit
 
 To distribute runs, [configure the project's checkout on each Herdr runner](operations.md#configure-project-runners-in-desktop). In **New run**, select a runner or let Sheep Factory select one with the requested commit, factory revision and available capacity. **Work → Remote runs** shows the queue and opens reviews for destinations that granted management access.
 
-Press **⌘/** for shortcuts. Use **⌥⌘1**, **⌥⌘2** and **⌥⌘3** for Work, Factory and Improve. **⇧⌘N** opens New run or setup. The panel updates automatically. **⌘R** checks immediately. **Esc** or **⌥⌘B** goes back one step. Buttons show their own shortcut after the label, and tooltips show it for icons and run tabs. In a review, **⌘1** to **⌘9** open the tabs, **⌘E** opens **Request rework** and **⌘⌫** opens **Discard**. Press **⌘↩** twice to accept, or twice on New run to start the run.
+Press **⌘/** for shortcuts. Use **⌥⌘1**, **⌥⌘2** and **⌥⌘3** for Work, Factory and Improve. **⇧⌘N** opens New run or setup. The panel updates automatically. **⌘R** checks immediately. **Esc** or **⌥⌘B** goes back one step. Buttons show their own shortcut after the label, and tooltips show it for icons and run tabs. In a review, **⌘1** to **⌘9** open the tabs, **⌘E** opens **Request rework** and **⌘⌫** opens **Discard**. In the reason form, **⌘↩** submits and **Esc** cancels. Press **⌘↩** twice to accept, or twice on New run to start the run.
 
 ### Try a patch without model credentials
 

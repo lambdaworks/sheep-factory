@@ -1127,6 +1127,25 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   view.dismissDecision(cx);
   view.keyboard(cx, "cmd-backspace");
   assert.equal(view.run.action, "discard");
+  const formDecisions: string[] = [];
+  const submit = view.decide;
+  view.decide = (_cx: object, _r: object, action: string) => {
+    formDecisions.push(action);
+  };
+  view.keyboard(cx, "cmd-enter");
+  assert.deepEqual(formDecisions, []);
+  view.reason.set_value("Will try again");
+  view.keyboard(cx, "cmd-enter");
+  assert.deepEqual(formDecisions, ["discard"]);
+  view.keyboard(cx, "escape");
+  assert.equal(view.run.action, null);
+  assert.equal(view.state.selected, "recent");
+  view.run.action = "accept";
+  view.keyboard(cx, "cmd-enter");
+  assert.deepEqual(formDecisions, ["discard"]);
+  view.keyboard(cx, "cmd-enter");
+  assert.deepEqual(formDecisions, ["discard", "accept"]);
+  view.decide = submit;
   view.dismissDecision(cx);
   const decided: string[] = [];
   const decide = view.decide;

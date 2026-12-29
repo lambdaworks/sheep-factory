@@ -52100,6 +52100,10 @@
                       "descendants": {
                         "b3YJL5": {
                           "content": "Cancel"
+                        },
+                        "Dr4qd": {
+                          "enabled": true,
+                          "content": "Esc"
                         }
                       }
                     },
@@ -52114,6 +52118,10 @@
                       "descendants": {
                         "vtvHt": {
                           "content": "Request rework"
+                        },
+                        "DEdx1": {
+                          "enabled": true,
+                          "content": "⌘↩"
                         }
                       }
                     }
@@ -56347,6 +56355,10 @@
                       "descendants": {
                         "b3YJL5": {
                           "content": "Cancel"
+                        },
+                        "Dr4qd": {
+                          "enabled": true,
+                          "content": "Esc"
                         }
                       }
                     },
@@ -56361,6 +56373,10 @@
                       "descendants": {
                         "qwQgW": {
                           "content": "Discard"
+                        },
+                        "xLr4x": {
+                          "enabled": true,
+                          "content": "⌘↩"
                         }
                       }
                     }
@@ -79478,6 +79494,10 @@
                       "descendants": {
                         "b3YJL5": {
                           "content": "Cancel"
+                        },
+                        "Dr4qd": {
+                          "enabled": true,
+                          "content": "Esc"
                         }
                       }
                     },
@@ -79492,6 +79512,10 @@
                       "descendants": {
                         "vtvHt": {
                           "content": "Request rework"
+                        },
+                        "DEdx1": {
+                          "enabled": true,
+                          "content": "⌘↩"
                         }
                       }
                     }
@@ -80417,7 +80441,7 @@
                   "fontSize": 13,
                   "fontWeight": "450",
                   "lineHeight": 1.45,
-                  "content": "⌘E opens the rework reason. ⌘⌫ opens the discard reason. Both still need a reason and an explicit submit, so the submit button in the reason form has no key. ⌘[ goes back.",
+                  "content": "⌘E opens the rework reason. ⌘⌫ opens the discard reason. In the reason form, Cancel shows Esc and submit shows ⌘↩ once the reason is valid. Typing the reason is the confirmation, so one ⌘↩ submits. ⌘[ goes back.",
                   "textGrowth": "fixed-width"
                 }
               ]

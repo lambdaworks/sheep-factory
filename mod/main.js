@@ -6,7 +6,7 @@ import { bindCompletions } from "./views/autocomplete.js";
 import { dismissMenu } from "./views/selector.js";
 import { initModelSearch } from "./views/model-picker.js";
 import { armed, armWindow, trackField } from "./views/shared.js";
-import { runTabs, selectRunTab } from "./views/delivery.js";
+import { decisionReady, runTabs, selectRunTab } from "./views/delivery.js";
 import { launchState } from "./views/intake.js";
 import { showPane } from "./views/workflow.js";
 import { flushDraft, unsaved } from "./views/draft-save.js";
@@ -891,8 +891,8 @@ export default class Factory extends View {
   reviewKeyboard(cx, key) {
     const s = this.state,
       r = s.data?.detail;
-    if (!s.selected || !r || s.picker || s.pending || this.run.action)
-      return false;
+    if (!s.selected || !r || s.picker || s.pending) return false;
+    if (this.run.action) return this.formKeyboard(cx, r, key);
     if (/^cmd-[1-9]$/.test(key)) {
       const option = runTabs(this, r)[Number(key.slice(4)) - 1];
       if (option) selectRunTab(this, cx, option[0]);
@@ -914,6 +914,16 @@ export default class Factory extends View {
       this.confirmKey(cx, "accept:" + reviewKey(r), () =>
         this.decide(cx, r, "accept"),
       );
+    return true;
+  }
+  formKeyboard(cx, r, key) {
+    const action = this.run.action;
+    if (key !== "cmd-enter" || !decisionReady(this, r)) return false;
+    if (action === "accept")
+      this.confirmKey(cx, "accept:" + reviewKey(r), () =>
+        this.decide(cx, r, action),
+      );
+    else this.decide(cx, r, action);
     return true;
   }
   launchKeyboard(cx, key) {

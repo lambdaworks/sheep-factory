@@ -328,12 +328,13 @@ Keep drafts, evidence and action forms scoped to the checkout. Closing the picke
 | ⌘E | Open the rework or exhaustion reason |
 | ⌘⌫ | Open the discard reason |
 | ⌘↩, ⌘↩ | Accept the review, or start the run on New run |
+| ⌘↩ | In an open reason form, submit Request rework, Mark exhausted, Discard or Close; Accept still needs two presses |
 
 Check the Herdr context every 500 ms. When idle between requests, check data after 2.2 seconds with an active delivery or 12 seconds otherwise. Retry on failure. Keep the last successful timestamp and status visible only on disconnect. Leave ⌘R available for an immediate check.
 
 Toggle the shortcut guide with **⌘/**. Keep keyboard navigation local to the focused panel. Preserve the original run or comparison row focus on return to Work. Closing Projects restores the project button.
 
-Show an action's shortcut in muted text after its label, as in [K01](../design.pen). Show it only while the action is available and the panel is wider than 520 pixels. Icon buttons and run tabs show their shortcut in the tooltip. A shortcut may open a reason or a confirmation. No shortcut enables a schedule. Accept and Start run need two presses of ⌘↩ within 3 seconds on the same evidence ([K02](../design.pen)). The first press outlines the button. Esc, any other key, the timeout or changed evidence disarms it. A click still acts at once. See [ADR 0066](../adr/0066-button-shortcuts.md).
+Show an action's shortcut in muted text after its label, as in [K01](../design.pen). Show it only while the action is available and the panel is wider than 520 pixels. Icon buttons and run tabs show their shortcut in the tooltip. A shortcut may open a reason or a confirmation. No shortcut enables a schedule. Accept and Start run need two presses of ⌘↩ within 3 seconds on the same evidence ([K02](../design.pen)). The first press outlines the button. Esc, any other key, the timeout or changed evidence disarms it. A click still acts at once. In an open reason form, Cancel shows Esc and the submit button shows ⌘↩ once the reason is valid. The form is itself the confirmation, so one ⌘↩ submits it, except Accept. See [ADR 0066](../adr/0066-button-shortcuts.md).
 
 ## Native panel
 

@@ -9,7 +9,7 @@ Panel shortcuts were listed only in the ⌘/ bar, so people did not find them. R
 ## Decision
 
 - An action button shows its shortcut in muted text after the label, only while the action is available. Below 520 pixels the shortcut is hidden. Icon buttons and run tabs show it in the tooltip.
-- ⌘1 to ⌘9 open the run tabs by position. ⌘E opens the rework reason and ⌘⌫ opens the discard reason. Both still need a reason and an explicit submit.
+- ⌘1 to ⌘9 open the run tabs by position. ⌘E opens the rework reason and ⌘⌫ opens the discard reason. Both still need a reason and an explicit submit. In the reason form, Cancel shows Esc and the submit button shows ⌘↩ once the reason is valid. Typing the reason is the confirmation, so one ⌘↩ submits rework, exhaustion, discard or close.
 - ⌘↩ arms **Accept** or **Start run** and outlines the button. A second ⌘↩ within 3 seconds acts. The armed state is bound to the review key, so new evidence disarms it, as do Esc, any other key and the timeout.
 - A click still acts at once.
 - No shortcut enables a schedule.

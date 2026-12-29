@@ -1223,11 +1223,35 @@ function reasonForm(v, body, r) {
   }
 }
 
+function reasonValid(v) {
+  const reason = v.reason.value().trim();
+  return (v.run.action === "accept" || !!reason) && reason.length <= 8192;
+}
+export function decisionReady(v, r) {
+  return (
+    !!v.run.action &&
+    !v.run.reading &&
+    !v.state.pending &&
+    controls(v) &&
+    canDecide(r, v.run.action) &&
+    reasonValid(v)
+  );
+}
 function confirmation(v, r) {
   const action = v.run.action,
     reason = v.reason.value().trim(),
     left = r.limit - r.attempt;
-  const valid = (action === "accept" || !!reason) && reason.length <= 8192;
+  const valid = reasonValid(v);
+  const confirm = button(
+    "confirm-" + action,
+    action === "discard" ? "Discard" : actionTitle(r, action),
+    (cx) => v.decide(cx, r, action),
+    action === "discard" || action === "close" ? "danger" : "primary",
+    !decisionReady(v, r),
+    v.narrow || !decisionReady(v, r) ? "" : "⌘↩",
+  );
+  if (action === "accept" && armed(v, "accept:" + reviewKey(r)))
+    confirm.border_2().border_color(theme().accent);
   const hint =
     reason.length > 8192
       ? "Limit the reason to 8,192 characters."
@@ -1251,17 +1275,10 @@ function confirmation(v, r) {
           (cx) => v.dismissDecision(cx),
           "",
           v.state.pending,
+          v.narrow || v.state.pending ? "" : "Esc",
         ),
       )
-      .child(
-        button(
-          "confirm-" + action,
-          action === "discard" ? "Discard" : actionTitle(r, action),
-          (cx) => v.decide(cx, r, action),
-          action === "discard" || action === "close" ? "danger" : "primary",
-          !controls(v) || !canDecide(r, action) || !valid,
-        ),
-      ),
+      .child(confirm),
   );
 }
 function endedActions(v, r) {
