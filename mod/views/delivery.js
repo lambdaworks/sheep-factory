@@ -24,6 +24,7 @@ import {
   path,
   controls,
   stack,
+  armed,
 } from "./shared.js";
 
 import { workList, record, status, tab, fact, workFooter } from "./work-ui.js";
@@ -36,7 +37,12 @@ import {
   openArtifact,
 } from "./artifacts.js";
 import { patch } from "./patch.js";
-import { acceptanceBlocker, canDecide, checkSummary } from "./run-model.js";
+import {
+  acceptanceBlocker,
+  canDecide,
+  checkSummary,
+  reviewKey,
+} from "./run-model.js";
 
 function spaceName(r) {
   const title = (r.task?.task ?? r.runId).split("\n")[0].trim();
@@ -948,19 +954,16 @@ function dismissView(v, body, r) {
     );
 }
 
-export function detail(v, body, r) {
-  const opened = openArtifact(v, r);
-  if (opened) return artifactPage(v, body, r, opened);
+function liveRun(r) {
+  return ["queued", "running", "canceling", "failed", "canceled"].includes(
+    r.state,
+  );
+}
+export function runTabs(v, r) {
   const view = v.run,
-    results = checkSummary(r);
-  const accepted = r.state === "accepted" && r.branch;
-  const live = [
-    "queued",
-    "running",
-    "canceling",
-    "failed",
-    "canceled",
-  ].includes(r.state);
+    results = checkSummary(r),
+    live = liveRun(r),
+    accepted = r.state === "accepted" && r.branch;
   const options = [];
   if (r.pendingGate) options.push(["gate", "Question"]);
   if (r.state === "reported") options.push(["report", "Report"]);
@@ -988,6 +991,23 @@ export function detail(v, body, r) {
   )
     options.push(["history", "Decisions"]);
   options.push(["timeline", "Timeline & details"]);
+  return options;
+}
+export function selectRunTab(v, cx, key) {
+  const view = v.run;
+  if (view.action && key === "history") return;
+  view.tab = key;
+  view.trace = null;
+  view.reading = !!view.action;
+  cx.notify();
+}
+export function detail(v, body, r) {
+  const opened = openArtifact(v, r);
+  if (opened) return artifactPage(v, body, r, opened);
+  const view = v.run,
+    results = checkSummary(r);
+  const live = liveRun(r);
+  const options = runTabs(v, r);
   const current = options.some(([key]) => key === view.tab)
     ? view.tab
     : options[0][0];
@@ -1028,21 +1048,16 @@ export function detail(v, body, r) {
       ),
     );
   const tabs = row().gap(5).items_center().flex_wrap();
-  for (const [key, title] of options)
-    tabs.child(
-      tab(
-        "run-tab-" + key,
-        title,
-        (cx) => {
-          view.tab = key;
-          view.trace = null;
-          view.reading = !!view.action;
-          cx.notify();
-        },
-        key === current,
-        !!view.action && key === "history",
-      ),
+  options.forEach(([key, title], index) => {
+    const item = tab(
+      "run-tab-" + key,
+      title,
+      (cx) => selectRunTab(v, cx, key),
+      key === current,
+      !!view.action && key === "history",
     );
+    tabs.child(index < 9 ? item.tooltip("⌘" + (index + 1)) : item);
+  });
   if (r.worktree && !ended(r))
     tabs.child(row().flex_1().justify_end().child(worktreeButton(r)));
   body.child(tabs);
@@ -1123,7 +1138,7 @@ function actionTitle(r, action) {
     : action === "discard"
       ? "Discard patch"
       : action === "accept"
-        ? "Accept locally"
+        ? "Accept"
         : r.attempt >= r.limit
           ? "Mark exhausted"
           : "Request rework";
@@ -1366,6 +1381,8 @@ export function runActions(v, r) {
           status = blocker || "Acceptance blocked";
         }
       }
+      const key = (action, shortcut) =>
+        !v.narrow && !locked && canDecide(r, action) ? shortcut : "";
       ops.child(
         button(
           "discard",
@@ -1373,6 +1390,7 @@ export function runActions(v, r) {
           (cx) => v.beginDecision(cx, r, "discard"),
           "danger",
           locked || !canDecide(r, "discard"),
+          key("discard", "⌘⌫"),
         ),
       );
       if (r.state === "await_owner") {
@@ -1383,17 +1401,20 @@ export function runActions(v, r) {
             (cx) => v.beginDecision(cx, r, "rework"),
             "",
             locked || !canDecide(r, "rework"),
+            key("rework", "⌘E"),
           ),
         );
-        ops.child(
-          button(
-            "accept",
-            "Accept locally",
-            (cx) => v.decide(cx, r, "accept"),
-            "primary",
-            locked || !canDecide(r, "accept"),
-          ),
+        const accept = button(
+          "accept",
+          "Accept",
+          (cx) => v.decide(cx, r, "accept"),
+          "primary",
+          locked || !canDecide(r, "accept"),
+          key("accept", "⌘↩"),
         );
+        if (armed(v, "accept:" + reviewKey(r)))
+          accept.border_2().border_color(theme().accent);
+        ops.child(accept);
       }
     }
   } else {

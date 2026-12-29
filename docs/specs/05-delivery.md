@@ -56,7 +56,7 @@ A candidate digest covers the base and resulting tree. An evidence digest covers
 
 | Action | Preconditions | Effect |
 | --- | --- | --- |
-| Accept locally | Authorized owner, current gate, matching digests, all required checks green, complete review, no unresolved blocking finding | Record acceptance once and retain the exact branch |
+| Accept | Authorized owner, current gate, matching digests, all required checks green, complete review, no unresolved blocking finding | Record acceptance once and retain the exact branch |
 | Rework | Current gate and actionable feedback | Increment the builder attempt and clear previous gate authority |
 | Discard | Current gate and reason | Close without publication and retain evidence |
 | Rework at limit | Third attempt by default | Pause exhausted. Allow discard or a separately linked replacement run. |

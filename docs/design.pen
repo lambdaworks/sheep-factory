@@ -2031,7 +2031,7 @@
                   "fontSize": 13,
                   "fontWeight": "500",
                   "lineHeight": 1.36,
-                  "content": "Accept locally"
+                  "content": "Accept"
                 }
               ]
             },
@@ -3507,6 +3507,7 @@
                   "reusable": {
                     "state": "primary"
                   },
+                  "gap": 9,
                   "padding": [
                     0,
                     13
@@ -3524,6 +3525,22 @@
                       "fontWeight": "550",
                       "lineHeight": 1.36,
                       "content": "Start run"
+                    },
+                    {
+                      "type": "text",
+                      "id": "DEdx1",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Key",
+                      "enabled": false,
+                      "opacity": 0.6,
+                      "fill": "$chrome",
+                      "fontFamily": "$ui",
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.5,
+                      "lineHeight": 1.36,
+                      "content": "⌘↩"
                     }
                   ]
                 },
@@ -3537,6 +3554,7 @@
                   "reusable": {
                     "state": "secondary"
                   },
+                  "gap": 9,
                   "padding": [
                     0,
                     13
@@ -3554,6 +3572,21 @@
                       "fontWeight": "550",
                       "lineHeight": 1.36,
                       "content": "Request rework"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Dr4qd",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Key",
+                      "enabled": false,
+                      "fill": "$dim",
+                      "fontFamily": "$ui",
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.5,
+                      "lineHeight": 1.36,
+                      "content": "⌘↩"
                     }
                   ]
                 },
@@ -3567,6 +3600,7 @@
                   "reusable": {
                     "state": "quiet"
                   },
+                  "gap": 9,
                   "padding": [
                     0,
                     13
@@ -3584,6 +3618,21 @@
                       "fontWeight": "550",
                       "lineHeight": 1.36,
                       "content": "Cancel"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Q0PPd",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Key",
+                      "enabled": false,
+                      "fill": "$dim",
+                      "fontFamily": "$ui",
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.5,
+                      "lineHeight": 1.36,
+                      "content": "⌘↩"
                     }
                   ]
                 },
@@ -3597,6 +3646,7 @@
                   "reusable": {
                     "state": "danger"
                   },
+                  "gap": 9,
                   "padding": [
                     0,
                     13
@@ -3614,6 +3664,21 @@
                       "fontWeight": "550",
                       "lineHeight": 1.36,
                       "content": "Discard"
+                    },
+                    {
+                      "type": "text",
+                      "id": "xLr4x",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Key",
+                      "enabled": false,
+                      "fill": "$dim",
+                      "fontFamily": "$ui",
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.5,
+                      "lineHeight": 1.36,
+                      "content": "⌘↩"
                     }
                   ]
                 },
@@ -3627,6 +3692,7 @@
                   "reusable": {
                     "state": "disabled"
                   },
+                  "gap": 9,
                   "padding": [
                     0,
                     13
@@ -3643,7 +3709,22 @@
                       "fontSize": "$actionText",
                       "fontWeight": "550",
                       "lineHeight": 1.36,
-                      "content": "Accept locally"
+                      "content": "Accept"
+                    },
+                    {
+                      "type": "text",
+                      "id": "jwAcV",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Key",
+                      "enabled": false,
+                      "fill": "$dim",
+                      "fontFamily": "$ui",
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.5,
+                      "lineHeight": 1.36,
+                      "content": "⌘↩"
                     }
                   ]
                 }
@@ -5292,6 +5373,10 @@
                       "descendants": {
                         "qwQgW": {
                           "content": "Discard"
+                        },
+                        "xLr4x": {
+                          "enabled": true,
+                          "content": "⌘⌫"
                         }
                       }
                     },
@@ -5306,6 +5391,10 @@
                       "descendants": {
                         "b3YJL5": {
                           "content": "Request rework"
+                        },
+                        "Dr4qd": {
+                          "enabled": true,
+                          "content": "⌘E"
                         }
                       }
                     },
@@ -5319,7 +5408,11 @@
                       },
                       "descendants": {
                         "vtvHt": {
-                          "content": "Accept locally"
+                          "content": "Accept"
+                        },
+                        "DEdx1": {
+                          "enabled": true,
+                          "content": "⌘↩"
                         }
                       }
                     }
@@ -23009,7 +23102,7 @@
                       "fontSize": 17,
                       "fontWeight": "600",
                       "lineHeight": 1.36,
-                      "content": "Accept locally"
+                      "content": "Accept"
                     },
                     {
                       "type": "text",
@@ -26765,7 +26858,7 @@
                       "fontSize": 14,
                       "fontWeight": "600",
                       "lineHeight": 1.36,
-                      "content": "Accept locally",
+                      "content": "Accept",
                       "textGrowth": "fixed-width"
                     },
                     {
@@ -48926,6 +49019,10 @@
                       "descendants": {
                         "vtvHt": {
                           "content": "Start run"
+                        },
+                        "DEdx1": {
+                          "enabled": true,
+                          "content": "⌘↩"
                         }
                       }
                     }
@@ -49248,6 +49345,10 @@
                       "descendants": {
                         "vtvHt": {
                           "content": "Start run"
+                        },
+                        "DEdx1": {
+                          "enabled": true,
+                          "content": "⌘↩"
                         }
                       }
                     }
@@ -49657,6 +49758,10 @@
                       "descendants": {
                         "vtvHt": {
                           "content": "Start run"
+                        },
+                        "DEdx1": {
+                          "enabled": true,
+                          "content": "⌘↩"
                         }
                       }
                     }
@@ -50629,7 +50734,12 @@
                   "type": "ref",
                   "ref": "wfdvt",
                   "name": "Decision",
-                  "width": "fill_container"
+                  "width": "fill_container",
+                  "descendants": {
+                    "dQi7X/vtvHt": {
+                      "content": "Accept"
+                    }
+                  }
                 }
               ]
             }
@@ -51117,7 +51227,12 @@
                   "type": "ref",
                   "ref": "wfdvt",
                   "name": "Decision",
-                  "width": "fill_container"
+                  "width": "fill_container",
+                  "descendants": {
+                    "dQi7X/vtvHt": {
+                      "content": "Accept"
+                    }
+                  }
                 }
               ]
             }
@@ -51561,6 +51676,10 @@
                       "descendants": {
                         "qwQgW": {
                           "content": "Discard"
+                        },
+                        "xLr4x": {
+                          "enabled": true,
+                          "content": "⌘⌫"
                         }
                       }
                     },
@@ -51575,6 +51694,10 @@
                       "descendants": {
                         "b3YJL5": {
                           "content": "Request rework"
+                        },
+                        "Dr4qd": {
+                          "enabled": true,
+                          "content": "⌘E"
                         }
                       }
                     },
@@ -51588,7 +51711,7 @@
                       },
                       "descendants": {
                         "VdVUz": {
-                          "content": "Accept locally"
+                          "content": "Accept"
                         }
                       }
                     }
@@ -53446,7 +53569,12 @@
                   "type": "ref",
                   "ref": "wfdvt",
                   "name": "Decision",
-                  "width": "fill_container"
+                  "width": "fill_container",
+                  "descendants": {
+                    "dQi7X/vtvHt": {
+                      "content": "Accept"
+                    }
+                  }
                 }
               ]
             }
@@ -59315,6 +59443,10 @@
                       "descendants": {
                         "vtvHt": {
                           "content": "Start run"
+                        },
+                        "DEdx1": {
+                          "enabled": true,
+                          "content": "⌘↩"
                         }
                       }
                     }
@@ -67574,7 +67706,12 @@
                       "type": "ref",
                       "ref": "wfdvt",
                       "name": "Decision",
-                      "width": "fill_container"
+                      "width": "fill_container",
+                      "descendants": {
+                        "dQi7X/vtvHt": {
+                          "content": "Accept"
+                        }
+                      }
                     }
                   ]
                 }
@@ -72066,6 +72203,10 @@
                       "descendants": {
                         "vtvHt": {
                           "content": "Start run"
+                        },
+                        "DEdx1": {
+                          "enabled": true,
+                          "content": "⌘↩"
                         }
                       }
                     }
@@ -75417,6 +75558,10 @@
                       "descendants": {
                         "b3YJL5": {
                           "content": "Request rework"
+                        },
+                        "Dr4qd": {
+                          "enabled": true,
+                          "content": "⌘E"
                         }
                       }
                     },
@@ -75431,7 +75576,11 @@
                       },
                       "descendants": {
                         "vtvHt": {
-                          "content": "Accept locally"
+                          "content": "Accept"
+                        },
+                        "DEdx1": {
+                          "enabled": true,
+                          "content": "⌘↩"
                         }
                       }
                     }
@@ -78940,6 +79089,9 @@
                   "descendants": {
                     "hocXS": {
                       "content": "Review passed"
+                    },
+                    "dQi7X/vtvHt": {
+                      "content": "Accept"
                     }
                   }
                 }
@@ -79344,6 +79496,1722 @@
                       }
                     }
                   ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Ij9hS",
+          "x": 0,
+          "y": 12200,
+          "name": "Button shortcuts proposal · Keys shown on buttons",
+          "width": 3532,
+          "height": 64,
+          "fill": "$chrome",
+          "cornerRadius": 9,
+          "gap": 24,
+          "padding": [
+            0,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "text",
+              "id": "zyCG7",
+              "name": "Section C",
+              "fill": "$accent",
+              "fontFamily": "$mono",
+              "fontSize": 18,
+              "fontWeight": "500",
+              "lineHeight": 1.36,
+              "content": "K"
+            },
+            {
+              "type": "rectangle",
+              "id": "YFToJ",
+              "name": "Rule",
+              "width": 1,
+              "height": 24,
+              "fill": "$line"
+            },
+            {
+              "type": "text",
+              "id": "gb44S",
+              "name": "Optional paths",
+              "fill": "$ink",
+              "fontFamily": "$ui",
+              "fontSize": 28,
+              "fontWeight": "600",
+              "lineHeight": 1.36,
+              "content": "Button shortcuts · Show the key on the button it presses"
+            },
+            {
+              "type": "frame",
+              "id": "sDph1",
+              "name": "Flexible space",
+              "width": "fill_container",
+              "height": 1,
+              "layout": "vertical"
+            },
+            {
+              "type": "text",
+              "id": "B4K5z2",
+              "name": "Advanced settings     /     Import     /     Demo",
+              "fill": "$muted",
+              "fontFamily": "$ui",
+              "fontSize": 20,
+              "fontWeight": "450",
+              "lineHeight": 1.36,
+              "content": "K01 Keys on buttons     /     K02 Accept armed by ⌘↩     /     Rules"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "ApVEx",
+          "x": 0,
+          "y": 12300,
+          "name": "K01  /  Review · Keys on buttons",
+          "context": "Checks and review",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "O0gU9",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X6nvw": {
+                  "fill": "$raised"
+                },
+                "Y2auo": {
+                  "fill": "$accent"
+                },
+                "I9dif": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "p7HE5",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "EztO9",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "fhQFB",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "SVIYZ",
+                      "name": "Back",
+                      "width": 16,
+                      "height": 16,
+                      "library": "lucide",
+                      "icon": "arrow-left",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "L0ebk",
+                      "name": "Prevent duplicate reminders",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Prevent duplicate reminders"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Pzepp",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "lKTAf",
+                      "name": "Attempt 1 of 3  ·  retry",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "450",
+                      "lineHeight": 1.36,
+                      "content": "Attempt 1 of 3  ·  retry"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Qbp9a",
+                  "name": "Prevent duplicate reminders content",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 15,
+                  "padding": [
+                    20,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Nbncf",
+                      "name": "Sections",
+                      "width": "fill_container",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "B6DrES",
+                          "name": "Patch  ·  2 files",
+                          "height": 31,
+                          "fill": "$ghost",
+                          "cornerRadius": "$control",
+                          "gap": 8,
+                          "padding": [
+                            0,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "vBbvL",
+                              "name": "Label",
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Patch  ·  2 files"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ucc7C",
+                          "name": "Checks & review",
+                          "height": 31,
+                          "fill": "$raised",
+                          "cornerRadius": "$control",
+                          "gap": 8,
+                          "padding": [
+                            0,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "UDiOa",
+                              "name": "Label",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Checks & review"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "BKUnJ",
+                          "name": "Timeline & details",
+                          "height": 31,
+                          "fill": "$ghost",
+                          "cornerRadius": "$control",
+                          "gap": 8,
+                          "padding": [
+                            0,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "WYwOf",
+                              "name": "Label",
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Timeline & details"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "zOoio",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "I7iIhP",
+                          "name": "Show run in Herdr",
+                          "height": 32,
+                          "fill": "$raised",
+                          "cornerRadius": "$control",
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            13
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "tSaZv",
+                              "name": "Label",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Show run in Herdr"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "QrEwH",
+                      "name": "Actions",
+                      "gap": "$gap",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "H2lQz",
+                          "type": "ref",
+                          "ref": "j7GX86",
+                          "name": "Tests passed",
+                          "variant": {
+                            "state": "success"
+                          },
+                          "descendants": {
+                            "W0ciP": {
+                              "content": "Tests passed"
+                            }
+                          }
+                        },
+                        {
+                          "id": "F6X2xz",
+                          "type": "ref",
+                          "ref": "j7GX86",
+                          "name": "No blocking findings",
+                          "variant": {
+                            "state": "success"
+                          },
+                          "descendants": {
+                            "W0ciP": {
+                              "content": "No blocking findings"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "G5qcaf",
+                      "name": "Evidence",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": "$card",
+                      "layout": "vertical",
+                      "gap": 9,
+                      "padding": "$inset",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Fe45Y",
+                          "name": "Original implementation",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "padding": [
+                            4,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "id": "APVB9",
+                              "type": "ref",
+                              "ref": "A8q5Ow",
+                              "name": "Original implementation",
+                              "width": "fill_container",
+                              "descendants": {
+                                "g08Gb": {
+                                  "content": "Original implementation"
+                                },
+                                "r3E89n": {
+                                  "content": "New test failed on the base commit as expected."
+                                }
+                              }
+                            },
+                            {
+                              "id": "F64eMX",
+                              "type": "ref",
+                              "ref": "j7GX86",
+                              "name": "Reproduced",
+                              "variant": {
+                                "state": "success"
+                              },
+                              "descendants": {
+                                "W0ciP": {
+                                  "content": "Reproduced"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "BmpQl",
+                          "name": "Separator",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "B0ktcD",
+                          "name": "Candidate tests",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "padding": [
+                            4,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "id": "GXBmh",
+                              "type": "ref",
+                              "ref": "A8q5Ow",
+                              "name": "Candidate tests",
+                              "width": "fill_container",
+                              "descendants": {
+                                "g08Gb": {
+                                  "content": "Candidate tests"
+                                },
+                                "r3E89n": {
+                                  "content": "node --test  ·  24 passed, 0 failed"
+                                }
+                              }
+                            },
+                            {
+                              "id": "ffQ0F",
+                              "type": "ref",
+                              "ref": "j7GX86",
+                              "name": "Passed",
+                              "variant": {
+                                "state": "success"
+                              },
+                              "descendants": {
+                                "W0ciP": {
+                                  "content": "Passed"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "LWTDo",
+                          "name": "Separator",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "a24M0m",
+                          "name": "Independent review",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "padding": [
+                            4,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "id": "HEyMH",
+                              "type": "ref",
+                              "ref": "A8q5Ow",
+                              "name": "Independent review",
+                              "width": "fill_container",
+                              "descendants": {
+                                "g08Gb": {
+                                  "content": "Independent review"
+                                },
+                                "r3E89n": {
+                                  "content": "No blocking findings on this candidate."
+                                }
+                              }
+                            },
+                            {
+                              "id": "FbYx9",
+                              "type": "ref",
+                              "ref": "j7GX86",
+                              "name": "Passed",
+                              "variant": {
+                                "state": "success"
+                              },
+                              "descendants": {
+                                "W0ciP": {
+                                  "content": "Passed"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "YiyB4",
+                      "name": "Shadow recommendation",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": "$card",
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": "$inset",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ptnCC",
+                          "name": "SHADOW RECOMMENDATION",
+                          "fill": "$muted",
+                          "fontFamily": "$mono",
+                          "fontSize": 11,
+                          "fontWeight": "500",
+                          "letterSpacing": 1.1,
+                          "lineHeight": 1.36,
+                          "content": "SHADOW RECOMMENDATION"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "B2qaDX",
+                          "name": "Pair",
+                          "width": "fill_container",
+                          "gap": "$gap",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "t1MkMb",
+                              "name": "Recommend",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$heading",
+                              "fontWeight": "600",
+                              "letterSpacing": -0.3,
+                              "lineHeight": 1.36,
+                              "content": "Recommend"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "L54wM",
+                              "name": "Flexible space",
+                              "width": "fill_container",
+                              "height": 1,
+                              "layout": "vertical"
+                            },
+                            {
+                              "type": "text",
+                              "id": "jFCbC",
+                              "name": "9.0 / 10   ·   threshold 8.8",
+                              "fill": "$good",
+                              "fontFamily": "$mono",
+                              "fontSize": 13,
+                              "fontWeight": "500",
+                              "lineHeight": 1.36,
+                              "content": "9.0 / 10   ·   threshold 8.8"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "LoGsB",
+                          "name": "Advisory only. Check the patch and decide whether it",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Advisory only. Check the patch and decide whether it covers offline replay.",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "QStlv",
+                  "type": "ref",
+                  "ref": "wfdvt",
+                  "name": "Decision",
+                  "width": "fill_container",
+                  "descendants": {
+                    "NApoi": {
+                      "type": "frame",
+                      "id": "kRB9U",
+                      "name": "Actions",
+                      "gap": "$gap",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "sfpav",
+                          "name": "Discard",
+                          "height": 32,
+                          "fill": "$raised",
+                          "cornerRadius": "$control",
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            11,
+                            0,
+                            13
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Wx7zf",
+                              "name": "Label",
+                              "fill": "$bad",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Discard"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Setfr",
+                              "name": "Key ⌘⌫",
+                              "fill": "$dim",
+                              "fontFamily": "$ui",
+                              "fontSize": 11,
+                              "fontWeight": "500",
+                              "letterSpacing": 0.5,
+                              "lineHeight": 1.36,
+                              "content": "⌘⌫"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "RPWS6",
+                          "name": "Request rework",
+                          "height": 32,
+                          "fill": "$raised",
+                          "cornerRadius": "$control",
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            11,
+                            0,
+                            13
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "L87vYG",
+                              "name": "Label",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Request rework"
+                            },
+                            {
+                              "type": "text",
+                              "id": "zt7UK",
+                              "name": "Key ⌘E",
+                              "fill": "$dim",
+                              "fontFamily": "$ui",
+                              "fontSize": 11,
+                              "fontWeight": "500",
+                              "letterSpacing": 0.5,
+                              "lineHeight": 1.36,
+                              "content": "⌘E"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "o8g1Q",
+                          "name": "Accept locally",
+                          "height": 32,
+                          "fill": "$ink",
+                          "cornerRadius": "$control",
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            11,
+                            0,
+                            13
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "owF0p",
+                              "name": "Label",
+                              "fill": "$chrome",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Accept"
+                            },
+                            {
+                              "type": "text",
+                              "id": "fN2Zk",
+                              "name": "Key ⌘↩",
+                              "fill": "$dim",
+                              "fontFamily": "$ui",
+                              "fontSize": 11,
+                              "fontWeight": "500",
+                              "letterSpacing": 0.5,
+                              "lineHeight": 1.36,
+                              "content": "⌘↩"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "frame",
+                  "id": "Ex0Bm",
+                  "x": 30,
+                  "y": 52,
+                  "name": "Back tooltip",
+                  "layoutPosition": "absolute",
+                  "fill": "$ink",
+                  "cornerRadius": 6,
+                  "gap": 8,
+                  "padding": [
+                    5,
+                    9
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "fkabE",
+                      "name": "Tooltip label",
+                      "fill": "$chrome",
+                      "fontFamily": "$ui",
+                      "fontSize": 12,
+                      "fontWeight": "550",
+                      "lineHeight": 1.36,
+                      "content": "Back"
+                    },
+                    {
+                      "type": "text",
+                      "id": "E9Xqy9",
+                      "name": "Key ⌘[",
+                      "fill": "$dim",
+                      "fontFamily": "$ui",
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.5,
+                      "lineHeight": 1.36,
+                      "content": "⌘["
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "F09Cs",
+          "x": 1808,
+          "y": 12300,
+          "name": "K notes  /  Button shortcut rules",
+          "width": 640,
+          "fill": "$chrome",
+          "cornerRadius": 12,
+          "layout": "vertical",
+          "gap": 22,
+          "padding": 32,
+          "children": [
+            {
+              "type": "text",
+              "id": "J0xBT",
+              "name": "How keys appear on butto",
+              "width": "fill_container",
+              "fill": "$ink",
+              "fontFamily": "$ui",
+              "fontSize": 22,
+              "fontWeight": "600",
+              "lineHeight": 1.45,
+              "content": "How keys appear on buttons",
+              "textGrowth": "fixed-width"
+            },
+            {
+              "type": "frame",
+              "id": "iNB3Q",
+              "name": "Keys on buttons note",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 4,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "DNl6N",
+                  "name": "Keys on buttons",
+                  "width": "fill_container",
+                  "fill": "$ink",
+                  "fontFamily": "$ui",
+                  "fontSize": 14,
+                  "fontWeight": "600",
+                  "lineHeight": 1.45,
+                  "content": "Keys on buttons",
+                  "textGrowth": "fixed-width"
+                },
+                {
+                  "type": "text",
+                  "id": "E6xtM",
+                  "name": "Action buttons show thei",
+                  "width": "fill_container",
+                  "fill": "$muted",
+                  "fontFamily": "$ui",
+                  "fontSize": 13,
+                  "fontWeight": "450",
+                  "lineHeight": 1.45,
+                  "content": "Action buttons show their key in dim text after the label, only while the action is available. Hidden below 520 px. Icon buttons and run tabs show it in the tooltip.",
+                  "textGrowth": "fixed-width"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "L7QryK",
+              "name": "Never on decisions note",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 4,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "zaUoL",
+                  "name": "Never on decisions",
+                  "width": "fill_container",
+                  "fill": "$ink",
+                  "fontFamily": "$ui",
+                  "fontSize": 14,
+                  "fontWeight": "600",
+                  "lineHeight": 1.45,
+                  "content": "Decisions need two presses",
+                  "textGrowth": "fixed-width"
+                },
+                {
+                  "type": "text",
+                  "id": "GCO3P",
+                  "name": "Accept locally, Start ru",
+                  "width": "fill_container",
+                  "fill": "$muted",
+                  "fontFamily": "$ui",
+                  "fontSize": 13,
+                  "fontWeight": "450",
+                  "lineHeight": 1.45,
+                  "content": "⌘↩ arms Accept and outlines it. A second ⌘↩ within 3 s accepts. Esc, any other key, the timeout or new evidence disarms it. A click still acts at once. Start run works the same way.",
+                  "textGrowth": "fixed-width"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "g1UeEo",
+              "name": "Safe keys open a step note",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 4,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "cWpNx",
+                  "name": "Safe keys open a step",
+                  "width": "fill_container",
+                  "fill": "$ink",
+                  "fontFamily": "$ui",
+                  "fontSize": 14,
+                  "fontWeight": "600",
+                  "lineHeight": 1.45,
+                  "content": "Safe keys open a step",
+                  "textGrowth": "fixed-width"
+                },
+                {
+                  "type": "text",
+                  "id": "Cf4m9",
+                  "name": "⌘E opens the rework comp",
+                  "width": "fill_container",
+                  "fill": "$muted",
+                  "fontFamily": "$ui",
+                  "fontSize": 13,
+                  "fontWeight": "450",
+                  "lineHeight": 1.45,
+                  "content": "⌘E opens the rework reason. ⌘⌫ opens the discard reason. Both still need a reason and an explicit submit, so the submit button in the reason form has no key. ⌘[ goes back.",
+                  "textGrowth": "fixed-width"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "RfAjo",
+              "name": "Guide lists the page first note",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 4,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "mERHH",
+                  "name": "Guide lists the page fir",
+                  "width": "fill_container",
+                  "fill": "$ink",
+                  "fontFamily": "$ui",
+                  "fontSize": 14,
+                  "fontWeight": "600",
+                  "lineHeight": 1.45,
+                  "content": "No extra guide",
+                  "textGrowth": "fixed-width"
+                },
+                {
+                  "type": "text",
+                  "id": "Gb0hj",
+                  "name": "⌘/ shows this page's key",
+                  "width": "fill_container",
+                  "fill": "$muted",
+                  "fontFamily": "$ui",
+                  "fontSize": 13,
+                  "fontWeight": "450",
+                  "lineHeight": 1.45,
+                  "content": "Keys sit on the buttons and in tooltips, so the review needs no shortcut panel. The existing ⌘/ bar stays as it is for panel-wide keys.",
+                  "textGrowth": "fixed-width"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "vnC6I",
+              "name": "Tabs use ⌘1–3 note",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 4,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Cz7LR",
+                  "name": "Tabs use ⌘1–3",
+                  "width": "fill_container",
+                  "fill": "$ink",
+                  "fontFamily": "$ui",
+                  "fontSize": 14,
+                  "fontWeight": "600",
+                  "lineHeight": 1.45,
+                  "content": "Tabs use ⌘1–9",
+                  "textGrowth": "fixed-width"
+                },
+                {
+                  "type": "text",
+                  "id": "EQkO0",
+                  "name": "Patch, Checks & review a",
+                  "width": "fill_container",
+                  "fill": "$muted",
+                  "fontFamily": "$ui",
+                  "fontSize": 13,
+                  "fontWeight": "450",
+                  "lineHeight": 1.45,
+                  "content": "By position, shown in each tab’s tooltip, not on the tab, so the toolbar keeps its width.",
+                  "textGrowth": "fixed-width"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "eK7vw",
+              "name": "Open question note",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 4,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "dvAtq",
+                  "name": "Open question",
+                  "width": "fill_container",
+                  "fill": "$accent",
+                  "fontFamily": "$ui",
+                  "fontSize": 14,
+                  "fontWeight": "600",
+                  "lineHeight": 1.45,
+                  "content": "Recorded in",
+                  "textGrowth": "fixed-width"
+                },
+                {
+                  "type": "text",
+                  "id": "Cou6q",
+                  "name": "⌘↩ for Start run and Acc",
+                  "width": "fill_container",
+                  "fill": "$muted",
+                  "fontFamily": "$ui",
+                  "fontSize": 13,
+                  "fontWeight": "450",
+                  "lineHeight": 1.45,
+                  "content": "UI-6 in spec 01 and ADR 0066. No shortcut enables a schedule.",
+                  "textGrowth": "fixed-width"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "CIexb",
+          "x": 904,
+          "y": 12300,
+          "name": "K02  /  Review · Accept armed by ⌘↩",
+          "context": "Checks and review",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "J0ztxm",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X6nvw": {
+                  "fill": "$raised"
+                },
+                "Y2auo": {
+                  "fill": "$accent"
+                },
+                "I9dif": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "ihknQ",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "nPcXp",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "zX78S",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "jsdfu",
+                      "name": "Back",
+                      "width": 16,
+                      "height": 16,
+                      "library": "lucide",
+                      "icon": "arrow-left",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "T6nh6",
+                      "name": "Prevent duplicate reminders",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Prevent duplicate reminders"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "yOOqO",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "kP4hn",
+                      "name": "Attempt 1 of 3  ·  retry",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "450",
+                      "lineHeight": 1.36,
+                      "content": "Attempt 1 of 3  ·  retry"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "QQfFc",
+                  "name": "Prevent duplicate reminders content",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 15,
+                  "padding": [
+                    20,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "s50161",
+                      "name": "Sections",
+                      "width": "fill_container",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "m545vu",
+                          "name": "Patch  ·  2 files",
+                          "height": 31,
+                          "fill": "$ghost",
+                          "cornerRadius": "$control",
+                          "gap": 8,
+                          "padding": [
+                            0,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "qm1Xr",
+                              "name": "Label",
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Patch  ·  2 files"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Sn5MZ",
+                          "name": "Checks & review",
+                          "height": 31,
+                          "fill": "$raised",
+                          "cornerRadius": "$control",
+                          "gap": 8,
+                          "padding": [
+                            0,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ADQ7n",
+                              "name": "Label",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Checks & review"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "TbfoD",
+                          "name": "Timeline & details",
+                          "height": 31,
+                          "fill": "$ghost",
+                          "cornerRadius": "$control",
+                          "gap": 8,
+                          "padding": [
+                            0,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "RdTiM",
+                              "name": "Label",
+                              "fill": "$muted",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Timeline & details"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "rkHJ9",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "BWwux",
+                          "name": "Show run in Herdr",
+                          "height": 32,
+                          "fill": "$raised",
+                          "cornerRadius": "$control",
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            13
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "IkrcM",
+                              "name": "Label",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Show run in Herdr"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "uMyoj",
+                      "name": "Actions",
+                      "gap": "$gap",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "uLZyu",
+                          "type": "ref",
+                          "ref": "j7GX86",
+                          "name": "Tests passed",
+                          "variant": {
+                            "state": "success"
+                          },
+                          "descendants": {
+                            "W0ciP": {
+                              "content": "Tests passed"
+                            }
+                          }
+                        },
+                        {
+                          "id": "MDkvc",
+                          "type": "ref",
+                          "ref": "j7GX86",
+                          "name": "No blocking findings",
+                          "variant": {
+                            "state": "success"
+                          },
+                          "descendants": {
+                            "W0ciP": {
+                              "content": "No blocking findings"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Adlvg",
+                      "name": "Evidence",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": "$card",
+                      "layout": "vertical",
+                      "gap": 9,
+                      "padding": "$inset",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "FpjOQ",
+                          "name": "Original implementation",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "padding": [
+                            4,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "id": "fHr7n",
+                              "type": "ref",
+                              "ref": "A8q5Ow",
+                              "name": "Original implementation",
+                              "width": "fill_container",
+                              "descendants": {
+                                "g08Gb": {
+                                  "content": "Original implementation"
+                                },
+                                "r3E89n": {
+                                  "content": "New test failed on the base commit as expected."
+                                }
+                              }
+                            },
+                            {
+                              "id": "f1VSNf",
+                              "type": "ref",
+                              "ref": "j7GX86",
+                              "name": "Reproduced",
+                              "variant": {
+                                "state": "success"
+                              },
+                              "descendants": {
+                                "W0ciP": {
+                                  "content": "Reproduced"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "YxYxg",
+                          "name": "Separator",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "bUHxc",
+                          "name": "Candidate tests",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "padding": [
+                            4,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "id": "J7Dxq",
+                              "type": "ref",
+                              "ref": "A8q5Ow",
+                              "name": "Candidate tests",
+                              "width": "fill_container",
+                              "descendants": {
+                                "g08Gb": {
+                                  "content": "Candidate tests"
+                                },
+                                "r3E89n": {
+                                  "content": "node --test  ·  24 passed, 0 failed"
+                                }
+                              }
+                            },
+                            {
+                              "id": "DsgtC",
+                              "type": "ref",
+                              "ref": "j7GX86",
+                              "name": "Passed",
+                              "variant": {
+                                "state": "success"
+                              },
+                              "descendants": {
+                                "W0ciP": {
+                                  "content": "Passed"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "MaFsO",
+                          "name": "Separator",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "q4jIY",
+                          "name": "Independent review",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "padding": [
+                            4,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "id": "do3GC",
+                              "type": "ref",
+                              "ref": "A8q5Ow",
+                              "name": "Independent review",
+                              "width": "fill_container",
+                              "descendants": {
+                                "g08Gb": {
+                                  "content": "Independent review"
+                                },
+                                "r3E89n": {
+                                  "content": "No blocking findings on this candidate."
+                                }
+                              }
+                            },
+                            {
+                              "id": "in9NW",
+                              "type": "ref",
+                              "ref": "j7GX86",
+                              "name": "Passed",
+                              "variant": {
+                                "state": "success"
+                              },
+                              "descendants": {
+                                "W0ciP": {
+                                  "content": "Passed"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "D3tecK",
+                      "name": "Shadow recommendation",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": "$card",
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": "$inset",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "TYQ73",
+                          "name": "SHADOW RECOMMENDATION",
+                          "fill": "$muted",
+                          "fontFamily": "$mono",
+                          "fontSize": 11,
+                          "fontWeight": "500",
+                          "letterSpacing": 1.1,
+                          "lineHeight": 1.36,
+                          "content": "SHADOW RECOMMENDATION"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "NUIxL",
+                          "name": "Pair",
+                          "width": "fill_container",
+                          "gap": "$gap",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "wb68u",
+                              "name": "Recommend",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$heading",
+                              "fontWeight": "600",
+                              "letterSpacing": -0.3,
+                              "lineHeight": 1.36,
+                              "content": "Recommend"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "IOF5D",
+                              "name": "Flexible space",
+                              "width": "fill_container",
+                              "height": 1,
+                              "layout": "vertical"
+                            },
+                            {
+                              "type": "text",
+                              "id": "SWdOp",
+                              "name": "9.0 / 10   ·   threshold 8.8",
+                              "fill": "$good",
+                              "fontFamily": "$mono",
+                              "fontSize": 13,
+                              "fontWeight": "500",
+                              "lineHeight": 1.36,
+                              "content": "9.0 / 10   ·   threshold 8.8"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "ATKhb",
+                          "name": "Advisory only. Check the patch and decide whether it",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Advisory only. Check the patch and decide whether it covers offline replay.",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "J6zce",
+                  "type": "ref",
+                  "ref": "wfdvt",
+                  "name": "Decision",
+                  "width": "fill_container",
+                  "descendants": {
+                    "hocXS": {
+                      "content": "Checks passed",
+                      "fill": "$good"
+                    },
+                    "NApoi": {
+                      "type": "frame",
+                      "id": "pjitq",
+                      "name": "Actions",
+                      "gap": "$gap",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "x3HTW6",
+                          "name": "Discard",
+                          "height": 32,
+                          "fill": "$raised",
+                          "cornerRadius": "$control",
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            11,
+                            0,
+                            13
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "C82EC8",
+                              "name": "Label",
+                              "fill": "$bad",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Discard"
+                            },
+                            {
+                              "type": "text",
+                              "id": "eA0oj",
+                              "name": "Key ⌘⌫",
+                              "fill": "$dim",
+                              "fontFamily": "$ui",
+                              "fontSize": 11,
+                              "fontWeight": "500",
+                              "letterSpacing": 0.5,
+                              "lineHeight": 1.36,
+                              "content": "⌘⌫"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "GNn9Q",
+                          "name": "Request rework",
+                          "height": 32,
+                          "fill": "$raised",
+                          "cornerRadius": "$control",
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            11,
+                            0,
+                            13
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "T9Djp",
+                              "name": "Label",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Request rework"
+                            },
+                            {
+                              "type": "text",
+                              "id": "O6gUed",
+                              "name": "Key ⌘E",
+                              "fill": "$dim",
+                              "fontFamily": "$ui",
+                              "fontSize": 11,
+                              "fontWeight": "500",
+                              "letterSpacing": 0.5,
+                              "lineHeight": 1.36,
+                              "content": "⌘E"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "A9lQKl",
+                          "name": "Accept locally",
+                          "height": 32,
+                          "stroke": "$accent",
+                          "strokeWidth": 2,
+                          "strokeAlignment": "outer",
+                          "fill": "$ink",
+                          "cornerRadius": "$control",
+                          "gap": 9,
+                          "padding": [
+                            0,
+                            11,
+                            0,
+                            13
+                          ],
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "h2j8t",
+                              "name": "Label",
+                              "fill": "$chrome",
+                              "fontFamily": "$ui",
+                              "fontSize": "$actionText",
+                              "fontWeight": "550",
+                              "lineHeight": 1.36,
+                              "content": "Accept"
+                            },
+                            {
+                              "type": "text",
+                              "id": "c4Wwb",
+                              "name": "Key ⌘↩",
+                              "fill": "$dim",
+                              "fontFamily": "$ui",
+                              "fontSize": 11,
+                              "fontWeight": "500",
+                              "letterSpacing": 0.5,
+                              "lineHeight": 1.36,
+                              "content": "⌘↩"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
                 }
               ]
             }
@@ -82289,7 +84157,7 @@
                                   "alignItems": "start"
                                 },
                                 "N01hyx": {
-                                  "content": "Accept locally, request rework or discard."
+                                  "content": "Accept, request rework or discard."
                                 }
                               }
                             },
@@ -135368,6 +137236,10 @@
                   "descendants": {
                     "qwQgW": {
                       "content": "Discard"
+                    },
+                    "xLr4x": {
+                      "enabled": true,
+                      "content": "⌘⌫"
                     }
                   }
                 },
@@ -135382,6 +137254,10 @@
                   "descendants": {
                     "b3YJL5": {
                       "content": "Request rework"
+                    },
+                    "Dr4qd": {
+                      "enabled": true,
+                      "content": "⌘E"
                     }
                   }
                 },
@@ -135395,7 +137271,7 @@
                   },
                   "descendants": {
                     "VdVUz": {
-                      "content": "Accept locally"
+                      "content": "Accept"
                     }
                   }
                 }
@@ -135845,6 +137721,10 @@
                       "descendants": {
                         "qwQgW": {
                           "content": "Discard"
+                        },
+                        "xLr4x": {
+                          "enabled": true,
+                          "content": "⌘⌫"
                         }
                       }
                     },
@@ -135859,6 +137739,10 @@
                       "descendants": {
                         "vtvHt": {
                           "content": "Request rework"
+                        },
+                        "DEdx1": {
+                          "enabled": true,
+                          "content": "⌘E"
                         }
                       }
                     }

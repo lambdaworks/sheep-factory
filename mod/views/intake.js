@@ -12,6 +12,7 @@ import {
 } from "../model.js";
 import {
   button,
+  armed,
   controls,
   field,
   heading,
@@ -594,7 +595,7 @@ export function intake(v, body) {
     );
 }
 
-export function intakeActions(v) {
+export function launchState(v) {
   const s = v.state,
     d = s.data,
     f = v.draft;
@@ -622,6 +623,21 @@ export function intakeActions(v) {
     !d.graph?.ready ||
     d.graph?.revision !== d.activeRevision ||
     !!issue;
+  return { issue, blocked, hit, unavailable };
+}
+export function intakeActions(v) {
+  const s = v.state,
+    f = v.draft;
+  const { issue, blocked, hit, unavailable } = launchState(v);
+  const launch = button(
+    f.daily && !s.preview ? "review-schedule" : "launch",
+    intakeAction(f, s),
+    (cx) => v.launch(cx),
+    "primary",
+    blocked,
+    blocked || v.narrow ? "" : "⌘↩",
+  );
+  if (armed(v, "launch")) launch.border_2().border_color(theme().accent);
   const hint = f.daily
     ? s.preview
       ? "Starts paused"
@@ -642,15 +658,7 @@ export function intakeActions(v) {
           12,
         )
       : note(hint),
-    row().child(
-      button(
-        f.daily && !s.preview ? "review-schedule" : "launch",
-        intakeAction(f, s),
-        (cx) => v.launch(cx),
-        "primary",
-        blocked,
-      ),
-    ),
+    row().child(launch),
   );
 }
 

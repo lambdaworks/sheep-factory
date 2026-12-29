@@ -172,7 +172,7 @@ flowchart TD
     Form -->|Rework within budget| Live
     Form -->|At limit| Exhausted[Discard only]
     Form -->|Discard| Closed[Discarded]
-    Review -->|Accept locally| Branch[Retained branch]
+    Review -->|Accept| Branch[Retained branch]
     Form -->|Gate changed| Reload[Clear feedback and inspect new evidence]
 ```
 
@@ -324,10 +324,16 @@ Keep drafts, evidence and action forms scoped to the checkout. Closing the picke
 | ⇧⌘N | New run or initial setup |
 | Esc, ⌥⌘B | Back when a return target exists |
 | ⌘R | Refresh the current view or reload the local directory cache |
+| ⌘1–⌘9 | Open the run tab at that position |
+| ⌘E | Open the rework or exhaustion reason |
+| ⌘⌫ | Open the discard reason |
+| ⌘↩, ⌘↩ | Accept the review, or start the run on New run |
 
 Check the Herdr context every 500 ms. When idle between requests, check data after 2.2 seconds with an active delivery or 12 seconds otherwise. Retry on failure. Keep the last successful timestamp and status visible only on disconnect. Leave ⌘R available for an immediate check.
 
-Toggle the shortcut guide with **⌘/**. Keep keyboard navigation local to the focused panel. Preserve the original run or comparison row focus on return to Work. Closing Projects restores the project button. No shortcut submits a delivery, enables a schedule or approves a change.
+Toggle the shortcut guide with **⌘/**. Keep keyboard navigation local to the focused panel. Preserve the original run or comparison row focus on return to Work. Closing Projects restores the project button.
+
+Show an action's shortcut in muted text after its label, as in [K01](../design.pen). Show it only while the action is available and the panel is wider than 520 pixels. Icon buttons and run tabs show their shortcut in the tooltip. A shortcut may open a reason or a confirmation. No shortcut enables a schedule. Accept and Start run need two presses of ⌘↩ within 3 seconds on the same evidence ([K02](../design.pen)). The first press outlines the button. Esc, any other key, the timeout or changed evidence disarms it. A click still acts at once. See [ADR 0066](../adr/0066-button-shortcuts.md).
 
 ## Native panel
 

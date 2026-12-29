@@ -5,7 +5,9 @@ import { factoryDestination, sectionOf } from "./views/factory-navigation.js";
 import { bindCompletions } from "./views/autocomplete.js";
 import { dismissMenu } from "./views/selector.js";
 import { initModelSearch } from "./views/model-picker.js";
-import { trackField } from "./views/shared.js";
+import { armed, armWindow, trackField } from "./views/shared.js";
+import { runTabs, selectRunTab } from "./views/delivery.js";
+import { launchState } from "./views/intake.js";
 import { showPane } from "./views/workflow.js";
 import { flushDraft, unsaved } from "./views/draft-save.js";
 import { View } from "gpui-kit";
@@ -106,6 +108,10 @@ export default class Factory extends View {
     this.refresh(cx);
     cx.timer.every(500, (cx) => {
       if (this.sync(cx)) return;
+      if (this.armed && Date.now() >= this.armed.until) {
+        this.armed = null;
+        cx.notify();
+      }
       const s = this.state;
       if (s.removal) return;
       if (
@@ -752,6 +758,13 @@ export default class Factory extends View {
       if (key !== "tab" && key !== "shift-tab") cx.stop_propagation();
       return;
     }
+    if (this.armed && key !== "cmd-enter") {
+      this.armed = null;
+      cx.notify();
+      if (key === "escape") return cx.stop_propagation();
+    }
+    if (this.reviewKeyboard(cx, key) || this.launchKeyboard(cx, key))
+      return cx.stop_propagation();
     if (key === "escape" && s.modelPicker) {
       cx.stop_propagation();
       s.modelPicker = null;
@@ -874,6 +887,55 @@ export default class Factory extends View {
         );
       }
     }
+  }
+  reviewKeyboard(cx, key) {
+    const s = this.state,
+      r = s.data?.detail;
+    if (!s.selected || !r || s.picker || s.pending || this.run.action)
+      return false;
+    if (/^cmd-[1-9]$/.test(key)) {
+      const option = runTabs(this, r)[Number(key.slice(4)) - 1];
+      if (option) selectRunTab(this, cx, option[0]);
+      return !!option;
+    }
+    const action = {
+      "cmd-e": "rework",
+      "cmd-backspace": "discard",
+      "cmd-enter": "accept",
+    }[key];
+    if (
+      !action ||
+      (action !== "discard" && r.state !== "await_owner") ||
+      !this.validDecision(cx, r, action)
+    )
+      return false;
+    if (action !== "accept") this.beginDecision(cx, r, action);
+    else
+      this.confirmKey(cx, "accept:" + reviewKey(r), () =>
+        this.decide(cx, r, "accept"),
+      );
+    return true;
+  }
+  launchKeyboard(cx, key) {
+    const s = this.state;
+    if (
+      key !== "cmd-enter" ||
+      s.page !== "New run" ||
+      s.picker ||
+      !s.data ||
+      !this.draft ||
+      launchState(this).blocked
+    )
+      return false;
+    this.confirmKey(cx, "launch", () => this.launch(cx));
+    return true;
+  }
+  confirmKey(cx, id, act) {
+    if (armed(this, id)) {
+      this.armed = null;
+      act();
+    } else this.armed = { id, until: Date.now() + armWindow };
+    cx.notify();
   }
   openMatch(cx) {
     const s = this.state,

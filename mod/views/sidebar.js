@@ -354,7 +354,8 @@ export function toolbar(v) {
       s.pending,
     )
       .px(2)
-      .accessibility_label("Back");
+      .accessibility_label("Back")
+      .tooltip("Back  ⌘[");
   if (s.page === "Runs" && !s.selected && s.eventPage) {
     header
       .child(back())

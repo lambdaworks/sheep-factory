@@ -74,7 +74,7 @@ cd "$project"
 1. Open **Sheep Factory**. The sidebar should show **reminders**.
 2. Choose **New run → Reminders demo → Start run**. You can close the panel. The run continues in the background.
 3. When the patch reaches **Needs you**, open **Review patch**. Look at the diff, the test that fails on the original code, the passing suite and the reviewer's findings.
-4. Choose **Request rework**, then accept the second patch with **Accept locally**.
+4. Choose **Request rework**, then accept the second patch with **Accept**.
 5. Open **Improve → Quality** and select **Demo** to see how your decisions were scored.
 
 The [user guide](docs/guide.md#try-a-patch-without-model-credentials) explains each screen. To run the same demo from the terminal, see [Deliver a local patch](docs/guide.md#deliver-a-local-patch).

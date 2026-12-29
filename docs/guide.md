@@ -29,7 +29,7 @@ Open **Factory → Settings → Defaults → Runners** to inspect runner definit
 
 To distribute runs, [configure the project's checkout on each Herdr runner](operations.md#configure-project-runners-in-desktop). In **New run**, select a runner or let Sheep Factory select one with the requested commit, factory revision and available capacity. **Work → Remote runs** shows the queue and opens reviews for destinations that granted management access.
 
-Press **⌘/** for shortcuts. Use **⌥⌘1**, **⌥⌘2** and **⌥⌘3** for Work, Factory and Improve. **⇧⌘N** opens New run or setup. The panel updates automatically. **⌘R** checks immediately. **Esc** or **⌥⌘B** goes back one step.
+Press **⌘/** for shortcuts. Use **⌥⌘1**, **⌥⌘2** and **⌥⌘3** for Work, Factory and Improve. **⇧⌘N** opens New run or setup. The panel updates automatically. **⌘R** checks immediately. **Esc** or **⌥⌘B** goes back one step. Buttons show their own shortcut after the label, and tooltips show it for icons and run tabs. In a review, **⌘1** to **⌘9** open the tabs, **⌘E** opens **Request rework** and **⌘⌫** opens **Discard**. Press **⌘↩** twice to accept, or twice on New run to start the run.
 
 ### Try a patch without model credentials
 
@@ -46,7 +46,7 @@ cd "$project"
 3. Reopen the same project. **Work → Inbox** shows deliveries in progress. A patch moves to **Needs you** when it is ready for review.
 4. Select **Review patch**. Expand the new test with **Show** or open **Full diff**. In **Checks & review**, inspect the reproduced failure on the base commit, the passing candidate suite and the independent review.
 5. Choose **Request rework** in the footer. Select **Confirmed defect**, enter `Test offline replay` and submit the request.
-6. Inspect the second patch and choose **Accept locally**. The retained branch appears in the detail view. The timeline keeps both decisions.
+6. Inspect the second patch and choose **Accept**. The retained branch appears in the detail view. The timeline keeps both decisions.
 7. Open **Improve → Quality** and select **Demo**. The first patch earned a recommendation and you requested a correction. Select **False positives** to inspect the first diff and its checks.
 
 During a delivery, **View live** opens numbered progress. After acceptance, **Retained branch** shows where to find the local result. While writing feedback, open **Patch** or **Checks & review**, then choose **Return to feedback** to continue writing.

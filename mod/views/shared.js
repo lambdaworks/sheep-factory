@@ -47,10 +47,28 @@ export function section(title) {
     .border_color(t.border)
     .child(text(title, t.muted, 11).font_semibold());
 }
-export function button(id, title, click, style = "", disabled = false) {
+export function button(
+  id,
+  title,
+  click,
+  style = "",
+  disabled = false,
+  key = "",
+) {
   const t = theme(),
     primary = style === "primary",
     selected = style === "selected";
+  const content = key
+    ? h_flex()
+        .gap(8)
+        .items_center()
+        .child(title)
+        .child(
+          text(key, primary ? t.solid_foreground : t.muted, 11).opacity(
+            primary ? 0.6 : 1,
+          ),
+        )
+    : title;
   return Button.new(id)
     .h(style === "link" || style === "selected" ? 28 : 32)
     .px(11)
@@ -85,9 +103,13 @@ export function button(id, title, click, style = "", disabled = false) {
     .on_click((_e, cx) => {
       if (!disabled) click(cx);
     })
-    .child(title);
+    .child(content);
 }
 const interactions = new WeakMap();
+export const armWindow = 3000;
+export function armed(v, id) {
+  return v.armed?.id === id && Date.now() < v.armed.until;
+}
 export function setFieldFocus(state, focused) {
   const interaction = interactions.get(state);
   interaction.focused = focused;
