@@ -93,6 +93,7 @@ export function ready(store: Store, revision: string) {
             !!manifest.execution,
             !!manifest.components,
             Object.values(manifest.workers).some((w) => "mcp" in w),
+            Object.values(manifest.workers).map((w) => w.harness.type),
           ),
         ) &&
       manifest.settings.checks.every(

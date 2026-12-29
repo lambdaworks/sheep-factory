@@ -73,24 +73,15 @@ Remove the worktree automatically after acceptance retains the branch, after a d
 
 ## Iteration 04 CLI contract
 
-Codex tasks may include an optional `bugId` of 1–64 letters, digits, underscores or dashes. Use one stable ID for variants of a bug to exclude them from the same threshold comparison.
+Worker tasks may include an optional `bugId` of 1–64 letters, digits, underscores or dashes. Use one stable ID for variants of a bug to exclude them from the same threshold comparison.
 
-The operator selects `--demo` or `--codex` explicitly. Both use the same [delivery engine](../../src/delivery/engine.ts). The standalone scope, build and review stages return strict JSON. A scope response records expected behavior, reproduction, intended files and conditional routes. Builders submit complete file contents or deletions within that scope. A fresh reviewer receives the patch and independent check evidence. The trusted wrapper binds each response to its stage, execution ID and input digest.
+The operator selects `--demo` or `--workers` explicitly. The older `--codex` spelling still selects the configured workers. Both use the same [delivery engine](../../src/delivery/engine.ts). The standalone scope, build and review stages return strict JSON. A scope response records expected behavior, reproduction, intended files and conditional routes. Builders submit complete file contents or deletions within that scope. A fresh reviewer receives the patch and independent check evidence. The trusted wrapper binds each response to its stage, execution ID and input digest.
 
-Desktop **Start run** and CLI `delivery start --codex` use the same credential check before creating a run. The [isolation decision](../adr/0005-trust.md) keeps the personal Codex home outside the worker sandbox.
+Desktop **Start run** and CLI `delivery start ID --workers` check all participating workers before creating a run. Record the executable, version, model, thinking and sign-in method for each. Recheck the selected worker’s version and access method before each dispatch. A mismatch pauses the run for inspection. Keep tokens, API keys and raw provider diagnostics out of evidence.
 
-```mermaid
-flowchart TD
-  Start[Start Codex delivery] --> Key{Core API key configured?}
-  Key -->|Yes| API[Use Core key]
-  Key -->|No or unknown| Login{Factory ChatGPT login verified?}
-  Login -->|Yes| Profile[Use private Factory profile]
-  Login -->|No| Stop[Show setup instructions without queuing]
-  API --> Probe[Check worker isolation and startup]
-  Profile --> Probe
-  Probe -->|Pass| Queue[Record auth method and queue delivery]
-  Probe -->|Fail| Stop
-```
+[Sign in on the execution Mac](../guide.md#worker-harnesses) using the installed CLI. Factory shows sign-in instructions and checks local status. The CLI owns its credentials. Grant read-only access to its native account file for the invocation. An existing Core key is available to new Codex runs only in the absence of a native account file. Never retry a failed subscription request with a key. The [isolation decision](../adr/0005-trust.md) keeps personal configuration outside the worker sandbox.
+
+For Claude Code, require structured output. For Pi and OpenCode, require a completed response stream containing a single JSON object. Validate the payload against the stage schema and verify the returned session identity for continuations. A child starts with a separate session. Only Codex may launch with brokered MCP tools.
 
 The foreman receives up to 1,000 eligible names from the pinned commit. Files and folders named in the task or the stage instructions come first, then names that match task terms, then guide files. The list is a guide, not a limit. The coordinator validates 1–24 exact paths before reading content. Existing paths must match an eligible committed file, listed or not. A rejection names the path and the reason. New paths must be unoccupied. Reject traversal, hidden entries, links, case collisions and sensitive names such as `secrets.json`, `.env` and private keys. The builder receives scoped text files up to 256 KiB. Binary and larger scoped files are listed in `context.opaque` and change only through an MCP server. Both edits and the frozen diff must stay inside that scope. The foreman may also name up to 24 read-only `references`, hidden guide folders included. Every `AGENTS.md` and `CLAUDE.md` at the root or above a scoped file is added. Later stages receive them as `context.references`, up to 128 KiB each and 384 KiB in all. See [ADR 0065](../adr/0065-content-repositories.md).
 

@@ -3,7 +3,7 @@ import { fail, inheritHarness, type Worker } from "../factory/portable.ts";
 import { invalid, unsupported } from "../factory/source.ts";
 
 export type BuilderHarness = {
-  type: string;
+  type: import("../factory/harness.ts").HarnessType;
   model: string;
   reasoningLevel: string | null;
 };
@@ -44,6 +44,8 @@ export function resolveConfigurations(
     if (workers.length > 1)
       invalid(file, at + "/workers/1/worker", "Override the builder once.");
     const override = workers[0];
+    if (!override && builder.harness.type !== "codex")
+      unsupported(file, at, "Only the codex adapter is available.");
     if (!override) return { name, harness: builder.harness };
     const field =
       at + "/workers/0" + (override.harness ? "/harness/model" : "/model");

@@ -10,7 +10,7 @@ import {
   stageResults,
   subject,
 } from "../../src/quality/targets.ts";
-import { fileURLToPath } from "node:url";
+
 import { requireCodex } from "../../src/delivery/codex.ts";
 import { panelCommand } from "../../src/panel/bridge.ts";
 import {
@@ -540,7 +540,7 @@ test("content repositories can scope images, unicode names and read guides witho
   );
 });
 
-for (const auth of ["api-key", "chatgpt"] as const)
+for (const auth of ["api-key", "subscription"] as const)
   test(`Offline Codex ${auth} handles scoped edits and independent blocking review`, (t) => {
     const { store, root, core } = setup(t, {
       ...process.env,
@@ -578,17 +578,12 @@ for (const auth of ["api-key", "chatgpt"] as const)
       snprintf(marker,sizeof(marker),"%s/auth.json",home);
       if(argc>1 && !strcmp(argv[1],"login")){
         if(key)return 8;
-        if(!strcmp(argv[argc-1],"--device-auth")){
-          FILE *f=fopen(marker,"w");
-          if(!f)return 9;
-          fputs("offline-login-marker",f);
-          return fclose(f);
-        }
+        if(strcmp(argv[argc-1],"status"))return 9;
         if(!fopen(marker,"r")){fputs("Not logged in",stderr);return 1;}
         fputs("Logged in using ChatGPT",stderr);return 0;
       }
       if(argc<10 || strcmp(argv[1],"exec") || strcmp(argv[argc-1],"-"))return 1;
-      if(${auth === "chatgpt" ? 1 : 0}){
+      if(${auth === "subscription" ? 1 : 0}){
         if(key || !fopen(marker,"r"))return 10;
       }else if(!key || strcmp(key,"fixture-key") || fopen(marker,"r"))return 11;
       char prompt[65536]={0},schema[8192]={0};
@@ -616,8 +611,8 @@ for (const auth of ["api-key", "chatgpt"] as const)
     });
     process.env.SHEEP_FACTORY_CODEX = binary;
     core.codexCredential = () =>
-      auth === "chatgpt" ? "missing" : "configured";
-    if (auth === "chatgpt") {
+      auth === "subscription" ? "missing" : "configured";
+    if (auth === "subscription") {
       const { base, activeRevision } = panelCommand(
         store.root,
         core,
@@ -641,21 +636,16 @@ for (const auth of ["api-key", "chatgpt"] as const)
         }),
       );
       const blocked = panelCommand(store.root, core, "send", token);
-      assert.match(blocked.error!.message, /delivery login/);
+      assert.match(blocked.error!.message, /codex login/);
       assert.equal(
         store.db.prepare("SELECT count(*) AS n FROM deliveries").get()?.n,
         0,
       );
-      const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
-      const output = execFileSync(
-        process.execPath,
-        [cli, "delivery", "login"],
-        {
-          env: { ...process.env, SHEEP_FACTORY_HOME: store.root },
-          encoding: "utf8",
-        },
+      mkdirSync(process.env.CODEX_HOME!, { mode: 0o700 });
+      writeFileSync(
+        join(process.env.CODEX_HOME!, "auth.json"),
+        "offline-login-marker",
       );
-      assert.equal(JSON.parse(output).factoryLogin, "signed-in");
     }
     const adapter = requireCodex(store, core);
     assert.equal(adapter.auth, auth);
@@ -689,7 +679,7 @@ for (const auth of ["api-key", "chatgpt"] as const)
 
     writeFileSync(join(root, "README.md"), "sample content");
     git(root, "add", "README.md");
-    if (auth === "chatgpt") {
+    if (auth === "subscription") {
       writeFileSync(
         join(root, "existing.test.mjs"),
         'import test from "node:test";test("existing",()=>{});',

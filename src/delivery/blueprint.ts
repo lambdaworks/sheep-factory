@@ -66,7 +66,7 @@ export function routeEdges(b: Blueprint, r: Run) {
   return edges;
 }
 
-export function claimSession(b: Blueprint, r: Run, stage: PlannedStage) {
+export function sessionBinding(b: Blueprint, r: Run, stage: PlannedStage) {
   let scope =
     r.stage === "route" && !r.routing!.entry
       ? stage.parent
@@ -87,6 +87,10 @@ export function claimSession(b: Blueprint, r: Run, stage: PlannedStage) {
       : scope
         ? "scope/" + scope
         : "root";
+  return { slot, worker };
+}
+export function claimSession(b: Blueprint, r: Run, stage: PlannedStage) {
+  const { slot, worker } = sessionBinding(b, r, stage);
   const previous = slot === "leaf" ? undefined : r.sessions?.[slot];
   r.claimedSession = { slot, worker, ...(previous ?? { key: randomUUID() }) };
   return {

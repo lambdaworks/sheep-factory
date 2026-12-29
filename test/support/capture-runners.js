@@ -3,10 +3,20 @@ import { frame as work } from "./capture-work.js";
 import { factoryDestination } from "./views/factory-navigation.js";
 import { destinationKey } from "./views/project-model.js";
 export const prefix = "R",
-  count = 8;
+  count = 12;
 export function frame(v, cx, n) {
   const s = v.state;
   Object.assign(s, {
+    harnessDialog: null,
+    harnesses: {
+      codex: { status: "Ready", auth: "subscription" },
+      "claude-code": {
+        status: [10, 12].includes(n) ? "Ready" : "Sign-in required",
+        auth: "subscription",
+      },
+      pi: { status: "Not installed" },
+      opencode: { status: "Sign-in required" },
+    },
     menu: null,
     picker: null,
     editing: false,
@@ -16,6 +26,23 @@ export function frame(v, cx, n) {
   });
   v.factoryEdit = null;
   v.draft = null;
+  if (n >= 9) {
+    work(v, cx, 2);
+    const g = s.data.graph;
+    g.required = ["foreman", "builder", "reviewer"];
+    g.workers = {
+      foreman: { type: "codex", model: "gpt-5.4" },
+      builder: { type: "claude-code", model: "claude-sonnet-4-6" },
+      reviewer: { type: "codex", model: "gpt-5.4" },
+    };
+    v.draft.task.set_value("Prevent duplicate reminders.");
+    v.draft.acceptance.set_value("A retry saves one reminder.");
+    if (n > 10)
+      s.harnessDialog = {
+        type: "claude-code",
+      };
+    return;
+  }
   if (n === 1 || n === 2 || n === 7) {
     factory(v, cx, 1);
     s.worker = "builder";

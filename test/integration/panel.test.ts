@@ -1460,7 +1460,7 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   assert.equal(view.state.online, true);
   assert.equal(view.state.notice, "");
   assert.equal(view.state.page, "Setup");
-  assert.deepEqual(requests.slice(-2), ["improve", "models"]);
+  assert.deepEqual(requests.slice(-3), ["improve", "harnesses", "models"]);
   assert.equal(view.state.catalog.source, "unavailable");
   const lookups = requests.filter((r) => r === "models").length;
   assert.equal(view.starter.name.value(), "second");
@@ -1581,6 +1581,8 @@ test("pending clicks, stale responses, reconnect and a space switch preserve the
   await settle();
   view.navigate(cx, "New run");
   await settle();
+  view.newDraft("workers");
+  assert.equal(view.draft.adapter, "codex");
   view.draft.task.set_value("Fix save");
   view.draft.acceptance.set_value("One save");
   assert.equal(posted, 4);

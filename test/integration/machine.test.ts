@@ -1114,6 +1114,12 @@ test("a queued event survives an unavailable Core and links its retries to the r
   const waiting = eventHistory(store, trigger.id)[0];
   assert.equal(waiting?.status, "pending");
   assert.match(String(waiting?.detail), /Waiting to retry/);
+  tickEvents(store, { ...offline, codexCredential: () => "missing" }, observe);
+  assert.equal(eventHistory(store, trigger.id)[0]?.status, "pending");
+  assert.match(
+    String(eventHistory(store, trigger.id)[0]?.detail),
+    /codex login/,
+  );
   emit("late");
   assert.equal(eventHistory(store, trigger.id)[0]?.status, "duplicate");
   tickEvents(store, offline, observe);

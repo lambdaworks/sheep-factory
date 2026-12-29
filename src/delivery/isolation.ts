@@ -43,6 +43,7 @@ export function profileDirectory(storeRoot: string) {
   return dir;
 }
 
+export type NativeAccess = { file?: string; keychain?: boolean };
 export type McpAccess = { port: number; token: string };
 
 export function codeModeHost(executable: string) {
@@ -74,6 +75,8 @@ function policy(
   api: boolean,
   profile?: string,
   mcp?: McpAccess,
+  harness = false,
+  access?: NativeAccess,
 ) {
   const program = JSON.stringify(executable),
     root = JSON.stringify(cwd);
@@ -89,6 +92,9 @@ function policy(
 
       (subpath "/private/var/db/dyld") (subpath "/private/var/db/ignition") (subpath "/dev") (subpath "/Library/Apple"))
     (allow file-write* (literal "/dev/null"))
+    ${access?.file ? "(allow file-read-data (literal " + JSON.stringify(access.file) + "))" : ""}
+    ${access?.keychain ? '(allow mach-lookup (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc"))' : ""}
+    ${harness ? '(allow file-read-data (subpath "/private/var/db/timezone")) (allow file-write* (subpath ' + root + "))" : ""}
     ${
       api
         ? `(allow file-write* (subpath ${root}))
@@ -178,8 +184,11 @@ export function isolated(
   input = "",
   apiBinary?: string,
   timeout = 30000,
-  credential: string | { storeRoot: string } | undefined = process.env
-    .CODEX_API_KEY,
+  credential:
+    | string
+    | { storeRoot: string }
+    | { native: NativeAccess }
+    | undefined = process.env.CODEX_API_KEY,
   sessionHome?: string,
   mcp?: McpAccess,
 ) {
@@ -205,7 +214,7 @@ export function isolated(
     if (!credential)
       throw Error("No Codex API credential in the worker environment");
     if (typeof credential === "string") env.CODEX_API_KEY = credential;
-    else {
+    else if ("storeRoot" in credential) {
       profile = profileDirectory(credential.storeRoot);
       if (!profile) throw Error("Factory Codex sign-in is unavailable.");
     }
@@ -223,7 +232,22 @@ export function isolated(
   }
   return spawnSync(
     macSandbox,
-    ["-p", policy(program, cwd, !!apiBinary, profile, mcp), program, ...argv],
+    [
+      "-p",
+      policy(
+        program,
+        cwd,
+        !!apiBinary,
+        profile,
+        mcp,
+        false,
+        typeof credential === "object" && "native" in credential
+          ? credential.native
+          : undefined,
+      ),
+      program,
+      ...argv,
+    ],
     {
       ...options,
       env,
@@ -406,6 +430,55 @@ export function bundledModels(binary: string) {
     );
     if (result.error || result.status !== 0) return;
     return JSON.parse(result.stdout);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+export function harnessProcess(
+  cwd: string,
+  command: { file: string; args: string[] },
+  args: string[],
+  input: string,
+  timeout: number,
+  settings: Record<string, string>,
+  online = true,
+  access?: NativeAccess,
+) {
+  requireIsolation(true);
+  cwd = realpathSync(cwd);
+  return spawnSync(
+    macSandbox,
+    [
+      "-p",
+      policy(command.file, cwd, online, undefined, undefined, true, access),
+      command.file,
+      ...command.args,
+      ...args,
+    ],
+    {
+      cwd,
+      env: {
+        ...workerEnv(cwd),
+        SSL_CERT_FILE: "/private/etc/ssl/cert.pem",
+        ...settings,
+      },
+      input,
+      encoding: "utf8",
+      timeout,
+      maxBuffer: 64 * 1024 * 1024,
+      killSignal: "SIGKILL",
+    },
+  );
+}
+
+export function codexVersion(binary: string) {
+  const cwd = scratch();
+  try {
+    const version = isolated(cwd, ["--version"], "", binary, 5000, "probe");
+    return version.status === 0
+      ? version.stdout.trim().match(/^codex-cli ([\w.+-]{1,80})$/)?.[1]
+      : undefined;
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

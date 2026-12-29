@@ -1,3 +1,4 @@
+import { structured, HarnessFailure } from "./structured.ts";
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -157,6 +158,14 @@ function complete(input: Input, confirm: (id: string) => void) {
             : "Check the acceptance criteria and evidence. No new test is required. Record unresolved issues as blocking findings.") +
     "\n" +
     JSON.stringify(context);
+  if (input.runtime && input.runtime.type !== "codex")
+    return structured(
+      input,
+      dirname(process.cwd()),
+      outputSchema(stage),
+      prompt,
+      confirm,
+    );
   if (!input.mcp)
     return codexJson(
       input,
@@ -202,7 +211,7 @@ try {
     input.executionId,
     output.inputDigest,
     output,
-    !!input.session,
+    input.session ? (input.runtime?.type ?? true) : false,
   );
   writeFileSync("result.json", JSON.stringify(output), {
     flag: "wx",
@@ -211,7 +220,11 @@ try {
   });
   console.log(input.stage + " complete");
 } catch (error) {
-  if (error instanceof CodexFailure || error instanceof McpStartFailure) {
+  if (
+    error instanceof HarnessFailure ||
+    error instanceof CodexFailure ||
+    error instanceof McpStartFailure
+  ) {
     console.error(error.message);
     writeFileSync("failure.txt", error.message, { flag: "wx", mode: 0o600 });
   } else

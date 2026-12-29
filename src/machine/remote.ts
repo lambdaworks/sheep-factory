@@ -19,8 +19,8 @@ import { envelope } from "../commands.ts";
 import { withReceipt } from "../storage/receipts.ts";
 import { finishAcceptance, passesReview } from "../delivery/decision.ts";
 import { assertCheckout } from "../projects/identity.ts";
-import { probe, sessionSupport } from "../delivery/isolation.ts";
-import { requireCodex } from "../delivery/codex.ts";
+import { probe } from "../delivery/isolation.ts";
+import { pinWorkers } from "../delivery/harnesses.ts";
 import { checkLinuxRunnerDirectories } from "../delivery/intake.ts";
 import {
   machineReadiness,
@@ -416,12 +416,10 @@ export function serve(
     result.runner.adapters.push("demo");
     if (process.platform === "darwin") {
       try {
-        const { binary } = requireCodex(store, core);
-        if (
-          probe(binary) &&
-          (!result.runner.needsSessions || sessionSupport(binary))
-        )
+        if (result.revision) {
+          pinWorkers(store, core, showFactory(store, result.revision).manifest);
           result.runner.adapters.push("codex");
+        }
       } catch {}
     }
   }

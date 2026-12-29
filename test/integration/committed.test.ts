@@ -1,3 +1,5 @@
+import { localCore } from "../support/core.ts";
+import { panelCommand } from "../../src/panel/bridge.ts";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { cpSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
@@ -214,4 +216,28 @@ test("run worktrees are named after the task", () => {
   assert.equal(worktreeName("Café menü fix"), "cafe-menu-fix");
   assert.equal(worktreeName("!!!"), "run");
   assert.equal(worktreeName("x".repeat(60)), "x".repeat(40));
+});
+
+test("intake previews edited models, blocks stale drafts and requires review for a harness change", (t) => {
+  const { store, revision, edit } = fixture(t);
+  const { core } = localCore();
+  const intake = () => panelCommand(store.root, core, "intake").result;
+  edit("factory.yaml", (s) => s.replace("gpt-6.2-sol", "gpt-5.4"));
+  const preview = intake();
+  assert.equal(preview.draftGraph.workers.builder.model, "gpt-5.4");
+  assert.equal(preview.graph.workers.builder.model, "gpt-6.2-sol");
+  assert.equal(active(store).activeRevision, revision);
+  edit(prompt, (s) => s + "New instructions.\n");
+  assert.throws(
+    () =>
+      create(store, "stale", demoTask, undefined, {
+        base: preview.base,
+        revision,
+        taskType: "Bug fix",
+        draft: preview.draftGraph.revision,
+      }),
+    /edits changed/,
+  );
+  edit("factory.yaml", (s) => s.replace("type: codex", "type: pi"));
+  assert.match(intake().draftIssue, /worker roles and harnesses/);
 });

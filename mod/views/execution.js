@@ -1,3 +1,4 @@
+import { harnessFields } from "./harnesses.js";
 import { platformName } from "../model.js";
 import { button, note, row, section, stack, text } from "./shared.js";
 import { fact, tab } from "./work-ui.js";
@@ -138,7 +139,7 @@ export function runnerSettings(v, body) {
   body.child(hooks);
 }
 
-export function executionTabs(v, body, w) {
+export function executionTabs(v, body, w, modelSettings) {
   const s = v.state,
     e = v.factoryEdit.visual;
   const select = (cx, value) => {
@@ -166,6 +167,7 @@ export function executionTabs(v, body, w) {
       ),
   );
   if (!s.workerExecution) return false;
+  body.child(harnessFields(v, w.prefix, modelSettings)).child(rule());
   const policy = e.form.execution,
     worker = policy?.workers[w.name];
   const input = e.inputs[w.prefix + "runner"],
@@ -242,7 +244,7 @@ export function executionTabs(v, body, w) {
               : "Read only"),
         ),
       )
-      .child(fact(v, "Network", "Demo offline · Codex HTTPS"))
+      .child(fact(v, "Network", "Demo offline · Workers use HTTPS"))
       .child(fact(v, "Computer use", "Off"))
       .child(
         fact(

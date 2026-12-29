@@ -246,7 +246,27 @@ function pathEvidence(v, body, r) {
     body.child(section("ORDERED ROUTES").child(workList(branches)));
   return false;
 }
+import { names as harnessNames, method } from "./harnesses.js";
 function timeline(v, body, r) {
+  if (r.pins) {
+    const workers = section("WORKER HARNESSES");
+    for (const [name, pin] of Object.entries(r.pins))
+      workers.child(
+        fact(
+          v,
+          name,
+          [
+            harnessNames[pin.type] + " " + pin.version,
+            pin.model,
+            pin.reasoningLevel,
+            method(pin),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        ),
+      );
+    body.child(workers);
+  }
   if (r.pendingGate) gateDetails(body, r.pendingGate);
   answers(body, r);
   if (r.replaces) body.child(fact(v, "Replaces", r.replaces));

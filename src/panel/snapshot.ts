@@ -9,7 +9,12 @@ import { entryOptions } from "../delivery/entry.ts";
 import { machineName } from "../projects/machine.ts";
 import { discoverFactories } from "../factory/destination.ts";
 import { recoverSave } from "../factory/save.ts";
-import { committedTree, followCommit, type Follow } from "../factory/follow.ts";
+import {
+  resolveDraft,
+  committedTree,
+  followCommit,
+  type Follow,
+} from "../factory/follow.ts";
 import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import {
@@ -74,6 +79,50 @@ export function promptPaths(yaml: string) {
   return paths;
 }
 
+function workerPlan(manifest: Manifest) {
+  const { workers, blueprint } = manifest;
+  return {
+    entryOptions: entryOptions(manifest),
+    needsSessions: !!blueprint.plan,
+    workers: Object.fromEntries(
+      Object.entries(workers).map(([name, w]) => [
+        name,
+        { ...w.harness, mcp: !!w.mcp },
+      ]),
+    ),
+  };
+}
+export function draftPreview(store: Store) {
+  try {
+    const { revision, manifest } = resolveDraft(store);
+    return {
+      draftGraph: {
+        revision,
+        ...workerPlan(manifest),
+        required: workflowWorkers(manifest),
+        settings: manifest.settings,
+        scorers: manifest.scorers,
+        scorer: manifest.scorer,
+        stages: manifest.blueprint.stages.map((stage) => {
+          const h = manifest.workers[stage.worker]!.harness;
+          return {
+            name: stage.name,
+            worker: stage.worker,
+            harness: h.type,
+            model: h.model,
+            reasoning: h.reasoningLevel,
+            offPath: stage.offPath,
+          };
+        }),
+      },
+    };
+  } catch (error) {
+    return {
+      draftIssue:
+        error instanceof Error ? error.message : "Check your workflow edits.",
+    };
+  }
+}
 function blueprint(store: Store, revision: string, base: string) {
   const { manifest } = showSnapshot(store, revision);
   if ("inspection" in manifest)
@@ -133,11 +182,12 @@ function blueprint(store: Store, revision: string, base: string) {
     settings,
     components: manifest.components,
     execution: manifest.execution,
+    ...workerPlan(manifest),
+    required,
     workerChecks,
     compatibility: workerChecks.slice(0, required.length),
     host: { platform: process.platform, arch: hostArch },
-    entryOptions: entryOptions(manifest),
-    needsSessions: !!blueprint.plan,
+
     start: blueprint.start,
     branched:
       Array.isArray(blueprint.start) ||
@@ -200,6 +250,16 @@ export function detail(store: Store, id: string) {
   }
   const { candidate, gate, review, regression, check } = run;
   return {
+    pins:
+      run.pins &&
+      Object.fromEntries(
+        Object.entries(run.pins).map(
+          ([name, { type, model, version, auth, reasoningLevel }]) => [
+            name,
+            { type, model, version, auth, reasoningLevel },
+          ],
+        ),
+      ),
     runId: id,
     hasJob: !!run.job,
     coordinated: owner(store, id),

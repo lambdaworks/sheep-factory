@@ -17,7 +17,7 @@ function sharedPatterns(store: Store) {
  FROM delivery_events e JOIN project_settings USING(project_id)
  JOIN factory_bindings b USING(project_id) JOIN projects USING(project_id)
  WHERE counts=1 AND machine=? AND json_extract(snapshot,'$.revision')=b.revision
- AND json_extract(snapshot,'$.adapter')='codex' AND event IN ('owner_accept','owner_discard','owner_rework')
+ AND json_extract(snapshot,'$.adapter') IN ('codex','workers') AND event IN ('owner_accept','owner_discard','owner_rework')
  ), recent AS (SELECT *,row_number() OVER(PARTITION BY project_id ORDER BY seq DESC) AS pos FROM first_choice WHERE attempt=1)
  SELECT project_id,reason FROM recent WHERE pos<=100 AND kind='defect' AND reason IS NOT NULL`,
     )

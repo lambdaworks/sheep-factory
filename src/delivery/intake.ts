@@ -14,7 +14,8 @@ import { canonical } from "../factory/profile.ts";
 import { active, ready, showFactory } from "../factory/revisions.ts";
 import { draftRevision, requireFollowed } from "../factory/follow.ts";
 import { git, requireState } from "./git.ts";
-import { probe, sessionSupport } from "./isolation.ts";
+import { pinWorkers } from "./harnesses.ts";
+import { probe } from "./isolation.ts";
 import { demoTask } from "./demo.ts";
 import { load, save, type Run } from "./records.ts";
 import type { CodexAdapter } from "./codex.ts";
@@ -98,17 +99,6 @@ export function checkPlan(store: Store, digest?: string) {
   return factory;
 }
 
-export function checkSessions(
-  manifest: ReturnType<typeof checkPlan>["manifest"],
-  binary?: string,
-) {
-  if (binary && manifest.blueprint.plan)
-    requireState(
-      sessionSupport(binary),
-      "This Codex adapter cannot confirm and resume worker sessions. Update Codex or choose a compatible machine. No work started.",
-    );
-}
-
 export function worktreeName(task: string) {
   const words = task
     .normalize("NFKD")
@@ -136,7 +126,7 @@ export function create(
   store: Store,
   runId: string,
   task: Task = demoTask,
-  adapter?: CodexAdapter,
+  adapter?: CodexAdapter | import("../runtime/core.ts").Core,
   submission?: {
     base: string;
     revision: string;
@@ -144,7 +134,7 @@ export function create(
     target?: unknown;
     retryOf?: string;
     replaces?: string;
-    draft?: boolean;
+    draft?: boolean | string;
   },
 ) {
   id(runId);
@@ -155,7 +145,8 @@ export function create(
     "Run from a trusted local Git checkout.",
   );
   const base = git(root, "rev-parse", "HEAD");
-  let binary = adapter?.binary;
+  const binaryInput = adapter && "binary" in adapter ? adapter : undefined;
+  let binary = binaryInput?.binary;
   if (binary) {
     requireState(
       binary.startsWith("/") && statSync(binary).isFile(),
@@ -168,18 +159,36 @@ export function create(
     );
   }
   requireState(
-    probe(binary),
+    adapter || probe(binary),
     "Worker isolation or Codex startup unavailable. No stage has started.",
   );
   return transaction(store.db, () => {
     requireFollowed(store);
-    const draft = submission?.draft ? draftRevision(store) : undefined;
+    const draft = submission?.draft
+      ? draftRevision(
+          store,
+          typeof submission.draft === "string" ? submission.draft : undefined,
+        )
+      : undefined;
     const { manifest, generation } = checkPlan(store, draft);
     const revision = active(store).activeRevision!;
     const entry = resolveEntry(store, manifest, submission?.target);
     requireExecution(manifest, root, base, entry);
-    if (binary) requireMcp(store, runServers(manifest, entry));
-    if (!entry) checkSessions(manifest, binary);
+    if (adapter) requireMcp(store, runServers(manifest, entry));
+    const pins = adapter
+      ? pinWorkers(
+          store,
+          binaryInput ? { ...binaryInput, binary: binary! } : adapter,
+          manifest,
+          entry,
+        )
+      : undefined;
+    const codex = Object.values(pins ?? {}).find((p) => p.type === "codex");
+    const mode = !pins
+      ? "demo"
+      : Object.values(pins).every((p) => p.type === "codex")
+        ? "codex"
+        : "workers";
     if (
       submission &&
       (submission.base !== base ||
@@ -206,7 +215,7 @@ export function create(
           previous.revision === (draft ?? revision) &&
           canonical(previous.entry) === canonical(entry) &&
           previous.base === base &&
-          previous.adapter === (adapter ? "codex" : "demo") &&
+          previous.adapter === mode &&
           canonical(previous.task) === canonical(task) &&
           !store.db
             .prepare(
@@ -270,9 +279,10 @@ export function create(
         ? {}
         : { routing: { from: "start", entry: true } }),
       attempt: 1,
-      adapter: binary ? "codex" : "demo",
-      binary,
-      auth: adapter?.auth,
+      adapter: mode,
+      pins,
+      binary: codex?.binary,
+      auth: codex?.auth,
       state: queued ? "queued" : "running",
       evidence: {},
     };

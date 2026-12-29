@@ -1,3 +1,12 @@
+import {
+  harnessIssue,
+  launchGraph,
+  usesKey,
+  workerRows,
+  workerSummary,
+  signInAction,
+  method,
+} from "./harnesses.js";
 import { startingPoint, targetDetails, directPreview } from "./entry.js";
 import { modelSummary } from "./model-picker.js";
 import { planIssues } from "./model-checks.js";
@@ -68,7 +77,15 @@ function blocker(v) {
       label: "Open factory.yaml",
       act: (cx) => v.showYaml(cx),
     };
-  if (local && f.adapter === "codex" && !f.target && d.sessionSupport === false)
+  if (
+    local &&
+    f.adapter === "codex" &&
+    !f.target &&
+    d.sessionSupport === false &&
+    (!launchGraph(v)?.workers ||
+      (launchGraph(v).needsSessions &&
+        workerRows(v).some((w) => w.type === "codex")))
+  )
     return {
       message:
         "This Mac can’t resume the required Codex sessions. Update Codex or choose another machine.",
@@ -250,7 +267,8 @@ function launchSettings(v, body, base, revision) {
   );
   if (!f.details) return;
   const d = v.state.data,
-    plan = d.graph;
+    plan = launchGraph(v);
+  if (!plan) return;
   const settings = section("LAUNCH SETTINGS")
     .child(path(d.root, v.narrow))
     .child(path("Base " + base, v.narrow))
@@ -277,10 +295,10 @@ function launchSettings(v, body, base, revision) {
       ),
     );
   if (v.draft.adapter === "codex") {
-    modelSummary(v, settings, plan);
+    modelSummary(v, settings, plan, usesKey(v.state.harnesses?.codex?.auth));
     settings.child(
       note(
-        "Codex  ·  " +
+        "Workers  ·  " +
           [...new Set(plan.stages.map((st) => st.model).filter(Boolean))].join(
             ", ",
           ),
@@ -322,7 +340,7 @@ export function intake(v, body) {
   if (d.demo || demo)
     for (const [key, title] of [
       ["demo", "Reminders demo"],
-      ["codex", "Codex"],
+      ["codex", "Workers"],
     ]) {
       mode.child(
         button(
@@ -338,8 +356,8 @@ export function intake(v, body) {
     mode.child(
       note(
         f.target && !f.daily && f.runner === undefined
-          ? "Codex  ·  Read only"
-          : "Codex  ·  " +
+          ? "Worker  ·  Read only"
+          : "Workers  ·  " +
               b.settings.maxAttempts +
               " attempts  ·  Local branch only",
       ),
@@ -487,12 +505,17 @@ export function intake(v, body) {
     );
   } else {
     if (s.catalog?.source === "bundled")
-      for (const issue of planIssues(s.catalog, b))
+      for (const issue of planIssues(
+        s.catalog,
+        launchGraph(v) ?? { stages: [] },
+        usesKey(s.harnesses?.codex?.auth),
+      ))
         body.child(text(issue, theme().blocked, 12));
     body
       .child(field("What should change?", f.task, true, "auto"))
       .child(field("How will we know it works?", f.acceptance, true, "auto"));
-    if (!d.codex && !f.daily)
+    workerSummary(v, body);
+    if (!d.graph.workers && !d.codex && !f.daily)
       body.child(
         notice(
           "Codex was not found. Install the standalone CLI or set SHEEP_FACTORY_CODEX to its absolute path in Desktop. Your task stays in this form.",
@@ -502,7 +525,7 @@ export function intake(v, body) {
     else if (!f.target && !f.advanced && !f.daily)
       body.child(
         note(
-          "The foreman selects files after launch. Codex receives the task, project file names, selected file contents and review evidence.",
+          "The foreman selects files after launch. Selected providers receive the task, project file names, selected file contents and review evidence.",
         ),
       );
   }
@@ -578,12 +601,17 @@ export function intake(v, body) {
             ),
           ),
       );
-      launchSettings(v, body, d.base, d.activeRevision);
+      launchSettings(
+        v,
+        body,
+        d.base,
+        launchGraph(v)?.revision ?? d.activeRevision,
+      );
     }
     if (f.daily || f.advanced)
       body.child(
         note(
-          "Codex receives the task, project file names, selected file contents and review evidence." +
+          "Selected providers receive the task, project file names, selected file contents and review evidence." +
             (f.daily ? " Model calls may incur charges." : ""),
         ),
       );
@@ -604,8 +632,12 @@ export function launchState(v) {
   const refreshing = !f.daily && runner !== undefined && s.remotePoll;
   const hit = blocker(v);
   const unavailable =
-    !f.daily && f.runner === undefined && f.adapter === "codex" && !d.codex;
+    !f.daily &&
+    f.runner === undefined &&
+    f.adapter === "codex" &&
+    harnessIssue(v);
   const issue =
+    (f.draftFactory && d.draftIssue) ||
     hit?.reason ||
     (!f.daily && f.runner === undefined && f.adapter === "codex"
       ? mcpIssue(d, f)
@@ -615,7 +647,7 @@ export function launchState(v) {
       : refreshing
         ? "Runner refresh in progress."
         : unavailable
-          ? "Codex unavailable"
+          ? unavailable
           : draftIssue(launchInput(f, d)));
   const blocked =
     !controls(v) ||
@@ -643,7 +675,10 @@ export function intakeActions(v) {
       ? "Starts paused"
       : "Preview upcoming times."
     : f.adapter === "codex"
-      ? "Model calls may incur charges."
+      ? workerRows(v).some((w) => usesKey(w.auth))
+        ? "API calls may incur charges."
+        : [...new Set(workerRows(v).map(method).filter(Boolean))].join(" · ") ||
+          "Model calls may incur charges."
       : "Local branch only";
   return workFooter(
     v,
@@ -658,7 +693,7 @@ export function intakeActions(v) {
           12,
         )
       : note(hint),
-    row().child(launch),
+    signInAction(v, row()).child(launch),
   );
 }
 

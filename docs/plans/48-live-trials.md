@@ -26,7 +26,7 @@ A trial can exceed the remaining budget before its cost is known. Show that poss
 
 ## Commands
 
-Run these in the project checkout. The active factory needs a suite with [two named configurations](../specs/04-factory.md#named-configurations). Sign in with `delivery login`, or set `CODEX_API_KEY` in the terminal.
+Run these in the project checkout. The active factory needs a suite with [two named configurations](../specs/04-factory.md#named-configurations). Sign in with `codex login`, or set `CODEX_API_KEY` in the terminal.
 
 ```sh
 node "$cli" benchmark live plan SUITE TRIALS TOKENS [PRICES.json]

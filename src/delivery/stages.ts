@@ -70,7 +70,7 @@ export function prepare(store: Store, r: Run) {
     scope: r.scope,
     feedback: r.feedback,
   };
-  let session: Input["session"];
+  let session: Input["session"], runtime: Input["runtime"];
   let instructions = "",
     model = "",
     reasoning: string | null = null,
@@ -89,9 +89,15 @@ export function prepare(store: Store, r: Run) {
     const item = currentStage(b, r);
     const binding = b.plan && !r.entry ? claimSession(b, r, item) : undefined;
     session = binding?.session;
-    const worker = manifest.workers[binding?.worker ?? item.worker]!;
+    const workerName = binding?.worker ?? item.worker;
+    const worker = manifest.workers[workerName]!;
+    runtime = r.pins?.[workerName];
+    requireState(
+      !r.pins || runtime?.type === worker.harness.type,
+      "Missing pinned worker harness.",
+    );
     const routing = stage === "route";
-    if (worker.mcp && r.adapter === "codex" && !routing) {
+    if (worker.mcp && r.adapter !== "demo" && !routing) {
       requireMcp(store, worker.mcp);
       mcp = { root: r.work, scope: store.projectId, servers: worker.mcp };
     }
@@ -234,8 +240,8 @@ export function prepare(store: Store, r: Run) {
     attempt,
     adapter: r.adapter,
     seconds: r.task.seconds,
-    binary: r.binary,
-    auth: r.auth,
+    runtime,
+    ...(!runtime && { binary: r.binary, auth: r.auth }),
     instructions,
     context,
     model,
@@ -291,7 +297,9 @@ export function consume(store: Store, r: Run, job: Job) {
     job.executionId,
     job.inputDigest,
     value,
-    !!r.claimedSession,
+    r.claimedSession
+      ? (r.pins?.[r.claimedSession.worker]?.type ?? true)
+      : false,
   );
   const output = <S extends typeof r.stage>(stage: S) => {
     requireState(stage === r.stage, "Unexpected stage result.");

@@ -28,7 +28,8 @@ export type Run = {
   work: string;
   workHead: string;
   base: string;
-  adapter: "demo" | "codex";
+  adapter: "demo" | "codex" | "workers";
+  pins?: import("./harnesses.ts").Pins;
   binary?: string;
   auth?: import("./codex.ts").CodexAdapter["auth"];
   task: Task & { files?: string[] };

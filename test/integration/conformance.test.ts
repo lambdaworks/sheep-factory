@@ -1,3 +1,4 @@
+import { isolateAccounts } from "../support/checkout.ts";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { spawnSync } from "node:child_process";
@@ -52,6 +53,7 @@ import { Store } from "../../src/storage/store.ts";
 function machines(t: TestContext) {
   const cwd = process.cwd();
   const root = realpathSync(mkdtempSync(join(tmpdir(), "hf-conformance-")));
+  isolateAccounts(t, root);
   const stores: Store[] = [];
   let clock = Date.parse("2026-12-21T09:00Z");
   t.after(() => {
@@ -565,7 +567,10 @@ const declarations: Record<string, Edits> = {
   "MCP servers at the top level, on scorers or as automation overrides": root(
     "mcpServers: {docs: {url: 'https://example.com', x-herdr-tools: [search]}}",
   ),
-  "Harnesses other than Codex": builder(
+  "Worker harnesses": builder(
+    "harness: {type: claude-code, model: claude-sonnet-4-6}",
+  ),
+  "Unknown worker harnesses": builder(
     "harness: {type: claude, model: example}",
   ),
   "Several repositories": {

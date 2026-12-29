@@ -105,6 +105,10 @@ The [user guide](docs/guide.md#try-a-patch-without-model-credentials) explains e
 
 The [task map](AGENTS.md) points each kind of change to its code and focused test. The [architecture guide](docs/architecture.md) traces a request through the system, and [state machines](docs/state-machines.md) describe the run lifecycle.
 
+### Worker harnesses
+
+Choose Codex, Claude Code, Pi or OpenCode in **Factory → Settings → Defaults**. Override an individual worker under **Workers → Execution**. Sign in with your subscription in the [installed CLI](docs/guide.md#worker-harnesses) on the execution Mac. **Manage harnesses** shows local account status and the command for each CLI.
+
 ### Verify
 
 Use Node 24.12 or newer. The development version is pinned in [.nvmrc](.nvmrc). From the repository run:

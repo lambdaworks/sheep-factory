@@ -3,9 +3,9 @@ import { CommandError, id } from "../contract.ts";
 import { wake } from "../delivery/coordinator.ts";
 import { git, requireState } from "../delivery/git.ts";
 import { checkDescription, checkSlot } from "../delivery/intake.ts";
-import { checkCore, submit } from "../delivery/submit.ts";
-import { requireCodex } from "../delivery/codex.ts";
-import { probe } from "../delivery/isolation.ts";
+import { submit } from "../delivery/submit.ts";
+import { WorkerUnavailable } from "../delivery/harnesses.ts";
+
 import { hash } from "../digest.ts";
 import { canonical } from "../factory/profile.ts";
 import { active } from "../factory/revisions.ts";
@@ -202,23 +202,6 @@ function drain(store: Store, core: Core, rows: Row[]) {
       continue;
     checkSlot(store, runId);
     try {
-      checkCore(core);
-      const codex = requireCodex(store, core);
-      requireState(
-        probe(codex.binary),
-        "Worker isolation or Codex startup unavailable.",
-      );
-    } catch (error) {
-      finish(
-        "pending",
-        "Waiting to retry. " +
-          (error instanceof CommandError
-            ? error.message
-            : "Herdr Core is unavailable."),
-      );
-      break;
-    }
-    try {
       submit(store, core, {
         version: 1,
         command: "start",
@@ -241,8 +224,17 @@ function drain(store: Store, core: Core, rows: Row[]) {
           : {}),
       });
     } catch (error) {
-      if (!(error instanceof CommandError)) {
-        finish("pending", "Waiting to retry. Herdr Core is unavailable.");
+      if (
+        error instanceof WorkerUnavailable ||
+        !(error instanceof CommandError)
+      ) {
+        finish(
+          "pending",
+          "Waiting to retry. " +
+            (error instanceof WorkerUnavailable
+              ? error.message
+              : "Herdr Core is unavailable."),
+        );
         break;
       }
       if (error.code === "busy") break;

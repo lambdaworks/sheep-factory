@@ -52,6 +52,11 @@ function modelFields(doc: ReturnType<typeof parseDocument>, defaults: boolean) {
   const model = doc.getIn([...prefix, "model"]);
   const reasoning = doc.getIn([...h, "reasoningLevel"]);
   return {
+    harness: String(
+      model != null
+        ? "codex"
+        : (doc.getIn([...h, "type"]) ?? (defaults ? "codex" : "")),
+    ),
     model: String(model ?? doc.getIn([...h, "model"]) ?? ""),
     reasoning:
       reasoning === undefined && model == null && !defaults
@@ -108,6 +113,7 @@ function project(resolved: Prepared) {
     const path = paths.get(stage.name)!;
     const file = root.getIn([...path, "prompt", "file"]);
     values[index + ".inputs"] = stage.inputs ?? "";
+    values[index + ".harness"] = config.harness;
     values[index + ".model"] = config.model;
     values[index + ".fallback"] =
       doc.getIn(["harness", "model"]) === "" ? "codex" : "inherit";
@@ -190,6 +196,7 @@ function project(resolved: Prepared) {
       if (assigned < 0) {
         const { doc, instructions } = workerFields(w.file, w.body);
         const settings = modelFields(doc, false);
+        values[prefix + "harness"] = settings.harness;
         values[prefix + "model"] = settings.model;
         values[prefix + "reasoning"] = settings.reasoning;
         values[prefix + "fallback"] =
@@ -255,6 +262,7 @@ function updateModel(
   model: string,
   reasoning: string,
   fallback = "inherit",
+  harness = "",
 ) {
   const defaults = !!prefix.length;
   requireState(
@@ -269,13 +277,15 @@ function updateModel(
       "medium",
       "high",
       "xhigh",
+      "max",
       ...(defaults ? [] : ["inherit"]),
     ].includes(reasoning),
     "Choose a supported reasoning level.",
   );
   const h = [...prefix, "harness"];
   doc.deleteIn([...prefix, "model"]);
-  if (defaults) doc.setIn([...h, "type"], "codex");
+  if (harness) doc.setIn([...h, "type"], harness);
+  else if (doc.hasIn([...h, "type"])) doc.deleteIn([...h, "type"]);
   if (model.trim() || defaults || fallback === "codex")
     doc.setIn([...h, "model"], model.trim());
   else if (doc.hasIn([...h, "model"])) doc.deleteIn([...h, "model"]);
@@ -585,12 +595,14 @@ function changeFiles(
     doc.set("name", val("name").trim());
     dirty = true;
   }
-  if (changed("model") || changed("reasoning")) {
+  if (changed("model") || changed("reasoning") || changed("harness")) {
     updateModel(
       doc,
       [doc.has("agentDefaults") ? "agentDefaults" : "workerDefaults"],
       val("model"),
       val("reasoning"),
+      "inherit",
+      val("harness"),
     );
     dirty = true;
   }
@@ -629,7 +641,7 @@ function changeFiles(
   ];
   for (const { file, prefix } of subjects) {
     if (file === removing?.file) continue;
-    const fields = ["model", "reasoning", "fallback"].some((k) =>
+    const fields = ["model", "reasoning", "fallback", "harness"].some((k) =>
       changed(prefix + k),
     );
     const instructions = changed(prefix + "instructions");
@@ -651,6 +663,7 @@ function changeFiles(
             val(prefix + "model"),
             val(prefix + "reasoning"),
             val(prefix + "fallback"),
+            val(prefix + "harness"),
           );
         content = worker.write();
       }

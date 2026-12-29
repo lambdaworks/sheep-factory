@@ -237,7 +237,7 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 - `deliveryCommand`: The owning coordinator stops the worker when it next checks the run.
 - `deliveryCommand`: Recover the exact original question for a lost-reply retry. Only the receipt check can replay an answer to a question that has since closed.
 
-`src/delivery/codex.ts`
+`src/delivery/access.ts`
 
 - `findCodex`: Desktop can have a minimal PATH. Never search project-controlled PATH entries or fall back to another installation when the owner specified a binary.
 

@@ -1,3 +1,4 @@
+import { suggestions, harnessLevels } from "../check.js";
 import { label, link, rule, icon, stackFields, zoom } from "./workflow-ui.js";
 import {
   Button,
@@ -29,11 +30,13 @@ function unavailable(catalog) {
     return "Codex catalog unavailable. Model IDs are unchecked.";
 }
 
-export function modelSummary(v, body, plan, auth) {
+export function modelSummary(v, body, plan, api) {
+  if (plan.stages.every((stage) => stage.harness && stage.harness !== "codex"))
+    return;
   const catalog = v.state.catalog;
   const reason = unavailable(catalog);
   if (reason) return body.child(note(reason));
-  const issues = planIssues(catalog, plan, auth === "api-key");
+  const issues = planIssues(catalog, plan, api);
   for (const issue of issues) body.child(text(issue, theme().blocked, 12));
   body.child(
     note(
@@ -78,7 +81,7 @@ function searchModels(v) {
 
 const levelName = (key) =>
   key === "off"
-    ? "Codex default"
+    ? "Default"
     : key === "xhigh"
       ? "Extra high"
       : key[0].toUpperCase() + key.slice(1);
@@ -111,18 +114,18 @@ function thinkingChoices(
 ) {
   const t = theme(),
     s = v.state;
-  const available = s.catalog?.models.find(
-    (m) => m.id === settings.model,
-  )?.levels;
+  const available = settings.harness
+    ? undefined
+    : s.catalog?.models.find((m) => m.id === settings.model)?.levels;
   const current = reasoning.value();
   const select = (key) => (cx) => {
     reasoning.set_value(key);
     changed(v, cx);
   };
   const levels = row().gap(3).bg(t.chrome).rounded(7).p(3);
-  const choices = efforts.filter(
-    (key) => !available || available.includes(key),
-  );
+  const choices = settings.harness
+    ? [...harnessLevels[settings.harness]]
+    : efforts.filter((key) => !available || available.includes(key));
   const compact = workerProfile && choices.length <= (stackFields(v) ? 3 : 4);
   if (compact) choices.push("off");
   for (const key of choices) {
@@ -147,25 +150,26 @@ function thinkingChoices(
     const heading = row()
       .justify_between()
       .child(text("Thinking").font_semibold());
-    heading.child(
-      button(
-        "reasoning-inherit",
-        row().gap(7).child(icon("reset", t.accent)).child("Reset"),
-        select("inherit"),
-        "link",
-        s.pending || current === "inherit",
-      )
-        .bg(t.popover)
-        .text_color(t.accent)
-        .tooltip("Use factory thinking · " + levelName(defaults.reasoning)),
-    );
+    if (defaults)
+      heading.child(
+        button(
+          "reasoning-inherit",
+          row().gap(7).child(icon("reset", t.accent)).child("Reset"),
+          select("inherit"),
+          "link",
+          s.pending || current === "inherit",
+        )
+          .bg(t.popover)
+          .text_color(t.accent)
+          .tooltip("Use factory thinking · " + levelName(defaults.reasoning)),
+      );
     menu.child(heading);
     if (choices.length) menu.child(levels);
     if (!compact)
       menu.child(
         button(
           "reasoning-off",
-          "Codex default",
+          settings.harness ? "Harness default" : "Codex default",
           select("off"),
           current === "off" ? "selected" : "link",
           s.pending,
@@ -201,7 +205,7 @@ function thinkingChoices(
   resets.child(
     button(
       "reasoning-off",
-      "Codex default",
+      settings.harness ? "Harness default" : "Codex default",
       select("off"),
       current === "off" ? "selected" : "link",
       s.pending,
@@ -246,12 +250,15 @@ export function modelField(v, title, input, settings, options = {}) {
   ]
     .filter(Boolean)
     .join(" · ");
-  const info = unavailable(s.catalog);
+  const other = settings.harness;
+  const info = other ? null : unavailable(s.catalog);
   const issue = local || info ? null : modelIssue(s.catalog, settings);
-  const models = (s.catalog?.models ?? []).map((m) => m.id);
+  const models = other
+    ? [...suggestions[other]]
+    : (s.catalog?.models ?? []).map((m) => m.id);
   if (scorer) models.unshift("herdr-checks-v1");
-  const allowCodex = reasoning && !options.starter;
-  const loading = !s.catalog || s.catalog.source === "loading";
+  const allowCodex = !other && reasoning && !options.starter;
+  const loading = !other && (!s.catalog || s.catalog.source === "loading");
   const custom = !loading && !!id && !models.includes(id);
   const open = s.modelPicker === input;
   if (open && custom) s.customModel = true;
@@ -355,7 +362,8 @@ export function modelField(v, title, input, settings, options = {}) {
         .min_h(28)
         .justify_between()
         .child(text("Model", t.foreground, 16).font_semibold());
-      if (!info) head.child(note("Local Codex catalog"));
+      if (!info)
+        head.child(note(other ? "Suggested models" : "Local Codex catalog"));
       header.child(head);
     }
     frame.child(header.child(searchModels(v)));
@@ -465,7 +473,7 @@ export function modelField(v, title, input, settings, options = {}) {
   const pane = stack().gap(5);
   if (title) {
     const header = row().justify_between().child(label(title));
-    if (!options.inline && defaults && overrides.length)
+    if (!options.inline && !s.workerExecution && defaults && overrides.length)
       header.child(
         link(
           "reset-defaults",
@@ -478,7 +486,8 @@ export function modelField(v, title, input, settings, options = {}) {
           s.pending,
         ).h(20),
       );
-    else if (!options.inline && defaults) header.child(note("Factory default"));
+    else if (!options.inline && !s.workerExecution && defaults)
+      header.child(note("Factory default"));
     pane.child(header);
   }
   const line = row().id("model-hint").tooltip(description).child(picker);

@@ -1,3 +1,4 @@
+import { supported, levels, names, validModel } from "./harness.ts";
 import { expand } from "./components.ts";
 import type { Access, Components } from "./shared-source.ts";
 import { executionRequirements } from "./requirements.ts";
@@ -153,26 +154,31 @@ function harness(file: string, tree: ResolvedFactory) {
             : "/workerDefaults/harness/") + key,
         ]
       : [file, "/harness/" + key];
-  if (h.type !== "codex")
-    unsupported(...location("type"), "Only the codex adapter is available.");
+  if (!supported(h.type))
+    return unsupported(
+      ...location("type"),
+      "Choose Codex, Claude Code, Pi or OpenCode.",
+    );
   if (h.model == null)
     invalid(
       file,
       "/harness/model",
       "Specify a model when switching harness type.",
     );
+  if (!validModel(h.type, h.model))
+    invalid(
+      ...location("model"),
+      "Name a model supported by the selected harness.",
+    );
   if (h.auth != null)
     unsupported(
       ...location("auth"),
       "Explicit credential selection is unavailable.",
     );
-  if (
-    h.reasoningLevel &&
-    !["minimal", "low", "medium", "high", "xhigh"].includes(h.reasoningLevel)
-  )
+  if (h.reasoningLevel && !levels[h.type].includes(h.reasoningLevel))
     unsupported(
       ...location("reasoningLevel"),
-      "Choose a supported Codex reasoning level.",
+      "Choose a supported " + names[h.type] + " reasoning level.",
     );
   return {
     type: h.type,
@@ -285,6 +291,7 @@ function executionPlan(
       !!execution,
       !!components,
       Object.values(staff).some((w) => "mcp" in w),
+      Object.values(staff).map((w) => w.harness.type),
     ),
     ...(tree.diagnostics.length ? { diagnostics: tree.diagnostics } : {}),
     name: f.name,

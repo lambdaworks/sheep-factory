@@ -73,9 +73,9 @@ Find the original folder under **Factory → History → Files & details** for t
 
 If creation stops unexpectedly, reopen the panel. It keeps confirmed files and removes only unchanged files from an incomplete attempt. Review the destination before retrying.
 
-The deterministic adapter is available only for the reminders example. For model runs, set up [Codex sign-in](#optional-codex-adapter) once for Factory. In [**New run**](images/27-start-run.png), describe the change and how to check it.
+The deterministic adapter is available only for the reminders example. For model runs, [choose worker harnesses and sign in](#worker-harnesses). In [**New run**](images/27-start-run.png), describe the change and how to check it.
 
-Select **Start run**. The foreman identifies the relevant files after launch. Codex receives task details, project file names, selected file contents and review evidence. Model calls can incur charges. Review the resulting patch before accepting it. A documentation edit can be delivered without adding a test.
+Select **Start run**. The foreman identifies the relevant files after launch. Selected providers receive task details, project file names, selected file contents and review evidence. Model calls can incur charges. Review the resulting patch before accepting it. A documentation edit can be delivered without adding a test.
 
 **Advanced settings** shows the task type, optional bug ID and stage limit. Expand **Launch details** to inspect the checkout, commit, checks and models. For recurring work, use [**Schedules → New schedule**](operations.md#a-daily-task).
 
@@ -327,20 +327,28 @@ node "$cli" factory status
 
 Retrying an identical request returns its original receipt, even after undo. A new decision against an obsolete generation fails. See the [activation contract](specs/08-revisions.md) and [decision record](adr/0009-activation.md).
 
+### Worker harnesses
+
+In **Factory → Settings → Defaults**, choose the harness, model and thinking level. To use a different one for the builder, open **Workers → Builder → Execution**. Choose **Use factory defaults** to remove its overrides. Review and save the change.
+
+Sign in once in each installed CLI on the Mac that will run the workers. If you already use that CLI with your subscription, check **Manage harnesses** from Execution or New run. When access is missing, run the command below in Terminal, choose your subscription, then select **Check again**. Use the CLI to renew, change or sign out of the account.
+
+| Harness | Sign-in command | Subscription | Executable override | Model example |
+| --- | --- | --- | --- | --- |
+| Codex | `codex login` | ChatGPT | `SHEEP_FACTORY_CODEX` | `gpt-5.4` |
+| Claude Code | `claude auth login` | Claude | `SHEEP_FACTORY_CLAUDE` | `claude-sonnet-4-6` |
+| Pi | `pi auth login openai` | ChatGPT | `SHEEP_FACTORY_PI` | `gpt-5.4` |
+| OpenCode | `opencode auth login --provider openai` | ChatGPT | `SHEEP_FACTORY_OPENCODE` | `openai/gpt-5.4` |
+
+Overrides must be absolute paths outside the project and Factory state. **Ready** means the CLI reported a local account under isolation. A provider can still reject a model, expired session or request over quota. The worker can read the CLI’s account file for the invocation. It cannot update that file. If a refresh is needed, renew the session in the CLI. A credential store that the isolated CLI cannot access will appear unavailable. Pi and OpenCode use OpenAI here. Codex, Pi and OpenCode can also report API key access, which may incur charges.
+
+New run lists the required workers on this Mac. Timeline & details records the harness version, model and access method for each worker. Workers with MCP tools require Codex. From the checkout, `node src/cli.ts delivery harnesses` lists local status. `node src/cli.ts delivery login pi` prints the sign-in command for Pi. For CLI runs use `delivery start ID --workers` with the usual task JSON on standard input.
+
 ### Optional Codex adapter
 
 Use only a trusted local checkout with small, self-contained Node tests. Bind a reviewed factory in that checkout first. Desktop and the CLI automatically look for the standalone executable in `~/.local/bin/codex`, `~/.codex/packages/standalone/current/bin/codex`, `/opt/homebrew/bin/codex` and `/usr/local/bin/codex`. Use `SHEEP_FACTORY_CODEX` only to select another absolute executable path. An invalid override disables discovery. The executable must live outside the target checkout and factory state directory.
 
-**Sign in with ChatGPT** from the factory repository. Complete the device authorization in your own terminal. Keep the code private.
-
-```sh
-node src/cli.ts delivery login
-node src/cli.ts delivery probe
-```
-
-When `factoryLogin` shows `signed-in`, retry **Start run**. The `workerCredential` field can still say `missing` because it checks only the Core API key. Factory uses a dedicated `codex-login` directory under its state directory. Your personal Codex login stays separate. If you set `SHEEP_FACTORY_HOME`, use the same absolute path in Desktop and the terminal.
-
-**API key users** can skip device sign-in when Herdr Core already has a nonempty `CODEX_API_KEY`. The probe reports `workerCredential` as `configured` in that case. The Core key takes precedence for new deliveries. Keep credentials out of task JSON, repository files and factory settings.
+Check your account with `codex login status`. Run `node src/cli.ts delivery probe` for isolation and Core diagnostics. New runs use the native Codex account file when present. An invalid file blocks launch. On machines without that file, an existing Core `CODEX_API_KEY` remains supported and can incur API charges. The probe reports `workerCredential` as `configured` for this Core key only. Old private Factory profiles remain on disk for existing runs. Keep credentials out of task JSON, repository files and factory settings.
 
 The probe reports the resolved executable in `codex` and checks isolation and startup in `supported`. It makes no model request and prints no secrets. If neither sign-in method is available, Factory stops before queueing work.
 

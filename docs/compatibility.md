@@ -26,7 +26,7 @@ The [conformance test](../test/integration/conformance.test.ts) checks every row
 
 | Declaration | Result | Add from | Notes |
 | --- | --- | --- | --- |
-| Workers, skills and a linear workflow | Runs | Desktop or disk | Codex workers with one Foreman, one Build and an independent Review. |
+| Workers, skills and a linear workflow | Runs | Desktop or disk | Workers with one Foreman, one Build and an independent Review. |
 | `x-` extension fields | Runs | Desktop or disk | Preserved. Only `x-herdr` and `x-sheep-task` have an effect. |
 | Scorers for tasks, stages and workers | Runs | Disk | Names must be unique. Scores never approve a patch. |
 | UTC schedule triggers | Runs | Desktop or disk | Each trigger needs permission on each Mac and for each generation. |
@@ -44,7 +44,8 @@ The [conformance test](../test/integration/conformance.test.ts) checks every row
 | Managed secrets | Blocked at import | Desktop or disk | Worker secrets used by MCP servers run. Other secrets are blocked. |
 | MCP servers on workers | Runs | Desktop or disk | Needs `x-herdr-tools`, approval on each machine, and secrets or sign-in there. See [MCP servers](specs/02-runtime.md#mcp-servers). |
 | MCP servers at the top level, on scorers or as automation overrides | Blocked at import | Desktop or disk | Declare them in `workerDefaults` or `worker.md`. |
-| Harnesses other than Codex | Blocked at import | Desktop or disk | |
+| Worker harnesses | Runs | Desktop or disk | Codex, Claude Code, Pi and OpenCode on macOS. Pi and OpenCode use OpenAI models. MCP tools require Codex. |
+| Unknown worker harnesses | Blocked at import | Desktop or disk | Choose a supported harness type. |
 | Several repositories | Blocked at import | Desktop or disk | Use one repository that is not deferred. |
 | Skills with auxiliary files | Blocked at import | Disk | Use a standalone `SKILL.md`. System files such as `.DS_Store` are ignored. |
 | Git imports without a selected source | Unresolved | Desktop or disk | Choose a local checkout or mirror for each source. |
@@ -56,7 +57,7 @@ The [conformance test](../test/integration/conformance.test.ts) checks every row
 More limits outside the table:
 
 - An automation that sets `model`, `harness`, `runner`, `secrets` or `requiredRepos` imports, but each occurrence is held until the override is removed.
-- `integrations`, `cloudProviders` and harness `auth` block the factory at import. Codex uses its own sign-in or the Core API key.
+- `integrations`, `cloudProviders` and harness `auth` block the factory at import. [Sign in to each harness on the execution machine](guide.md#worker-harnesses).
 - YAML anchors, aliases and merge keys are rejected. Repeat the value instead.
 - `checks: []` under `x-herdr` runs without automated checks. See [ADR 0065](adr/0065-content-repositories.md).
 
@@ -74,7 +75,7 @@ Three supported features have their own suites.
 
 | Environment | Support |
 | --- | --- |
-| macOS | Desktop, CLI, offline demo and Codex. Needs the macOS sandbox, Git and Command Line Tools. |
+| macOS | Desktop, CLI, offline demo and model workers. Needs the macOS sandbox, Git and Command Line Tools. |
 | Linux | Remote runner for the offline demo only. Needs non-setuid Bubblewrap. Codex is unavailable. |
 | Windows | Unavailable. |
 
@@ -82,7 +83,7 @@ Three supported features have their own suites.
 
 1. Commit the factory folder and push it. A clone receives workers, prompts, skills, automations, scorers and suites.
 2. In the clone, open Sheep Factory and choose the discovered folder, or run `node "$cli" factory import .factory --bind`. The revision digest matches the original when the files match.
-3. Review and authorize each schedule and event trigger again. Sign in to Codex separately if this is another Mac.
+3. Review and authorize each schedule and event trigger again. Sign in to each harness separately if this is another Mac.
 
 Drafts, permissions, credentials, run history, evidence and scores stay on the original Mac. An `enabled: true` automation in Git does not authorize it anywhere.
 

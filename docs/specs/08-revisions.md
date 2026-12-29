@@ -69,7 +69,7 @@ flowchart TD
 
 - Threshold approval reconstructs the candidate from frozen files and verifies the sole scalar edit, original protocol and latest eligible replay. New holdout evidence requires a new comparison. The coordinator stores generated factory objects privately. The latest source import remains visible separately.
 - Benchmark approval revalidates the allowed builder edit, original environment, ordered trial outcomes and Git inputs. An inactive baseline or pre-generation plan remains viewable. Run again against the active revision to make a new proposal.
-- Dispatch checks the pinned adapter, stored files, executable permissions and applicable Codex credential. A missing capability pauses the delivery for inspection. Resume retries the checks using the pinned revision.
+- Dispatch checks the pinned adapter, stored files, executable permissions and applicable harness credential. A missing capability pauses the delivery for inspection. Resume retries the checks using the pinned revision.
 - Undo verifies the prior snapshot and increments the generation. The current approval stays in history. Undoing the undo requires a new proposal and owner decision.
 
 ### Follow-up

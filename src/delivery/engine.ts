@@ -1,3 +1,5 @@
+import { currentStage, sessionBinding } from "./blueprint.ts";
+import { checkPin } from "./harnesses.ts";
 import { safeFailure } from "./codex-json.ts";
 import { failureMessage } from "../mcp/launch.ts";
 import { predict } from "../quality/events.ts";
@@ -9,7 +11,7 @@ import { CommandError } from "../contract.ts";
 import { type Store } from "../storage/store.ts";
 import { localAddress, type Core } from "../runtime/core.ts";
 import { matches } from "../runtime/recover.ts";
-import { ready } from "../factory/revisions.ts";
+import { showFactory, ready } from "../factory/revisions.ts";
 import { verifyWorktree, git, requireState } from "./git.ts";
 import { findCodex, factoryLogin } from "./codex.ts";
 import { load, type Run, save } from "./records.ts";
@@ -39,12 +41,20 @@ function advance(store: Store, core: Core, runId: string) {
   while (r.state === "running" || r.state === "canceling") {
     if (!r.job) {
       try {
-        requireIsolation(r.adapter === "codex");
+        requireIsolation(r.adapter !== "demo");
         requireState(
           ready(store, r.revision),
           "Restore the pinned revision and check adapters before resuming.",
         );
-        if (
+        if (r.pins && !["check", "regression"].includes(r.stage)) {
+          const b = showFactory(store, r.revision).manifest.blueprint;
+          const stage = currentStage(b, r);
+          const worker =
+            b.plan && !r.entry
+              ? sessionBinding(b, r, stage).worker
+              : stage.worker;
+          checkPin(store, core, r.pins[worker]);
+        } else if (
           r.adapter === "codex" &&
           !["check", "regression"].includes(r.stage)
         ) {
@@ -169,9 +179,22 @@ function advance(store: Store, core: Core, runId: string) {
         "Worker exited unsuccessfully. Inspect the recorded terminal.";
       try {
         const reason = readFileSync(join(job.directory, "failure.txt"), "utf8");
-        if (r.adapter === "codex" && reason.trim() === "timeout")
+        if (r.adapter !== "demo" && reason.trim() === "timeout")
           detail = timeoutMessage(r);
-        else if (r.adapter === "codex" && safeFailure(reason))
+        else if (
+          r.adapter === "workers" &&
+          [
+            "invalid-response",
+            "invalid-session",
+            "invalid-adapter",
+            "harness-exit",
+          ].includes(reason)
+        )
+          detail =
+            reason === "harness-exit"
+              ? "Worker harness failed. Check the model and sign-in on this machine."
+              : "Worker did not confirm valid JSON and session evidence.";
+        else if (r.adapter !== "demo" && safeFailure(reason))
           detail = "Codex " + r.stage + " failed. " + reason;
         else if (failureMessage(reason)) detail = failureMessage(reason)!;
       } catch {}

@@ -148,7 +148,7 @@ function score(
       costUsd: 0,
     });
   }
-  if (r.adapter !== "codex" || process.env.SHEEP_FACTORY_MODEL_SCORES !== "1")
+  if (!r.binary || process.env.SHEEP_FACTORY_MODEL_SCORES !== "1")
     return save({ status: "disabled" });
   if (!append(store, r, "requested", key, meta)) return;
   queueMicrotask(() => {

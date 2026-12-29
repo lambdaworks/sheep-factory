@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { isolated, type McpAccess, scratch } from "./isolation.ts";
+import { withAccount } from "./native.ts";
 import { sessionPattern, type Input } from "./protocol.ts";
 export class CodexFailure extends Error {}
 export type Usage = { input: number; cached: number; output: number };
@@ -37,7 +38,7 @@ const errors: [RegExp, string][] = [
   [/invalid.*schema|schema.*invalid/i, "Codex rejected the stage schema."],
   [
     /401|unauthorized|sign in|authentication failed/i,
-    "Check the Factory sign-in.",
+    "Check your account with codex login status.",
   ],
   [/rate limit|usage limit|429|quota/i, "Codex usage limit reached."],
   [
@@ -78,7 +79,13 @@ export function safeFailure(reason: string) {
 export function codexJson(
   input: Pick<
     Input,
-    "model" | "reasoning" | "binary" | "seconds" | "auth" | "session"
+    | "model"
+    | "reasoning"
+    | "binary"
+    | "seconds"
+    | "auth"
+    | "session"
+    | "runtime"
   >,
   storeRoot: string,
   schema: unknown,
@@ -87,7 +94,8 @@ export function codexJson(
   measure?: (usage: Usage | null) => void,
   mcp?: McpAccess & { servers: { name: string; tools: string[] }[] },
 ): unknown {
-  if (!input.binary) throw Error("Missing Codex adapter");
+  const { binary, auth } = input.runtime ?? input;
+  if (!binary) throw Error("Missing Codex adapter");
   const cwd = scratch();
   try {
     writeFileSync(join(cwd, "schema.json"), JSON.stringify(schema));
@@ -99,7 +107,7 @@ export function codexJson(
     )
       throw new CodexFailure(sessionError);
     const home =
-      session && input.auth !== "chatgpt"
+      session && auth !== "chatgpt"
         ? join(storeRoot, "session-" + session.key)
         : undefined;
     if (home && !session?.id) mkdirSync(home, { mode: 0o700 });
@@ -127,16 +135,27 @@ export function codexJson(
         "model_reasoning_effort=" + JSON.stringify(input.reasoning),
       );
     if (mcp) args.push(...mcpArgs(mcp));
-    const proc = isolated(
-      cwd,
-      [...args, ...(session?.id ? ["resume", session.id] : []), "-"],
-      prompt,
-      input.binary,
-      input.seconds * 1000,
-      input.auth === "chatgpt" ? { storeRoot } : process.env.CODEX_API_KEY,
-      home,
-      mcp && { port: mcp.port, token: mcp.token },
-    );
+    const access = input.runtime?.access;
+    if ((auth === "subscription" || auth === "native-key") && !access)
+      throw new CodexFailure("Missing Codex account");
+    const invoke = () =>
+      isolated(
+        cwd,
+        [...args, ...(session?.id ? ["resume", session.id] : []), "-"],
+        prompt,
+        binary,
+        input.seconds * 1000,
+        access
+          ? { native: access }
+          : auth === "chatgpt"
+            ? { storeRoot }
+            : process.env.CODEX_API_KEY,
+        home,
+        mcp && { port: mcp.port, token: mcp.token },
+      );
+    const proc = access
+      ? withAccount("codex", home ?? cwd, access, invoke)
+      : invoke();
     if ((proc.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT")
       throw new CodexFailure("timeout");
     if (proc.error || proc.status !== 0)

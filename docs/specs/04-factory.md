@@ -40,7 +40,7 @@ The [resource matcher](../../src/factory/resources.ts) selects the single-file s
 | --- | --- | --- | --- |
 | `factory.yaml` and `x-herdr` | Versioned YAML and extension fields | Source and Visual | One non-deferred checkout, trusted checks and local controls |
 | Blueprint and `stages/*.md` | Ordered edges, nested scopes, gates and prompt files | Source, plus Visual for local stages | Ordered routes, nested read-only scopes, one Build and an independent Review with a disposition gate |
-| `workers/*/worker.md` | Worker roles, defaults, instructions and overrides | Source and Visual | Local Codex workers with one foreman |
+| `workers/*/worker.md` | Worker roles, defaults, instructions and overrides | Source and Visual | Local workers with one foreman |
 | Shared and worker-local skills | Preserve files including auxiliary bytes | Source for YAML and Markdown, Visual for standalone skills | Standalone skills with local precedence |
 | `automations/*/automation.md` | Frontmatter, trigger declarations, target references and prompt | Source and Visual | UTC schedules require a separate machine grant |
 | `webhooks/*.yaml` | Ingress definitions | Source | GitHub signatures only. Other modes are blocked |
@@ -98,7 +98,7 @@ The [task scorer](../../examples/reminders/scorers/delivery/scorer.md) uses `sco
 
 Declare several scorers with unique names. Each sets exactly one of `scopeMode: task`, `stages` or `workers`. Unknown targets are `invalid`. Scorers and targets from [pinned shared components](#shared-components) resolve like local ones. Missing imports and model routers stay `unresolved`. A scorer's own `runner` remains `unsupported`. `herdr-checks-v1` accepts the task, the Build stage or a worker assigned only to Build. Other targets need a scorer model. The first task scorer in path order supplies the task score shown in Work. See [ADR 0051](../adr/0051-evaluation-scopes.md) and [scoped results](06-quality.md#scoped-results).
 
-The check and Codex adapter versions identify the local configuration profile. Validation checks supported settings without contacting a model provider or running a check. Delivery must verify the executable, model access and isolation at launch.
+The check and worker adapter versions identify the local configuration profile. Validation checks supported settings without contacting a provider. Resolve `workerDefaults.harness.type` and each worker’s override to `codex`, `claude-code`, `pi` or `opencode`. Changing type requires a model and clears inherited thinking. A shorthand `model` selects Codex. Pi and OpenCode accept a bare OpenAI model or an `openai/` prefix. Reject repository credentials. Delivery verifies each selected installation, local access and isolation at launch. See [ADR 0067](../adr/0067-worker-harnesses.md).
 
 The local delivery profile uses one builder stage and one gated review stage. The minimal example below can be extended with [ordered routes and nested scopes](#branching-and-scope-boundaries). Accept equivalent names only if role bindings remain unambiguous. Report unsupported graphs separately from invalid upstream graphs.
 
@@ -256,7 +256,7 @@ Resolve all references within the private copy. Discard the copy on success or f
 
 Resolve the private draft before rendering settings. Apply changes to their source documents and resolve the complete result again. Keep unedited files byte-for-byte intact. Preserve surrounding YAML when replacing scalar values. Structural edits may normalize formatting. Keep inline prompts inline and preserve Markdown file references. Prompt files in other formats require a directory import. Preserve frontmatter when changing instructions or a rubric. Reject conflicting writes to one source.
 
-- **Defaults** controls the factory name, Codex model, reasoning level, maximum attempts and shared skills.
+- **Defaults** controls the factory name, harness, model, reasoning level, maximum attempts and shared skills.
 - **Scope**, **Build** and **Review** edit the worker instructions, stage prompt, model, reasoning and skills. An omitted or null worker model inherits the factory model. An explicitly empty harness model uses the Codex environment default. **Use factory default** removes the model override. Reasoning can inherit, be explicitly unset or use `minimal`, `low`, `medium`, `high` or `xhigh`. Model shorthand clears inherited reasoning. Convert shorthand to harness fields when editing model settings.
 - **Owner & scoring** edits the disposition prompt, shadow threshold and sampling percentage. A blank threshold disables shadow scoring. Expose the model, passing score and rubric when a task scorer exists. Keep mandatory checks and owner approval intact.
 

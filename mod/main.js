@@ -1,3 +1,8 @@
+import {
+  refreshHarnesses,
+  closeHarnesses,
+  harnessIssue,
+} from "./views/harnesses.js";
 import { eventExample } from "./check.js";
 import { hasConflict, showingConflict } from "./views/factory-model.js";
 import { automationSection } from "./views/automation-model.js";
@@ -587,6 +592,13 @@ export default class Factory extends View {
         else warmSchedules(s, cx);
         warmPages(this, cx);
         if (
+          ["Setup", "Blueprint", "Revisions", "New run"].includes(s.page) &&
+          (!s.harnesses ||
+            firstRead ||
+            (s.page === "New run" && !s.harnessDialog))
+        )
+          refreshHarnesses(this, cx);
+        if (
           !s.catalog &&
           ["Setup", "Blueprint", "Revisions", "New run"].includes(s.page)
         ) {
@@ -753,6 +765,13 @@ export default class Factory extends View {
   }
   keyboard(cx, key) {
     const s = this.state;
+    if (s.harnessDialog) {
+      if (key === "escape") {
+        closeHarnesses(this, cx);
+        cx.stop_propagation();
+      }
+      return;
+    }
     if (s.removal) {
       if (key === "escape") this.cancelRemoval(cx);
       if (key !== "tab" && key !== "shift-tab") cx.stop_propagation();
@@ -1617,7 +1636,7 @@ export default class Factory extends View {
     }
     this.navigate(cx, "New run");
     if (this.state.page !== "New run") return;
-    this.newDraft(r.adapter === "demo" ? "demo" : "codex");
+    this.newDraft(r.adapter);
     this.draft.copiedFrom = {
       runId: r.runId,
       title: task.task.split("\n")[0],
@@ -1643,19 +1662,12 @@ export default class Factory extends View {
     if (this.state.page !== "New run") return;
     this.newDraft(r.adapter);
     this.draft.replaces = r.runId;
-    for (const [key, value] of Object.entries({
-      type: r.taskType,
-      task: r.task.task,
-      acceptance: r.task.acceptance,
-      seconds: r.task.seconds,
-      bugId: r.task.bugId,
-    }))
-      this.draft[key].set_value(String(value ?? ""));
+    this.fillDraft(r.taskType, r.task);
     cx.notify();
   }
   newDraft(adapter = this.state.data?.demo ? "demo" : "codex") {
     this.draft = {
-      adapter,
+      adapter: adapter === "demo" ? "demo" : "codex",
       runId: newId(),
       scheduleName: InputState.new({ placeholder: "daily-check" }),
       time: InputState.new({ value: "09:00" }),
@@ -1833,8 +1845,8 @@ export default class Factory extends View {
       !input.daily &&
       runner === undefined &&
       input.adapter === "codex" &&
-      s.data.codex === false
-        ? "Codex unavailable"
+      harnessIssue(this)
+        ? harnessIssue(this)
         : !input.daily && runner === undefined && s.data.runs.some(active)
           ? "Project busy"
           : draftIssue(input);
@@ -1863,7 +1875,9 @@ export default class Factory extends View {
               command: "start",
               ...start,
               ...(this.draft.replaces ? { replaces: this.draft.replaces } : {}),
-              ...(this.draft.draftFactory ? { draft: true } : {}),
+              ...(this.draft.draftFactory
+                ? { draft: s.data.draftGraph?.revision ?? true }
+                : {}),
             }
           : { command: "remoteStart", choice: runner, ...start },
       );

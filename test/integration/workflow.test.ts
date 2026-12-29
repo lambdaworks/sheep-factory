@@ -115,7 +115,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
     herdr:
       "export const run=null,settings=()=>({dark:true}),terminals=null, theme=()=>({blocked:'#cc4455',ansi2:'#99cc88',ansi4:'#88ccff',ansi1:'#dd8888',accent:'#88bbff',ansi3:'#ffcc88',done:'#88ee99'});",
     "../bridge.js":
-      "export const send=async(_,request)=>globalThis.workflowSave(request);",
+      "export const readHarnesses=async()=>({codex:{status:'Ready'}}),send=async(_,request)=>globalThis.workflowSave(request);",
   };
   const hooks = registerHooks({
     resolve(spec, ctx, next) {
@@ -664,6 +664,13 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
       labels.has("MCP SERVERS") &&
       labels.has("None. The worker uses only the repository."),
   );
+  assert.ok(labels.has("Worker settings"));
+  await click("harness-1.-popover");
+  await click("choose-claude-code");
+  assert.equal(editor().inputs["1.harness"].value(), "claude-code");
+  assert.equal(editor().inputs["1.model"].value(), "claude-sonnet-4-6");
+  await click("inherit-settings");
+  assert.equal(editor().inputs["1.harness"].value(), "");
   await click("worker-instructions");
   await click("worker-stage");
   await click("stage-skill-retry");

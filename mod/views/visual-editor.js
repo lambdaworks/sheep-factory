@@ -346,6 +346,7 @@ function skillList(v, worker) {
   return list;
 }
 
+import { harnessFields } from "./harnesses.js";
 function modelSettings(v, prefix, width) {
   const { inputs } = v.factoryEdit.visual;
   return modelField(
@@ -372,7 +373,12 @@ function modelSettings(v, prefix, width) {
           : {}),
       reasoning: inputs[prefix + "reasoning"],
       fallback: inputs[prefix + "fallback"],
-      defaults: prefix ? effectiveSettings(inputs, "") : null,
+      defaults:
+        prefix &&
+        effectiveSettings(inputs, prefix).harness ===
+          effectiveSettings(inputs, "").harness
+          ? effectiveSettings(inputs, "")
+          : null,
     },
   );
 }
@@ -649,7 +655,7 @@ function workflowPane(v, body) {
         .child(note("factory.yaml").font_family("Menlo").h(32))
         .child(rule())
         .child(input("Factory name", "name"))
-        .child(modelSettings(v, ""))
+        .child(harnessFields(v, "", modelSettings))
         .child(attemptsField(inputs.attempts));
       checks();
       body
@@ -698,7 +704,7 @@ function workflowPane(v, body) {
     body.child(
       section("FACTORY DEFAULTS")
         .child(input("Factory name", "name"))
-        .child(modelSettings(v, ""))
+        .child(harnessFields(v, "", modelSettings))
         .child(attemptsField(inputs.attempts))
         .child(note("The independent node-test check is required.")),
     );

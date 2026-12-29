@@ -53,6 +53,9 @@ export async function artifact(cwd, request) {
 export async function source(cwd, revision, index) {
   return (await invoke(cwd, ["source", revision + "-" + index])).result;
 }
+export async function readHarnesses(cwd) {
+  return (await invoke(cwd, ["harnesses"])).result;
+}
 export async function catalog(cwd, projectId) {
   try {
     const { result } = await invoke(cwd, ["models"], 7000);

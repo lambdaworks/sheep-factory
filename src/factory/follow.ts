@@ -307,7 +307,7 @@ export function requireFollowed(store: Store) {
   return result;
 }
 
-export function draftRevision(store: Store) {
+export function resolveDraft(store: Store) {
   const r = row(store);
   const { activeRevision } = active(store);
   if (!r || !activeRevision)
@@ -315,7 +315,7 @@ export function draftRevision(store: Store) {
   const directory = join(store.projectRoot, String(r.folder));
   readTree(store, directory, []);
   const draft = resolveFactory(directory, frozenSources(store, activeRevision));
-  if (draft.revision === activeRevision) return activeRevision;
+  if (draft.revision === activeRevision) return draft;
   const changes = trustChanges(
     showSnapshot(store, activeRevision).manifest,
     draft.manifest,
@@ -327,6 +327,16 @@ export function draftRevision(store: Store) {
         changes.join(", ") +
         ". Review and activate it, or commit it, before running.",
     );
+  return draft;
+}
+export function draftRevision(store: Store, expected?: string) {
+  const draft = resolveDraft(store);
+  if (expected && expected !== draft.revision)
+    throw new CommandError(
+      "stale",
+      "Your workflow edits changed. Review the new settings.",
+    );
+  if (draft.revision === active(store).activeRevision) return draft.revision;
   registerRevision(store, draft, new Date().toISOString());
   if (!ready(store, draft.revision))
     throw new CommandError(

@@ -1,3 +1,4 @@
+import { availableHarnesses } from "./harnesses.ts";
 import { requireFollowed } from "../factory/follow.ts";
 import { git } from "./git.ts";
 import { answerGate } from "./gates.ts";
@@ -13,12 +14,16 @@ import { history, load, listDeliveries } from "./records.ts";
 import { exclusive } from "./coordinator.ts";
 import { requestCancel } from "./transitions.ts";
 import { seed } from "./demo.ts";
-import { findCodex, requireCodex, login, factoryLogin } from "./codex.ts";
+import { signIn, supported as isHarness } from "../factory/harness.ts";
+import { findCodex } from "./codex.ts";
 import { probe, sessionSupport } from "./isolation.ts";
 
 export function deliveryCommand(home: string, core: Core, args: string[]) {
   const [command, name, option, reason, ...extra] = args;
-  if (command === "login" && args.length === 1) return login(home);
+  if (command === "login" && args.length <= 2) {
+    const type = name ?? "codex";
+    if (isHarness(type)) return { command: signIn[type] };
+  }
   if (command === "probe") {
     const storeRoot = existsSync(home) ? realpathSync(home) : resolve(home);
     const codex = findCodex(storeRoot);
@@ -27,7 +32,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
       supported,
       sessionSupport: codex ? sessionSupport(codex) : false,
       codex: codex ?? null,
-      factoryLogin: codex ? factoryLogin(storeRoot, codex) : "unchecked",
+      login: signIn.codex,
       workerCredential: codex
         ? (core.codexCredential?.() ?? "unknown")
         : "unchecked",
@@ -46,6 +51,8 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
   }
   const store = new Store(home);
   try {
+    if (command === "harnesses" && args.length === 1)
+      return { harnesses: availableHarnesses(store, core) };
     if (command === "list") return listDeliveries(store);
     const runId = id(name);
     if (command === "retry" && args.length === 3) {
@@ -55,7 +62,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
         store,
         replacement,
         previous.task,
-        previous.adapter === "codex" ? requireCodex(store, core) : undefined,
+        previous.adapter !== "demo" ? core : undefined,
         {
           base: previous.base,
           revision: previous.revision,
@@ -114,8 +121,8 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
         );
       requireFollowed(store);
       if (option === "--demo") create(store, runId);
-      else if (option === "--codex") {
-        const adapter = requireCodex(store, core);
+      else if (option === "--codex" || option === "--workers") {
+        const adapter = core;
         const input = JSON.parse(readFileSync(0, "utf8"));
         const { target, ...task } = input;
         create(
@@ -132,7 +139,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
                 target,
               },
         );
-      } else throw new CommandError("invalid", "Choose --demo or --codex.");
+      } else throw new CommandError("invalid", "Choose --demo or --workers.");
       return run();
     }
     if (
@@ -157,7 +164,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
     }
     throw new CommandError(
       "invalid",
-      "Use delivery demo, login, probe, start, answer, retry, list, show, resume, cancel, close, rework, accept, discard, history or cleanup.",
+      "Use delivery demo, login, harnesses, probe, start, answer, retry, list, show, resume, cancel, close, rework, accept, discard, history or cleanup.",
     );
   } finally {
     store.close();

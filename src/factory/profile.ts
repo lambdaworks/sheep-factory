@@ -37,6 +37,7 @@ export function workflowAdapters(
   policy = false,
   shared = false,
   mcp = false,
+  harnesses: string[] = [],
 ): Record<string, string> {
   const pinned: Record<string, string> = gates
     ? { blueprint: "ordered-gates-v1" }
@@ -47,6 +48,11 @@ export function workflowAdapters(
         : {};
   return {
     ...adapters,
+    ...Object.fromEntries(
+      harnesses
+        .filter((h) => h !== "codex")
+        .map((h) => [h, "structured-worker-v1"]),
+    ),
     ...pinned,
     ...(shared ? { components: "shared-git-v1" } : {}),
     ...(policy ? { execution: "native-paths-v1" } : {}),

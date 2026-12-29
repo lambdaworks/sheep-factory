@@ -1,3 +1,4 @@
+import { WorkerUnavailable } from "./harnesses.ts";
 import { CommandError, id } from "../contract.ts";
 import { canonical } from "../factory/profile.ts";
 import { active } from "../factory/revisions.ts";
@@ -7,7 +8,7 @@ import { transaction } from "../storage/database.ts";
 import type { Core } from "../runtime/core.ts";
 import { git, requireState } from "./git.ts";
 import { create } from "./intake.ts";
-import { requireCodex } from "./codex.ts";
+
 import { demoTask, isDemo } from "./demo.ts";
 import type { Task } from "./protocol.ts";
 import { register } from "./coordinator.ts";
@@ -53,15 +54,17 @@ export function startDetails(store: Store, data: Record<string, unknown>) {
       isDemo(store.projectRoot) && canonical(task) === canonical(demoTask),
       "Use the original reminders fixture and example task for demo mode.",
     );
-  } else requireState(adapter === "codex", "Choose demo or Codex.");
+  } else
+    requireState(adapter === "codex", "Choose demo or configured workers.");
   return { runId, task, adapter, base, revision, taskType };
 }
 
 export function checkCore(core: Core) {
-  requireState(
-    Object.values(core.capabilities().commands).every(Boolean),
-    "Herdr Core capabilities unavailable.",
-  );
+  if (!Object.values(core.capabilities().commands).every(Boolean))
+    throw new WorkerUnavailable(
+      "conflict",
+      "Herdr Core capabilities unavailable.",
+    );
 }
 
 export function submit(
@@ -78,7 +81,13 @@ export function submit(
       ...fields,
       ...["replaces", "target", "draft"].filter((k) => Object.hasOwn(data, k)),
     ],
-    () => start(store, core, data, data.draft === true),
+    () =>
+      start(
+        store,
+        core,
+        data,
+        typeof data.draft === "string" ? id(data.draft) : data.draft === true,
+      ),
   );
 }
 
@@ -112,29 +121,21 @@ function start(
   store: Store,
   core: Core,
   data: Record<string, unknown>,
-  draft = false,
+  draft: boolean | string = false,
 ) {
   const { runId, task, adapter, base, revision, taskType } = startDetails(
     store,
     data,
   );
   checkCore(core);
-  const r = create(
-    store,
-    runId,
-    task,
-    adapter === "codex" ? requireCodex(store, core) : undefined,
-    {
-      base,
-      revision,
-      taskType,
-      target: data.target,
-      ...(draft ? { draft } : {}),
-      ...(Object.hasOwn(data, "replaces")
-        ? { replaces: id(data.replaces) }
-        : {}),
-    },
-  );
+  const r = create(store, runId, task, adapter === "codex" ? core : undefined, {
+    base,
+    revision,
+    taskType,
+    target: data.target,
+    ...(draft ? { draft } : {}),
+    ...(Object.hasOwn(data, "replaces") ? { replaces: id(data.replaces) } : {}),
+  });
   register(store, runId);
   return { runId, state: r.state, version: r.version };
 }

@@ -48,7 +48,8 @@ export type Input = {
   stage: Stage;
   session?: { key: string; id?: string };
   attempt: number;
-  adapter: "demo" | "codex";
+  adapter: "demo" | "codex" | "workers";
+  runtime?: import("./harnesses.ts").Runtime;
   seconds: number;
   instructions: string;
   context: Record<string, unknown>;
@@ -132,6 +133,7 @@ export function outputSchema(stage: Stage) {
 function payloadSchema(stage: Stage) {
   return { ...outputSchema(stage), required: schemas[stage].required };
 }
+export const openCodeSession = /^ses_[A-Za-z0-9]{8,96}$/;
 export const sessionPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ajv = new Ajv({ ownProperties: true });
@@ -140,7 +142,7 @@ export function result<S extends Stage>(
   executionId: string,
   inputDigest: string,
   value: unknown,
-  session = false,
+  session: boolean | import("../factory/harness.ts").HarnessType = false,
 ): Results[S] {
   const schema = object({
     executionId: { const: executionId },
@@ -148,7 +150,13 @@ export function result<S extends Stage>(
     stage: { const: stage },
     payload: payloadSchema(stage),
     ...(session
-      ? { session: { type: "string", pattern: sessionPattern.source } }
+      ? {
+          session: {
+            type: "string",
+            pattern: (session === "opencode" ? openCodeSession : sessionPattern)
+              .source,
+          },
+        }
       : {}),
   });
   const validate = ajv.compile<{ payload: Results[S] }>(schema);

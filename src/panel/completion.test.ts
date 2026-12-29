@@ -158,3 +158,11 @@ test("automation completion is scoped to frontmatter, trigger fields and actual 
   assert.ok(!query("stage: review\n|")?.includes("worker:"));
   assert.equal(query("enabled: true\n---\nworker: b|"), undefined);
 });
+
+test("model and reasoning suggestions follow the selected harness", () => {
+  const claude = defaults + "type: claude-code\n    ";
+  assert.ok(labels(claude + "model: |")?.includes("claude-sonnet-4-6"));
+  assert.ok(!labels(claude + "model: |")?.includes("gpt-5"));
+  assert.ok(labels(claude + "reasoningLevel: |")?.includes("max"));
+  assert.ok(!labels(claude + "reasoningLevel: |")?.includes("minimal"));
+});

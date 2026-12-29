@@ -375,10 +375,11 @@ export function reviewModels(resolved: ReturnType<typeof resolveFactory>) {
   const { blueprint, workers, scorer, scorers } = resolved.manifest;
   return {
     stages: blueprint.stages.map(({ worker, name }) => {
-      const { model, reasoningLevel } = workers[worker]!.harness;
+      const { model, reasoningLevel, type } = workers[worker]!.harness;
       return {
         ...(blueprint.stages.length > 3 ? { name } : {}),
         worker,
+        ...(type !== "codex" ? { harness: type } : {}),
         model,
         reasoning: reasoningLevel,
       };

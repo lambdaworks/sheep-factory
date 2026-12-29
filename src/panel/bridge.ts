@@ -11,6 +11,7 @@ import { validateRequest, withReceipt } from "../storage/receipts.ts";
 import { isMcpCommand, mcpPanel } from "../mcp/panel.ts";
 import { listServers } from "../mcp/service.ts";
 
+import { availableHarnesses } from "../delivery/harnesses.ts";
 function panelServers(store: Store) {
   try {
     return listServers(store);
@@ -84,7 +85,7 @@ import {
 import { close, control, dismiss } from "../delivery/engine.ts";
 import { requireState } from "../delivery/git.ts";
 import { register, startQueued, wake } from "../delivery/coordinator.ts";
-import { snapshot, promptPaths } from "./snapshot.ts";
+import { draftPreview, snapshot, promptPaths } from "./snapshot.ts";
 import { changesFor, improvePage, panelPages } from "./pages.ts";
 
 const fields = {
@@ -459,6 +460,8 @@ export function panelCommand(
     if (command === "schedules") return panelSchedules(home);
     const store = openPanelStore(home);
     try {
+      if (command === "harnesses")
+        return { ok: true, requestId, result: availableHarnesses(store, core) };
       if (command === "models")
         return {
           ok: true,
@@ -515,13 +518,26 @@ export function panelCommand(
           : undefined,
         !["projects", "improve", "revisions"].includes(command!),
       );
+      const edits =
+        command === "intake" &&
+        (base.repository?.uncommitted ?? base.repository?.activeChanges)?.length
+          ? draftPreview(store)
+          : undefined;
       const binary =
-        command === "intake" && base.graph?.needsSessions
+        command === "intake" &&
+        [base.graph, edits?.draftGraph].some(
+          (g) =>
+            g &&
+            "needsSessions" in g &&
+            g.needsSessions &&
+            g.required?.some((name) => g.workers?.[name]?.type === "codex"),
+        )
           ? findCodex(store.root, store.projectRoot)
           : undefined;
       const evidence = command === "improve" ? review(store) : undefined;
       const result = {
         ...base,
+        ...edits,
         ...(binary ? { sessionSupport: sessionSupport(binary) } : {}),
         remoteRunners: linkedRunners(store),
         remoteQueue: runnerQueue(store),

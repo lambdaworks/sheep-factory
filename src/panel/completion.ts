@@ -1,3 +1,10 @@
+import {
+  types,
+  suggestions,
+  names,
+  supported,
+  levels as harnessLevels,
+} from "../factory/harness.ts";
 import { githubEventNames } from "../factory/github-events.ts";
 import {
   isMap,
@@ -65,7 +72,7 @@ const keys = {
   file: ["Reference a prompt relative to the factory root.", "file"],
   stage: ["Choose the target of this route.", "visual"],
   when: ["Describe when this applies.", "clock"],
-  harness: ["Configure the Codex worker defaults.", "settings"],
+  harness: ["Configure worker harness defaults.", "settings"],
   type: ["Choose a worker adapter.", "settings"],
   model: ["Choose a model from the local Codex catalog.", "code"],
   reasoningLevel: ["Set the thinking level for this model.", "settings"],
@@ -275,7 +282,18 @@ function choices(
   if (field === "type")
     return {
       kind: "adapters",
-      items: [item("codex", "Adapter", "Run workers with Codex.", "code")],
+      items: types.map((type) =>
+        item(type, "Adapter", "Run workers with " + type + ".", "code"),
+      ),
+    };
+  const declared = parent.get("type");
+  const type = supported(declared) ? declared : "codex";
+  if (field === "model" && type !== "codex")
+    return {
+      kind: "models",
+      items: suggestions[type].map((m) =>
+        item(m, names[type], "Suggested model ID.", "code"),
+      ),
     };
   if (field === "model")
     return {
@@ -286,8 +304,9 @@ function choices(
     };
   if (field === "reasoningLevel") {
     const model = parent.get("model");
-    const levels = sources.models.find((m) => m.id === model)?.levels;
-    const items = ["minimal", "low", "medium", "high", "xhigh"]
+    const levels =
+      type === "codex" && sources.models.find((m) => m.id === model)?.levels;
+    const items = harnessLevels[type]
       .filter((l) => !levels || levels.includes(l))
       .map((l) =>
         item(
@@ -301,7 +320,7 @@ function choices(
       item(
         "null",
         "Default",
-        "Let Codex choose the reasoning level.",
+        "Let " + names[type] + " choose the reasoning level.",
         "settings",
       ),
     );

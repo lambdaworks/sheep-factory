@@ -1,7 +1,8 @@
 import { readFileSync, rmSync } from "node:fs";
 import { CommandError, id } from "../contract.ts";
 import { codexJson, safeFailure, type Usage } from "../delivery/codex-json.ts";
-import { factoryLogin, findCodex } from "../delivery/codex.ts";
+import { nativeAccess, nativeStatus } from "../delivery/native.ts";
+import { findCodex } from "../delivery/codex.ts";
 import { requireState } from "../delivery/git.ts";
 import { isolated, probe, scratch } from "../delivery/isolation.ts";
 import { schemas, type Results } from "../delivery/protocol.ts";
@@ -84,15 +85,19 @@ function adapter(store: Store) {
     probe() && probe(binary),
     "Worker isolation or Codex startup unavailable.",
   );
-  const auth = process.env.CODEX_API_KEY?.trim() ? "api-key" : "chatgpt";
-  requireState(
-    auth === "api-key" || factoryLogin(store.root, binary) === "signed-in",
-    "Run delivery login, or set CODEX_API_KEY in this terminal.",
-  );
+  const access = process.env.CODEX_API_KEY?.trim()
+    ? undefined
+    : nativeAccess("codex", store);
+  const auth = access
+    ? nativeStatus("codex", binary, access)
+    : process.env.CODEX_API_KEY?.trim()
+      ? "api-key"
+      : undefined;
+  requireState(auth, "Run codex login or set CODEX_API_KEY in this terminal.");
   const cwd = scratch();
   try {
     const version = isolated(cwd, ["--version"], "", binary, 5000, "probe");
-    return { binary, auth, version: version.stdout.trim() } as const;
+    return { binary, auth, access, version: version.stdout.trim() } as const;
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -113,10 +118,14 @@ export function prepareLive(
       ceiling.tokens <= 1_000_000_000,
     "Choose 1 to 1,000 trials and 1 to 1,000,000,000 tokens.",
   );
-  const { binary, auth, version } = adapter(store);
+  const { binary, auth, access, version } = adapter(store);
   const prepared = prepareConfigurations(store, suite);
   const { protocol: _, ...limits } = prepared.draft.limits;
   const { configurations } = prepared.draft;
+  requireState(
+    Object.values(configurations).every((c) => c.harness.type === "codex"),
+    "Live comparisons require Codex builders.",
+  );
   if (prices)
     for (const { harness } of Object.values(configurations))
       requireState(
@@ -140,7 +149,7 @@ export function prepareLive(
       prices: prices ?? null,
     },
   };
-  return { ...prepared, binary, draft };
+  return { ...prepared, binary, access, draft };
 }
 
 function dollars(price: Price, usage: Usage) {
@@ -421,9 +430,14 @@ function request(store: Store, p: Prepared, slot: Slot): Answer {
       {
         model: harness.model,
         reasoning: harness.reasoningLevel,
-        binary: p.binary,
         seconds,
-        auth: p.draft.live.auth,
+        runtime: {
+          type: "codex",
+          binary: p.binary,
+          access: p.access,
+          auth: p.draft.live.auth,
+          version: p.draft.live.codex,
+        },
       },
       store.root,
       schemas.build,

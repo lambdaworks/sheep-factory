@@ -1,3 +1,4 @@
+import { names as harnessNames } from "./harnesses.js";
 import { theme } from "herdr";
 import {
   button,
@@ -98,6 +99,30 @@ export function reviewChanges(v, body, r) {
         "warning",
       ),
     );
+  const changed = r.modelPlan?.stages.filter((stage) => {
+    const old = v.state.data.graph?.stages?.find(
+      (previous) => previous.worker === stage.worker,
+    );
+    return (old?.harness ?? "codex") !== (stage.harness ?? "codex");
+  });
+  if (changed?.length) {
+    body.child(heading("Worker harness changes"));
+    for (const stage of changed)
+      body.child(
+        text(
+          stage.worker +
+            " → " +
+            harnessNames[stage.harness ?? "codex"] +
+            " · " +
+            (stage.model || "Default"),
+        ),
+      );
+    body.child(
+      note(
+        "The selected providers receive task details, selected files and review evidence. Sign in on each machine before starting a run.",
+      ),
+    );
+  }
   renderChanges(body, r.changes, r.candidate);
   if (
     [...r.changes, ...(repo?.activation ?? [])].some(

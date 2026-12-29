@@ -1,3 +1,4 @@
+import { isolateAccounts } from "../support/checkout.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -62,6 +63,7 @@ test("missing Core credential is distinct from an absent executable and cannot q
   const dir = mkdtempSync(join(tmpdir(), "hf-credential-"));
   const cwd = process.cwd(),
     override = process.env.SHEEP_FACTORY_CODEX;
+  isolateAccounts(t, dir);
   const home = join(dir, "state");
   const project = join(dir, "project");
   seed(project);

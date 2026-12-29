@@ -27,6 +27,7 @@ import {
   notice,
   shortcuts,
 } from "./views/shared.js";
+import { harnessDialog } from "./views/harnesses.js";
 import { machineDialog } from "./views/machines.js";
 import { listing, reconnecting } from "./views/inbox.js";
 import { blueprint } from "./views/blueprint.js";
@@ -115,7 +116,8 @@ export function renderPanel(v, cx) {
       else frame.child(sidebar(v, layout.rail));
       root.child(frame.child(panel));
     } else root.child(panel);
-    if (s.removal) root.child(removalDialog(v));
+    if (s.harnessDialog) root.child(harnessDialog(v));
+    else if (s.removal) root.child(removalDialog(v));
     else if (machines) root.child(machineDialog(v));
     else if (showDrawer) root.child(drawer(v));
     else if (showDelete) root.child(workerDialog(v));

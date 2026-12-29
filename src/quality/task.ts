@@ -118,6 +118,7 @@ export function scoreTask(
         model: scorer.model,
         binary: run.binary,
         auth: run.auth,
+        runtime: Object.values(run.pins ?? {}).find((p) => p.type === "codex"),
         reasoning: null,
         seconds,
       },

@@ -4,14 +4,9 @@ import { requireMcp } from "../mcp/approvals.ts";
 import { resolveEntry } from "../delivery/entry.ts";
 import { active, showFactory } from "../factory/revisions.ts";
 import { CommandError } from "../contract.ts";
-import { requireCodex } from "../delivery/codex.ts";
+import { pinWorkers } from "../delivery/harnesses.ts";
 import { requireState } from "../delivery/git.ts";
-import {
-  checkDescription,
-  checkPlan,
-  checkSessions,
-  checkSlot,
-} from "../delivery/intake.ts";
+import { checkDescription, checkPlan, checkSlot } from "../delivery/intake.ts";
 import { probe } from "../delivery/isolation.ts";
 import { checkCore, startDetails } from "../delivery/submit.ts";
 import { previewDelivery } from "../machine/schedules.ts";
@@ -85,11 +80,13 @@ export function preflight(
     return { ...summary, next };
   }
   checkAvailability(store, core, runId);
-  const worker = adapter === "codex" ? requireCodex(store, core) : undefined;
+  const pins =
+    adapter === "codex" ? pinWorkers(store, core, manifest, entry) : undefined;
+  const worker = pins && Object.values(pins)[0];
   requireState(
-    probe(worker?.binary),
+    pins || probe(),
     "Worker isolation or Codex startup failed. Check delivery probe before starting.",
   );
-  if (!entry) checkSessions(manifest, worker?.binary);
+
   return { ...summary, auth: worker?.auth ?? "demo" };
 }

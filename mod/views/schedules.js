@@ -216,7 +216,7 @@ export function scheduleReview(v, body, locked) {
           v,
           "Run target",
           (spec.target?.stage ?? spec.target?.worker ?? "Foreman") +
-            "  ·  Codex  ·  " +
+            "  ·  Workers  ·  " +
             spec.task.seconds +
             "s per stage",
         ),
@@ -236,7 +236,7 @@ export function scheduleReview(v, body, locked) {
       .child(summary)
       .child(
         note(
-          "Runs use the latest commit and can incur recurring Codex charges. Automatic dispatch requires the local launch agent.",
+          "Runs use the latest commit and can incur recurring model charges. Automatic dispatch requires the local launch agent.",
         ),
       );
   }

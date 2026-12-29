@@ -24,10 +24,6 @@ test("live Codex scope, patch, review and scoring on disposable reminders", asyn
   const probe = deliveryCommand(home, core, ["probe"]);
   t.diagnostic(JSON.stringify(probe));
   assert.ok("supported" in probe && probe.supported);
-  assert.ok(
-    probe.factoryLogin === "signed-in" ||
-      probe.workerCredential === "configured",
-  );
   const dir = mkdtempSync("/private/tmp/hf-model-");
   const repo = join(dir, "reminders");
   seed(repo);

@@ -3,17 +3,31 @@ export const efforts = ["minimal", "low", "medium", "high", "xhigh"];
 export function effectiveSettings(inputs, prefix) {
   const reasoning = inputs[prefix + "reasoning"].value();
   const model = inputs[prefix + "model"].value().trim();
+  const type =
+    inputs[prefix + "harness"]?.value() || inputs.harness?.value() || "codex";
+  const inherit = type === (inputs.harness?.value() || "codex");
   return {
+    ...(type !== "codex" && { harness: type }),
     model:
       model ||
-      (inputs[prefix + "fallback"]?.value() === "codex"
+      (!inherit || inputs[prefix + "fallback"]?.value() === "codex"
         ? ""
         : inputs.model.value().trim()),
-    reasoning: reasoning === "inherit" ? inputs.reasoning.value() : reasoning,
+    reasoning:
+      reasoning === "inherit"
+        ? inherit
+          ? inputs.reasoning.value()
+          : "off"
+        : reasoning,
   };
 }
 
-export function modelIssue(catalog, { model, reasoning }, api = false) {
+export function modelIssue(
+  catalog,
+  { model, reasoning, harness },
+  api = false,
+) {
+  if (harness && harness !== "codex") return;
   if (!model) return "Codex chooses the model at runtime.";
   const entry = catalog?.models.find((item) => item.id === model);
   if (!entry)

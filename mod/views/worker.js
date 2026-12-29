@@ -68,7 +68,7 @@ export function workerView(v, body, modelSettings, addSkill, warning) {
       .child(text(instructions))
       .child(
         note(
-          [w.role, harness.model, harness.reasoningLevel]
+          [w.role, harness.type, harness.model, harness.reasoningLevel]
             .filter(Boolean)
             .join(" · "),
         ),
@@ -76,7 +76,7 @@ export function workerView(v, body, modelSettings, addSkill, warning) {
       .child(rule());
     if (!local) return;
   }
-  if (executionTabs(v, body, w)) return;
+  if (executionTabs(v, body, w, modelSettings)) return;
   const role = stack()
     .gap(5)
     .child(label("Worker role"))

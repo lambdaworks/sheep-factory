@@ -116,7 +116,7 @@ function review(v, b, r) {
         v,
         spec.target?.stage ? "Stage" : "Worker",
         (spec.target?.stage ?? spec.target?.worker ?? "Foreman") +
-          "  ·  Codex  ·  " +
+          "  ·  Workers  ·  " +
           spec.task.seconds +
           "s per stage",
       ),
@@ -142,7 +142,7 @@ function review(v, b, r) {
     )
     .child(
       notice(
-        "Each new matching delivery can start a run and incur Codex charges.",
+        "Each new matching delivery can start a run and incur model charges.",
         "warning",
       ),
     );
