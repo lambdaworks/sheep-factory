@@ -129,7 +129,7 @@ test("Work distinguishes owner review from live work and keeps feedback while re
       submitted = request;
     },
   });
-  assert.match(list(), /Answer gate.*Strategy/);
+  assert.match(list(), /Answer question.*Strategy/);
   render();
   assert.ok(
     labels.includes(question.prompt) && labels.includes(question.outputs),

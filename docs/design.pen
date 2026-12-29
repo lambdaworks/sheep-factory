@@ -47792,6 +47792,95 @@
                       "children": [
                         {
                           "type": "frame",
+                          "id": "I1SubE",
+                          "name": "Create a happy new year post",
+                          "width": "fill_container",
+                          "height": 82,
+                          "gap": 12,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "V8e7s",
+                              "name": "Question type",
+                              "width": 32,
+                              "height": 32,
+                              "fill": "$infoBg",
+                              "cornerRadius": 8,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "x3R4z",
+                                  "name": "git-pull-request",
+                                  "width": 17,
+                                  "height": 17,
+                                  "library": "lucide",
+                                  "icon": "message-circle-question-mark",
+                                  "fill": "$accent"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "l9dSa",
+                              "name": "Decision details",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 6,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "P1sYaL",
+                                  "name": "Prevent duplicate reminders",
+                                  "fill": "$ink",
+                                  "fontFamily": "$ui",
+                                  "fontSize": 14,
+                                  "fontWeight": "550",
+                                  "lineHeight": 1.34,
+                                  "content": "Create a post for happy new year"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "r6svhW",
+                                  "name": "Patch ready  ·  3 files changed  ·  09:42",
+                                  "fill": "$muted",
+                                  "fontFamily": "$ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal",
+                                  "lineHeight": 1.34,
+                                  "content": "preview  ·  Which card should the writer use?  ·  12:50"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "oGgx3",
+                              "type": "ref",
+                              "ref": "w5aXL",
+                              "name": "Answer question",
+                              "width": 124,
+                              "variant": {
+                                "state": "secondary"
+                              },
+                              "descendants": {
+                                "b3YJL5": {
+                                  "content": "Answer question"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "E9hLg6",
+                          "name": "Divider",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "frame",
                           "id": "sRTDV",
                           "name": "Prevent duplicate reminders",
                           "width": "fill_container",
@@ -73228,6 +73317,29 @@
                       ]
                     },
                     {
+                      "type": "frame",
+                      "id": "plbxz",
+                      "name": "Herdr action",
+                      "width": "fill_container",
+                      "justifyContent": "end",
+                      "children": [
+                        {
+                          "id": "britV",
+                          "type": "ref",
+                          "ref": "w5aXL",
+                          "name": "Show run in Herdr",
+                          "variant": {
+                            "state": "secondary"
+                          },
+                          "descendants": {
+                            "b3YJL5": {
+                              "content": "Show run in Herdr"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
                       "type": "text",
                       "id": "KEGyf",
                       "name": "Question text",
@@ -78374,6 +78486,860 @@
                       "descendants": {
                         "VdVUz": {
                           "content": "Start run"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "DLJjn",
+          "x": 2712,
+          "y": 800,
+          "name": "W06b  /  Checks and review · No automated checks",
+          "context": "Checks and review",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "rdpxh",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X6nvw": {
+                  "fill": "$raised"
+                },
+                "Y2auo": {
+                  "fill": "$accent"
+                },
+                "I9dif": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "MwbIb",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "l572bt",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "SvJ2R",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "I6xWi",
+                      "name": "Back",
+                      "width": 16,
+                      "height": 16,
+                      "library": "lucide",
+                      "icon": "arrow-left",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "otpF2",
+                      "name": "Prevent duplicate reminders",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Create a post for happy new year"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "cHTx7",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "euA3g",
+                      "name": "Attempt 1 of 3  ·  retry",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "450",
+                      "lineHeight": 1.36,
+                      "content": "Attempt 1 of 3  ·  social-posts"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ZSsfb",
+                  "name": "Prevent duplicate reminders content",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 15,
+                  "padding": [
+                    20,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "g92upt",
+                      "name": "Sections",
+                      "width": "fill_container",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "f8vzsm",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Patch  ·  1 file",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Patch  ·  1 file"
+                            }
+                          }
+                        },
+                        {
+                          "id": "OP1bM",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Checks & review",
+                          "variant": {
+                            "state": "selected"
+                          },
+                          "descendants": {
+                            "Z7rBg": {
+                              "content": "Checks & review"
+                            }
+                          }
+                        },
+                        {
+                          "id": "FEShr",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Timeline & details",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Timeline & details"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "gISfR",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "id": "iYOBW",
+                          "type": "ref",
+                          "ref": "w5aXL",
+                          "name": "Show run in Herdr",
+                          "variant": {
+                            "state": "secondary"
+                          },
+                          "descendants": {
+                            "b3YJL5": {
+                              "content": "Show run in Herdr"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "XKV6y",
+                      "name": "Actions",
+                      "gap": "$gap",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "DIQqR",
+                          "type": "ref",
+                          "ref": "j7GX86",
+                          "name": "No automated checks",
+                          "variant": {
+                            "state": "success"
+                          },
+                          "descendants": {
+                            "jKSgu": {
+                              "icon": "pause",
+                              "fill": "$muted"
+                            },
+                            "W0ciP": {
+                              "content": "No automated checks",
+                              "fill": "$muted"
+                            }
+                          }
+                        },
+                        {
+                          "id": "t01pfJ",
+                          "type": "ref",
+                          "ref": "j7GX86",
+                          "name": "No blocking findings",
+                          "variant": {
+                            "state": "success"
+                          },
+                          "descendants": {
+                            "W0ciP": {
+                              "content": "No blocking findings"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "XVPVv",
+                      "name": "Evidence",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": "$card",
+                      "layout": "vertical",
+                      "gap": 9,
+                      "padding": "$inset",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "aN2Yi",
+                          "name": "Automated checks",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "padding": [
+                            4,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "id": "tD9JD",
+                              "type": "ref",
+                              "ref": "A8q5Ow",
+                              "name": "Automated checks",
+                              "width": "fill_container",
+                              "descendants": {
+                                "g08Gb": {
+                                  "content": "Automated checks"
+                                },
+                                "r3E89n": {
+                                  "content": "This factory has checks: []. Your review is the only gate."
+                                }
+                              }
+                            },
+                            {
+                              "id": "qMqbS",
+                              "type": "ref",
+                              "ref": "j7GX86",
+                              "name": "Skipped",
+                              "variant": {
+                                "state": "success"
+                              },
+                              "descendants": {
+                                "jKSgu": {
+                                  "icon": "pause",
+                                  "fill": "$muted"
+                                },
+                                "W0ciP": {
+                                  "content": "Skipped",
+                                  "fill": "$muted"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "KBRdS",
+                          "name": "Separator",
+                          "width": "fill_container",
+                          "height": 1,
+                          "fill": "$line"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "L86vQ",
+                          "name": "Independent review",
+                          "width": "fill_container",
+                          "gap": 14,
+                          "padding": [
+                            4,
+                            0
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "id": "e591kB",
+                              "type": "ref",
+                              "ref": "A8q5Ow",
+                              "name": "Independent review",
+                              "width": "fill_container",
+                              "descendants": {
+                                "g08Gb": {
+                                  "content": "Independent review"
+                                },
+                                "r3E89n": {
+                                  "content": "No blocking findings on this candidate."
+                                }
+                              }
+                            },
+                            {
+                              "id": "in8cu",
+                              "type": "ref",
+                              "ref": "j7GX86",
+                              "name": "Passed",
+                              "variant": {
+                                "state": "success"
+                              },
+                              "descendants": {
+                                "W0ciP": {
+                                  "content": "Passed"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "FZaoy",
+                      "name": "Shadow recommendation",
+                      "width": "fill_container",
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "cornerRadius": "$card",
+                      "layout": "vertical",
+                      "gap": 10,
+                      "padding": "$inset",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "nLYjR",
+                          "name": "SHADOW RECOMMENDATION",
+                          "fill": "$muted",
+                          "fontFamily": "$mono",
+                          "fontSize": 11,
+                          "fontWeight": "500",
+                          "letterSpacing": 1.1,
+                          "lineHeight": 1.36,
+                          "content": "SHADOW RECOMMENDATION"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Lt91e",
+                          "name": "Pair",
+                          "width": "fill_container",
+                          "gap": "$gap",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "YFJg2",
+                              "name": "Recommend",
+                              "fill": "$ink",
+                              "fontFamily": "$ui",
+                              "fontSize": "$heading",
+                              "fontWeight": "600",
+                              "letterSpacing": -0.3,
+                              "lineHeight": 1.36,
+                              "content": "Recommend"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "zFW3r",
+                              "name": "Flexible space",
+                              "width": "fill_container",
+                              "height": 1,
+                              "layout": "vertical"
+                            },
+                            {
+                              "type": "text",
+                              "id": "gs5UK",
+                              "name": "9.0 / 10   ·   threshold 8.8",
+                              "fill": "$good",
+                              "fontFamily": "$mono",
+                              "fontSize": 13,
+                              "fontWeight": "500",
+                              "lineHeight": 1.36,
+                              "content": "9.0 / 10   ·   threshold 8.8"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "LC5zH",
+                          "name": "Advisory only. Check the patch and decide whether it",
+                          "width": "fill_container",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "400",
+                          "lineHeight": 1.36,
+                          "content": "Advisory only. Check the patch and decide whether it covers offline replay.",
+                          "textGrowth": "fixed-width"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "A69Kv",
+                  "type": "ref",
+                  "ref": "wfdvt",
+                  "name": "Decision",
+                  "width": "fill_container",
+                  "descendants": {
+                    "hocXS": {
+                      "content": "Review passed"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "v3Q3z",
+          "x": 2712,
+          "y": 1600,
+          "name": "W08b  /  Request rework · Factory changed since start",
+          "context": "Request rework",
+          "width": 820,
+          "height": 700,
+          "stroke": "$line",
+          "strokeWidth": 1,
+          "strokeAlignment": "inner",
+          "fill": "$surface",
+          "cornerRadius": "$panelRadius",
+          "clip": true,
+          "children": [
+            {
+              "id": "b4apFY",
+              "type": "ref",
+              "ref": "l9mkvz",
+              "name": "Navigation",
+              "descendants": {
+                "X6nvw": {
+                  "fill": "$raised"
+                },
+                "Y2auo": {
+                  "fill": "$accent"
+                },
+                "I9dif": {
+                  "fill": "$ink",
+                  "fontWeight": "600"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "nKpwr",
+              "name": "Workspace",
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "guU6B",
+                  "name": "Workspace toolbar",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "strokeAlignment": "inner",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    22
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "o6oTWL",
+                      "name": "Collapse sidebar",
+                      "width": 17,
+                      "height": 17,
+                      "library": "lucide",
+                      "icon": "panel-left-close",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "sXCxw",
+                      "name": "Back",
+                      "width": 16,
+                      "height": 16,
+                      "library": "lucide",
+                      "icon": "arrow-left",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "CQFVR",
+                      "name": "Prevent duplicate reminders",
+                      "fill": "$ink",
+                      "fontFamily": "$ui",
+                      "fontSize": 19,
+                      "fontWeight": "600",
+                      "lineHeight": 1.34,
+                      "content": "Create a post for happy new year"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "S1g5L",
+                      "name": "Flexible space",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "ThuaB",
+                      "name": "Attempt 1 of 3  ·  retry",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "450",
+                      "lineHeight": 1.36,
+                      "content": "Attempt 1 of 3  ·  retry"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "O9YHLM",
+                  "name": "Prevent duplicate reminders content",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 15,
+                  "padding": [
+                    20,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "mAcXz",
+                      "name": "Sections",
+                      "width": "fill_container",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "nn9BF",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Patch  ·  2 files",
+                          "variant": {
+                            "state": "selected"
+                          },
+                          "descendants": {
+                            "Z7rBg": {
+                              "content": "Patch  ·  2 files"
+                            }
+                          }
+                        },
+                        {
+                          "id": "M2tm3",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Checks & review",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Checks & review"
+                            }
+                          }
+                        },
+                        {
+                          "id": "oILj7",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Timeline & details",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Timeline & details"
+                            }
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "id": "V4f69",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "id": "OlUlK",
+                          "type": "ref",
+                          "ref": "w5aXL",
+                          "name": "Show run in Herdr",
+                          "variant": {
+                            "state": "secondary"
+                          },
+                          "descendants": {
+                            "b3YJL5": {
+                              "content": "Show run in Herdr"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "pLgG7",
+                      "name": "Pair",
+                      "width": "fill_container",
+                      "gap": "$gap",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "p1OuN",
+                          "name": "Request rework",
+                          "fill": "$ink",
+                          "fontFamily": "$ui",
+                          "fontSize": "$heading",
+                          "fontWeight": "600",
+                          "letterSpacing": -0.3,
+                          "lineHeight": 1.36,
+                          "content": "Request rework"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "nF1ZL",
+                          "name": "Flexible space",
+                          "width": "fill_container",
+                          "height": 1,
+                          "layout": "vertical"
+                        },
+                        {
+                          "type": "text",
+                          "id": "Sw59l",
+                          "name": "Attempt 1 of 3",
+                          "fill": "$muted",
+                          "fontFamily": "$ui",
+                          "fontSize": "$actionText",
+                          "fontWeight": "450",
+                          "lineHeight": 1.36,
+                          "content": "Attempt 1 of 3"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "j8X5f",
+                      "name": "Sections",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "J9rw8f",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Confirmed defect",
+                          "variant": {
+                            "state": "selected"
+                          },
+                          "descendants": {
+                            "Z7rBg": {
+                              "content": "Confirmed defect"
+                            }
+                          }
+                        },
+                        {
+                          "id": "E5Wr5",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Scope change",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Scope change"
+                            }
+                          }
+                        },
+                        {
+                          "id": "F2MFhe",
+                          "type": "ref",
+                          "ref": "ZUfHk",
+                          "name": "Other",
+                          "variant": {
+                            "state": "idle"
+                          },
+                          "descendants": {
+                            "bUlPd": {
+                              "content": "Other"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "gGzEc",
+                      "type": "ref",
+                      "ref": "k51XH",
+                      "name": "What needs to change?",
+                      "width": "fill_container",
+                      "variant": {
+                        "state": "focus"
+                      },
+                      "descendants": {
+                        "Nf4wh": {
+                          "content": "What needs to change?"
+                        },
+                        "lLHpy": {
+                          "height": 94,
+                          "alignItems": "start"
+                        },
+                        "wrEh0": {
+                          "content": "Cover replay after reconnecting offline. Reusing the request ID must still keep one reminder."
+                        }
+                      }
+                    },
+                    {
+                      "id": "fBqYj",
+                      "type": "ref",
+                      "ref": "NJJAO",
+                      "name": "Notice · Factory changed since this run started",
+                      "width": "fill_container",
+                      "variant": {
+                        "state": "warning"
+                      },
+                      "descendants": {
+                        "NKIZ6": {
+                          "content": "The factory changed since this run started. Rework keeps revision af30e10…, so new workers, skills and MCP servers aren't used. To use the active factory, discard this patch and start a new run."
+                        }
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "mSnkz",
+                      "name": "The builder receives the reason and the evidence fro",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "The builder receives the reason and the evidence from this attempt. Rework uses the factory revision this run started with.",
+                      "textGrowth": "fixed-width"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "cBDon",
+                  "name": "Pinned actions",
+                  "width": "fill_container",
+                  "height": 58,
+                  "fill": "$chrome",
+                  "gap": "$gap",
+                  "padding": [
+                    12,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "E2yA3H",
+                      "name": "2 attempts left",
+                      "width": "fill_container",
+                      "fill": "$muted",
+                      "fontFamily": "$ui",
+                      "fontSize": "$actionText",
+                      "fontWeight": "400",
+                      "lineHeight": 1.36,
+                      "content": "2 attempts left",
+                      "textGrowth": "fixed-width"
+                    },
+                    {
+                      "id": "eknri",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Cancel",
+                      "variant": {
+                        "state": "secondary"
+                      },
+                      "descendants": {
+                        "b3YJL5": {
+                          "content": "Cancel"
+                        }
+                      }
+                    },
+                    {
+                      "id": "T668g",
+                      "type": "ref",
+                      "ref": "w5aXL",
+                      "name": "Request rework",
+                      "variant": {
+                        "state": "primary"
+                      },
+                      "descendants": {
+                        "vtvHt": {
+                          "content": "Request rework"
                         }
                       }
                     }

@@ -693,6 +693,17 @@ function checks(v, body, r) {
       continue;
     }
     const check = r[key];
+    if (check.skipped) {
+      entries.push(
+        record(
+          v,
+          "Automated checks",
+          "This factory has checks: []. Your review is the only gate.",
+          status("Skipped", "neutral"),
+        ),
+      );
+      continue;
+    }
     const info = [
       check.argv?.join(" "),
       title,
@@ -1348,7 +1359,8 @@ export function runActions(v, r) {
     } else {
       if (!locked) {
         if (r.state === "exhausted") status = "Attempt limit reached";
-        else if (canDecide(r, "accept")) status = "Checks passed";
+        else if (canDecide(r, "accept"))
+          status = r.check?.skipped ? "Review passed" : "Checks passed";
         else {
           blocker = acceptanceBlocker(r);
           status = blocker || "Acceptance blocked";
@@ -1465,7 +1477,7 @@ export function runActions(v, r) {
           },
           "danger",
         )
-      : status === "Checks passed"
+      : status === "Checks passed" || status === "Review passed"
         ? text(status, t.ansi2, 12)
         : note(status);
   return workFooter(v, message, ops);

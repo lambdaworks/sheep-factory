@@ -162,7 +162,7 @@ function runRow(v, r) {
   const live = ["running", "canceling", "accepting"].includes(r.state);
   const title =
     r.state === "await_gate"
-      ? "Answer gate"
+      ? "Answer question"
       : r.state === "await_owner"
         ? "Review patch"
         : live
@@ -227,8 +227,8 @@ function runRow(v, r) {
       r.title,
       subtitle,
       action,
-      ready ? "runs" : "warning",
-      ready ? t.ansi3 : t.blocked,
+      ready ? "runs" : r.question ? "question" : "warning",
+      ready ? t.ansi3 : r.question ? t.accent : t.blocked,
     );
   }
   const ended = ["failed", "canceled"].includes(r.state);
@@ -515,7 +515,11 @@ export function reconnecting(v, body, work) {
         "Attempt " + r.attempt + "  ·  " + files,
         button(
           "offline-" + r.runId,
-          r.question ? "Answer gate" : ready ? "Review patch" : "Inspect run",
+          r.question
+            ? "Answer question"
+            : ready
+              ? "Review patch"
+              : "Inspect run",
           () => {},
           "",
           true,
