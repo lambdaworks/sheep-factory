@@ -94,3 +94,26 @@ test("schedule preview works offline without file prompts or worker calls", (t) 
   assert.equal(store.db.prepare("SELECT 1 FROM schedules").get(), undefined);
   assert.equal(terminals.size, 0);
 });
+
+test("a timeout in a protected folder explains the macOS permission", async () => {
+  const { folderAccess } = await import(
+    new URL("../../mod/model.js", import.meta.url).href
+  );
+  const timeout = Error(
+    "`herdr.exec`: node took longer than 30 s and was stopped",
+  );
+  assert.match(
+    folderAccess(timeout, ["/Users/alex/Desktop/app", "/opt/cli.ts"])!.message,
+    /your Desktop folder.*Files and Folders/,
+  );
+  assert.match(
+    folderAccess(timeout, ["/Users/alex/app", "/Users/alex/Documents/cli.ts"])!
+      .message,
+    /your Documents folder/,
+  );
+  assert.equal(folderAccess(timeout, ["/Users/alex/Desktops/app"]), undefined);
+  assert.equal(
+    folderAccess(Error("Other"), ["/Users/alex/Desktop/app"]),
+    undefined,
+  );
+});

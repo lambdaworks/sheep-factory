@@ -10,7 +10,7 @@ import {
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { desktopHome, install } from "./install.ts";
+import { desktopHome, install, requireNode } from "./install.ts";
 
 export const runtimeFiles = [
   "src",
@@ -88,6 +88,7 @@ if (import.meta.main) {
   if (action === "uninstall") {
     console.log(JSON.stringify(install(desktopHome(), true)));
   } else {
+    requireNode();
     if (action !== "install-runner" && process.platform !== "darwin")
       throw Error(
         "Use macOS for the Desktop mod, or install-runner on a Linux runner.",

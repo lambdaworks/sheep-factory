@@ -1,15 +1,62 @@
-import { statSync, accessSync, constants, realpathSync } from "node:fs";
+import {
+  statSync,
+  accessSync,
+  constants,
+  readdirSync,
+  realpathSync,
+} from "node:fs";
 import { homedir } from "node:os";
-import { join, isAbsolute, sep } from "node:path";
+import { dirname, join, isAbsolute, sep } from "node:path";
 import { type HarnessType } from "../factory/harness.ts";
 import type { Store } from "../storage/store.ts";
 import { projectRoot } from "../projects/identity.ts";
+
+function managed(home: string) {
+  const nvm = join(home, ".nvm/versions/node");
+  const fnm = join(home, ".local/share/fnm/node-versions");
+  return [
+    [nvm, "bin/codex"],
+    [fnm, "installation/bin/codex"],
+  ].flatMap(([directory, path]) => {
+    try {
+      return readdirSync(directory!)
+        .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
+        .map((version) => join(directory!, version, path!));
+    } catch {
+      return [];
+    }
+  });
+}
+
+function packaged(binary: string) {
+  const suffix = join("@openai", "codex", "bin", "codex.js");
+  if (!binary.endsWith(sep + suffix)) return binary;
+  const root = dirname(dirname(binary));
+  const name = "codex-" + process.platform + "-" + process.arch;
+  const target =
+    (process.arch === "arm64" ? "aarch64" : "x86_64") +
+    (process.platform === "darwin" ? "-apple-darwin" : "-unknown-linux-musl");
+  const file = join("vendor", target, "bin", "codex");
+  for (const directory of [
+    join(root, "node_modules", "@openai", name),
+    join(dirname(root), name),
+    root,
+  ])
+    try {
+      return realpathSync(join(directory, file));
+    } catch {
+      continue;
+    }
+  throw Error("Missing Codex platform package.");
+}
+
 export function locations(home = homedir()) {
   return [
     join(home, ".local/bin/codex"),
     join(home, ".codex/packages/standalone/current/bin/codex"),
     "/opt/homebrew/bin/codex",
     "/usr/local/bin/codex",
+    ...managed(home),
   ];
 }
 
@@ -30,7 +77,7 @@ function findExecutable(
   for (const path of override ? [override] : defaults) {
     if (!isAbsolute(path)) continue;
     try {
-      const binary = realpathSync(path);
+      const binary = packaged(realpathSync(path));
       if (
         [root, storeRoot].some(
           (dir) => binary.startsWith(dir + sep) || path.startsWith(dir + sep),

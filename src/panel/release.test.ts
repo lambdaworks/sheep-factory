@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { marker, signature } from "./install.ts";
+import { marker, requireNode, signature } from "./install.ts";
 import { releaseVersion, runtimeFiles, stageRuntime } from "./release.ts";
 
 test("runtime installation preserves relative executables and installed builds", (t) => {
@@ -86,4 +86,14 @@ test("explicit Desktop home retires a legacy panel without removing the XDG copy
   assert.equal(readFileSync(join(currentMod, marker), "utf8"), signature);
   assert.equal(uninstall().dest, currentMod);
   assert.equal(existsSync(currentMod), false);
+});
+
+test("installation names the required Node version when the current one is too old", () => {
+  assert.throws(
+    () => requireNode(undefined, "22.21.1"),
+    /needs Node 24\.12\.0 or newer. This is Node 22\.21\.1/,
+  );
+  assert.throws(() => requireNode(undefined, "24.9.0"), /24\.12\.0/);
+  for (const version of ["24.12.0", "24.19.0", "26.8.1"])
+    requireNode(undefined, version);
 });

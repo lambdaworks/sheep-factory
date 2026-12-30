@@ -62,6 +62,51 @@ test("Desktop finds standalone Codex with no override or shell PATH and respects
   }
 });
 
+test("Codex installed by npm under nvm or fnm resolves to its native binary", (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "hf-npm-")));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const arch = process.arch === "arm64" ? "aarch64" : "x86_64";
+  const target =
+    arch +
+    (process.platform === "darwin" ? "-apple-darwin" : "-unknown-linux-musl");
+  const add = (prefix: string, complete = true) => {
+    const root = join(prefix, "lib/node_modules/@openai/codex");
+    const wrapper = join(root, "bin/codex.js");
+    const native = join(
+      root,
+      "node_modules/@openai",
+      "codex-" + process.platform + "-" + process.arch,
+      "vendor",
+      target,
+      "bin/codex",
+    );
+    for (const file of complete ? [wrapper, native] : [wrapper]) {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, "fixture", { mode: 0o700 });
+    }
+    mkdirSync(join(prefix, "bin"));
+    symlinkSync(wrapper, join(prefix, "bin/codex"));
+    return native;
+  };
+  const find = () =>
+    findCodex(
+      join(base, "store"),
+      join(base, "repo"),
+      "",
+      locations(base).filter((path) => path.startsWith(base)),
+    );
+  assert.equal(find(), undefined);
+  const fnm = join(base, ".local/share/fnm/node-versions");
+  const nvm = join(base, ".nvm/versions/node");
+  const last = add(join(fnm, "v24.12.0/installation"));
+  assert.equal(find(), last);
+  add(join(nvm, "v9.0.0"));
+  const newer = add(join(nvm, "v22.21.1"));
+  assert.equal(find(), newer);
+  add(join(nvm, "v24.19.0"), false);
+  assert.equal(find(), newer);
+});
+
 test("missing Core credential is distinct from an absent executable and cannot queue work", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "hf-credential-"));
   const cwd = process.cwd(),

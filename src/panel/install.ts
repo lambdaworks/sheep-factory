@@ -33,6 +33,20 @@ export function desktopHome() {
   return resolve(process.env.HERDR_APP_HOME || join(configHome, "herdr-app"));
 }
 
+export function requireNode(
+  runtimeRoot = root,
+  current = process.versions.node,
+) {
+  const { engines } = JSON.parse(
+    readFileSync(join(runtimeRoot, "package.json"), "utf8"),
+  );
+  const minimum = engines.node.slice(2);
+  if (current.localeCompare(minimum, "en", { numeric: true }) < 0)
+    throw Error(
+      `Sheep Factory needs Node ${minimum} or newer. This is Node ${current}. Switch versions and run the installer again.`,
+    );
+}
+
 export function owned(dest: string) {
   const existing = lstatSync(dest, { throwIfNoEntry: false });
   if (!existing) return false;
@@ -46,6 +60,7 @@ export function owned(dest: string) {
 }
 
 export function install(home: string, remove = false, runtimeRoot = root) {
+  if (!remove) requireNode(runtimeRoot);
   const panel = "mods/sheep-factory";
   const dest = join(home, panel);
   const existing = owned(dest);

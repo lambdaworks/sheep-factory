@@ -1,15 +1,18 @@
 import { exec, writeTextFile } from "herdr";
 import { node, cli } from "./config.js";
+import { folderAccess } from "./model.js";
 
 async function invoke(cwd, args, timeout = 30000) {
   if (!node || !cli)
     throw Error(
       "Install the Sheep Factory runtime using the release instructions, then reopen this panel.",
     );
-  const out = await exec(node, [cli, "panel", ...args], {
-    cwd,
-    timeout,
-  });
+  let out;
+  try {
+    out = await exec(node, [cli, "panel", ...args], { cwd, timeout });
+  } catch (error) {
+    throw folderAccess(error, [cwd, cli]) ?? error;
+  }
   if (out.code !== 0)
     throw Error("The factory CLI is unavailable. Check the installation.");
   const reply = JSON.parse(out.stdout);
