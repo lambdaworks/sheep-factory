@@ -9,7 +9,7 @@ export const sections = [
   ["Events", "E", 5],
   ["Blueprints", "P", 12],
   ["Gates", "G", 24],
-  ["Runners", "R", 12],
+  ["Runners", "R", 13],
   ["Imports", "C", 6],
   ["Evaluation", "V", 5],
 ] as const;
@@ -172,7 +172,7 @@ const rules: [RegExp, string, string[]?][] = [
   [/^revisions$/, "F11 F18 F40"],
   [/^(factory-|editor-controls|draft-save)/, "F02 F04 F06 F19 F20 F26 F35 T04"],
   [/^(improve|quality|change-|replay)/, "I01 I02 I05 I06 I08 V02 V05"],
-  [/^harnesses$/, "R02 R09 R10 R11 R12", ["388x700", reference]],
+  [/^harnesses$/, "R02 R09 R10 R11 R12 R13", ["388x700", reference]],
   [/^execution$/, "R01 R02 R04 R06"],
 ];
 

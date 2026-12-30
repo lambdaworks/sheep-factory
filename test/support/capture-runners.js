@@ -3,7 +3,7 @@ import { frame as work } from "./capture-work.js";
 import { factoryDestination } from "./views/factory-navigation.js";
 import { destinationKey } from "./views/project-model.js";
 export const prefix = "R",
-  count = 12;
+  count = 13;
 export function frame(v, cx, n) {
   const s = v.state;
   Object.assign(s, {
@@ -37,7 +37,15 @@ export function frame(v, cx, n) {
     };
     v.draft.task.set_value("Prevent duplicate reminders.");
     v.draft.acceptance.set_value("A retry saves one reminder.");
-    if (n > 10)
+    if (n === 13) {
+      g.required = ["foreman", "strategist", "writer", "editor"];
+      g.workers = Object.fromEntries(
+        g.required.map((name) => [
+          name,
+          { type: "codex", model: "gpt-6.3-astra", reasoningLevel: "high" },
+        ]),
+      );
+    } else if (n > 10)
       s.harnessDialog = {
         type: "claude-code",
       };

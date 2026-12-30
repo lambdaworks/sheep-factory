@@ -51,6 +51,7 @@ export function status(name, tone) {
   const t = theme();
   const [symbol, color] = {
     done: ["check", t.ansi2],
+    warning: ["error", t.ansi3],
     failed: ["error", t.blocked],
     active: ["progress", t.accent],
     waiting: ["clock", t.ansi3],
@@ -70,9 +71,9 @@ export function tab(id, name, click, selected, disabled = false) {
     .px(12);
 }
 
-export function workFooter(v, hint, actions) {
+export function workFooter(v, hint, actions, stacked = v.narrow) {
   const t = theme();
-  const bar = (v.narrow ? stack() : row().justify_between())
+  const bar = (stacked ? stack() : row().justify_between())
     .min_h(58)
     .flex_none()
     .px(16)
@@ -80,7 +81,7 @@ export function workFooter(v, hint, actions) {
     .bg(t.chrome)
     .border_t_1()
     .border_color(t.border);
-  if (hint) bar.child(v.narrow ? hint : hint.flex_1());
+  if (hint) bar.child(stacked ? hint : hint.flex_1());
   return bar.child(actions);
 }
 

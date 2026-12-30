@@ -5,7 +5,7 @@ import {
   workerRows,
   workerSummary,
   signInAction,
-  method,
+  billingHint,
 } from "./harnesses.js";
 import { startingPoint, targetDetails, directPreview } from "./entry.js";
 import { modelSummary } from "./model-picker.js";
@@ -334,7 +334,9 @@ export function intake(v, body) {
     return;
   }
   const demo = f.adapter === "demo";
-  body.gap(f.daily || f.advanced ? 12 : 21);
+  const workers = workerRows(v);
+  const compact = f.daily || f.advanced || (workers.length && v.narrow);
+  body.gap(compact ? 12 : workers.length ? 15 : 21);
   const options = row().justify_between();
   const mode = row();
   if (d.demo || demo)
@@ -352,16 +354,22 @@ export function intake(v, body) {
         ),
       );
     }
-  else
+  else {
+    const attempts = b.settings.maxAttempts + " attempts";
     mode.child(
       note(
         f.target && !f.daily && f.runner === undefined
           ? "Worker  ·  Read only"
-          : "Workers  ·  " +
-              b.settings.maxAttempts +
-              " attempts  ·  Local branch only",
+          : workers.length && v.narrow
+            ? attempts + "  ·  Local"
+            : [
+                workers.length ? "This Mac" : "Workers",
+                attempts,
+                "Local branch only",
+              ].join("  ·  "),
       ),
     );
+  }
   options.child(mode).child(
     row()
       .gap(5)
@@ -514,7 +522,7 @@ export function intake(v, body) {
     body
       .child(field("What should change?", f.task, true, "auto"))
       .child(field("How will we know it works?", f.acceptance, true, "auto"));
-    workerSummary(v, body);
+    workerSummary(v, body, workers);
     if (!d.graph.workers && !d.codex && !f.daily)
       body.child(
         notice(
@@ -522,12 +530,22 @@ export function intake(v, body) {
           "error",
         ),
       );
-    else if (!f.target && !f.advanced && !f.daily)
+    else if (!f.target && !f.advanced && !f.daily) {
+      const providers = [
+        ...new Set(
+          workers.map((w) =>
+            w.type === "claude-code" ? "Anthropic" : "OpenAI",
+          ),
+        ),
+      ];
       body.child(
         note(
-          "The foreman selects files after launch. Selected providers receive the task, project file names, selected file contents and review evidence.",
+          (sentence(providers) || "Selected providers") +
+            (providers.length === 1 ? " receives" : " receive") +
+            " the task, project file names, files selected by the foreman and review evidence.",
         ),
       );
+    }
   }
   if (f.daily)
     body.child(
@@ -670,15 +688,13 @@ export function intakeActions(v) {
     blocked || v.narrow ? "" : "⌘↩",
   );
   if (armed(v, "launch")) launch.border_2().border_color(theme().accent);
+  const workers = workerRows(v);
   const hint = f.daily
     ? s.preview
       ? "Starts paused"
       : "Preview upcoming times."
     : f.adapter === "codex"
-      ? workerRows(v).some((w) => usesKey(w.auth))
-        ? "API calls may incur charges."
-        : [...new Set(workerRows(v).map(method).filter(Boolean))].join(" · ") ||
-          "Model calls may incur charges."
+      ? billingHint(workers, v.narrow)
       : "Local branch only";
   return workFooter(
     v,
@@ -688,12 +704,13 @@ export function intakeActions(v) {
           hit?.reason
             ? theme().foreground
             : unavailable
-              ? theme().blocked
+              ? theme().ansi3
               : theme().muted,
           12,
         )
       : note(hint),
-    signInAction(v, row()).child(launch),
+    signInAction(v, row(), workers).child(launch),
+    v.narrow && (!!issue || !workers.length),
   );
 }
 

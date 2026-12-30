@@ -3,16 +3,19 @@ import { names, signIn, suggestions } from "../check.js";
 export { names };
 import { readHarnesses } from "../bridge.js";
 
-import { button, row, stack, note, text, section } from "./shared.js";
-import { title, label, rule, stackFields } from "./workflow-ui.js";
+import { button, row, stack, note, text } from "./shared.js";
+import { status as statusLabel, workList } from "./work-ui.js";
+import { title, label, link, rule, stackFields } from "./workflow-ui.js";
+import { displayName } from "./factory-navigation.js";
 import { selector } from "./selector.js";
 
 const provider = (type) => (type === "claude-code" ? "Claude" : "ChatGPT");
 export const usesKey = (auth) => auth === "native-key" || auth === "api-key";
+const subscription = (auth) => auth === "subscription" || auth === "chatgpt";
 export const method = ({ type, auth }) =>
   usesKey(auth)
     ? "API key"
-    : auth === "subscription" || auth === "chatgpt"
+    : subscription(auth)
       ? provider(type) + " subscription"
       : "";
 export function refreshHarnesses(v, cx) {
@@ -270,47 +273,90 @@ export function harnessIssue(v) {
     return v.state.data.draftIssue || "Check your workflow edits.";
   const workers = workerRows(v);
   const missing = workers.find((w) => w.status !== "Ready");
+  if (missing?.status === "Sign-in required")
+    return (
+      "Sign in to " +
+      provider(missing.type) +
+      " on This Mac to run " +
+      displayName(missing.name) +
+      "."
+    );
   if (missing) return names[missing.type] + " · " + missing.status;
   if (!workers.length && v.state.data.codex === false)
     return "Codex unavailable";
 }
-export function workerSummary(v, body) {
-  const workers = workerRows(v);
+export function billingHint(workers, narrow) {
+  if (workers.some((w) => usesKey(w.auth)))
+    return "API calls may incur charges.";
+  if (!workers.length || !workers.every((w) => subscription(w.auth)))
+    return "Model calls may incur charges.";
+  const plans = [...new Set(workers.map((w) => provider(w.type)))];
+  const plural = plans.length > 1 ? "s" : "";
+  return (
+    plans.join(" and ") +
+    (narrow
+      ? " plan" + plural
+      : " subscription" + plural + "  ·  Plan limits apply.")
+  );
+}
+function workerLine(w, compact) {
+  const ready = w.status === "Ready",
+    harness = names[w.type],
+    model = w.model || "Default";
+  const line = row()
+    .id("launch-worker-" + w.name)
+    .tooltip(
+      [w.name, harness, model, w.reasoningLevel, method(w)]
+        .filter(Boolean)
+        .join(" · "),
+    )
+    .flex_nowrap()
+    .h(compact ? 51 : 36);
+  const name = text(displayName(w.name)).font_medium().truncate();
+  if (compact)
+    line.child(
+      stack()
+        .flex_1()
+        .gap(0)
+        .child(name)
+        .child(note(harness + "  ·  " + model).truncate()),
+    );
+  else
+    line
+      .child(name.w(100))
+      .child(text(harness).w(116))
+      .child(label(model).flex_1().truncate());
+  return line.child(
+    statusLabel(
+      ready && usesKey(w.auth) ? "Ready · API key" : w.status,
+      ready ? "done" : w.status === "Checking…" ? "active" : "warning",
+    ).flex_none(),
+  );
+}
+export function workerSummary(v, body, workers) {
   if (!workers.length) return;
   const first = workers.find((w) => w.status !== "Ready") ?? workers[0];
-  const group = section("WORKERS ON THIS MAC");
-  for (const w of workers)
-    group.child(
-      row()
-        .justify_between()
-        .child(
-          stack()
-            .gap(2)
-            .flex_1()
-            .child(text(w.name + " · " + names[w.type]))
-            .child(
-              note(
-                [w.model || "Default", w.reasoningLevel]
-                  .filter(Boolean)
-                  .join(" · "),
-              ),
-            ),
-        )
-        .child(note(w.status === "Ready" ? method(w) || w.status : w.status)),
+  const header = row()
+    .justify_between()
+    .child(text("Workers on This Mac", theme().foreground, 14).font_medium())
+    .child(
+      link(
+        "manage-workers",
+        "Manage harnesses  ↗",
+        (cx) => manage(v, cx, first.type),
+        null,
+        v.state.pending,
+      ).h(20),
     );
-  group.child(
-    button(
-      "manage-workers",
-      "Manage harnesses",
-      (cx) => manage(v, cx, first.type),
-      "link",
-      v.state.pending,
-    ),
-  );
-  body.child(group);
+  const compact = v.narrow || v.workspaceWidth < 560;
+  const group = workList(workers.map((w) => workerLine(w, compact)))
+    .gap(0)
+    .px(11)
+    .py(2);
+  body.child(stack().child(header).child(group));
 }
-export function signInAction(v, actions) {
-  const worker = workerRows(v).find((w) => w.status.startsWith("Sign-in"));
+export function signInAction(v, actions, workers) {
+  const worker = workers.find((w) => w.status === "Sign-in required");
   if (worker)
     actions.child(
       button(
