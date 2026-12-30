@@ -1,0 +1,13 @@
+{
+  "title": "Sheep Factory",
+  "place": "none",
+  "overlay": { "width": 820, "height": 700 },
+  "palette": [
+    {
+      "title": "Sheep Factory",
+      "command": "mod.open",
+      "args": { "name": "sheep-factory" },
+      "words": "sheep factory herdr work delivery inbox review patch blueprint runs schedules improve quality projects"
+    }
+  ]
+}
