@@ -12,13 +12,13 @@ tar -xzf sheep-factory-VERSION.tar.gz &&
 node sheep-factory-VERSION/src/panel/release.ts install
 ```
 
-The installer prints the absolute `cli` path and places the engine under `${XDG_DATA_HOME:-$HOME/.local/share}/sheep-factory/versions`. The extracted download can be removed after installation. Open **Sheep Factory** from the command palette in a local Git checkout and follow setup. Sign in to a [worker harness](https://github.com/lambdaworks/sheep-factory/blob/main/docs/guide.md#worker-harnesses) before the first run.
+The installer prints the absolute `cli` path and places the engine under `${XDG_DATA_HOME:-$HOME/.local/share}/sheep-factory/versions`. The extracted download can be removed after installation. Open **Sheep Factory** from the command palette in a local Git checkout and follow setup. If macOS asks for access to the folder that holds your project, such as Desktop or Documents, select **Allow**. You can change this under **System Settings → Privacy & Security → Files and Folders**. Sign in to a [worker harness](https://github.com/lambdaworks/sheep-factory/blob/main/docs/guide.md#worker-harnesses) before the first run.
 
 Run the same install command from a newer release to upgrade. The installer validates the staged panel before switching it and keeps a copy of the previous mod. Keep older runtime versions while runs or scheduled agents still reference them. To remove the panel, run `node sheep-factory-VERSION/src/panel/release.ts uninstall` from an extracted release or invoke the same script by its installed path. Uninstall preserves pending work, project settings, history and runtime versions.
 
 ## Install from source
 
-Use the same [prerequisites as a release](#install-a-release). Make sure `herdr-app` and `hc` are on your `PATH`. From the Sheep Factory checkout, run `npm ci` followed by `npm run panel:install`.
+Use the same [prerequisites as a release](#install-a-release). Make sure `herdr-app` and `hc` are on your `PATH`. If the checkout is in Desktop, Documents or Downloads, allow Herdr to access that folder when macOS asks. From the Sheep Factory checkout, run `npm ci` followed by `npm run panel:install`.
 
 The installer puts the panel in `mods/sheep-factory` under your [Desktop home](#move-from-the-old-default-directory). The panel uses the Node executable and checkout from installation time. Rerun the installer after moving the checkout or changing Node.
 

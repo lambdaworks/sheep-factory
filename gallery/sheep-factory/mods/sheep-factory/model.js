@@ -543,3 +543,16 @@ export function fileGroups(paths) {
     );
   return [...groups].filter(([, files]) => files.length);
 }
+
+export function folderAccess(error, paths) {
+  if (!/took longer than/.test(String(error?.message ?? error))) return;
+  const folder = paths
+    .map((path) =>
+      /^\/Users\/[^/]+\/(Desktop|Documents|Downloads)\//.exec(path + "/"),
+    )
+    .find(Boolean)?.[1];
+  if (folder)
+    return Error(
+      `Sheep Factory took too long to respond. macOS may be blocking Herdr from your ${folder} folder. Select Allow if macOS asks, or turn on ${folder} Folder for Herdr in System Settings → Privacy & Security → Files and Folders.`,
+    );
+}
