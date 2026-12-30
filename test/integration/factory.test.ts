@@ -9,6 +9,7 @@ import {
   readdirSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -203,7 +204,7 @@ test("reject symlinks and auxiliary skill programs but allow empty resource dire
   rmSync(path, { recursive: true });
   symlinkSync(dir, path);
   assert.throws(() => resolveFactory(tree), /symbolic link/);
-  rmSync(path);
+  unlinkSync(path);
   mkdirSync(path);
   cpSync(join(example, "stages"), path, { recursive: true });
   for (const name of ["automations", "runners", "webhooks"]) {
