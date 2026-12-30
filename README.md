@@ -61,23 +61,16 @@ To add a factory, right-click a local Git space and choose **Add factory…**. F
 
 The normal install adds a sheep beside local factory spaces in your current compatible personal layout. Click it to open the project in a dedicated tab. New projects show activity and receive review notifications with task titles by default. Change **Activity & notifications** under **Factory → Settings → Defaults**. Herdr protects its built-in layouts, where the panel remains available through the palette. See [Herdr Spaces](HERDR.md#open-a-factory-from-spaces) for supported layouts and removal.
 
-## Try it without model credentials
+## Run your first task
 
-The reminders demo uses deterministic workers, so it runs offline at no cost. In a Herdr terminal, from this repository:
+Set up a factory for a local Git checkout as described above, then sign in to a [worker harness](docs/guide.md#worker-harnesses). Model workers send task data to their provider and can incur charges.
 
-```sh
-project="$(mktemp -d)/reminders"
-node src/cli.ts delivery demo "$project"
-cd "$project"
-```
+1. Choose **New run**. Describe what should change and how to verify it, then select **Start run**. You can close the panel. The run continues in the background.
+2. When the patch reaches **Needs you**, open **Review patch**. Look at the diff, the test that fails on the original code, the passing suite and the reviewer's findings.
+3. Choose **Request rework** to send it back with a reason, or **Accept** to keep the patch on a local branch.
+4. Open **Improve → Quality** to see how your decisions were scored.
 
-1. Open **Sheep Factory**. The sidebar should show **reminders**.
-2. Choose **New run → Reminders demo → Start run**. You can close the panel. The run continues in the background.
-3. When the patch reaches **Needs you**, open **Review patch**. Look at the diff, the test that fails on the original code, the passing suite and the reviewer's findings.
-4. Choose **Request rework**, then accept the second patch with **Accept**.
-5. Open **Improve → Quality** and select **Demo** to see how your decisions were scored.
-
-The [user guide](docs/guide.md#try-a-patch-without-model-credentials) explains each screen. To run the same demo from the terminal, see [Deliver a local patch](docs/guide.md#deliver-a-local-patch).
+The [user guide](docs/guide.md#review-a-run) explains each screen. To run a task from the terminal, see [Deliver a local patch](docs/guide.md#deliver-a-local-patch).
 
 ## Concepts
 
@@ -133,7 +126,9 @@ npm run verify
 | `npm run test:visual` | Capture [the responsive screen matrix](docs/plans/35-visual-verification.md) in private Desktop windows on macOS. For focused checks use `npm run test:visual -- F19 F20 W02` or preview affected screens with `npm run test:visual -- --changed --list`. |
 | `npm run test:screenshots` | Capture setup, workflow editing and YAML in a private Herdr window. Run from a graphical macOS session. PNGs named for the screens in `docs/design.pen` stay in a new `artifacts/screenshots/workflow-*` folder. |
 
-The full offline suite needs macOS, Git, Command Line Tools and access to the macOS sandbox. It uses synthetic work and local stand-ins. The live suites use real Core jobs. The Desktop tests use an isolated home and require a graphical session. Run the two live suites separately.
+The full offline suite needs macOS, Git, Command Line Tools and access to the macOS sandbox. It uses synthetic work and local stand-ins. The live suites use real Core jobs. Run the two live suites separately.
+
+On macOS, `test:desktop`, `test:visual` and `test:screenshots` open private Herdr windows in the background. They still require a graphical session and a `herdr-app` executable linked to the installed app bundle. To watch a test or use a standalone binary, pass `--foreground`, for example `npm run test:visual -- W02 --foreground`. For direct Node test runs, set `FACTORY_DESKTOP_FOREGROUND=1`.
 
 The [provider TLS probe](test/live/provider-live.ts) contacts an external host. The [SSH exercise](docs/operations.md#remote-verification) requires a second Mac. The [Codex exercise](test/live/codex-live.ts) uses real credentials and can incur charges. These three checks run only when you select them.
 

@@ -159,6 +159,7 @@ CLEANUP
       "-",
       "--no-xattrs",
       "src",
+      "test/support/demo-project.ts",
       "examples/reminders",
       "schemas",
       "package.json",
@@ -180,7 +181,7 @@ CLEANUP
   command(base + "; umask 077; tar -xzf -", archive);
   command(
     base +
-      `; ${cli} delivery demo reminders >/dev/null; cd reminders
+      `; node ${dir}/test/support/demo-project.ts reminders >/dev/null; cd reminders
  cat > observe.test.mjs <<'JS'
 import test from "node:test";
 test("leave time for the remote observer",()=>new Promise(done=>setTimeout(done,16000)));

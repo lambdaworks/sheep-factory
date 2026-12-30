@@ -1,7 +1,6 @@
 import { CommandError, id } from "../contract.ts";
 import { Store } from "../storage/store.ts";
 import { RevisionError } from "../factory/revisions.ts";
-import { benchmarkDemo } from "./demo.ts";
 import { liveCommand } from "./live.ts";
 import { previewBenchmark } from "./plan.ts";
 import {
@@ -13,7 +12,6 @@ import {
 
 export async function benchmarkCommand(root: string, args: string[]) {
   const [cmd, key, suite, candidate, base] = args;
-  if (cmd === "demo" && key && args.length === 2) return benchmarkDemo(key);
   const store = new Store(root);
   try {
     if (cmd === "live") return await liveCommand(store, args.slice(1));
@@ -30,7 +28,7 @@ export async function benchmarkCommand(root: string, args: string[]) {
       return previewBenchmark(store, id(key), suite, candidate);
     throw new CommandError(
       "invalid",
-      "Use benchmark demo DIR, plan SUITE [CANDIDATE [BASELINE]], run ID SUITE CANDIDATE [BASELINE], compare ID SUITE, list, show ID, cancel ID or live.",
+      "Use benchmark plan SUITE [CANDIDATE [BASELINE]], run ID SUITE CANDIDATE [BASELINE], compare ID SUITE, list, show ID, cancel ID or live.",
     );
   } catch (e) {
     if (e instanceof RevisionError)

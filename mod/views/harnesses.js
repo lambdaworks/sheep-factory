@@ -248,8 +248,7 @@ export function workerRows(v) {
   const s = v.state,
     g = launchGraph(v),
     f = v.draft;
-  if (!g?.workers || f.runner !== undefined || f.daily || f.adapter === "demo")
-    return [];
+  if (!g?.workers || f.runner !== undefined || f.daily) return [];
   const target =
     f.target?.worker === g.entryOptions?.foreman && f.target?.worker
       ? undefined

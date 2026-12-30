@@ -1,7 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
@@ -15,6 +24,62 @@ import {
   resolveScreen,
 } from "../support/visual-plan.ts";
 import { comparePanel } from "../support/visual.ts";
+import { desktopLaunch } from "../support/desktop.ts";
+
+test("macOS starts a separate background app with the private test home", (t) => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "private desktop-")));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const bundle = join(home, "Herdr.app");
+  const dir = join(bundle, "Contents", "MacOS");
+  mkdirSync(dir, { recursive: true });
+  const binary = join(home, "herdr-app");
+  writeFileSync(join(dir, "Herdr"), "");
+  symlinkSync(join(dir, "Herdr"), binary);
+  const env = { HERDR_APP_HOME: home, HC_SESSION: "private" };
+  const launch = desktopLaunch(binary, env, "darwin", "0");
+  assert.equal(launch.command, "/usr/bin/open");
+  assert.deepEqual(launch.args, [
+    "-n",
+    "-g",
+    "-W",
+    "--env",
+    "HERDR_APP_HOME=" + home,
+    "--env",
+    "HC_SESSION=private",
+    bundle,
+  ]);
+  assert.equal(launch.background, true);
+  assert.deepEqual(desktopLaunch(binary, env, "darwin", "1"), {
+    command: binary,
+    args: [],
+    background: false,
+  });
+  assert.equal(desktopLaunch(binary, env, "linux", "0").command, binary);
+  assert.throws(
+    () => desktopLaunch(process.execPath, env, "darwin", "0"),
+    /--foreground/,
+  );
+});
+
+test("desktop scripts pass foreground mode to the tests without consuming screen IDs", () => {
+  const run = (...flags: string[]) =>
+    execFileSync(
+      process.execPath,
+      [
+        "scripts/desktop.mjs",
+        "-p",
+        "process.env.FACTORY_DESKTOP_FOREGROUND + ':' + process.argv.slice(1)",
+        "W02",
+        ...flags,
+      ],
+      {
+        encoding: "utf8",
+        env: { ...process.env, FACTORY_DESKTOP_FOREGROUND: "0" },
+      },
+    ).trim();
+  assert.equal(run(), "0:W02");
+  assert.equal(run("--foreground"), "1:W02");
+});
 
 test("targeted captures keep qualified IDs distinct and share only compatible homes", () => {
   const [run] = visualPlan([

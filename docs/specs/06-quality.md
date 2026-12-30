@@ -85,7 +85,7 @@ sequenceDiagram
     end
 ```
 
-The CLI and Desktop use the same [report](../../src/quality/report.ts). Filter by project checkout, task type, revision prefix, evaluator and inclusive UTC start dates. Demo and production are separate. Offline benchmarks have a dedicated [comparison report](07-improvement.md#iteration-08-benchmarks) in Improve. They contribute no delivery events or quality labels. A linked replacement retains its logical task key and prior builder failures. Each run contributes its own costs to its start-date window. Median review time covers all decided gates. Later corrections remain separate from original labels.
+The CLI and Desktop use the same [report](../../src/quality/report.ts). Filter by project checkout, task type, revision prefix, evaluator and inclusive UTC start dates. Production and test fixture (demo) runs are separate. Offline benchmarks have a dedicated [comparison report](07-improvement.md#iteration-08-benchmarks) in Improve. They contribute no delivery events or quality labels. A linked replacement retains its logical task key and prior builder failures. Each run contributes its own costs to its start-date window. Median review time covers all decided gates. Later corrections remain separate from original labels.
 
 The built-in `herdr-checks-v1` task classifier marks a task clean only on the first attempt with a passing nonempty suite, no blocking findings and a reproduced failure when a base comparison exists. Other task models require an explicit opt-in and a Codex delivery. The coordinator schedules one background Core job. Limit the prompt to 64 KiB, the invocation to the shorter of 30 seconds and the stage limit, and the request to a 60-second window. Missing provider costs stay unknown until the owner records a total. A timeout, unavailable worker, invalid classification or disabled scorer leaves the owner decision intact.
 
@@ -103,6 +103,6 @@ Group the filtered report by UTC start month. Reuse the report's first-pass and 
 
 ## Desktop drill-down
 
-Show first-pass acceptance, agreement and false positives with selectable numerators and denominators. Keep production and demo cohorts separate. Default to all dates. **Last 30 days** sets an inclusive UTC range ending today. Show the selected scope even when Filters is collapsed.
+Show first-pass acceptance, agreement and false positives with selectable numerators and denominators. Desktop shows production deliveries only. Default to all dates. **Last 30 days** sets an inclusive UTC range ending today. Show the selected scope even when Filters is collapsed.
 
 A proposal opens Quality with its full revision, task type and known evaluator. Before approval use the base. After approval use the approved revision, including when it was later undone. Clear prior dates and metric selections when following this link. Quality covers matching deliveries across generations. The proposal's production follow-up uses its own generation and observation window.

@@ -16,6 +16,8 @@ import { Store } from "../../src/storage/store.ts";
 import { create } from "../../src/delivery/engine.ts";
 import { register } from "../../src/delivery/coordinator.ts";
 import { load } from "../../src/delivery/records.ts";
+import { demoTask } from "../../src/delivery/demo.ts";
+import { demoProject } from "../support/demo-project.ts";
 
 test("panel closes mid-run, reopens, requests rework and retains only the second tree", async (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "hf-panel-")));
@@ -33,8 +35,8 @@ test("panel closes mid-run, reopens, requests rework and retains only the second
       }),
     );
   }
-  call(root, "delivery", "demo", project);
-  call(root, "delivery", "demo", other);
+  demoProject(env.SHEEP_FACTORY_HOME, project);
+  demoProject(env.SHEEP_FACTORY_HOME, other);
   const snapshot = (id?: string) =>
     call(project, "panel", "snapshot", ...(id ? [id] : [])).result;
   const view = snapshot();
@@ -47,7 +49,7 @@ test("panel closes mid-run, reopens, requests rework and retains only the second
     base: view.base,
     revision: view.activeRevision,
     runId: "retry",
-    task: view.demo,
+    task: demoTask,
     taskType: "Bug fix",
     adapter: "demo",
   };

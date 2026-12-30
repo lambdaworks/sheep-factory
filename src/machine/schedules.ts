@@ -107,7 +107,7 @@ export function previewDelivery(store: Store, key: string, input: unknown) {
       typeof input === "object" &&
       "adapter" in input &&
       (input.adapter === "demo" || input.adapter === "codex"),
-    "Choose demo or Codex.",
+    "Choose Codex.",
   );
   checkScheduleId(store, key);
   const spec = specFor(store, input);

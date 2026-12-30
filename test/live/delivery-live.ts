@@ -12,6 +12,7 @@ import { resolveFactory } from "../../src/factory/resolve.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { Store } from "../../src/storage/store.ts";
 import { git } from "../../src/delivery/git.ts";
+import { demoProject, demoRun } from "../support/demo-project.ts";
 
 test("real Core delivers the reviewed tree through the CLI", async (t) => {
   const root = realpathSync(
@@ -23,14 +24,15 @@ test("real Core delivers the reviewed tree through the CLI", async (t) => {
   function cli(...args: string[]) {
     return JSON.parse(
       execFileSync(process.execPath, [path, "delivery", ...args], {
-        cwd: args[0] === "demo" ? root : project,
+        cwd: project,
         env,
         encoding: "utf8",
         timeout: 60000,
       }),
     );
   }
-  const { base } = cli("demo", project);
+  const home = env.SHEEP_FACTORY_HOME;
+  const { base } = demoProject(home, project);
   const originalProject = project;
   t.after(() => {
     for (project of new Set([originalProject, project])) {
@@ -52,7 +54,8 @@ test("real Core delivers the reviewed tree through the CLI", async (t) => {
     }
     rmSync(root, { recursive: true, force: true });
   });
-  const r = cli("start", "fix", "--demo");
+  demoRun(home, project, "fix");
+  const r = cli("resume", "fix");
   assert.equal(r.state, "await_owner");
   assert.equal(r.regression.exit, 1);
   assert.equal(r.check.exit, 0);
@@ -87,9 +90,10 @@ test("real Core delivers the reviewed tree through the CLI", async (t) => {
   git(project, "add", "slow.test.mjs");
   git(project, "commit", "-qm", "Slow test for cancellation");
   const original = git(project, "rev-parse", "HEAD");
+  demoRun(home, project, "interrupt");
   const observer = spawn(
     process.execPath,
-    [path, "delivery", "start", "interrupt", "--demo"],
+    [path, "delivery", "resume", "interrupt"],
     { cwd: project, env },
   );
   const exit = once(observer, "exit");
@@ -124,7 +128,8 @@ test("real Core delivers the reviewed tree through the CLI", async (t) => {
     store.close();
   }
   project = branched;
-  const branch = cli("start", "branches", "--demo");
+  demoRun(home, project, "branches");
+  const branch = cli("resume", "branches");
   assert.equal(branch.state, "await_owner", branch.reason);
   const visits = new Map<string, string>(
     branch.visits.map((v: { name: string; session: string }) => [

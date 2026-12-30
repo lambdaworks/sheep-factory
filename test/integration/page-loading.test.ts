@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { git } from "../../src/delivery/git.ts";
-import { demoCommit, seed } from "../../src/delivery/demo.ts";
+import { seed } from "../../src/delivery/demo.ts";
 import { bindFactory, importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { panelCommand } from "../../src/panel/bridge.ts";
@@ -62,17 +62,24 @@ test("page reads return the same data as a full snapshot, and commit results fol
     );
 
   const first = read("snapshot");
-  assert.ok(first.demo);
+  assert.equal(first.demo, undefined);
   assert.equal(first.committed.status, "current");
   assert.ok(first.graph.stages.every((s: any) => s.promptSource));
+  assert.equal(
+    commitCache(store, first.base)("probe", () => "first"),
+    "first",
+  );
   const file = join(state, "commit-cache", store.projectId + ".json");
   assert.equal(JSON.parse(readFileSync(file, "utf8")).commit, first.base);
   git(project, "rm", "-q", "reminders.mjs");
-  git(project, "commit", "-qm", "Remove the demo file");
+  git(project, "commit", "-qm", "Remove the reminders file");
   const second = read("snapshot");
   assert.notEqual(second.base, first.base);
-  assert.equal(second.demo, null, "A new commit must not reuse old results");
-  assert.equal(demoCommit(project, first.base), true);
+  assert.equal(
+    commitCache(store, second.base)("probe", () => "second"),
+    "second",
+    "A new commit must not reuse old results",
+  );
 
   const cached = commitCache(store, second.base);
   assert.throws(() =>

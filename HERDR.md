@@ -2,7 +2,7 @@
 
 ## Install a release
 
-Use Apple Silicon macOS, Herdr Desktop with Herdr Core, Node 24.12 or newer and Git. The local worker sandbox must be available. The reminders demo runs without model credentials.
+Use Apple Silicon macOS, Herdr Desktop with Herdr Core, Node 24.12 or newer and Git. The local worker sandbox must be available.
 
 Download the versioned `sheep-factory-VERSION.tar.gz` and `SHA256SUMS` from the same Sheep Factory release. In the directory containing both files, substitute the published version and run:
 
@@ -12,15 +12,7 @@ tar -xzf sheep-factory-VERSION.tar.gz &&
 node sheep-factory-VERSION/src/panel/release.ts install
 ```
 
-The installer prints the absolute `cli` path and places the engine under `${XDG_DATA_HOME:-$HOME/.local/share}/sheep-factory/versions`. The extracted download can be removed after installation. To try the offline demo, set `cli` to the printed path in a Herdr terminal and run:
-
-```sh
-project="$(mktemp -d)/reminders"
-node "$cli" delivery demo "$project"
-cd "$project"
-```
-
-Open **Sheep Factory** from the command palette, choose **New run → Reminders demo**, then **Start run**. Open **Review patch** when the run appears in Work.
+The installer prints the absolute `cli` path and places the engine under `${XDG_DATA_HOME:-$HOME/.local/share}/sheep-factory/versions`. The extracted download can be removed after installation. Open **Sheep Factory** from the command palette in a local Git checkout and follow setup. Sign in to a [worker harness](docs/guide.md#worker-harnesses) before the first run.
 
 Run the same install command from a newer release to upgrade. The installer validates the staged panel before switching it and keeps a copy of the previous mod. Keep older runtime versions while runs or scheduled agents still reference them. To remove the panel, run `node sheep-factory-VERSION/src/panel/release.ts uninstall` from an extracted release or invoke the same script by its installed path. Uninstall preserves pending work, project settings, history and runtime versions.
 
@@ -71,6 +63,6 @@ SHEEP_FACTORY_RELEASE_PREVIEW="$PWD/gallery/preview.png" node --test test/live/p
 npm run release:herdr -- 0.1.0-rc.1
 ```
 
-Commit the reviewed code and preview before building. The builder packages files from the checked-out commit and writes the checksummed archive and a separate `gallery/sheep-factory/` folder under `artifacts/releases/VERSION/`. The archive includes the locked production dependencies. Test it using the install instructions above from outside the source tree. Verify a credential-free demo, then test an upgrade and uninstall while keeping the same Factory state. Check Desktop runner discovery with a saved SSH machine before advertising remote support.
+Commit the reviewed code and preview before building. The builder packages files from the checked-out commit and writes the checksummed archive and a separate `gallery/sheep-factory/` folder under `artifacts/releases/VERSION/`. The archive includes the locked production dependencies. Test it using the install instructions above from outside the source tree. Verify a worker run in a fresh checkout, then test an upgrade and uninstall while keeping the same Factory state. Check Desktop runner discovery with a saved SSH machine before advertising remote support.
 
 For public distribution, LambdaWorks must approve the code, license and third-party notices. Review the source history before changing repository visibility. A separate public distribution repository can start with the approved archive and Gallery folder. Publish the archive and checksum together, put the generated Gallery folder on the default branch and add the `herdr-mod` topic. The Gallery lists community mods.

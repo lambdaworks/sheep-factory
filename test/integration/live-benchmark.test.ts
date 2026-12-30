@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parse, stringify } from "yaml";
 import { workspace } from "../support/checkout.ts";
-import { benchmarkDemo } from "../../src/benchmark/demo.ts";
+import { benchmarkDemo } from "../support/benchmark-fixture.ts";
 import { showLive, listLive } from "../../src/benchmark/live.ts";
 import { review } from "../../src/activation/service.ts";
 import { active, importFactory } from "../../src/factory/revisions.ts";

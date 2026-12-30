@@ -33,23 +33,15 @@ To distribute runs, [configure the project's checkout on each Herdr runner](oper
 
 Press **⌘/** for shortcuts. Use **⌥⌘1**, **⌥⌘2** and **⌥⌘3** for Work, Factory and Improve. **⇧⌘N** opens New run or setup. The panel updates automatically. **⌘R** checks immediately. **Esc** or **⌥⌘B** goes back one step. Buttons show their own shortcut after the label, and tooltips show it for icons and run tabs. In a review, **⌘1** to **⌘9** open the tabs, **⌘E** opens **Request rework** and **⌘⌫** opens **Discard**. In the reason form, **⌘↩** submits and **Esc** cancels. Press **⌘↩** twice to accept, or twice on New run to start the run.
 
-### Try a patch without model credentials
+### Review a run
 
-In a local Herdr terminal, start from this repository and create a separate example checkout. The CLI and Desktop must use the same factory state directory. For the default configuration, leave `SHEEP_FACTORY_HOME` unset in both processes.
+Open **New run**, describe what should change and how to verify it, and select **Start run**. Close the overlay at any point. A detached coordinator continues the work.
 
-```sh
-project="$(mktemp -d)/reminders"
-node src/cli.ts delivery demo "$project"
-cd "$project"
-```
-
-1. Open **Sheep Factory**. The project name in the sidebar should be **reminders**.
-2. Open **New run**, choose **Reminders demo**, select **Start run**. Close the overlay at any point. A detached coordinator continues the work.
-3. Reopen the same project. **Work → Inbox** shows deliveries in progress. A patch moves to **Needs you** when it is ready for review.
-4. Select **Review patch**. Expand the new test with **Show** or open **Full diff**. In **Checks & review**, inspect the reproduced failure on the base commit, the passing candidate suite and the independent review.
-5. Choose **Request rework** in the footer. Select **Confirmed defect**, enter `Test offline replay` and submit the request.
-6. Inspect the second patch and choose **Accept**. The retained branch appears in the detail view. The timeline keeps both decisions.
-7. Open **Improve → Quality** and select **Demo**. The first patch earned a recommendation and you requested a correction. Select **False positives** to inspect the first diff and its checks.
+1. **Work → Inbox** shows deliveries in progress. A patch moves to **Needs you** when it is ready for review.
+2. Select **Review patch**. Expand a new test with **Show** or open **Full diff**. In **Checks & review**, inspect the reproduced failure on the base commit, the passing candidate suite and the independent review.
+3. To send the patch back, choose **Request rework**, select a reason such as **Confirmed defect**, describe the correction and submit.
+4. Inspect the next patch and choose **Accept**. The retained branch appears in the detail view. The timeline keeps both decisions.
+5. Open **Improve → Quality**. Select **False positives** to inspect patches that earned a recommendation but still needed a correction.
 
 During a delivery, **View live** opens numbered progress. After acceptance, **Retained branch** shows where to find the local result. While writing feedback, open **Patch** or **Checks & review**, then choose **Return to feedback** to continue writing.
 
@@ -98,7 +90,7 @@ Open **Factory → Workflow**. Select a stage to edit its prompt and expected ou
 
 Choose **Edit routes** on a stage to add a condition, choose a destination or change the order. The first match wins. A single route with an empty condition always runs. Use **Source** to define nested scopes and change the structure of a branched workflow. A child returns its summary to the enclosing worker. Off-path stages remain editable. **Timeline & details** shows the recorded route, evidence and worker sessions. A missing match or repeated loop pauses delivery for inspection.
 
-The original Scope → Build → Review example keeps its existing revision. Reimport an older extended workflow to enable session tracking. Run `node src/cli.ts delivery probe` to check `sessionSupport`. Codex can make additional calls to assess conditions and summarize children. In the reminders demo, every condition matches unless it begins with the word `Never`. This deterministic rule lets the fixture exercise route order.
+The original Scope → Build → Review example keeps its existing revision. Reimport an older extended workflow to enable session tracking. Run `node src/cli.ts delivery probe` to check `sessionSupport`. Codex can make additional calls to assess conditions and summarize children.
 
 In **Factory → Workers**, search by name, role or stage. Selecting a worker keeps its assignments intact. **Create worker** adds an unassigned worker. To remove one, open **… → Delete worker**. Choose a replacement for any assigned stages, then confirm which files to remove. The foreman is required.
 
@@ -185,17 +177,18 @@ Run `npm run panel:uninstall` from this repository. Updates and removal move the
 
 ## Deliver a local patch
 
-Use Node 24.12 or newer, macOS with `sandbox-exec`, Git and a running Herdr Core with `hc` on PATH. Run this from the factory repository in one shell. The demo creates a separate Git project, copies the [example factory](../examples/reminders/factory.yaml) to its `.factory/` folder, binds that copy and uses deterministic workers. It needs no model credentials.
+Use Node 24.12 or newer, macOS with `sandbox-exec`, Git and a running Herdr Core with `hc` on PATH. Run this in a checkout with a bound factory, after signing in to a [worker harness](#worker-harnesses). Workers send task data to their model provider and can incur charges.
 
 ```sh
-npm ci
-cli="$PWD/src/cli.ts"
-export SHEEP_FACTORY_HOME="$(mktemp -d)"
-project="$(mktemp -d)/reminders"
+cli=/absolute/path/to/sheep-factory/src/cli.ts
 node "$cli" delivery probe
-node "$cli" delivery demo "$project"
-cd "$project"
-node "$cli" delivery start retry --demo
+node "$cli" delivery start retry --workers <<'JSON'
+{
+  "task": "Deduplicate saves after retrying a lost response.",
+  "acceptance": "Saving the same request ID twice creates one reminder.",
+  "seconds": 600
+}
+JSON
 node "$cli" delivery show retry
 ```
 
@@ -207,7 +200,7 @@ Use the displayed `gate.gateId` in place of each placeholder. Rework opens a fre
 node "$cli" delivery rework retry FIRST_GATE_ID "Cover replay after reconnecting offline"
 node "$cli" delivery history retry
 node "$cli" delivery accept retry SECOND_GATE_ID
-git diff HEAD herdr/fix-duplicate-reminders-after-retrying-a
+git diff HEAD "$(node "$cli" delivery show retry | jq -r .branch)"
 node "$cli" delivery cleanup retry
 ```
 
@@ -223,13 +216,13 @@ Acceptance keeps the patch on a local branch named after the worktree. If that n
 
 ### Inspect quality
 
-Reinstall the panel after upgrading with `npm run panel:install`. **Improve → Quality** starts with production deliveries in the current project. Switch to **Demo** for deterministic runs. The [Quality overview](images/33-quality.png) shows first pass, agreement and the number of false positives. Select **False positives** or **Agreement** to inspect the contributing patches. **All metrics and deliveries** shows trends, costs, coverage gaps and links to each numerator and denominator. Choose **Last 30 days** for an inclusive UTC window or open **Filters** to set task type, revision prefix, evaluator and dates. A dash means the ratio has no denominator.
+Reinstall the panel after upgrading with `npm run panel:install`. **Improve → Quality** starts with production deliveries in the current project. The [Quality overview](images/33-quality.png) shows first pass, agreement and the number of false positives. Select **False positives** or **Agreement** to inspect the contributing patches. **All metrics and deliveries** shows trends, costs, coverage gaps and links to each numerator and denominator. Choose **Last 30 days** for an inclusive UTC window or open **Filters** to set task type, revision prefix, evaluator and dates. A dash means the ratio has no denominator.
 
 Use the CLI from the target checkout. Replace the example IDs with IDs from `delivery list`. The commands below use the absolute CLI path saved in `$cli` above.
 
 ```sh
 node "$cli" quality report
-node "$cli" quality report --cohort=demo --evaluator=checks-v1 --from=2026-01-01
+node "$cli" quality report --cohort=production --evaluator=checks-v1 --from=2026-01-01
 node "$cli" quality show retry
 ```
 
@@ -242,7 +235,7 @@ node "$cli" quality correct accepted-run "Reverted after a regression"
 node "$cli" quality cost accepted-run 1 0.37
 ```
 
-The [shadow evaluator](specs/06-quality.md) runs locally when the pinned revision sets `x-herdr.shadowThreshold`. The [example task scorer](../examples/reminders/scorers/delivery/scorer.md) also runs locally. Older imports keep their original files. Run the demo in a fresh checkout to try the new example.
+The [shadow evaluator](specs/06-quality.md) runs locally when the pinned revision sets `x-herdr.shadowThreshold`. The [example task scorer](../examples/reminders/scorers/delivery/scorer.md) also runs locally. Older imports keep their original files. Import the example again to use the new scorer.
 
 Set `SHEEP_FACTORY_SCORING=off` in the launching environment to disable scoring independently. Imported Codex scorers require explicit opt-in with `SHEEP_FACTORY_MODEL_SCORES=1` in the environment recording the final decision. This permits one additional model request for the task and one for each stage result a scorer targets. A task request contains the task, patch, checks and reviews. A stage or worker request contains the task, that output and check facts. It can incur charges. The input and time limits are described in the [quality specification](specs/06-quality.md).
 
@@ -276,32 +269,28 @@ Omit the draft flag for exploratory replay. To supply a [project protocol](specs
 
 ### Compare builder behavior
 
-Run this from the factory repository on macOS. The demo creates a fresh checkout and two example factories. It uses a deterministic offline Node builder. No credentials or running Herdr session are needed.
+Add an [offline benchmark suite](specs/04-factory.md#offline-benchmark-suites) to your factory. A suite uses a deterministic Node builder, so it needs no credentials or running Herdr session. Copy the factory folder to `candidate`, change an instruction, then compare the copy with the active revision. Replace `records` with your suite name.
 
 ```sh
-cli="$PWD/src/cli.ts"
-project="$(mktemp -d)/records"
-node "$cli" benchmark demo "$project"
-cd "$project"
-node "$cli" factory import baseline --bind
+cli=/absolute/path/to/sheep-factory/src/cli.ts
 candidate=$(node "$cli" factory import candidate | jq -r .revision)
 node "$cli" benchmark run record-policy records "$candidate" | jq .report
 node "$cli" benchmark show record-policy | jq '{plan, trials}'
 ```
 
-The candidate adds one instruction to `workers/builder/skills/retry/SKILL.md`. Two tasks exercise lost replies and overlapping address books. Both versions run twice per task, with the starting order reversed for the second repeat. Expect two wins, no check regressions and zero model cost. This measures the fixture builder. It provides no estimate of live Codex performance.
+Both versions run each task the configured number of times, with the starting order reversed on each repeat. The result measures the suite's builder. It provides no estimate of live Codex performance.
 
 Open **Improve → Experiments** in that checkout and select the experiment to [review paired results](images/33-change.png). Use **Cancel benchmark** during a run or run `node "$cli" benchmark cancel record-policy` from another terminal in the same checkout with the same CLI path. Completed trials stay visible. List earlier experiments with `node "$cli" benchmark list`.
 
-For your own project, see the [suite format](specs/04-factory.md#offline-benchmark-suites). Import both factories. Use `benchmark run ID SUITE CANDIDATE [BASELINE]` with a new experiment ID, a suite directory name and full revision digests. The baseline defaults to the active revision. Passing both digests lets you compare two imports without binding either one. Inspect the [eligibility rules](specs/07-improvement.md#iteration-08-benchmarks) before interpreting the result. No result switches the active revision.
+To compare two imports, use `benchmark run ID SUITE CANDIDATE [BASELINE]` with a new experiment ID, a suite directory name and full revision digests. The baseline defaults to the active revision. Passing both digests lets you compare two imports without binding either one. Inspect the [eligibility rules](specs/07-improvement.md#iteration-08-benchmarks) before interpreting the result. No result switches the active revision.
 
 A suite can also compare [two named builder configurations](specs/04-factory.md#named-configurations). Run `benchmark plan SUITE` to see the expected trials and limits, then `benchmark compare ID SUITE` to start. The offline builder makes no model requests.
 
 ### Approve and undo a local change
 
-Run the [benchmark example](#compare-builder-behavior) in a fresh checkout to try this without model credentials. Use a benchmark recorded against the active revision in iteration 09 or later. Earlier experiments remain available as evidence and need a new run to pin the active generation.
+Start from a [benchmark](#compare-builder-behavior) recorded against the active revision in iteration 09 or later. Earlier experiments remain available as evidence and need a new run to pin the active generation.
 
-1. Open **Work → Inbox** and select **Review change** for the eligible comparison. The same comparison appears in [Improve → Suggestions](images/33-suggestions.png) and **Improve → Experiments**. Read the diff, cases, results, limits and rollback target. The example measures only its offline builder.
+1. Open **Work → Inbox** and select **Review change** for the eligible comparison. The same comparison appears in [Improve → Suggestions](images/33-suggestions.png) and **Improve → Experiments**. Read the diff, cases, results, limits and rollback target. The comparison measures only the suite's offline builder.
 2. Choose **Review improvement** and inspect the repository changes. **Save & activate** approves the exact revision for future runs. With **Save only**, return to **History → Review approval** to finish. To decline, choose **Reject**, enter a reason and confirm **Reject change**. Refresh and compare again if the base or evidence changed. Queued runs keep their original revisions.
 3. Approval opens **Activation follow-up**. Return through **Improve → Suggestions → Decided** for the owner decision and production outcomes. **View quality** opens the approved revision. Use **Factory → History** to inspect the active generation and undo target. Production reports count the first labeled candidate per logical task with the same task type and evaluator. The optional protocol field `observationWindow` sets the rolling sample size and defaults to `minPairs`. Alerts list affected tasks and never trigger an automatic change.
 4. Choose **Undo** on the current activation or **Undo to …** in History. This restores the previous revision and increments the generation again. It remains available while follow-up is pending. If evidence is missing, restore the displayed revision before retrying.
@@ -356,7 +345,7 @@ Check your account with `codex login status`. Run `node src/cli.ts delivery prob
 
 The probe reports the resolved executable in `codex` and checks isolation and startup in `supported`. It makes no model request and prints no secrets. If neither sign-in method is available, Factory stops before queueing work.
 
-`--codex` sends task data, project file names, selected file contents, resolved instructions and review evidence to the configured model. It can incur API charges. The example below targets the untouched reminders checkout after closing the demo. It caps each subprocess at 90 seconds. The factory limits builder attempts. Neither limit is a spending cap.
+`--codex` sends task data, project file names, selected file contents, resolved instructions and review evidence to the configured model. It can incur API charges. The example below caps each subprocess at 90 seconds. The factory limits builder attempts. Neither limit is a spending cap.
 
 ```sh
 node "$cli" delivery start retry-model --codex <<'JSON'
@@ -374,7 +363,7 @@ Omit the old `files` field from launch and schedule requests. The foreman select
 
 Use Node 24.12 or newer and run `npm ci` once. Validation and imports work offline after installation. The [example](../examples/reminders/factory.yaml) defines a foreman, builder and reviewer. The builder overrides a shared retry skill.
 
-Run this demo in a subshell to keep the example binding separate from your usual state directory.
+Run these commands in a subshell to keep the example binding separate from your usual state directory.
 
 ```sh
 (
@@ -431,7 +420,7 @@ Use Node 24.12 or newer on macOS with a running Herdr Core and `hc` on PATH. Run
 
 ```sh
 node src/cli.ts capabilities
-id="demo-$(uuidgen)"
+id="job-$(uuidgen)"
 node src/cli.ts start "$id" --lose-reply
 node src/cli.ts wait "$id"
 node src/cli.ts start "$id"

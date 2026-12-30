@@ -1645,7 +1645,7 @@ export default class Factory extends View {
     }
     this.navigate(cx, "New run");
     if (this.state.page !== "New run") return;
-    this.newDraft(r.adapter);
+    this.newDraft();
     this.draft.copiedFrom = {
       runId: r.runId,
       title: task.task.split("\n")[0],
@@ -1669,14 +1669,14 @@ export default class Factory extends View {
     if (this.draft || this.sync(cx)) return;
     this.navigate(cx, "New run");
     if (this.state.page !== "New run") return;
-    this.newDraft(r.adapter);
+    this.newDraft();
     this.draft.replaces = r.runId;
     this.fillDraft(r.taskType, r.task);
     cx.notify();
   }
-  newDraft(adapter = this.state.data?.demo ? "demo" : "codex") {
+  newDraft() {
     this.draft = {
-      adapter: adapter === "demo" ? "demo" : "codex",
+      adapter: "codex",
       runId: newId(),
       scheduleName: InputState.new({ placeholder: "daily-check" }),
       time: InputState.new({ value: "09:00" }),

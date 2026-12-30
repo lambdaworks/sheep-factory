@@ -244,7 +244,7 @@ export function executionTabs(v, body, w, modelSettings) {
               : "Read only"),
         ),
       )
-      .child(fact(v, "Network", "Demo offline · Workers use HTTPS"))
+      .child(fact(v, "Network", "Workers use HTTPS"))
       .child(fact(v, "Computer use", "Off"))
       .child(
         fact(

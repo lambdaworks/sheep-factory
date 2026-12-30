@@ -153,21 +153,20 @@ node "$cli" schedule pause "$id"
 
 Select **Preview conversion** on a local UTC Codex task. Review the exact file, including private task text, acceptance criteria and any bug ID. **Create private draft** opens Automations. The CLI equivalent is `node "$cli" schedule convert "$id" "$review"` using the local preview’s `convert.review` value. Finish any existing factory draft first.
 
-Only saving the reviewed draft writes the file. The original schedule keeps its current state until activation. Activation pauses schedules pinned to the previous generation. Return to **Work → Schedules** to authorize the new trigger. Local history stays under the original ID. Local wall-time, demo, benchmark and restricted tasks stay local.
+Only saving the reviewed draft writes the file. The original schedule keeps its current state until activation. Activation pauses schedules pinned to the previous generation. Return to **Work → Schedules** to authorize the new trigger. Local history stays under the original ID. Local wall-time, benchmark and restricted tasks stay local.
 
 ## A daily task
 
 Choose **Schedules → New schedule** or select **Daily schedule** in **New run**. Fill in the task and add a schedule ID, local time and IANA zone. Select [**Review schedule →**](images/27-schedule.png) to check the next three UTC occurrences. Each occurrence scopes its own work after launch. If an older Codex schedule includes file restrictions, recreate it under a new ID. The scheduler stops those schedules before dispatch to preserve the original limits. Select **Save paused schedule**, then open **Work → Schedules** to enable it. Previewing a paused schedule does not verify future worker availability or credentials. Enabling a Codex schedule can incur recurring charges. Each delivery uses the latest committed HEAD and the reviewed factory generation. Changes to the generation stop dispatch.
 
-To test with the [reminders example](../README.md#install-the-desktop-panel), run these commands in its unmodified checkout.
+From the CLI, supply `adapter` as `codex`, a `taskType` and a `task` object with the same fields as [Start run](guide.md#optional-codex-adapter).
 
 ```sh
-echo '{"time":"09:00","zone":"Europe/Belgrade","adapter":"demo"}' | node "$cli" schedule add morning
+echo '{"time":"09:00","zone":"Europe/Belgrade","adapter":"codex","taskType":"Bug fix","task":{"task":"Check that retried saves create one reminder.","acceptance":"Saving the same request ID twice creates one reminder.","seconds":600}}' | node "$cli" schedule add morning
 node "$cli" schedule preview morning
 node "$cli" schedule list
 ```
-
-For a Codex schedule supply `adapter` as `codex`, a `taskType` and a `task` object with the same fields as [Start run](guide.md#optional-codex-adapter). Each schedule saves paused. Install one timer per checkout when ready for automatic dispatch. The timer inherits the paths and state directory used to generate it. Regenerate it after relocating Node or Factory.
+ Each schedule saves paused. Install one timer per checkout when ready for automatic dispatch. The timer inherits the paths and state directory used to generate it. Regenerate it after relocating Node or Factory.
 
 ```sh
 agent=$(node "$cli" schedule agent)
@@ -189,14 +188,14 @@ launchctl bootout "gui/$(id -u)/$label"
 
 ## Generate and measure a change
 
-Start in a fresh checkout with the [offline benchmark](guide.md#compare-builder-behavior). Stop the walkthrough after binding `baseline`. These commands use the suite's discovery cases to choose one scoped instruction and compare both revisions on the frozen evaluation cases.
+Start in a checkout whose bound factory has an [offline benchmark suite](guide.md#compare-builder-behavior). Replace `records` with the suite name and `retry` with the skill to edit. These commands use the suite's discovery cases to choose one scoped instruction and compare both revisions on the frozen evaluation cases.
 
 ```sh
 node "$cli" improve suggestions
 node "$cli" improve experiment first-test records suite retry | jq '{draft, report}'
 ```
 
-Use a listed production pattern ID in place of `suite` to select a repeated defect. Omit `retry` to edit the builder's instructions. Each target needs its own unused holdout when the revision pair changes. The demo builder specifically recognizes a stable-ID instruction. Its two wins show the comparison procedure and provide no estimate of production gains.
+Use a listed production pattern ID in place of `suite` to select a repeated defect. Omit `retry` to edit the builder's instructions. Each target needs its own unused holdout when the revision pair changes. An offline builder measures only itself and provides no estimate of production gains.
 
 To schedule the same offline comparison, save the following and review it with `schedule preview`. The generator pins the candidate at creation. The timer runs only enabled schedules. Use adapter `benchmark` with `suite` and a `candidate` digest to pin an already imported change.
 
@@ -267,4 +266,4 @@ export SHEEP_FACTORY_HOME=/absolute/path/to/private/factory-state
 exec /absolute/path/to/node /absolute/path/to/sheep-factory/src/cli.ts remote serve-machine
 ```
 
-The macOS runner supports the reminders demo and checks the workflow’s installed harnesses, sandbox and native accounts before advertising worker support. Each runner needs its own [sign-ins](guide.md#worker-harnesses). The Linux runner supports the offline demo using non-setuid Bubblewrap with user namespaces enabled. The Linux service account must own the checkout and Factory state. Keep the checkout free of group and other write permissions, restrict Factory state to the service account, and use trusted parent directories. An unsupported or failed isolation profile cannot take a run.
+The macOS runner checks the workflow’s installed harnesses, sandbox and native accounts before advertising worker support. Each runner needs its own [sign-ins](guide.md#worker-harnesses). The Linux runner has no model workers yet, so it can't take runs from the panel. It needs non-setuid Bubblewrap with user namespaces enabled. The Linux service account must own the checkout and Factory state. Keep the checkout free of group and other write permissions, restrict Factory state to the service account, and use trusted parent directories. An unsupported or failed isolation profile cannot take a run.

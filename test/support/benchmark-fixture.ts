@@ -1,8 +1,8 @@
 import { cpSync, mkdirSync, writeFileSync, appendFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { stringify } from "yaml";
-import { seed } from "../delivery/demo.ts";
-import { git } from "../delivery/git.ts";
+import { seed } from "../../src/delivery/demo.ts";
+import { git } from "../../src/delivery/git.ts";
 
 const builder = `export default function build({instructions,files}) {
   const edits = [];

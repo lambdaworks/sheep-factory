@@ -3,17 +3,15 @@ import { requireFollowed } from "../factory/follow.ts";
 import { git } from "./git.ts";
 import { answerGate } from "./gates.ts";
 import { readFileSync, realpathSync, existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { CommandError, id } from "../contract.ts";
 import { Store } from "../storage/store.ts";
-import { showFactory, importFactory } from "../factory/revisions.ts";
-import { resolveFactory } from "../factory/resolve.ts";
+import { showFactory } from "../factory/revisions.ts";
 import type { Core } from "../runtime/core.ts";
 import { create, drive, cancel, close, decide, clean } from "./engine.ts";
 import { history, load, listDeliveries } from "./records.ts";
 import { exclusive } from "./coordinator.ts";
 import { requestCancel } from "./transitions.ts";
-import { seed } from "./demo.ts";
 import { signIn, supported as isHarness } from "../factory/harness.ts";
 import { findCodex } from "./codex.ts";
 import { probe, sessionSupport } from "./isolation.ts";
@@ -37,17 +35,6 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
         ? (core.codexCredential?.() ?? "unknown")
         : "unchecked",
     };
-  }
-  if (command === "demo" && name && args.length === 2) {
-    const dir = resolve(name);
-    const metadata = seed(dir, { factory: true });
-    const input = resolveFactory(join(dir, ".factory"));
-    const store = new Store(home, Date.now, dir);
-    try {
-      return { ...metadata, ...importFactory(store, input, true) };
-    } finally {
-      store.close();
-    }
   }
   const store = new Store(home);
   try {
@@ -126,8 +113,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
           "Required Herdr Core commands are unavailable.",
         );
       requireFollowed(store);
-      if (option === "--demo") create(store, runId);
-      else if (option === "--codex" || option === "--workers") {
+      if (option === "--codex" || option === "--workers") {
         const adapter = core;
         const input = JSON.parse(readFileSync(0, "utf8"));
         const { target, ...task } = input;
@@ -145,7 +131,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
                 target,
               },
         );
-      } else throw new CommandError("invalid", "Choose --demo or --workers.");
+      } else throw new CommandError("invalid", "Choose --workers.");
       return run();
     }
     if (
@@ -170,7 +156,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
     }
     throw new CommandError(
       "invalid",
-      "Use delivery demo, login, harnesses, probe, start, answer, retry, list, show, resume, cancel, close, rework, accept, discard, history or cleanup.",
+      "Use delivery login, harnesses, probe, start, answer, retry, list, show, resume, cancel, close, rework, accept, discard, history or cleanup.",
     );
   } finally {
     store.close();

@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { resolve, join } from "node:path";
 import { parse, stringify } from "yaml";
-import { benchmarkDemo } from "../../src/benchmark/demo.ts";
+import { benchmarkDemo } from "../support/benchmark-fixture.ts";
 import {
   prepare,
   previewBenchmark,

@@ -333,43 +333,25 @@ export function intake(v, body) {
     body.child(heading(f.target ? "Checking target…" : "Checking schedule…"));
     return;
   }
-  const demo = f.adapter === "demo";
   const workers = workerRows(v);
   const compact = f.daily || f.advanced || (workers.length && v.narrow);
   body.gap(compact ? 12 : workers.length ? 15 : 21);
   const options = row().justify_between();
   const mode = row();
-  if (d.demo || demo)
-    for (const [key, title] of [
-      ["demo", "Reminders demo"],
-      ["codex", "Workers"],
-    ]) {
-      mode.child(
-        button(
-          "mode-" + key,
-          title,
-          (cx) => toggle(v, cx, "adapter", key),
-          f.adapter === key ? "selected" : "link",
-          s.pending || (key === "demo" && !d.demo),
-        ),
-      );
-    }
-  else {
-    const attempts = b.settings.maxAttempts + " attempts";
-    mode.child(
-      note(
-        f.target && !f.daily && f.runner === undefined
-          ? "Worker  ·  Read only"
-          : workers.length && v.narrow
-            ? attempts + "  ·  Local"
-            : [
-                workers.length ? "This Mac" : "Workers",
-                attempts,
-                "Local branch only",
-              ].join("  ·  "),
-      ),
-    );
-  }
+  const attempts = b.settings.maxAttempts + " attempts";
+  mode.child(
+    note(
+      f.target && !f.daily && f.runner === undefined
+        ? "Worker  ·  Read only"
+        : workers.length && v.narrow
+          ? attempts + "  ·  Local"
+          : [
+              workers.length ? "This Mac" : "Workers",
+              attempts,
+              "Local branch only",
+            ].join("  ·  "),
+    ),
+  );
   options.child(mode).child(
     row()
       .gap(5)
@@ -476,7 +458,6 @@ export function intake(v, body) {
   }
   const entries =
     !f.daily && !f.replaces && f.runner === undefined && b.entryOptions;
-  if (entries && demo) body.child(startingPoint(v, entries));
   if (entries) targetDetails(v, body, entries);
   if (f.replaces)
     body.child(
@@ -504,48 +485,37 @@ export function intake(v, body) {
       f.runner !== undefined ||
       ["review", "invalid"].includes(committed?.status),
   );
-  if (demo && d.demo) {
+  if (s.catalog?.source === "bundled")
+    for (const issue of planIssues(
+      s.catalog,
+      launchGraph(v) ?? { stages: [] },
+      usesKey(s.harnesses?.codex?.auth),
+    ))
+      body.child(text(issue, theme().blocked, 12));
+  body
+    .child(field("What should change?", f.task, true, "auto"))
+    .child(field("How will we know it works?", f.acceptance, true, "auto"));
+  workerSummary(v, body, workers);
+  if (!d.graph.workers && !d.codex && !f.daily)
     body.child(
-      section("DETERMINISTIC DEMO")
-        .child(text(d.demo.task))
-        .child(note(d.demo.acceptance))
-        .child(note("No model requests  ·  30 seconds per stage")),
+      notice(
+        "Codex was not found. Install the standalone CLI or set SHEEP_FACTORY_CODEX to its absolute path in Desktop. Your task stays in this form.",
+        "error",
+      ),
     );
-  } else {
-    if (s.catalog?.source === "bundled")
-      for (const issue of planIssues(
-        s.catalog,
-        launchGraph(v) ?? { stages: [] },
-        usesKey(s.harnesses?.codex?.auth),
-      ))
-        body.child(text(issue, theme().blocked, 12));
-    body
-      .child(field("What should change?", f.task, true, "auto"))
-      .child(field("How will we know it works?", f.acceptance, true, "auto"));
-    workerSummary(v, body, workers);
-    if (!d.graph.workers && !d.codex && !f.daily)
-      body.child(
-        notice(
-          "Codex was not found. Install the standalone CLI or set SHEEP_FACTORY_CODEX to its absolute path in Desktop. Your task stays in this form.",
-          "error",
-        ),
-      );
-    else if (!f.target && !f.advanced && !f.daily) {
-      const providers = [
-        ...new Set(
-          workers.map((w) =>
-            w.type === "claude-code" ? "Anthropic" : "OpenAI",
-          ),
-        ),
-      ];
-      body.child(
-        note(
-          (sentence(providers) || "Selected providers") +
-            (providers.length === 1 ? " receives" : " receive") +
-            " the task, project file names, files selected by the foreman and review evidence.",
-        ),
-      );
-    }
+  else if (!f.target && !f.advanced && !f.daily) {
+    const providers = [
+      ...new Set(
+        workers.map((w) => (w.type === "claude-code" ? "Anthropic" : "OpenAI")),
+      ),
+    ];
+    body.child(
+      note(
+        (sentence(providers) || "Selected providers") +
+          (providers.length === 1 ? " receives" : " receive") +
+          " the task, project file names, files selected by the foreman and review evidence.",
+      ),
+    );
   }
   if (f.daily)
     body.child(
@@ -563,77 +533,75 @@ export function intake(v, body) {
           ),
         ),
     );
-  if (!demo) {
+  body.child(
+    row()
+      .child(
+        button(
+          "advanced",
+          f.advanced ? "Hide advanced settings" : "Advanced settings",
+          (cx) => toggle(v, cx, "advanced", !f.advanced),
+          "",
+          s.pending,
+        ),
+      )
+      .child(
+        note(
+          f.advanced
+            ? "Local branch only"
+            : f.type.value() +
+                "  ·  " +
+                f.seconds.value() +
+                "s per stage" +
+                (f.target
+                  ? "  ·  Starts at " + (f.target.worker ?? f.target.stage)
+                  : ""),
+        ),
+      ),
+  );
+  if (f.advanced) {
+    const settings = section("ADVANCED SETTINGS");
+    if (entries)
+      settings.child(
+        stack()
+          .gap(8)
+          .child(note("Start from"))
+          .child(startingPoint(v, entries)),
+      );
     body.child(
-      row()
+      settings
         .child(
-          button(
-            "advanced",
-            f.advanced ? "Hide advanced settings" : "Advanced settings",
-            (cx) => toggle(v, cx, "advanced", !f.advanced),
-            "",
-            s.pending,
-          ),
+          fields(v, [
+            ["Task type", f.type],
+            ["Bug ID · optional", f.bugId],
+            ["Seconds per stage · 1–1800", f.seconds],
+          ]),
         )
         .child(
           note(
-            f.advanced
-              ? "Local branch only"
-              : f.type.value() +
-                  "  ·  " +
-                  f.seconds.value() +
-                  "s per stage" +
-                  (f.target
-                    ? "  ·  Starts at " + (f.target.worker ?? f.target.stage)
-                    : ""),
+            "Base " +
+              short(d.base) +
+              "  ·  Factory " +
+              short(d.activeRevision) +
+              "  ·  " +
+              b.settings.maxAttempts +
+              " attempts",
           ),
         ),
     );
-    if (f.advanced) {
-      const settings = section("ADVANCED SETTINGS");
-      if (entries)
-        settings.child(
-          stack()
-            .gap(8)
-            .child(note("Start from"))
-            .child(startingPoint(v, entries)),
-        );
-      body.child(
-        settings
-          .child(
-            fields(v, [
-              ["Task type", f.type],
-              ["Bug ID · optional", f.bugId],
-              ["Seconds per stage · 1–1800", f.seconds],
-            ]),
-          )
-          .child(
-            note(
-              "Base " +
-                short(d.base) +
-                "  ·  Factory " +
-                short(d.activeRevision) +
-                "  ·  " +
-                b.settings.maxAttempts +
-                " attempts",
-            ),
-          ),
-      );
-      launchSettings(
-        v,
-        body,
-        d.base,
-        launchGraph(v)?.revision ?? d.activeRevision,
-      );
-    }
-    if (f.daily || f.advanced)
-      body.child(
-        note(
-          "Selected providers receive the task, project file names, selected file contents and review evidence." +
-            (f.daily ? " Model calls may incur charges." : ""),
-        ),
-      );
+    launchSettings(
+      v,
+      body,
+      d.base,
+      launchGraph(v)?.revision ?? d.activeRevision,
+    );
   }
+  if (f.daily || f.advanced)
+    body.child(
+      note(
+        "Selected providers receive the task, project file names, selected file contents and review evidence." +
+          (f.daily ? " Model calls may incur charges." : ""),
+      ),
+    );
   if (hit) return;
   if (committed?.status === "activated")
     body.child(

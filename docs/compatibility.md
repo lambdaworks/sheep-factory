@@ -75,8 +75,8 @@ Three supported features have their own suites.
 
 | Environment | Support |
 | --- | --- |
-| macOS | Desktop, CLI, offline demo and model workers. Needs the macOS sandbox, Git and Command Line Tools. |
-| Linux | Remote runner for the offline demo only. Needs non-setuid Bubblewrap. Codex is unavailable. |
+| macOS | Desktop, CLI and model workers. Needs the macOS sandbox, Git and Command Line Tools. |
+| Linux | Remote runner without model workers, so it can't take runs yet. Needs non-setuid Bubblewrap. Codex is unavailable. |
 | Windows | Unavailable. |
 
 ## Move a factory to another checkout

@@ -7,7 +7,7 @@ import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { privateDesktop } from "../support/desktop.ts";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { benchmarkDemo } from "../../src/benchmark/demo.ts";
+import { benchmarkDemo } from "../support/benchmark-fixture.ts";
 import { git } from "../../src/delivery/git.ts";
 
 // This opt-in smoke test drives a private Desktop window. Only the folder

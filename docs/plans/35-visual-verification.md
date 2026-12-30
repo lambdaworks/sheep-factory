@@ -13,6 +13,7 @@ Run in a graphical macOS session. Each line printed before capture represents on
 | `npm run test:visual -- --changed --list` | Preview choices for staged, unstaged and untracked UI files without opening Desktop |
 | `npm run test:visual -- --changed` | Capture the previewed selection. Explicit sizes override the defaults |
 | `npm run test:visual -- F19 W02 --isolated` | Give each screen a fresh window and private home |
+| `npm run test:visual -- W02 --foreground` | Bring the private window forward for debugging. macOS launches it in the background by default. |
 | `npm run test:visual -- --list 820x700` | List all qualified IDs at one size |
 
 The [selection rules](../../test/support/visual-plan.ts) map paths to representative screens. Shared layout changes cover all five widths. Narrower changes use the reference size or the widths most likely to expose layout issues. Unmapped panel files use a cross-section at the reference size. Check the list when other work is present. You can combine explicit IDs with `--changed`.

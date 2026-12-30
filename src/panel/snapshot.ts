@@ -28,7 +28,6 @@ import { qualityDetail } from "../quality/report.ts";
 import { type Store } from "../storage/store.ts";
 import { git, readable } from "../delivery/git.ts";
 import { findCodex } from "../delivery/codex.ts";
-import { demoCommit, demoTask } from "../delivery/demo.ts";
 import {
   history,
   load,
@@ -428,7 +427,6 @@ export function snapshot(
     generation,
     graph,
     diagnostic,
-    demo: cached("demo", () => demoCommit(root, base)) ? demoTask : null,
     codex: !!findCodex(store.root, root),
     runs,
     parallel: { project: projectCapacity(store), machine: capacity(store) },

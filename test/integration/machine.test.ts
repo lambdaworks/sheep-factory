@@ -22,7 +22,7 @@ import { localCore } from "../support/core.ts";
 import { seed, demoTask } from "../../src/delivery/demo.ts";
 import { create, cancel, clean } from "../../src/delivery/engine.ts";
 import { load } from "../../src/delivery/records.ts";
-import { benchmarkDemo } from "../../src/benchmark/demo.ts";
+import { benchmarkDemo } from "../support/benchmark-fixture.ts";
 import { active, importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { projects, manage, capacity } from "../../src/projects/registry.ts";

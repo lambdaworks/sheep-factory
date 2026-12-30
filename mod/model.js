@@ -322,9 +322,9 @@ export function machineStatus(data, entry, adapter) {
     } else if (adapter ? !r.adapters?.includes(adapter) : !r.adapters?.length)
       issue = (adapter ?? "Worker") + " unavailable.";
     else {
-      const server =
-        adapter !== "demo" &&
-        (r.mcp ?? []).find((m) => !["ready", "unchecked"].includes(m.state));
+      const server = (r.mcp ?? []).find(
+        (m) => !["ready", "unchecked"].includes(m.state),
+      );
       if (server)
         issue =
           "MCP server " +
@@ -384,7 +384,6 @@ export function executionRunner(choice, runners) {
 }
 
 export function launchInput(draft, data) {
-  const demo = draft.adapter === "demo";
   const value = (key) => draft[key].value().trim();
   return {
     runId: draft.runId,
@@ -396,15 +395,13 @@ export function launchInput(draft, data) {
     generation: data.generation,
     base: data.base,
     adapter: draft.adapter,
-    taskType: demo ? "Bug fix" : value("type"),
-    task: demo
-      ? data.demo
-      : {
-          task: value("task"),
-          acceptance: value("acceptance"),
-          seconds: Number(value("seconds")),
-          ...(value("bugId") ? { bugId: value("bugId") } : {}),
-        },
+    taskType: value("type"),
+    task: {
+      task: value("task"),
+      acceptance: value("acceptance"),
+      seconds: Number(value("seconds")),
+      ...(value("bugId") ? { bugId: value("bugId") } : {}),
+    },
     daily: draft.daily
       ? { key: value("scheduleName"), time: value("time"), zone: value("zone") }
       : null,
@@ -415,7 +412,6 @@ const validId = (value) => /^[a-zA-Z0-9_-]{1,64}$/.test(value);
 export function draftIssue({ task, taskType, daily, target }) {
   if (target?.stage && !target.sourceRun)
     return "Select an accepted source run.";
-  if (!task) return "The demo requires the original reminders checkout.";
   if (!task.task) return "Describe what should change.";
   if (!task.acceptance) return "Describe how to verify the change.";
   if (!taskType || taskType.length > 64)

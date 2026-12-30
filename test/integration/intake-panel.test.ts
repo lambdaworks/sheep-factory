@@ -7,16 +7,28 @@ test("rendering an unavailable remote choice keeps it until the user picks a tar
   const { intake, intakeActions } = await import(
     new URL("../../mod/views/intake.js", import.meta.url).href
   );
+  const input = (value: string) => ({ value: () => value });
   const view = {
-    draft: { runner: "removed" as string | null | undefined, adapter: "demo" },
+    draft: {
+      runner: "removed" as string | null | undefined,
+      adapter: "codex",
+      type: input("Bug fix"),
+      seconds: input("600"),
+      task: input(""),
+      acceptance: input(""),
+      bugId: input(""),
+    },
     state: {
       menu: "execution-target",
       online: true,
       data: {
         activeRevision: "factory",
-        graph: { revision: "factory", ready: true },
+        graph: {
+          revision: "factory",
+          ready: true,
+          settings: { maxAttempts: 3 },
+        },
         runs: [],
-        demo: { task: "Fix retries", acceptance: "One reminder", seconds: 30 },
         remoteRunners: [],
       },
     },
@@ -52,7 +64,7 @@ test("rendering an unavailable remote choice keeps it until the user picks a tar
         capabilities: ["start"],
         runner: {
           policy: [i === 0 ? "Setup commands are disabled." : null],
-          adapters: ["demo"],
+          adapters: ["codex"],
           busy: true,
           used: 1,
           limit: 1,
@@ -74,7 +86,6 @@ test("rendering an unavailable remote choice keeps it until the user picks a tar
   assert.ok(labels.includes("Queued when started · beta"));
   assert.ok(!labels.includes("Choose another machine to start."));
 
-  const input = (value: string) => ({ value: () => value });
   const opened: string[] = [];
   const form = {
     workspaceWidth: 800,

@@ -1,6 +1,6 @@
 import { theme } from "herdr";
 import { groupTitle, metrics, panel, quantity } from "./improve-ui.js";
-import { workList, record, fact, tab } from "./work-ui.js";
+import { workList, record, fact } from "./work-ui.js";
 import { rule } from "./workflow-ui.js";
 import { label } from "../model.js";
 import {
@@ -49,19 +49,6 @@ export function qualityControls(v, header) {
     q = s.data.quality;
   if (!q) return;
   const cohorts = header.gap(8);
-  for (const [id, title] of [
-    ["production", "Production"],
-    ["demo", "Demo"],
-  ])
-    cohorts.child(
-      tab(
-        "cohort-" + id,
-        title,
-        (cx) => v.filterQuality(cx, id),
-        q.filters.cohort === id,
-        s.loading,
-      ),
-    );
   cohorts.child(row().flex_1());
   cohorts.child(
     button(
@@ -160,7 +147,7 @@ export function qualityView(v, body) {
     q = s.data.quality,
     t = theme();
   if (!q) return body.child(note("Loading quality…"));
-  const { revision, taskType, evaluator, from, to, cohort } = q.filters;
+  const { revision, taskType, evaluator, from, to } = q.filters;
   const selected = qualitySelection(q, s.metric);
   if (selected) return evidence(v, body, q, selected);
   if (v.workspaceWidth < 555) {
@@ -306,9 +293,7 @@ export function qualityView(v, body) {
         note(
           revision || taskType || evaluator || from || to
             ? "Open Filters to widen the selection."
-            : cohort === "production"
-              ? "Choose Demo to inspect fixture results."
-              : "Run the reminders demo to collect evidence.",
+            : "Finish a delivery to collect evidence.",
         ),
       );
     return;

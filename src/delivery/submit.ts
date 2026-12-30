@@ -54,8 +54,7 @@ export function startDetails(store: Store, data: Record<string, unknown>) {
       isDemo(store.projectRoot) && canonical(task) === canonical(demoTask),
       "Use the original reminders fixture and example task for demo mode.",
     );
-  } else
-    requireState(adapter === "codex", "Choose demo or configured workers.");
+  } else requireState(adapter === "codex", "Choose configured workers.");
   return { runId, task, adapter, base, revision, taskType };
 }
 
