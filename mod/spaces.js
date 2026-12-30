@@ -17,6 +17,7 @@ import {
 import * as config from "./config.js";
 import {
   localSpaces,
+  spaceFolder,
   decisionCount,
   decisionUpdate,
   viewingProject,
@@ -198,6 +199,7 @@ export class FactorySpaces {
       !row ||
       row.project.setup ||
       space.machine ||
+      row.folder !== spaceFolder(space, focused(), panes()) ||
       runSpace(row.folder, row.project)
     )
       return div().size(0);

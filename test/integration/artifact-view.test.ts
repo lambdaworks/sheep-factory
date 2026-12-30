@@ -25,11 +25,13 @@ test("artifacts open from the question and review and keep the run actions separ
     ],
   });
   const saved: string[] = [];
+  const requested: string[] = [];
   const view = {
     state: { data, page: "Work", online: true },
     rowFocus: new Map(),
     previews: new Map(),
     run: runView(r),
+    loadPreviews: () => requested.push(view.run.files[view.run.file].name),
     reason: { value: () => "", focus() {} },
     saveArtifact: (_: object, _run: object, item: { id: string }) =>
       saved.push(item.id),
@@ -68,6 +70,32 @@ test("artifacts open from the question and review and keep the run actions separ
   actions.get("close-artifact")!();
   render();
   assert.ok(actions.has("rework") && !actions.has("save-artifact"));
+  r.candidate.diff +=
+    "\ndiff --git a/export.png b/export.png\nnew file mode 100644\nindex 0..1\nBinary file changed. Content not shown.";
+  view.run = runView(r);
+  render();
+  actions.get("file-1")!();
+  render();
+  assert.deepEqual(requested, ["export.png"]);
+  assert.ok(labels.includes("Drawing preview…"));
+  const image = view.run.files[1].preview;
+  assert.equal(image.id, "patch:" + r.candidate.digest + ":export.png");
+  view.previews.set(previewKey(r, image), {
+    path: "data/export.png",
+    width: 1080,
+    height: 1350,
+  });
+  render();
+  assert.ok(!labels.join(" ").includes("Binary file changed"));
+  actions.get("open-artifact-" + image.id)!();
+  render();
+  assert.ok(!actions.has("accept"));
+  actions.get("save-artifact")!();
+  assert.equal(saved.at(-1), image.id);
+  actions.get("close-artifact")!();
+  render();
+  assert.equal(view.run.file, 1);
+  assert.ok(actions.has("rework"));
   Object.assign(r, {
     state: "await_gate",
     gateEvidence: "The plan.",

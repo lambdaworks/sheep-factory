@@ -1,6 +1,6 @@
 import { compatibilityNotice } from "./setup.js";
 import { theme } from "herdr";
-import { stageTitle } from "../model.js";
+import { buildTitle, stageTitle } from "../model.js";
 import { row, stack, text, note, short } from "./shared.js";
 import {
   title,
@@ -380,7 +380,9 @@ export function setupSummary(v, body) {
       .child(title("Your approval is required", 16))
       .child(
         label(
-          "Review the patch and test results before accepting it locally. Rework returns to Build.",
+          "Review the patch and test results before accepting it locally. Rework returns to " +
+            buildTitle(form) +
+            ".",
         ),
       );
   pane.child(

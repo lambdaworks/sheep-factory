@@ -9,8 +9,9 @@ import { seed, demoTask } from "../../src/delivery/demo.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { create, drive, decide } from "../../src/delivery/engine.ts";
-import { prepare } from "../../src/delivery/stages.ts";
-import { load, type Run } from "../../src/delivery/records.ts";
+import { prepare, consume } from "../../src/delivery/stages.ts";
+import { load, type Run, verifyEvidence } from "../../src/delivery/records.ts";
+import { screenshot } from "../support/screenshot.ts";
 import { answerGate } from "../../src/delivery/gates.ts";
 import { preflight } from "../../src/panel/preflight.ts";
 import { snapshot } from "../../src/panel/snapshot.ts";
@@ -101,6 +102,11 @@ test("ordered decisions survive reopen, bind to evidence and route on the first 
     /checkout/,
   );
   assert.throws(() => answerGate(db, { ...cmd, answer: " " }), /answer/);
+  assert.throws(
+    () => answerGate(db, { ...cmd, answer: "create 3 more iterations" }),
+    /Choose/,
+  );
+  assert.deepEqual(load(db, "gates").pendingGate, first.pendingGate);
   assert.throws(
     () =>
       decide(
@@ -349,4 +355,104 @@ test("gate references must name a prior question and disposition must stay last"
     writeFileSync(config, text);
     assert.throws(() => resolveFactory(factory), /gate|disposition/);
   }
+});
+
+test("owner revisions keep the latest screenshot and feedback through draft and rework", (t) => {
+  const { store, core, config, factory } = fixture(t, true, false);
+  const yaml = readFileSync(config, "utf8")
+    .replace(/        Migration:[^\n]+\n        Case:[^\n]+\n/, "")
+    .replace("stage: diagnose", "stage: plan")
+    .replace(
+      'Gate "Strategy" = "Investigate"',
+      'Gate "Strategy" = "Revise preview"',
+    )
+    .replace('Gate "Strategy" = "Implement"', 'Gate "Strategy" = "Draft"');
+  writeFileSync(config, yaml);
+  importFactory(store, resolveFactory(factory), true);
+  create(store, "preview");
+  let reviewImages: string[] = [];
+  let buildSummary: string | undefined;
+  const worker = {
+    ...core,
+    launch(job: Parameters<typeof core.launch>[0]) {
+      const id = core.launch(job);
+      if (job.stage === "review") {
+        const input = JSON.parse(
+          readFileSync(join(job.directory, "input.json"), "utf8"),
+        );
+        reviewImages = input.images;
+        buildSummary = input.context.build;
+      }
+      if (job.stage === "analysis" || job.stage === "build") {
+        const path = join(job.directory, "result.json");
+        const result = JSON.parse(readFileSync(path, "utf8"));
+        result.payload.artifacts = [screenshot(job.directory)];
+        writeFileSync(path, JSON.stringify(result));
+      }
+      return id;
+    },
+  };
+  for (let round = 0; round <= 4; round++) {
+    const run = drive(store, worker, "preview");
+    assert.equal(run.state, "await_gate", run.reason);
+    assert.deepEqual(run.pendingGate?.choices, ["Revise preview", "Draft"]);
+    const shown = snapshot(store, "preview", undefined, false).detail!
+      .artifacts;
+    assert.equal(shown.length, round + 1);
+    assert.deepEqual(
+      shown.filter((x) => x.asked),
+      [shown.at(-1)],
+    );
+    const cmd = message(
+      run,
+      round < 4 ? "Revise preview" : "Draft",
+      "round-" + round,
+    );
+    assert.throws(
+      () => answerGate(store, { ...cmd, feedback: "x".repeat(8193) }),
+      /Feedback/,
+    );
+    const answer = {
+      ...cmd,
+      feedback: round < 4 ? "Show three more" : "Use the last one",
+    };
+    answerGate(store, answer);
+    assert.throws(
+      () => answerGate(store, { ...answer, feedback: "changed" }),
+      /already used/,
+    );
+  }
+  const draft = load(store, "preview");
+  assert.equal(draft.stage, "build");
+  const job = prepare(store, draft);
+  const input = JSON.parse(
+    readFileSync(join(job.directory, "input.json"), "utf8"),
+  );
+  assert.deepEqual(input.context.gateAnswers.at(-1), {
+    stage: "plan",
+    name: "Strategy",
+    answer: "Draft",
+    feedback: "Use the last one",
+  });
+  assert.equal(input.images.length, 1);
+  assert.equal(input.context.stageReports.at(-1).artifacts[0].attachment, 1);
+  assert.ok(input.context.stageReports[0].artifacts[0].omitted);
+  worker.launch(job);
+  consume(store, draft, job);
+  const reviewed = drive(store, worker, "preview");
+  assert.equal(reviewed.state, "await_owner", reviewed.reason);
+  assert.equal(buildSummary, reviewed.summary);
+  assert.deepEqual(reviewImages, [
+    input.images[0],
+    reviewed.evidence["build:0"],
+  ]);
+  verifyEvidence(store, reviewed);
+  const rework = decide(
+    store,
+    "preview",
+    reviewed.gate!,
+    "rework",
+    "Adjust the copy",
+  );
+  assert.equal(rework.evidence[reviewed.artifacts![0]!.id], input.images[0]);
 });

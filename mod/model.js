@@ -471,16 +471,16 @@ export function buildStage(graph) {
 }
 
 export function stageTitle(stages, i) {
-  if (i === 0) return "Scope";
-  if (i === stages.length - 1) return "Review";
-  const build = stages.at(-1)?.to?.[0]?.stage;
-  if (
-    stages[i].kind === "build" ||
-    (build ? stages[i].name === build : i === 1 && !stages[i].kind)
-  )
-    return "Build";
-  const name = stages[i].name;
-  return name[0].toUpperCase() + name.slice(1);
+  const name = stages[i]?.name;
+  if (name) {
+    if (name === "implement" && buildStage({ stages }) === i) return "Build";
+    return name[0].toUpperCase() + name.slice(1);
+  }
+  return i === 0 ? "Scope" : i === stages.length - 1 ? "Review" : "Build";
+}
+
+export function buildTitle(form) {
+  return stageTitle(form.stages, buildStage(form));
 }
 
 export function workflowSections(form) {

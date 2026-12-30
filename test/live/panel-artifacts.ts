@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { screenshot as validatePng } from "../../src/mcp/images.ts";
+import { captureDirectory } from "../support/visual.ts";
 import { create } from "../../src/delivery/engine.ts";
 import { load } from "../../src/delivery/records.ts";
 import { consume, prepare } from "../../src/delivery/stages.ts";
@@ -11,6 +14,7 @@ import { git } from "../../src/delivery/git.ts";
 import { Store } from "../../src/storage/store.ts";
 import { localCore } from "../support/core.ts";
 import { privateDesktop } from "../support/desktop.ts";
+import { screenshot, samplePng } from "../support/screenshot.ts";
 
 test("the panel draws a real run's artifacts", async (t) => {
   const {
@@ -25,6 +29,9 @@ test("the panel draws a real run's artifacts", async (t) => {
   git(project, "add", ".factory");
   git(project, "commit", "-qm", "Factory");
   const path = panel();
+  const outputDir = captureDirectory(path, "patch-images");
+  const card = "card.png";
+  const image = readFileSync("docs/images/05-review.png");
   const store = new Store(root, Date.now, project);
   try {
     importFactory(store, resolveFactory(folder), true);
@@ -34,7 +41,14 @@ test("the panel draws a real run's artifacts", async (t) => {
       const run = load(store, "fix");
       const job = prepare(store, run);
       core.launch(job);
+      if (run.stage === "scope") {
+        const file = join(job.directory, "result.json");
+        const output = JSON.parse(readFileSync(file, "utf8"));
+        output.payload.files.push(card);
+        writeFileSync(file, JSON.stringify(output));
+      }
       if (run.stage === "build") {
+        writeFileSync(join(run.work, card), image);
         const file = join(job.directory, "result.json");
         const output = JSON.parse(readFileSync(file, "utf8"));
         output.payload.artifacts = [
@@ -51,6 +65,7 @@ test("the panel draws a real run's artifacts", async (t) => {
               '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><script/></svg>',
             description: "Contains a script",
           },
+          screenshot(job.directory),
         ];
         writeFileSync(file, JSON.stringify(output));
       }
@@ -75,11 +90,15 @@ export default class ArtifactTest extends Factory {
       const loaded=[...this.previews.values()].filter(p=>!p.loading);
       const report=(name,value)=>cx.spawn(async()=>writeTextFile(appHome()+"/"+name,value,null));
       if(step===0 && s.data && !s.loading){step=1;this.navigate(cx,"Runs","fix");}
-      else if(step===1 && loaded.length===2){
+      else if(step===1 && loaded.length===4){
         step=2;
-        this.run.tab="artifacts";
-        cx.notify();
+        this.reviewKeyboard(cx,"cmd-2");
         report("drawn",JSON.stringify(loaded));
+      }
+      else if(step===2 && this.run.tab==="artifacts"){
+        step=3;
+        this.reviewKeyboard(cx,"cmd-1");
+        report("selected",this.run.tab);
       }
     });
   }
@@ -89,12 +108,26 @@ export default class ArtifactTest extends Factory {
   const { remote, waitFor } = await open();
   const wake = () => remote("shot", join(home, "wake.png"));
   await waitFor("drawn", 45000, wake);
-  const [flow, unsafe] = JSON.parse(readFileSync(join(home, "drawn"), "utf8"));
+  const [patch, flow, unsafe, png] = JSON.parse(
+    readFileSync(join(home, "drawn"), "utf8"),
+  );
+  assert.match(patch.id, /^patch:[a-f0-9]{64}:card\.png$/);
+  assert.deepEqual(readFileSync(join(home, patch.path)), validatePng(image));
+  await waitFor("selected", 10000, wake);
+  assert.equal(readFileSync(join(home, "selected"), "utf8"), "patch");
+  await delay(500);
+  remote("shot", join(outputDir, "patch.png"));
+  t.diagnostic("Native PNG review in " + outputDir);
+  assert.deepEqual([png.width, png.height, png.source], [2, 3, undefined]);
+  assert.equal(
+    readFileSync(join(home, png.path)).toString("base64"),
+    samplePng,
+  );
   assert.ok(flow.path && flow.width > 0, JSON.stringify(flow));
   assert.match(readFileSync(join(home, flow.path), "utf8"), /One reminder/);
   assert.equal(unsafe.reason, "The image contains a script.");
   assert.equal(
     readdirSync(join(home, "data/sheep-factory-previews")).length,
-    1,
+    3,
   );
 });

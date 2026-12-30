@@ -87,7 +87,7 @@ export function hasSlot(store: Store) {
 export function projects(store: Store) {
   const rows = store.db
     .prepare(
-      `SELECT p.root, p.project_id AS projectId, b.revision, s.counts, s.identity,
+      `SELECT p.root, p.project_id AS projectId, b.revision, s.counts, s.activity, s.identity,
  CASE WHEN counts THEN (SELECT count(*) FROM deliveries d WHERE d.project_id=p.project_id) END AS runs,
  CASE WHEN counts THEN (SELECT count(*) FROM deliveries d WHERE d.project_id=p.project_id AND state IN ('inspection','exhausted','await_gate','await_owner')) END AS attention
  FROM projects p LEFT JOIN project_settings s USING(project_id) LEFT JOIN factory_bindings b USING(project_id)
@@ -137,11 +137,13 @@ function parallelValue(value: string) {
 export function manage(store: Store, action: string, value: string) {
   const db = store.db;
   return transaction(db, () => {
-    if (action === "counts" && ["on", "off"].includes(value))
-      db.prepare("UPDATE project_settings SET counts=? WHERE project_id=?").run(
-        Number(value === "on"),
-        store.projectId,
-      );
+    if (
+      (action === "counts" || action === "activity") &&
+      ["on", "off"].includes(value)
+    )
+      db.prepare(
+        `UPDATE project_settings SET ${action}=? WHERE project_id=?`,
+      ).run(Number(value === "on"), store.projectId);
     else if (action === "limit" && parallelValue(value) !== undefined)
       db.prepare("INSERT OR REPLACE INTO machine_limits VALUES(?,?)").run(
         machineName(store.db),
@@ -218,7 +220,7 @@ export function manage(store: Store, action: string, value: string) {
     } else
       throw new CommandError(
         "invalid",
-        "Use projects list, counts on|off, limit 1–32|unlimited, parallel 1–32|unlimited or rebind PROJECT_ID.",
+        "Use projects list, activity on|off, counts on|off, limit 1–32|unlimited, parallel 1–32|unlimited or rebind PROJECT_ID.",
       );
     return projects(store);
   });

@@ -19,6 +19,8 @@ test("Work distinguishes owner review from live work and keeps feedback while re
   );
   const data = panelData();
   const r = data.detail;
+  const path = "marketing/social-media/posts/15.happy-new-year.md";
+  r.candidate.diff = r.candidate.diff.replaceAll("save.js", path);
   const view = {
     state: { data, page: "Work", online: true },
     rowFocus: new Map(),
@@ -47,6 +49,7 @@ test("Work distinguishes owner review from live work and keeps feedback while re
     canAccept: false,
   });
   render();
+  assert.ok(labels.includes(path));
   assert.ok(
     labels.includes("Tests failed. Request rework or discard the patch."),
   );
@@ -172,6 +175,23 @@ test("Work distinguishes owner review from live work and keeps feedback while re
     expectedVersion: r.version,
     gate: question,
     answer: "Keep this feedback",
+  });
+  Object.assign(question, { choices: ["Revise preview", "Draft"] });
+  submitted = undefined;
+  render();
+  actions.get("answer-gate")?.();
+  assert.equal(submitted, undefined);
+  actions.get("gate-choice-1")!();
+  actions.get("gate-choice-0")!();
+  render();
+  actions.get("answer-gate")!();
+  assert.deepEqual(submitted, {
+    command: "answer",
+    runId: "fix",
+    expectedVersion: r.version,
+    gate: question,
+    answer: "Revise preview",
+    feedback: "Keep this feedback",
   });
   Object.assign(r, {
     pendingGate: undefined,

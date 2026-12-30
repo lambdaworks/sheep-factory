@@ -14,7 +14,7 @@ export function frame(v, cx, i, target) {
   if (i === 34 || i === 58) {
     const pickerRows = v.workspaceWidth < 560 ? 1 : 0;
     const projectCounts =
-      9 + pickerRows + v.factoryEdit.visual.form.checks.length;
+      11 + pickerRows + v.factoryEdit.visual.form.checks.length;
     const dangerZone = projectCounts + 2;
     v.settingsScroll.scroll_to_item(i === 34 ? projectCounts : dangerZone);
     cx.notify();
@@ -24,6 +24,7 @@ export function frame(v, cx, i, target) {
   if (i === 4 && (target === "F34" || target === "F58")) {
     frame(v, cx, 4);
     v.settingsScroll = ScrollHandle.new();
+    v.state.data.showActivity = target !== "F34";
     v.state.data.showProjectCounts = target === "F34";
     if (target === "F58")
       for (const id of ["lint", "typecheck", "build"])
@@ -282,6 +283,7 @@ export function frame(v, cx, i, target) {
     projectId: draft.projectId,
     activeRevision: active,
     showProjectCounts: false,
+    showActivity: true,
     generation: restored ? 3 : 2,
     revisions: [{ digest: next }, { digest: prior }],
     changes: [],

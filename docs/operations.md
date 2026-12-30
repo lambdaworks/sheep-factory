@@ -8,12 +8,15 @@ The panel follows the focused local checkout. Select its name in the header to o
 
 ```sh
 node "$cli" projects list
+node "$cli" projects activity on
 node "$cli" projects counts on
 node "$cli" projects parallel 2
 node "$cli" projects limit 4
 ```
 
 A schedule or event automation doesn't start a new run while its previous run is queued or working. Remote runners keep refusing a start while they have an unfinished run, and the controller places the run elsewhere or waits.
+
+Herdr badges and notifications start on for new projects. Notifications include task titles. Use `projects activity off` to hide both for the current project. Existing projects keep their previous alert setting after upgrading.
 
 Counts start private. In each participating project, open **Factory → Settings → Defaults** and turn on **Project counts on this Mac**. The switcher shows delivery totals and how many need attention. A shared category needs ten distinct defects in each of at least two participating projects. Open an affected project to investigate. Use `projects counts off` to leave the summary.
 

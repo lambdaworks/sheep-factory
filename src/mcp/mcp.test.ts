@@ -26,6 +26,12 @@ import {
 import { entryProblem, serverDigest, toServer } from "./entry.ts";
 import { discover, parseToml, stripJsonc } from "./harnesses.ts";
 import { failureMessage } from "./launch.ts";
+import {
+  capturedImage,
+  discardUnusedImages,
+  imageCollector,
+} from "./images.ts";
+import { samplePng } from "../../test/support/screenshot.ts";
 import { refresh, signIn } from "./oauth.ts";
 import { portableEntry } from "./service.ts";
 
@@ -137,6 +143,31 @@ test("the path guard refuses paths outside the worktree", (t) => {
   );
   assert.equal(outsidePath(root, { documentUri: "design/a.pen" }), undefined);
   assert.equal(outsidePath(root, { url: "https://example.com/x" }), undefined);
+});
+
+test("PNG capture accepts only bounded stage-local screenshots", (t) => {
+  const log = join(temp(t), "calls");
+  const collect = imageCollector(log);
+  const damaged = Buffer.from(samplePng, "base64");
+  damaged.writeUInt32BE(99999, 16);
+  const content = [
+    samplePng,
+    damaged.toString("base64"),
+    "invalid",
+    samplePng.slice(0, 60),
+    samplePng,
+  ].map((data) => ({ type: "image", mimeType: "image/png", data }));
+  collect({ content });
+  assert.match(
+    JSON.stringify(content.at(-1)),
+    /image-1, unavailable, unavailable, unavailable, image-2/,
+  );
+  assert.equal(capturedImage(log, "image-2").toString("base64"), samplePng);
+  assert.throws(() => capturedImage(log, "../image-1"), /ID/);
+  assert.throws(() => capturedImage(log, "image-3"), /matching/);
+  discardUnusedImages(log, ["image-2"]);
+  assert.throws(() => capturedImage(log, "image-1"), /matching/);
+  assert.equal(capturedImage(log, "image-2").toString("base64"), samplePng);
 });
 
 test("the broker exposes allowed tools, refuses others and logs calls", async (t) => {

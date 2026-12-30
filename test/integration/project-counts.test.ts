@@ -9,6 +9,43 @@ import { seed } from "../../src/delivery/demo.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { importFactory, active } from "../../src/factory/revisions.ts";
 import { mutate, panelCommand } from "../../src/panel/bridge.ts";
+import { manage } from "../../src/projects/registry.ts";
+import { spaceActivity } from "../../src/panel/spaces.ts";
+
+test("upgrading keeps both previous alert choices and enables new projects only", (t) => {
+  const { root, open } = workspace(t);
+  const folders = [
+    join(root, "quiet"),
+    join(root, "alerts"),
+    join(root, "new"),
+  ] as const;
+  for (const folder of folders) seed(folder, { factory: true });
+  const [quiet, alerts, fresh] = folders;
+  const store = open(quiet);
+  importFactory(store, resolveFactory(join(quiet, ".factory")), true);
+  const other = open(alerts);
+  importFactory(other, resolveFactory(join(alerts, ".factory")), true);
+  manage(other, "counts", "on");
+  store.db.exec(
+    "ALTER TABLE project_settings DROP COLUMN activity; PRAGMA user_version=30",
+  );
+  const before = spaceActivity(store.root, folders);
+  assert.ok(before[0] && !("running" in before[0]));
+  assert.ok(before[1] && "running" in before[1] && before[1].running === 0);
+  const next = open(fresh);
+  assert.deepEqual(spaceActivity(store.root, folders), before);
+  const settings = next.db
+    .prepare("SELECT counts,activity FROM project_settings ORDER BY rowid")
+    .all();
+  assert.deepEqual(
+    settings.map((row) => [row.counts, row.activity]),
+    [
+      [0, 0],
+      [1, 1],
+      [0, 1],
+    ],
+  );
+});
 
 test("Settings changes only this checkout's local counts and the switcher only displays opted-in totals", async (t) => {
   const { actions, labels, element } = panelElements(t);
@@ -71,6 +108,7 @@ test("Settings changes only this checkout's local counts and the switcher only d
     state.data = read();
     visualEditor(view, element("body"));
     assert.match(labels.join(" "), /Project counts on this Mac/);
+    assert.match(labels.join(" "), /Activity & notifications/);
     assert.equal(state.data.factoryDraft.token, token);
     assert.equal(state.data.activeRevision, revision);
     return state.data.showProjectCounts;
@@ -91,24 +129,35 @@ test("Settings changes only this checkout's local counts and the switcher only d
     return copy;
   }
   assert.equal(settings(), false);
+  assert.equal(state.data.showActivity, true);
+  actions.get("project-activity-off")!();
+  assert.equal(settings(), false);
+  assert.equal(state.data.showActivity, false);
   actions.get("project-counts-off")!();
   assert.doesNotMatch(switcher(), /deliveries|need attention/);
   state.pending = true;
   settings();
   actions.get("project-counts-on")!();
-  assert.deepEqual(requests, []);
+  actions.get("project-activity-on")!();
+  assert.deepEqual(requests, [{ command: "activity", value: "off" }]);
   state.pending = false;
   settings();
   actions.get("project-counts-on")!();
   assert.equal(settings(), true);
+  assert.equal(state.data.showActivity, false);
   assert.match(switcher(), /0 deliveries · 0 need attention/);
   settings();
   actions.get("project-counts-off")!();
   assert.equal(settings(), false);
+  actions.get("project-activity-on")!();
+  assert.equal(settings(), false);
+  assert.equal(state.data.showActivity, true);
   assert.doesNotMatch(switcher(), /deliveries|need attention/);
   assert.deepEqual(requests, [
+    { command: "activity", value: "off" },
     { command: "counts", value: "on" },
     { command: "counts", value: "off" },
+    { command: "activity", value: "on" },
   ]);
   assert.equal(active(store).generation, 1);
 });

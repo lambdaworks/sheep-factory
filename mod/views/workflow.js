@@ -1,11 +1,16 @@
 import { gateSettings, gateChange } from "./gates.js";
-import { branchMap, routeChange, stageRoutes } from "./routes.js";
+import { branchMap, returnPath, routeChange, stageRoutes } from "./routes.js";
 import { chooseSkill } from "./factory-navigation.js";
 import { selector } from "./selector.js";
 import { Popover, Button } from "gpui-base";
 import { title, icon, label, rule, link, stackFields } from "./workflow-ui.js";
 import { theme } from "herdr";
-import { stageTitle, workflowSections } from "../model.js";
+import {
+  buildStage,
+  buildTitle,
+  stageTitle,
+  workflowSections,
+} from "../model.js";
 import { button, field, note, row, stack, text, trackField } from "./shared.js";
 import { modelField } from "./model-picker.js";
 import { effectiveSettings } from "./model-checks.js";
@@ -135,8 +140,10 @@ function workerPicker(v, control, inline = false) {
   const current = preview?.worker ?? stage.worker;
   const caption = row()
     .flex_1()
+    .flex_nowrap()
+    .gap(4)
     .justify_between()
-    .child(text(display(current)).max_w(165).truncate().font_medium());
+    .child(text(display(current)).flex_1().truncate().font_medium());
   const locked = v.state.pending;
   const picker = stack().gap(4);
   if (!preview && index === 0)
@@ -152,7 +159,7 @@ function workerPicker(v, control, inline = false) {
     );
   const trigger = Button.new("worker-picker")
     .h(40)
-    .px(12)
+    .px(8)
     .rounded(7)
     .bg(theme().raised)
     .w_full()
@@ -287,8 +294,7 @@ export function diagram(v, control, read = null) {
       cx.notify();
     } else showPane(v, cx, pane, i);
   };
-  if (form.branched) return branchMap(v, form, index, choose, locked);
-  const tile = (i, name, detail, kind, preview = false) => {
+  const stageButton = (i, name, detail, kind, preview = false) => {
     const selected =
       preview ||
       (!read?.summary &&
@@ -331,6 +337,71 @@ export function diagram(v, control, read = null) {
       .opacity(1)
       .accessibility_label(name + " · " + detail);
     if (preview) control.border_dashed();
+    return control;
+  };
+  const build = buildStage(form);
+  const kindAt = (i) =>
+    form.stages[i]?.kind ??
+    (i === count
+      ? "decision"
+      : i === count - 1
+        ? "review"
+        : i === build
+          ? "build"
+          : i === 0
+            ? "scope"
+            : "analysis");
+  function reworkPath() {
+    const selected = e.pane === "rework";
+    const color = selected ? t.accent : t.muted;
+    const rework = read
+      ? text("Rework", t.accent, 12)
+          .h(24)
+          .flex()
+          .items_center()
+          .justify_center()
+      : button(
+          "workflow-rework",
+          "Rework",
+          (cx) => choose(cx, count, "rework"),
+          selected ? "selected" : "link",
+          locked,
+        )
+          .h(24)
+          .px(0)
+          .border_1()
+          .border_color(selected ? t.accent : t.surface)
+          .opacity(1)
+          .text_color(t.accent)
+          .text_size(12);
+    return returnPath(color)
+      .tooltip("Rework → " + buildTitle(form))
+      .child(
+        stack()
+          .absolute()
+          .top(0)
+          .bottom(0)
+          .right(-28)
+          .justify_center()
+          .child(rework.bg(selected ? t.raised : t.surface).w(56)),
+      );
+  }
+  if (form.branched)
+    return branchMap(v, form, {
+      step,
+      reworkPath,
+      tile(i) {
+        const stage = form.stages[i];
+        return stageButton(
+          i,
+          stage ? stageTitle(form.stages, i) : "Decision",
+          stage ? display(stage.worker) : "You",
+          kindAt(i),
+        ).w_full();
+      },
+    });
+  const tile = (...args) => {
+    const control = stageButton(...args);
     if (compact) {
       stageRow = row().gap(5).flex_nowrap().child(control.w(200));
     } else nav.child(control.w_full());
@@ -414,10 +485,7 @@ export function diagram(v, control, read = null) {
   };
   for (const [i, name, worker] of workflowSections(form).slice(1)) {
     const decision = i === count;
-    const kind = decision
-      ? "decision"
-      : (form.stages[i].kind ??
-        (name === "Build" ? "build" : name === "Review" ? "review" : "scope"));
+    const kind = kindAt(i);
     const creating = p?.kind === "create" && i === index;
     if (kind === "build") top = y + step / 2;
     tile(
@@ -449,67 +517,19 @@ export function diagram(v, control, read = null) {
     }
   }
   if (!compact) {
-    const height = y + step / 2 - top;
-    const selected = e.pane === "rework";
-    const color = selected ? t.accent : t.muted;
-    const turn = 212;
-    nav
-      .child(
-        stack()
-          .absolute()
-          .left(width)
-          .top(top)
-          .w(turn - width)
-          .h(height)
-          .border_r_1()
-          .border_t_1()
-          .border_b_1()
-          .border_color(color)
-          .rounded_r(12),
-      )
-      .child(
-        row()
-          .absolute()
-          .left(width - 4)
-          .top(top - 6.5)
-          .child(icon("left", color, 14)),
-      );
-    const rework = read
-      ? text("Rework", t.accent, 12)
-          .h(24)
-          .flex()
-          .items_center()
-          .justify_center()
-      : button(
-          "workflow-rework",
-          "Rework",
-          (cx) => choose(cx, count, "rework"),
-          selected ? "selected" : "link",
-          locked,
-        )
-          .h(24)
-          .px(0)
-          .border_1()
-          .border_color(selected ? t.accent : t.surface)
-          .opacity(1)
-          .text_color(t.accent)
-          .text_size(12);
     nav.child(
-      rework
-        .absolute()
-        .bg(selected ? t.raised : t.surface)
-        .w(56)
-        .left(turn - 28)
-        .top(top + height / 2 - 12),
+      reworkPath()
+        .top(top)
+        .h(y + step / 2 - top),
     );
   } else
     nav.child(
       stageRow.child(
         read
-          ? label("↳ Rework to Build")
+          ? label("↳ Rework to " + buildTitle(form))
           : link(
               "workflow-rework",
-              "↳ Rework to Build",
+              "↳ Rework to " + buildTitle(form),
               (cx) => choose(cx, count, "rework"),
               null,
               locked,

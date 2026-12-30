@@ -84,7 +84,21 @@ export function patchFiles(diff) {
     const header = lines[0];
     const hunk = lines.findIndex((line) => line.startsWith("@@ "));
     const match = /^diff --git a\/(.+) b\/\1$/.exec(header);
-    if (!match || hunk < 0 || !lines[hunk - 1]?.startsWith("+++ ")) return [];
+    if (!match) return [];
+    if (hunk < 0) {
+      const at = lines.indexOf("Binary file changed. Content not shown.");
+      if (at < 1) return [];
+      files.push({
+        name: match[1],
+        binary: true,
+        created: lines[1].startsWith("new file mode "),
+        deleted: lines[1].startsWith("deleted file mode "),
+        rows: classify(lines, at),
+        hunk: at,
+      });
+      continue;
+    }
+    if (!lines[hunk - 1]?.startsWith("+++ ")) return [];
     const rows = classify(lines, hunk);
     const added = rows.filter((row) => row.kind === "added").length;
     const removed = rows.filter((row) => row.kind === "removed").length;

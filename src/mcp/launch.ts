@@ -94,9 +94,9 @@ export function instructions(mcp: StageMcp, build: boolean) {
     names +
     ". They act on this run's worktree at " +
     mcp.root +
-    ". Name only files inside it." +
+    ". Name only files inside it. For a PNG screenshot artifact use type png and the exact image-N source ID appended to that tool response. Never send image bytes or paths." +
     (build
       ? " Files they change in that worktree are part of the change when their paths are in context.files. Don't repeat those files in edits."
-      : " This stage is read-only. Any file they change is discarded when it ends. Only the build stage keeps file changes.")
+      : " No files persist from this stage. Only the build stage keeps file changes.")
   );
 }

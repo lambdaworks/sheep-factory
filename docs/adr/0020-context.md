@@ -10,7 +10,7 @@ Herdr already supplies a local working directory. A second project selection on 
 
 ## Decision
 
-Resolve the local checkout on open and when the active Herdr context changes. Use the focused terminal, then the active tab's focused pane, then the space folder. The CLI resolves the Git root and validates the checkout. Open setup, the saved preview or the current work depending on the active revision. A manual selection overrides the current location until the context changes. Verify the returned project ID and root against the selection.
+Resolve the local checkout on open and when the active Herdr context changes. Use the focused terminal, then the active tab's focused pane, then its shared terminal directory. See [ADR 0057](0057-herdr-spaces.md) for background spaces and mod tabs. The CLI resolves the Git root and validates the checkout. Open setup, the saved preview or the current work depending on the active revision. A manual selection overrides the current location until the context changes. Verify the returned project ID and root against the selection.
 
 Keep project navigation separate from authorization. Rebuild inputs on a switch and ignore late responses. Bind, launch, review and activation remain explicit owner actions. A remote space never inherits a local checkout.
 

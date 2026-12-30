@@ -329,6 +329,13 @@ test("patch view groups paths with spaces, counts only hunk edits and falls back
   assert.equal(files[0].added, 2);
   assert.equal(files[0].removed, 1);
   assert.equal(files[1].created, true);
+  const assets = diffModel.patchFiles(
+    source +
+      "\ndiff --git a/card.png b/card.png\nnew file mode 100644\nindex 0..1\nBinary file changed. Content not shown.\n",
+  );
+  assert.equal(assets.length, 2);
+  assert.equal(assets[1].binary, true);
+  assert.equal(assets[1].created, true);
   assert.deepEqual(
     files[0].rows.map((row: { kind: string }) => row.kind),
     [

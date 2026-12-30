@@ -54,6 +54,7 @@ import {
 import { save, retain, type Run } from "./records.ts";
 import { brokerLog, type StageMcp } from "../mcp/launch.ts";
 import { requireMcp } from "../mcp/approvals.ts";
+import { capturedImage } from "../mcp/images.ts";
 import { result, type Input } from "./protocol.ts";
 
 export function prepare(store: Store, r: Run) {
@@ -65,6 +66,7 @@ export function prepare(store: Store, r: Run) {
   requireExecution(manifest, r.root, r.base, r.entry);
   const { stage, attempt } = r;
   const dir = mkdtempSync(join(store.root, "stage-"));
+  const images: string[] = [];
   const context: Record<string, unknown> = {
     task: r.task,
     scope: r.scope,
@@ -103,7 +105,13 @@ export function prepare(store: Store, r: Run) {
     }
     const parent =
       item.start && (!routing || r.routing?.entry) ? item.name : item.parent;
-    const artifacts = artifactContext(store, r);
+    const artifacts = artifactContext(
+      store,
+      r,
+      !routing && !parent && worker.harness.type === "codex"
+        ? images
+        : undefined,
+    );
     const described = (list: NonNullable<Run["reports"]>) =>
       list.map(({ name, summary, evidenceKey, index }) => ({
         name,
@@ -137,11 +145,14 @@ export function prepare(store: Store, r: Run) {
           (a.attempt === attempt || !a.candidate),
       );
     if (answers?.length)
-      context.gateAnswers = answers.map(({ stage, name, answer }) => ({
-        stage,
-        name,
-        answer,
-      }));
+      context.gateAnswers = answers.map(
+        ({ stage, name, answer, feedback }) => ({
+          stage,
+          name,
+          answer,
+          ...(feedback && { feedback }),
+        }),
+      );
     if (routing) {
       context.conditions = r.routing!.condition
         ? [r.routing!.condition]
@@ -188,6 +199,7 @@ export function prepare(store: Store, r: Run) {
     ) {
       Object.assign(context, {
         diff: readable(r.candidate!.diff),
+        build: r.summary,
         regression: r.regression,
         check: r.check,
         ...(!parent && artifacts("build")),
@@ -244,6 +256,7 @@ export function prepare(store: Store, r: Run) {
     ...(!runtime && { binary: r.binary, auth: r.auth }),
     instructions,
     context,
+    ...(images.length && { images }),
     model,
     reasoning,
     ...(mcp ? { mcp } : {}),
@@ -325,6 +338,16 @@ export function consume(store: Store, r: Run, job: Job) {
   retain(store, r, key, bytes);
   const calls = join(job.directory, brokerLog);
   const usedMcp = existsSync(calls);
+  if ("artifacts" in payload) {
+    for (const [i, artifact] of (payload.artifacts ?? []).entries()) {
+      if (artifact.type !== "png") continue;
+      requireState(
+        usedMcp,
+        "Screenshots require a tool response from this stage.",
+      );
+      retain(store, r, key + ":" + i, capturedImage(calls, artifact.source));
+    }
+  }
   if (usedMcp) {
     const log = readFileSync(calls);
     if (log.length) retain(store, r, key + "-mcp", log.subarray(0, 512 * 1024));

@@ -1,6 +1,6 @@
 import { theme } from "herdr";
 import { coloredRows } from "./diff.js";
-import { chunkLines } from "../model.js";
+import { artifactContent, openImageButton } from "./artifacts.js";
 import {
   row,
   stack,
@@ -43,37 +43,37 @@ export function patch(v, body, r) {
         : file.deleted
           ? "Deleted"
           : "";
-      const name = text(
-        chunkLines(file.name, v.narrow ? 22 : 48).join("\n"),
-      ).font_family("Menlo");
-      const counts = row()
-        .gap(7)
-        .child(text("+" + file.added, t.ansi2, 12))
-        .child(text("−" + file.removed, t.ansi1, 12));
+      const name = text(v.narrow ? file.name.split("/").at(-1) : file.name)
+        .font_family("Menlo")
+        .truncate()
+        .tooltip(file.name);
+      const counts = row().gap(7);
+      if (file.binary) counts.child(note(file.preview ? "PNG" : "Binary"));
+      else
+        counts
+          .child(text("+" + file.added, t.ansi2, 12))
+          .child(text("−" + file.removed, t.ansi1, 12));
       if (title) counts.child(note(title));
       const toggle = button(
         "file-" + i,
         open ? "Hide" : "Show",
         (cx) => {
           view.file = open ? -1 : i;
+          if (!open && file.preview) v.loadPreviews(cx);
           cx.notify();
         },
         open ? "link" : "",
       ).accessibility_label((open ? "Hide " : "Show ") + file.name);
       const bar = row().flex_nowrap().py(6);
+      if (!open || v.narrow)
+        bar.child(stack().gap(4).flex_1().child(name).child(counts));
+      else bar.child(name.flex_1()).child(counts);
       if (!open) {
-        body.child(
-          bar
-            .child(stack().gap(4).flex_1().child(name).child(counts))
-            .child(toggle),
-        );
+        body.child(bar.child(toggle));
         return;
       }
-      bar
-        .px(12)
-        .child(name.flex_1())
-        .child(counts)
-        .child(toggle.bg(t.background).px(4));
+      if (file.preview) bar.child(openImageButton(v, file.preview));
+      bar.px(12).child(toggle.bg(t.background).px(4));
       body.child(
         stack()
           .gap(0)
@@ -82,7 +82,11 @@ export function patch(v, body, r) {
           .border_color(t.border)
           .bg(t.background)
           .child(bar)
-          .child(coloredRows(file.rows, file.hunk)),
+          .child(
+            file.preview
+              ? artifactContent(v, r, file.preview, false)
+              : coloredRows(file.rows, file.hunk),
+          ),
       );
     });
   }

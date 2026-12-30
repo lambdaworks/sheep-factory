@@ -101,7 +101,7 @@ test("setup discovers committed local spaces once without enrolling or writing f
   assert.equal(panelProjects(store, folders).projects.length, 1);
 });
 
-test("space discovery does not enroll checkouts and reports only opted-in decisions", (t) => {
+test("space discovery leaves checkouts alone and shows activity by default after setup", (t) => {
   const { root, open } = workspace(t);
   const project = join(root, "reminders"),
     other = join(root, "private"),
@@ -143,7 +143,7 @@ test("space discovery does not enroll checkouts and reports only opted-in decisi
     released: [],
   };
   assert.deepEqual(spaceActivity(home, folders), [
-    privateProject,
+    { ...privateProject, running: 1, decisions: [] },
     { root: other },
     null,
     null,
@@ -152,7 +152,7 @@ test("space discovery does not enroll checkouts and reports only opted-in decisi
     store.db.prepare("select count(*) as n from projects").get()?.n,
     1,
   );
-  manage(store, "counts", "on");
+  manage(store, "counts", "off");
   const [before] = spaceActivity(home, folders);
   assert.deepEqual(before, { ...privateProject, running: 1, decisions: [] });
   const run = drive(store, localCore().core, "retry");
@@ -185,12 +185,56 @@ test("space discovery does not enroll checkouts and reports only opted-in decisi
   assert.deepEqual(unknown, { ...after, changesUnknown: true });
   assert.equal(model.decisionCount(unknown), "?");
   assert.match(model.summary(unknown), /unavailable.*1 needs you/);
-  manage(store, "counts", "off");
+  manage(store, "activity", "off");
+  manage(store, "counts", "on");
   assert.deepEqual(spaceActivity(home, [project]), [privateProject]);
+  manage(store, "activity", "on");
+  assert.deepEqual(spaceActivity(home, [project]), [unknown]);
   renameSync(other, join(root, "saved"));
   renameSync(project, other);
   seed(project, { factory: true });
   assert.deepEqual(spaceActivity(home, [project]), [null]);
+});
+
+test("a Factory tab keeps its space's live checkout when its launch folder belongs to another project", () => {
+  const marker = {
+    id: "marker",
+    folder: "/marketing",
+    tabs: [{ id: "a" }, { id: "b" }, { id: "factory", active: true }],
+  };
+  const panes = [
+    { tab: "elsewhere", cwd: "/marketing", focused: true },
+    { tab: "a", cwd: "/marker.club", focused: true },
+    { tab: "b", cwd: "/marker.club", focused: false },
+    { tab: "factory", pane: "p", mod: "sheep-factory", focused: true },
+  ];
+  const [space] = model.localSpaces([marker], panes);
+  assert.equal(space.folder, "/marker.club");
+  assert.equal(space.factory.pane, "p");
+  const split = [...panes, { tab: "b", cwd: "/other" }];
+  assert.deepEqual(model.localSpaces([marker], split), []);
+  assert.equal(
+    model.localSpaces([marker], panes.slice(3))[0].folder,
+    "/marketing",
+  );
+});
+
+test("a background space uses the selected tab even when no pane has focus", () => {
+  const space = {
+    id: "background",
+    folder: "/factory",
+    tabs: [{ id: "previous" }, { id: "selected", active: true }],
+  };
+  const panes = [
+    { tab: "previous", cwd: "/factory" },
+    { tab: "selected", cwd: "/plain", focused: false },
+  ];
+  const focus = { space: "other", tab: "other", cwd: "/factory" };
+  assert.equal(model.spaceFolder(space, focus, panes), "/plain");
+  panes.push({ tab: "selected", cwd: "/plain" });
+  assert.equal(model.spaceFolder(space, focus, panes), "/plain");
+  panes.push({ tab: "selected", cwd: "/factory" });
+  assert.equal(model.spaceFolder(space, focus, panes), "");
 });
 
 test("indicators stay local and reuse the matching space's tab without sending task text", () => {
@@ -223,7 +267,7 @@ test("indicators stay local and reuse the matching space's tab without sending t
       tab: "b",
       cwd: "/inactive",
     })[0].folder,
-    local.folder,
+    "/other-pane",
   );
   const project = { projectId: "p1", root: "/checkout" };
   const calls: unknown[] = [];
@@ -254,12 +298,12 @@ test("indicators stay local and reuse the matching space's tab without sending t
   assert.deepEqual(calls.at(-1), ["pane.focus", { pane: "target" }]);
   assert.ok(!JSON.stringify(calls).includes(run.title));
   const change = { kind: "benchmark", comparison: "digest", id: "experiment" };
-  const data = { runs: [run], changes: [change], showProjectCounts: true };
+  const data = { runs: [run], changes: [change], showActivity: true };
   for (const item of [run, change])
     assert.equal(model.reviewTarget(data, model.destination(item)), item);
   assert.ok(!model.reviewTarget(data, { ...run, version: 1 }));
   assert.ok(!model.reviewTarget(data, { ...change, comparison: "old" }));
-  assert.ok(!model.reviewTarget({ ...data, showProjectCounts: false }, run));
+  assert.ok(!model.reviewTarget({ ...data, showActivity: false }, run));
 });
 
 test("only the project shown in the active Factory pane suppresses notifications", () => {
@@ -345,6 +389,43 @@ test("run tabs follow active runs, resolve worktree folders and release removed 
     () => spaceActivity(home, { folders: [project], runs: ["../x"] }),
     /run IDs/,
   );
+});
+
+test("run spaces nest under their local checkout while Git is pending", () => {
+  const worktree = "/state/delivery-1/work";
+  const project = {
+    root: "/repo",
+    home: "/state",
+    projectId: "p",
+    runTabs: [{ worktree }],
+  };
+  const rows = new Map([
+    ["viewer", { folder: worktree, project }],
+    ["parent", { folder: "/repo", project }],
+  ]);
+  const space = (id: string, folder: string, machine = "") => ({
+    w: { id, folder, machine },
+    g: null as { repo: string; linked: boolean } | null,
+  });
+  const orphan = space("viewer", worktree);
+  const other = space("other", worktree + "-other");
+  const remote = space("remote", worktree, "server");
+  const parent = space("parent", "/repo");
+  model.groupRunSpaces([orphan, other, remote], rows);
+  assert.equal(orphan.g, null);
+  const local = space("viewer", worktree);
+  model.groupRunSpaces([local, other, remote, parent], rows);
+  assert.equal(remote.g, null);
+  assert.equal(other.g, null);
+  assert.equal(parent.g?.linked, false);
+  assert.equal(local.g?.linked, true);
+  assert.equal(local.g?.repo, parent.g?.repo);
+  const git = { linked: false, repo: "git-repo", branch: "release" };
+  parent.g = git;
+  const fresh = space("fresh", worktree);
+  model.groupRunSpaces([parent, fresh], rows);
+  assert.equal(parent.g, git);
+  assert.equal(fresh.g?.repo, git.repo);
 });
 
 test("run space plans open each active run once and close only viewer panes after release", () => {

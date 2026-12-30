@@ -306,7 +306,6 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 `src/factory/blueprint.ts`
 
-- `gateComparison`: This narrow form is the exact-answer shortcut offered in Visual. All other conditions retain their natural-language semantics.
 - `graph`: Objects are sorted in canonical manifests. Keep the declaration order separately, including keys that JavaScript would otherwise enumerate as integer indices.
 - `graph`: Keep the legacy presentation order and digest for the original fixture.
 
@@ -364,6 +363,7 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 `src/factory/route-validation.ts`
 
+- `gateComparison`: This narrow form is the exact-answer shortcut offered in Visual. All other conditions retain their natural-language semantics.
 - `routeIssues`: Run after structural schema validation, in both Source and the importer.
 - `routeIssues`: A cycle with an exit is legal. A reachable dead end is not.
 

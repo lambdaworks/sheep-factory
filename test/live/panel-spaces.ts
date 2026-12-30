@@ -14,7 +14,6 @@ import { create, decide, drive } from "../../src/delivery/engine.ts";
 import { active, importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { install } from "../../src/panel/install.ts";
-import { manage } from "../../src/projects/registry.ts";
 import { Store } from "../../src/storage/store.ts";
 import { localCore } from "../support/core.ts";
 import { privateDesktop } from "../support/desktop.ts";
@@ -26,7 +25,6 @@ test("Herdr opens a space tab and follows a native notification back to its exac
   const db = new Store(store, Date.now, project);
   t.after(() => db.close());
   importFactory(db, resolveFactory(join(project, ".factory")), true);
-  manage(db, "counts", "on");
   const entry = prepare();
   const config = join(home, "mods/sheep-factory/config.js");
   const runner = readFileSync(config, "utf8");
@@ -69,17 +67,34 @@ test("Herdr opens a space tab and follows a native notification back to its exac
   const spaces = join(side, "spaces.js");
   writeFileSync(
     spaces,
-    readFileSync(spaces, "utf8").replace(
-      "this.factorySpaces = new FactorySpaces(cx);",
-      `this.factorySpaces = new FactorySpaces(cx);
-    cx.timer.every(250, () => {
+    'import { writeTextFile } from "herdr";\n' +
+      readFileSync(spaces, "utf8")
+        .replace(
+          "g: this.git[key] ?? null",
+          "g: w.folder?.startsWith(" +
+            JSON.stringify(store + "/delivery-") +
+            ") ? null : this.git[key] ?? null",
+        )
+        .replace(
+          "this.factorySpaces = new FactorySpaces(cx);",
+          `this.factorySpaces = new FactorySpaces(cx);
+    const draw = this.row.bind(this);
+    this.row = (item, ...args) => {
+      if (item.w.name.startsWith("Run · ")) this.firstTree ??= !!item.tree;
+      return draw(item, ...args);
+    };
+    cx.timer.every(250, cx => {
+      if (this.firstTree !== undefined && !this.recordedTree) {
+        this.recordedTree = true;
+        cx.spawn(async () => await writeTextFile(${JSON.stringify(join(home, "nested"))}, String(this.firstTree), null));
+      }
       const path = this.testMenu ? ${JSON.stringify(removable)} : ${JSON.stringify(fresh)};
       const target = spaces().find(w => this.factorySpaces.menuAction(w)?.root === path);
       if (!target || this.testMenu === path) return;
       this.testMenu = path;
       this.menu(target);
     });`,
-    ),
+        ),
   );
   const menus = join(side, "menus.js");
   writeFileSync(
@@ -237,6 +252,9 @@ test("Herdr opens a space tab and follows a native notification back to its exac
     assert.equal(shown(), present, JSON.stringify(spaceNames()));
   }
   await runSpace(true);
+  assert.equal(await reached("nested"), "true");
+  const names = spaceNames();
+  assert.match(names[names.indexOf("Reminders") + 1]!, /^Run · /);
   remote("shot", join(output, "run-space.png"));
   decide(db, "retry", retry.gate!, "discard", "Desktop run tab check");
   assert.ok(!existsSync(retry.work));

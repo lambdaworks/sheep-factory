@@ -23,6 +23,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
   type Gesture = (event: object | boolean, context: object) => void;
   const gestures = new Map<string, Gesture>();
   const labels = new Set<string>();
+  const tooltips = new Set<string>();
   const icons = new Set<string>();
   const disabled = new Set<string>();
   const borders = new Map<object, unknown>();
@@ -72,6 +73,7 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
               ),
             );
           if (key === "child" && typeof arg === "string") labels.add(arg);
+          if (key === "tooltip" && typeof arg === "string") tooltips.add(arg);
           if (
             typeof id === "string" &&
             [
@@ -1115,6 +1117,67 @@ test("the workflow inspector previews creation, shares settings, scopes skills a
           },
         },
       ]);
+    },
+  );
+  await t.test(
+    "branch maps show the preview loop, owner choices and actual rework destination",
+    async () => {
+      const { diagram } = await load("workflow.js");
+      const form = {
+        branched: true,
+        settings: { checks: [{ id: "node-test" }] },
+        stages: [
+          { name: "scope", worker: "foreman", to: "preview" },
+          {
+            name: "preview",
+            worker: "strategist",
+            gates: { next: { prompt: "What next?" } },
+            gateOrder: ["next"],
+            to: [
+              { stage: "preview", when: 'Gate "next" = "Revise preview"' },
+              { stage: "draft", when: 'Gate "next" = "Draft"' },
+            ],
+          },
+          { name: "draft", worker: "writer", to: "review" },
+          {
+            name: "review",
+            worker: "editor",
+            gates: { disposition: {} },
+            to: [{ stage: "draft" }, { stage: "end" }],
+          },
+        ],
+      };
+      const panel = { ...view, state: { ...view.state, stageIndex: 1 } };
+      labels.clear();
+      tooltips.clear();
+      icons.clear();
+      actions.clear();
+      diagram(panel, null, { form, index: 1 });
+      for (const value of [
+        "Preview",
+        "Revise preview",
+        "Draft",
+        "Writer",
+        "Independent checks",
+        "Rework",
+        "1 question for you",
+        "Decision",
+      ])
+        assert.ok(labels.has(value), value);
+      assert.ok(!labels.has("Build"));
+      assert.ok(tooltips.has("Rework → Draft"));
+      assert.ok(tooltips.has('Gate "next" = "Revise preview" → Preview'));
+      assert.ok(icons.has("mods/sheep-factory/icons/left.svg"));
+      assert.ok(!actions.has("workflow-rework"));
+      actions.get("visual-tab-2")!({}, cx);
+      assert.equal(panel.state.stageIndex, 2);
+      actions.get("visual-tab-4")!({}, cx);
+      assert.equal(panel.state.stageIndex, 4);
+      const visual = { form, index: 1, pane: null };
+      diagram({ ...panel, factoryEdit: { visual } }, null);
+      actions.get("workflow-rework")!({}, cx);
+      assert.equal(visual.pane, "rework");
+      assert.equal(visual.index, form.stages.length);
     },
   );
   const { optionsHeight } = await load("model-picker.js");

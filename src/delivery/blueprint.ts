@@ -145,7 +145,7 @@ export function follow(
   from: string,
   edges: Edge,
   entry = false,
-  answer?: Results["route"],
+  answer?: Results["route"] & { ownerChoice?: boolean },
 ): void {
   delete r.analysisIndex;
   if (Array.isArray(edges) && !answer) {
@@ -177,7 +177,7 @@ export function follow(
       r,
       "No condition matched. Inspect the route evidence and correct the workflow before starting again.",
     );
-  const attempt = log.filter((l) => l.attempt === r.attempt);
+  const attempt = log.filter((l) => l.attempt === r.attempt && !l.ownerChoice);
   if (
     attempt.length > 128 ||
     attempt.filter((l) => l.from === log.at(-1)!.from && l.to === to).length > 3

@@ -5,6 +5,7 @@ import { herdrCore } from "../runtime/core.ts";
 import { Store } from "../storage/store.ts";
 import { hash } from "../digest.ts";
 import { load, type Run } from "../delivery/records.ts";
+import { readable } from "../delivery/git.ts";
 import { codexJson } from "../delivery/codex-json.ts";
 import { showFactory } from "../factory/revisions.ts";
 import { append } from "./events.ts";
@@ -38,7 +39,7 @@ function material(
           JSON.parse(String(row.snapshot));
         return {
           attempt,
-          diff: candidate.diff,
+          diff: readable(candidate.diff),
           regression,
           check,
           review,

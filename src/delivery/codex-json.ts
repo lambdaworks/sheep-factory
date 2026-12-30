@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { isolated, type McpAccess, scratch } from "./isolation.ts";
 import { withAccount } from "./native.ts";
 import { sessionPattern, type Input } from "./protocol.ts";
+import { readObject } from "../storage/artifacts.ts";
+import { pngSize } from "../mcp/images.ts";
 export class CodexFailure extends Error {}
 export type Usage = { input: number; cached: number; output: number };
 export function readUsage(stdout: string): Usage | null {
@@ -86,6 +88,7 @@ export function codexJson(
     | "auth"
     | "session"
     | "runtime"
+    | "images"
   >,
   storeRoot: string,
   schema: unknown,
@@ -135,13 +138,21 @@ export function codexJson(
         "model_reasoning_effort=" + JSON.stringify(input.reasoning),
       );
     if (mcp) args.push(...mcpArgs(mcp));
+    if (session?.id) args.push("resume", session.id);
+    for (const [index, digest] of (input.images ?? []).entries()) {
+      const png = readObject(storeRoot, digest);
+      pngSize(png);
+      const path = join(cwd, "attachment-" + (index + 1) + ".png");
+      writeFileSync(path, png, { mode: 0o600, flag: "wx" });
+      args.push("--image", path);
+    }
     const access = input.runtime?.access;
     if ((auth === "subscription" || auth === "native-key") && !access)
       throw new CodexFailure("Missing Codex account");
     const invoke = () =>
       isolated(
         cwd,
-        [...args, ...(session?.id ? ["resume", session.id] : []), "-"],
+        [...args, "-"],
         prompt,
         binary,
         input.seconds * 1000,

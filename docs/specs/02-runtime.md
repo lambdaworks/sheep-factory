@@ -120,7 +120,11 @@ The foreground CLI polls cancellation for the current project and experiment. An
 
 Before a stage, the machine checks that each server is approved for this exact entry (approvals are kept per entry, so older runs keep theirs), has its secrets or sign-in, and passed its last check. The stage starts a broker outside the sandbox. The broker starts command servers in the run's worktree, connects to URL servers with the stored credential, and serves each server on one loopback port with a random token. Codex reaches only that port. The broker lists only the allowed tools and refuses a call to another tool or with a path outside the worktree. It checks arguments whose key names a path, values that are a single path and `file://` URIs. It doesn't scan code or prose. It records each call's tool, size, digest, duration and outcome, plus the refused path, as stage evidence.
 
+The server list includes the digest of each active entry. The panel counts ready machines only when the entry in the editor matches that digest. A new or changed entry shows **Not active** until activation.
+
 Files a server changes in the worktree during the build stage join the candidate when they are in the scope. A change outside the scope stops the run for inspection. Ignored files and system files such as `.DS_Store` are deleted first. Changes in other stages are discarded, and the stage summary names them.
+
+For successful tool responses the broker assigns IDs to up to 32 PNG images totaling at most 32 MiB per stage. Each must be an 8-bit RGB or RGBA non-interlaced PNG up to 8 MiB and 8 megapixels, with neither side over 4096 pixels. Analysis and build workers may select up to four as artifacts. Keep binary data out of the tool log, worker JSON and panel replies. See [ADR 0068](../adr/0068-preview-decisions.md).
 
 ### Hooks
 

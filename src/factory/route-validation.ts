@@ -3,6 +3,21 @@ import type { Edge, Factory } from "./portable.ts";
 export const targets = (edges: Edge) =>
   typeof edges === "string" ? [edges] : edges.map((edge) => edge.stage);
 
+export function gateComparison(condition: string) {
+  const parts = /^Gate ("(?:[^"\\]|\\.)*") = ("(?:[^"\\]|\\.)*")$/.exec(
+    condition,
+  );
+  if (!parts) return;
+  try {
+    return {
+      name: JSON.parse(parts[1]!) as string,
+      value: JSON.parse(parts[2]!) as string,
+    };
+  } catch {
+    return;
+  }
+}
+
 export function routeIssues(root: Factory["blueprint"]) {
   const issues: { field: string; message: string }[] = [];
   const names = new Set<string>();

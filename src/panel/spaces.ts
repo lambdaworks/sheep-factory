@@ -66,11 +66,11 @@ function activity(store: Store, watched: string[]) {
   };
   const row = store.db
     .prepare(
-      "SELECT counts FROM factory_bindings JOIN project_settings USING(project_id) WHERE project_id=?",
+      "SELECT s.* FROM factory_bindings JOIN project_settings s USING(project_id) WHERE project_id=?",
     )
     .get(store.projectId);
   if (!row) return null;
-  if (!row.counts) return project;
+  if (!(row.activity ?? row.counts)) return project;
   const runs = store.db
     .prepare(
       `SELECT d.run_id AS runId, d.state, d.version, substr(json_extract(e.snapshot,'$.task.task'),1,80) AS title

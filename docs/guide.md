@@ -17,7 +17,9 @@ Install the panel first. See [Install the Desktop panel](../README.md#install-th
 
 The panel follows the focused local Herdr terminal. It opens the enclosing Git checkout automatically, including when you work in a subdirectory. Press **⌘K** or select its name in the sidebar. Projects searches local paths, destination names, machines and SSH aliases. Type enough to narrow the results to one match and press **Enter**, or choose a row's **Open** or **View snapshot** button.
 
-Under **Factory → Settings → Defaults**, turn on **Project counts on this Mac** to show delivery totals in the switcher and compare defect counts across local projects. This setting starts off for each project and stays out of `factory.yaml`.
+New projects show activity in Herdr Spaces and send a notification with the task title when a decision needs you in another tab. Change **Activity & notifications** under **Factory → Settings → Defaults**. Existing projects keep their previous alert preference.
+
+Separately, turn on **Project counts on this Mac** to show delivery totals in the switcher and compare defect counts across local projects. This setting starts off for each project and stays out of `factory.yaml`.
 
 Use the sidebar button to collapse navigation to icons. On narrow panels, the menu opens over the current page. Press **Esc** or click outside the drawer to close it. **New run** stays in the Inbox toolbar when the sidebar is hidden.
 

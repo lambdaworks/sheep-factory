@@ -1,5 +1,6 @@
 import type { Issue } from "../src/panel/schema-check.ts";
 
+export { gateComparison } from "../src/factory/route-validation.ts";
 export function checkFile(path: string, text: string): Issue[];
 export function blueprintOffset(text: string): number | null;
 export {

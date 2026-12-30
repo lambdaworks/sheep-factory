@@ -1,7 +1,7 @@
 import { id } from "../contract.ts";
 import type { Manifest } from "../factory/resolve.ts";
 import type { Store } from "../storage/store.ts";
-import { requireState } from "./git.ts";
+import { readable, requireState } from "./git.ts";
 import { load, verifyEvidence } from "./records.ts";
 import { buildIndex } from "../factory/profile.ts";
 
@@ -33,7 +33,7 @@ export function sourceEvidence(
   return {
     runId: sourceRun,
     digest: run.gate.evidenceDigest,
-    diff: run.candidate.diff,
+    diff: readable(run.candidate.diff),
     check: run.check,
     regression: run.regression,
   };

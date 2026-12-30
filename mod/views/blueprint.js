@@ -1,7 +1,7 @@
 import { selector } from "./selector.js";
 import { diagram } from "./workflow.js";
 import { split } from "./workflow-ui.js";
-import { label, stageTitle } from "../model.js";
+import { buildStage, buildTitle, label } from "../model.js";
 import { modelSummary } from "./model-picker.js";
 import { editableGraph } from "./factory-editor.js";
 import { Editor } from "gpui-base";
@@ -208,11 +208,10 @@ function stageView(v, body, b, index) {
     );
   }
   body.child(list);
-  if (
-    stageTitle(b.stages, index) === "Build" ||
-    index === b.stages.length - 1
-  ) {
-    const checks = section("INDEPENDENT CHECKS   /   AFTER BUILD");
+  if (index === buildStage(b) || index === b.stages.length - 1) {
+    const checks = section(
+      "INDEPENDENT CHECKS   /   AFTER " + buildTitle(b).toUpperCase(),
+    );
     for (const check of b.settings.checks)
       checks.child(
         row()

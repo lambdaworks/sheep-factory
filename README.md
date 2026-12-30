@@ -59,7 +59,7 @@ The installer writes to `$HERDR_APP_HOME/mods/sheep-factory` when that is set, o
 
 To add a factory, right-click a local Git space and choose **Add factory…**. From an open Sheep Factory panel, press **⌘K** and choose **Set up factory** beside the project. Both routes open [setup](docs/guide.md#set-up-an-unbound-checkout). The repository needs at least one commit.
 
-The normal install adds a sheep beside local factory spaces in your current compatible personal layout. Click it to open the project in a dedicated tab. Enable **Project counts on this Mac** in Factory settings to see activity and receive review notifications. Herdr protects its built-in layouts, where the panel remains available through the palette. See [Herdr Spaces](HERDR.md#open-a-factory-from-spaces) for supported layouts and removal.
+The normal install adds a sheep beside local factory spaces in your current compatible personal layout. Click it to open the project in a dedicated tab. New projects show activity and receive review notifications with task titles by default. Change **Activity & notifications** under **Factory → Settings → Defaults**. Herdr protects its built-in layouts, where the panel remains available through the palette. See [Herdr Spaces](HERDR.md#open-a-factory-from-spaces) for supported layouts and removal.
 
 ## Try it without model credentials
 

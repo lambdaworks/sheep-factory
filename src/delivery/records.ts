@@ -80,6 +80,7 @@ export type Run = {
     to: string;
     attempt: number;
     matches?: boolean[];
+    ownerChoice?: boolean;
     conditions?: { stage: string; when: string }[];
     reason?: string;
     at: string;

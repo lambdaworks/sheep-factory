@@ -210,6 +210,9 @@ export function decide(
       }
       for (const [key, value] of Object.entries(r.evidence))
         if (key.startsWith("plan-")) scopeEvidence[key] = value;
+      for (const item of currentArtifacts(r))
+        if (item.type === "png" && scopeEvidence[item.key])
+          scopeEvidence[item.id] = r.evidence[item.id]!;
       r.evidence = scopeEvidence;
       if (r.artifacts) r.artifacts = currentArtifacts(r);
       save(store, r, "rework_queued");

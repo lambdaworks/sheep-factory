@@ -26,7 +26,7 @@ import { recoverPublication } from "../factory/publication.ts";
 import { passesReview } from "../delivery/decision.ts";
 import { qualityDetail } from "../quality/report.ts";
 import { type Store } from "../storage/store.ts";
-import { git } from "../delivery/git.ts";
+import { git, readable } from "../delivery/git.ts";
 import { findCodex } from "../delivery/codex.ts";
 import { demoCommit, demoTask } from "../delivery/demo.ts";
 import {
@@ -320,7 +320,7 @@ export function detail(store: Store, id: string) {
     issue,
     candidate: candidate && {
       digest: candidate.digest,
-      diff: candidate.diff,
+      diff: readable(candidate.diff),
       tree: candidate.tree,
     },
     canAccept: !issue && run.state === "await_owner" && passesReview(run),
@@ -394,6 +394,9 @@ export function snapshot(
       startQueued(store, false);
     } catch {}
   const positions = queuePositions(store);
+  const settings = store.db
+    .prepare("SELECT counts,activity FROM project_settings WHERE project_id=?")
+    .get(store.projectId);
   const runs = inboxRuns(store);
   for (const run of runs) {
     const position = positions.get(String(run.runId));
@@ -419,10 +422,8 @@ export function snapshot(
     ...(interruptedSave ? { interruptedSave } : {}),
     discovered:
       !activeRevision && !revisions.length ? discoverFactories(store) : [],
-    showProjectCounts:
-      store.db
-        .prepare("SELECT counts FROM project_settings WHERE project_id=?")
-        .get(store.projectId)?.counts === 1,
+    showProjectCounts: settings?.counts === 1,
+    showActivity: settings?.activity === 1,
     activeRevision,
     generation,
     graph,

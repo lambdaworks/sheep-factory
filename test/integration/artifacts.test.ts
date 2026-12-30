@@ -11,8 +11,13 @@ import { join } from "node:path";
 import { seed } from "../../src/delivery/demo.ts";
 import { currentArtifacts } from "../../src/delivery/artifacts.ts";
 import { create, decide } from "../../src/delivery/engine.ts";
-import { git } from "../../src/delivery/git.ts";
-import { load, openGate, verifyEvidence } from "../../src/delivery/records.ts";
+import { freeze, git } from "../../src/delivery/git.ts";
+import {
+  load,
+  openGate,
+  save,
+  verifyEvidence,
+} from "../../src/delivery/records.ts";
 import { consume, prepare } from "../../src/delivery/stages.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
@@ -21,6 +26,7 @@ import { marker, signature } from "../../src/panel/install.ts";
 import { detail } from "../../src/panel/snapshot.ts";
 import { localCore } from "../support/core.ts";
 import { workspace } from "../support/checkout.ts";
+import { screenshot, samplePng } from "../support/screenshot.ts";
 
 const card =
   '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#123456"/></svg>';
@@ -31,6 +37,50 @@ const artifact = (name: string, type: string, source: string) => ({
   description: "How " + name + " looks",
 });
 
+test("patch previews read only changed PNGs from the reviewed tree", (t) => {
+  const { root, open } = workspace(t);
+  const project = join(root, "project");
+  seed(project, { factory: true });
+  const image = Buffer.from(samplePng, "base64");
+  writeFileSync(join(project, "unchanged.png"), image);
+  git(project, "add", "unchanged.png");
+  git(project, "commit", "-qm", "Base image");
+  const store = open(project);
+  importFactory(store, resolveFactory(join(project, ".factory")), true);
+  create(store, "card");
+  const r = load(store, "card");
+  const name = "Final card.png";
+  writeFileSync(join(r.work, name), image);
+  writeFileSync(join(r.work, "bad.png"), "not a PNG");
+  r.candidate = freeze(r.work, r.base, 1, [name, "bad.png"]);
+  save(store, r, "build_completed");
+  writeFileSync(join(r.work, name), "later edit");
+  const home = join(root, "home");
+  const panel = join(home, "mods/sheep-factory");
+  mkdirSync(panel, { recursive: true });
+  writeFileSync(join(panel, marker), signature);
+  const read = (path: string, digest = r.candidate!.digest) =>
+    panelArtifact(
+      store,
+      JSON.stringify({
+        runId: r.runId,
+        home,
+        id: "patch:" + digest + ":" + path,
+      }),
+    ) as { path: string; width: number; height: number };
+  const preview = read(name);
+  assert.deepEqual([preview.width, preview.height], [2, 3]);
+  assert.deepEqual(readFileSync(join(home, preview.path)), image);
+  assert.throws(() => read(name, "0".repeat(64)));
+  for (const path of [
+    "bad.png",
+    "unchanged.png",
+    "../" + name,
+    "reminders.mjs",
+  ])
+    assert.throws(() => read(path));
+});
+
 test("artifacts stay with the run, reach review and are bound to its evidence", (t) => {
   const { root: base, open } = workspace(t);
   const root = join(base, "project");
@@ -39,7 +89,9 @@ test("artifacts stay with the run, reach review and are bound to its evidence", 
   importFactory(store, resolveFactory(join(root, ".factory")), true);
   const { core } = localCore();
   create(store, "fix");
-  const step = (change?: (payload: Record<string, unknown>) => void) => {
+  const step = (
+    change?: (payload: Record<string, unknown>, directory: string) => void,
+  ) => {
     const run = load(store, "fix");
     const job = prepare(store, run);
     const context = JSON.parse(
@@ -48,24 +100,25 @@ test("artifacts stay with the run, reach review and are bound to its evidence", 
     core.launch(job);
     const path = join(job.directory, "result.json");
     const output = JSON.parse(readFileSync(path, "utf8"));
-    change?.(output.payload);
+    change?.(output.payload, job.directory);
     writeFileSync(path, JSON.stringify(output));
     consume(store, run, job);
     return context;
   };
   while (load(store, "fix").stage !== "build") step();
-  step((payload) => {
+  step((payload, directory) => {
     payload.artifacts = [
       artifact("Card", "svg", card),
       artifact("Flow", "mermaid", "flowchart LR\n  A --> B"),
       artifact("Plan", "mermaid", "gantt\n  title Rollout"),
+      screenshot(directory),
     ];
   });
   let context: Record<string, any> = {};
   while (load(store, "fix").state === "running") context = step();
   assert.deepEqual(
     context.artifacts.map((item: { name: string }) => item.name),
-    ["Card", "Flow", "Plan"],
+    ["Card", "Flow", "Plan", "Card"],
   );
   assert.equal(context.artifacts[0].source, card);
 
@@ -75,7 +128,7 @@ test("artifacts stay with the run, reach review and are bound to its evidence", 
   assert.doesNotMatch(run.candidate!.diff, /#123456/);
   assert.equal(detail(store, "fix").coordinated, false);
   const shown = detail(store, "fix").artifacts;
-  assert.equal(shown.length, 3);
+  assert.equal(shown.length, 4);
   assert.ok(shown.every((item) => !item.asked && !("source" in item)));
 
   const home = join(base, "home");
@@ -101,12 +154,21 @@ test("artifacts stay with the run, reach review and are bound to its evidence", 
 
   const target = join(base, "copies");
   mkdirSync(target);
+  const png = read(shown[3]!.id);
+  assert.equal(png.source, undefined);
+  assert.match(png.path, /\.png$/);
+  assert.equal(read(shown[3]!.id, { target }).saved, "Card.png");
+  assert.equal(
+    readFileSync(join(target, "Card.png")).toString("base64"),
+    samplePng,
+  );
   for (const [i, name] of ["Card.svg", "Card 2.svg"].entries()) {
     assert.equal(read(shown[0]!.id, { target }).saved, name, String(i));
   }
   assert.equal(read(shown[2]!.id, { target }).saved, "Plan.mmd");
   assert.deepEqual(readdirSync(target).sort(), [
     "Card 2.svg",
+    "Card.png",
     "Card.svg",
     "Plan.mmd",
   ]);
@@ -163,4 +225,7 @@ test("a stage result over the artifact limit is refused", (t) => {
   );
   writeFileSync(path, JSON.stringify(output));
   assert.throws(() => consume(store, run, job), /Invalid stage output/);
+  output.payload.artifacts = [artifact("Fake", "png", "image-1")];
+  writeFileSync(path, JSON.stringify(output));
+  assert.throws(() => consume(store, run, job), /tool response/);
 });

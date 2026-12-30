@@ -104,6 +104,7 @@ export function listServers(store: Store) {
     const workers = users.get(s.name) ?? [];
     return {
       ...describe(store, s, workers),
+      digest: s.digest,
       workflow: workers.some((w) => flow.has(w)),
     };
   });

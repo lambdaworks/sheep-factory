@@ -64,16 +64,33 @@ export function artifactSource(store: Store, r: Run, item: RunArtifact) {
   return { source, digest: hash(source) };
 }
 
-export function artifactContext(store: Store, r: Run) {
+export function artifactContext(store: Store, r: Run, images?: string[]) {
   let remaining = contextLimit;
+  const all = currentArtifacts(r);
+  const lastReport = r.reports?.findLast((report) => !report.parent);
+  const latest =
+    lastReport?.evidenceKey ?? (lastReport && "analysis-" + lastReport.index);
   return (key: string) => {
-    const items = currentArtifacts(r).filter(
-      (item) => item.key === key && !item.path,
-    );
+    const items = all.filter((item) => item.key === key && !item.path);
     if (!items.length) return {};
     return {
       artifacts: items.map((item) => {
         const { name, type, description } = item;
+        if (type === "png") {
+          if (images && (key === latest || key === "build"))
+            return {
+              name,
+              type,
+              description,
+              attachment: images.push(r.evidence[item.id]!),
+            };
+          return {
+            name,
+            type,
+            description,
+            omitted: "Screenshot available to the owner in the run.",
+          };
+        }
         const { source } = artifactSource(store, r, item);
         const bytes = Buffer.byteLength(JSON.stringify(source));
         if (bytes > remaining)

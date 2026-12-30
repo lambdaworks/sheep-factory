@@ -113,7 +113,9 @@ export function readable(diff: string) {
   return diff
     .split(/(?=^diff --git )/m)
     .map((part) => {
-      const at = part.indexOf("\nGIT binary patch\n");
+      const at = /^diff --git a\/.+\.pen b\/.+\.pen\n/i.test(part)
+        ? part.search(/\n(?:GIT binary patch\n|--- )/)
+        : part.indexOf("\nGIT binary patch\n");
       if (at < 0) return part;
       return part.slice(0, at) + "\nBinary file changed. Content not shown.\n";
     })
@@ -242,7 +244,7 @@ export function tree(work: string) {
   return git(work, "write-tree");
 }
 
-type Candidate = {
+export type Candidate = {
   base: string;
   tree: string;
   commit: string;
@@ -282,6 +284,7 @@ export function freeze(
     "diff",
     "--no-ext-diff",
     "--no-textconv",
+    "--no-renames",
     "--binary",
     base,
     frozen,

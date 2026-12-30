@@ -7,9 +7,21 @@ export function spaceFolder(space, focus, panes) {
   const tab = space.tabs.find((t) => t.active);
   const cwd =
     (tab && focus?.space === space.id && focus.tab === tab.id && focus.cwd) ||
-    (tab && panes.find((p) => p.tab === tab.id && p.focused)?.cwd) ||
-    space.folder;
-  return cwd?.startsWith?.("/") ? cwd : "";
+    (tab && panes.find((p) => p.tab === tab.id && p.focused)?.cwd);
+  if (cwd) return cwd.startsWith("/") ? cwd : "";
+  if (tab) {
+    const selected = panes.filter((p) => p.tab === tab.id);
+    const folders = new Set(selected.map((p) => p.cwd).filter(Boolean));
+    if (!folders.size && selected.some((p) => p.mod))
+      for (const p of panes)
+        if (p.cwd && space.tabs.some((t) => t.id === p.tab)) folders.add(p.cwd);
+    if (folders.size === 1) {
+      const [folder] = folders;
+      return folder.startsWith("/") ? folder : "";
+    }
+    if (folders.size) return "";
+  }
+  return space.folder?.startsWith("/") ? space.folder : "";
 }
 
 export function localSpaces(list, panes, focus) {
@@ -115,7 +127,7 @@ export function openSpace(space, project, item, run, share, remove = false) {
 }
 
 export function reviewTarget(data, target) {
-  if (!target || !data.showProjectCounts) return null;
+  if (!target || !data.showActivity) return null;
   if (target.runId)
     return data.runs.find(
       (r) =>
@@ -226,4 +238,20 @@ export function runSpacePlan(
 
 export function runSpace(folder, project) {
   return !!project.home && folder.startsWith(project.home + "/delivery-");
+}
+
+export function groupRunSpaces(list, rows) {
+  for (const parent of list) {
+    if (parent.w.machine || parent.g?.linked) continue;
+    const row = rows.get(parent.w.id);
+    if (!row?.project.runTabs?.length || runSpace(row.folder, row.project))
+      continue;
+    for (const { worktree } of row.project.runTabs) {
+      const child = list.find((r) => !r.w.machine && r.w.folder === worktree);
+      if (!child || child === parent || (child.g && !child.g.linked)) continue;
+      const repo = parent.g?.repo ?? child.g?.repo ?? row.project.projectId;
+      parent.g ??= { repo, linked: false, name: "", branch: "" };
+      child.g ??= { repo, linked: true, name: "", branch: "" };
+    }
+  }
 }

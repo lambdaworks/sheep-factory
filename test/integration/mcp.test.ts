@@ -7,7 +7,7 @@ import { seed } from "../../src/delivery/demo.ts";
 import { git } from "../../src/delivery/git.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
-import { mcpFactoryEdit } from "../../src/factory/visual.ts";
+import { mcpFactoryEdit, visualFactory } from "../../src/factory/visual.ts";
 import { approve, requireMcp, workerServers } from "../../src/mcp/approvals.ts";
 import { mcpPanel } from "../../src/mcp/panel.ts";
 import {
@@ -19,6 +19,7 @@ import {
   setSecret,
 } from "../../src/mcp/service.ts";
 import { workspace } from "../support/checkout.ts";
+import { panelElements } from "../support/panel-elements.ts";
 
 const fixture = fileURLToPath(
   new URL("../support/mcp-server.mjs", import.meta.url),
@@ -92,6 +93,39 @@ test("a server needs approval, its secret and a passing check on this machine", 
   await assert.rejects(
     mcpOperation(store, { op: "credential", name: "fix", oauth: {} }),
     /doesn't use a sign-in/,
+  );
+});
+
+test("the MCP page counts a ready server only for the active configuration", async (t) => {
+  const { store, checkout, resolved } = project(t, entry("echo"));
+  await approveServer(store, "fix");
+  await setSecret(store, "fix", "FIXTURE_TOKEN", "s3");
+  const { element, labels } = panelElements(t);
+  const { mcpPage } = await import(
+    new URL("../../mod/views/mcp.js", import.meta.url).href
+  );
+  const data = { mcpServers: listServers(store) };
+  function render(edits: { path: string; content: string }[]) {
+    const draft = visualFactory(store, {
+      source: resolved.revision,
+      token: null,
+      changes: {},
+      skills: [],
+      edits,
+    });
+    assert.ok("form" in draft && draft.form);
+    labels.length = 0;
+    mcpPage({ state: { data }, factoryEdit: draft }, element("body"));
+    return labels.join(" ");
+  }
+  assert.match(render([]), /Ready on 1 of 1/);
+  const content = readFileSync(join(checkout, builder), "utf8").replace(
+    "x-herdr-tools: [echo]",
+    "x-herdr-tools: [echo, secret]",
+  );
+  assert.match(
+    render([{ path: "workers/builder/worker.md", content }]),
+    /Ready on 0 of 1.*Not active/,
   );
 });
 

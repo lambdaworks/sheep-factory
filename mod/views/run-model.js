@@ -81,6 +81,17 @@ export function acceptanceBlocker(r) {
 
 export function runView(r) {
   const files = patchFiles(r?.candidate?.diff);
+  for (const file of files) {
+    if (file.binary && !file.deleted && /\.png$/i.test(file.name))
+      file.preview = {
+        id: "patch:" + r.candidate.digest + ":" + file.name,
+        name: file.name.split("/").at(-1),
+        path: file.name,
+        description: file.name,
+        type: "png",
+        attempt: r.attempt,
+      };
+  }
   return {
     key: reviewKey(r),
     questionRun: r?.pendingGate ? r.runId : null,

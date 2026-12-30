@@ -22,6 +22,7 @@ import {
 } from "./client.ts";
 import { type Context, open } from "./connect.ts";
 import type { McpServer } from "./entry.ts";
+import { imageCollector } from "./images.ts";
 
 export type BrokerConfig = {
   storeRoot: string;
@@ -150,6 +151,7 @@ export async function handle(
   config: Pick<BrokerConfig, "root" | "log">,
   name: string,
   message: Rpc,
+  collect?: ReturnType<typeof imageCollector>,
 ): Promise<Rpc | undefined> {
   const up = ups.get(name);
   const id = message.id ?? null;
@@ -233,6 +235,7 @@ export async function handle(
           answer.error || (answer.result as { isError?: boolean })?.isError
             ? "error"
             : "ok";
+        if (record.outcome === "ok") collect?.(answer.result);
         appendFileSync(config.log, JSON.stringify(record) + "\n");
         return answer.error
           ? { jsonrpc: "2.0", id, error: answer.error }
@@ -271,6 +274,7 @@ async function body(req: IncomingMessage) {
 
 export async function serve(config: BrokerConfig, stderr: (s: string) => void) {
   const ups = await startUpstreams(config, stderr);
+  const collect = imageCollector(config.log);
   const server = createServer(async (req, res) => {
     try {
       if (!same(req.headers.authorization ?? "", "Bearer " + config.token))
@@ -283,11 +287,13 @@ export async function serve(config: BrokerConfig, stderr: (s: string) => void) {
       const parsed = JSON.parse(await body(req)) as Rpc | Rpc[];
       if (Array.isArray(parsed)) {
         const out = (
-          await Promise.all(parsed.map((m) => handle(ups, config, name, m)))
+          await Promise.all(
+            parsed.map((m) => handle(ups, config, name, m, collect)),
+          )
         ).filter(Boolean);
         return out.length ? reply(res, 200, out) : reply(res, 202);
       }
-      const answer = await handle(ups, config, name, parsed);
+      const answer = await handle(ups, config, name, parsed, collect);
       return answer ? reply(res, 200, answer) : reply(res, 202);
     } catch {
       return reply(res, 400, {

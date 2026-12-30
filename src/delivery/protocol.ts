@@ -12,7 +12,7 @@ export type Task = {
 export type Finding = { severity: "blocking" | "note"; evidence: string };
 export type Artifact = {
   name: string;
-  type: "svg" | "mermaid";
+  type: "svg" | "mermaid" | "png";
   description: string;
   source: string;
 };
@@ -53,6 +53,7 @@ export type Input = {
   seconds: number;
   instructions: string;
   context: Record<string, unknown>;
+  images?: string[];
   model: string;
   reasoning: string | null;
   binary?: string;
@@ -112,26 +113,29 @@ export const schemas = {
   regression: check,
   check,
 };
-const artifacts = {
+const artifacts = (images: boolean) => ({
   ...array(
     object({
       name: { ...string, maxLength: 80 },
-      type: { type: "string", enum: ["svg", "mermaid"] },
+      type: {
+        type: "string",
+        enum: images ? ["svg", "mermaid", "png"] : ["svg", "mermaid"],
+      },
       description: { ...string, maxLength: 300 },
       source: { ...string, maxLength: 65536 },
     }),
   ),
   maxItems: 4,
-};
+});
 const references = { ...array(string), maxItems: 24 };
-export function outputSchema(stage: Stage) {
+export function outputSchema(stage: Stage, images = false) {
   const schema = schemas[stage];
   if (stage === "scope") return object({ ...schema.properties, references });
   if (stage !== "analysis" && stage !== "build") return schema;
-  return object({ ...schema.properties, artifacts });
+  return object({ ...schema.properties, artifacts: artifacts(images) });
 }
 function payloadSchema(stage: Stage) {
-  return { ...outputSchema(stage), required: schemas[stage].required };
+  return { ...outputSchema(stage, true), required: schemas[stage].required };
 }
 export const openCodeSession = /^ses_[A-Za-z0-9]{8,96}$/;
 export const sessionPattern =

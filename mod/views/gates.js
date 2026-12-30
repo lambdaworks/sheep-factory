@@ -214,6 +214,7 @@ export function answers(body, r, visit) {
           a.answer ? a.actor + "  ·  " + a.answer : "Skipped  ·  " + a.reason,
         ),
       );
+    if (a.feedback) list.child(text(a.feedback));
   }
   body.child(list);
 }
@@ -222,24 +223,32 @@ const docked = (v) => !v.narrow && (v.panelHeight ?? 700) >= 560;
 function answerField(v, q) {
   const group = stack()
     .gap(7)
-    .child(text("Your answer").font_semibold())
+    .child(
+      text(q.choices?.length ? "Choose one" : "Your answer").font_semibold(),
+    )
     .child(note(q.outputs));
   if (q.choices?.length) {
     const choices = row();
-    for (const [j, value] of q.choices.entries())
+    for (const [j, value] of q.choices.entries()) {
+      const selected = v.run.choice === value;
       choices.child(
         button(
           "gate-choice-" + j,
-          value,
+          selected ? "✓ " + value : value,
           (cx) => {
-            v.reason.set_value(value);
+            v.run.choice = value;
             cx.notify();
           },
-          v.reason.value().trim() === value ? "selected" : "",
+          selected ? "selected" : "",
           !controls(v),
-        ),
+        )
+          .h(32)
+          .border_1()
+          .border_color(selected ? theme().accent : theme().raised)
+          .text_color(selected ? theme().accent : theme().foreground),
       );
-    group.child(choices);
+    }
+    group.child(choices).child(note("Feedback (optional)"));
   }
   return group.child(field("", v.reason, true, "auto"));
 }
@@ -301,7 +310,9 @@ export function gateDetails(body, q) {
   );
 }
 export function gateActions(v, r) {
-  const answer = v.reason.value().trim();
+  const feedback = v.reason.value().trim();
+  const choices = r.pendingGate.choices;
+  const answer = choices?.length ? v.run.choice : feedback;
   const locked = !controls(v);
   if (v.run.stale)
     return workFooter(
@@ -354,9 +365,11 @@ export function gateActions(v, r) {
   const footer = workFooter(
     v,
     note(
-      answer.length > 8192
+      feedback.length > 8192
         ? "Limit your answer to 8,192 characters."
-        : "The run continues after you answer.",
+        : choices?.length && !answer
+          ? "Choose an option to continue."
+          : "The run continues after you answer.",
     ),
     row()
       .child(
@@ -383,11 +396,12 @@ export function gateActions(v, r) {
               runId: r.runId,
               expectedVersion: r.version,
               gate: r.pendingGate,
-              answer: v.reason.value().trim(),
+              answer,
+              ...(choices?.length && feedback && { feedback }),
             });
           },
           "primary",
-          locked || !answer || answer.length > 8192 || v.run.tab !== "gate",
+          locked || !answer || feedback.length > 8192 || v.run.tab !== "gate",
         ),
       ),
   );

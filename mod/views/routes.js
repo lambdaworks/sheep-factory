@@ -1,78 +1,193 @@
 import { theme } from "herdr";
 import { button, field, note, row, stack, text, trackField } from "./shared.js";
 import { selector } from "./selector.js";
-import { link, title, rule } from "./workflow-ui.js";
-import { stageTitle } from "../model.js";
+import { icon, link, title, rule } from "./workflow-ui.js";
+import { buildStage, stageTitle } from "../model.js";
+import { gateComparison } from "../check.js";
 
 function destination(stages, name) {
   const index = stages.findIndex((s) => s.name === name);
   return index < 0 ? "End scope" : stageTitle(stages, index);
 }
 
-export function branchMap(v, form, index, choose, locked) {
-  const nav = stack().gap(6);
-  if (!v.narrow && !v.compactWorkflow)
-    nav.w(230).pr(14).border_r_1().border_color(theme().border);
-  const stages = form.stages;
-  const routes = (next) =>
-    typeof next === "string"
-      ? "→ " + destination(stages, next)
-      : next
-          .map((e, n) => n + 1 + " → " + destination(stages, e.stage))
-          .join("    ");
-  const select = (i) => {
-    const stage = stages[i];
-    const b = button(
-      "visual-tab-" + i,
+const turn = 40;
+
+export function returnPath(color) {
+  return stack()
+    .absolute()
+    .right(-turn)
+    .w(turn)
+    .child(
+      stack()
+        .absolute()
+        .size_full()
+        .border_r_1()
+        .border_t_1()
+        .border_b_1()
+        .border_color(color)
+        .rounded_r(12),
+    )
+    .child(
       row()
-        .flex_1()
-        .justify_between()
-        .child(text(stageTitle(stages, i)).truncate().flex_1())
-        .child(note(stage.worker).truncate().max_w(85)),
-      (cx) => choose(cx, i),
-      index === i ? "selected" : "",
-      locked,
-    )
-      .h(38)
-      .w_full()
-      .accessibility_label(stage.name + " · " + stage.worker);
-    const item = stack().gap(4).child(b);
-    if (stage.start) item.child(note("Inside  " + routes(stage.start)));
-    if (
-      stage.kind === "build" ||
-      (!stage.gates?.disposition && stage.name === stages.at(-1).to[0].stage)
-    )
-      item.child(note("Independent checks"));
-    item.child(
-      text(
-        stage.gates?.disposition || stage.kind === "review"
-          ? "↓ Owner decision"
-          : routes(stage.to),
-        Array.isArray(stage.to) ? theme().accent : theme().muted,
-        12,
-      ),
+        .absolute()
+        .left(-4)
+        .top(-6.5)
+        .child(icon("left", color, 14)),
     );
-    return item;
-  };
-  nav.child(title("Stages", 17));
-  if (Array.isArray(form.start))
-    nav.child(note("Start  " + routes(form.start)));
-  for (const [i, s] of stages.entries())
-    if (!s.parent && !s.offPath) nav.child(select(i));
-  nav.child(
-    button(
-      "visual-tab-" + stages.length,
-      "Decision  ·  You",
-      (cx) => choose(cx, stages.length),
-      index === stages.length ? "selected" : "",
-      locked,
-    ).w_full(),
+}
+
+export function branchMap(v, form, { tile, step, reworkPath }) {
+  const t = theme();
+  const nav = stack()
+    .gap(0)
+    .pr(turn + 32);
+  if (!v.narrow && !v.compactWorkflow)
+    nav.w(256).border_r_1().border_color(t.border);
+  const { stages } = form;
+  const build = buildStage(form);
+  const checks = form.checks ?? form.settings?.checks;
+  const line = (symbol, caption, color = t.muted, detail = caption) =>
+    row()
+      .flex_nowrap()
+      .gap(6)
+      .h(20)
+      .pl(10)
+      .child(icon(symbol, color, 14))
+      .child(text(caption, color, 12).flex_1().truncate().tooltip(detail));
+  const links = () =>
+    stack()
+      .relative()
+      .ml(19)
+      .py(6)
+      .min_h(34)
+      .justify_center()
+      .gap(0)
+      .border_l_1()
+      .border_color(t.muted);
+  const down = () =>
+    row()
+      .absolute()
+      .bottom(-2)
+      .left(-7.5)
+      .child(icon("down", t.muted, 14));
+  function routes(group, next, from, following) {
+    if (typeof next === "string") {
+      group.child(line("right", destination(stages, next)));
+      return;
+    }
+    const forward = next.find((edge) => edge.stage === following);
+    const choices = next.filter(
+      (edge) =>
+        edge !== forward ||
+        gateComparison(edge.when)?.value !== destination(stages, following),
+    );
+    if (forward && choices.length === 1 && choices[0].stage === from) {
+      const loop = choices[0];
+      group.child(
+        returnPath(t.muted)
+          .top(-step / 2)
+          .bottom(15.5),
+      );
+      group.child(
+        row()
+          .h(20)
+          .flex_nowrap()
+          .gap(7)
+          .child(stack().h(1).w(12).bg(t.muted))
+          .child(
+            text(gateComparison(loop.when)?.value ?? loop.when, t.accent, 12)
+              .truncate()
+              .tooltip(loop.when + " → " + destination(stages, from)),
+          )
+          .child(stack().h(1).flex_1().bg(t.muted)),
+      );
+      group.child(down());
+      return;
+    }
+    for (const edge of choices) {
+      const target = destination(stages, edge.stage);
+      const answer = gateComparison(edge.when)?.value;
+      const caption = answer
+        ? edge.stage === from || answer === target
+          ? answer
+          : answer + " → " + target
+        : target + " · " + edge.when;
+      group.child(
+        line(
+          edge.stage === from ? "reset" : "branch",
+          caption,
+          t.accent,
+          edge.when + " → " + target,
+        ),
+      );
+    }
+    if (forward) group.child(down());
+  }
+  function stage(parent, i, following) {
+    const current = stages[i];
+    parent.child(tile(i));
+    const group = links();
+    if (current.start) {
+      group.child(note("Inside " + stageTitle(stages, i)).pl(10));
+      routes(group, current.start);
+    }
+    if (i === build && checks?.length)
+      group.child(line("check", "Independent checks"));
+    const gates = current.gateOrder ?? [];
+    if (gates.length)
+      group.child(
+        line(
+          "question",
+          gates.length +
+            (gates.length === 1 ? " question for you" : " questions for you"),
+          t.ansi3,
+          gates.map((name) => current.gates[name].prompt).join("\n"),
+        ),
+      );
+    if (
+      current.gates?.disposition ||
+      current.kind === "review" ||
+      current.to === following
+    )
+      group.child(down());
+    else routes(group, current.to, current.name, following);
+    parent.child(group);
+  }
+  nav.child(title("Stages", 17).mb(16));
+  if (Array.isArray(form.start)) {
+    const start = links().child(note("Start").pl(10));
+    routes(start, form.start);
+    nav.child(start);
+  }
+  const main = stages.filter((s) => !s.parent && !s.offPath);
+  const tail = stack().relative().gap(0);
+  let parent = nav;
+  for (const [i, item] of main.entries()) {
+    const index = stages.indexOf(item);
+    if (index === build) parent = tail;
+    stage(parent, index, main[i + 1]?.name);
+  }
+  tail.child(tile(stages.length)).child(
+    reworkPath()
+      .top(step / 2)
+      .bottom(step / 2),
   );
-  nav.child(note("Rework to Build or finish"));
+  nav
+    .child(tail)
+    .child(links().min_h(26).child(down()))
+    .child(
+      row()
+        .pl(12)
+        .gap(6)
+        .child(icon("stop", t.muted, 14))
+        .child(note("Accept or discard")),
+    );
   const other = stages.filter((s) => s.offPath);
   if (other.length) {
-    nav.child(rule()).child(title("Off path  ·  " + other.length, 14));
-    for (const s of other) nav.child(select(stages.indexOf(s)));
+    nav
+      .child(rule().my(12))
+      .child(title("Off path  ·  " + other.length, 14).mb(10));
+    for (const item of other) stage(nav, stages.indexOf(item));
   }
   return nav;
 }

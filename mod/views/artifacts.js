@@ -7,8 +7,13 @@ import { button, literalText, note, row, stack, text } from "./shared.js";
 export const darkTheme = () => settings()?.dark !== false;
 export const previewKey = (r, item, dark = darkTheme()) =>
   JSON.stringify([r.runId, item.attempt, item.id, dark]);
-export const openArtifact = (v, r) =>
-  v.run.artifact && r.artifacts?.find((item) => item.id === v.run.artifact);
+export function openArtifact(v, r) {
+  if (!v.run.artifact) return null;
+  const image = v.run.files[v.run.file]?.preview;
+  return image?.id === v.run.artifact
+    ? image
+    : r.artifacts?.find((item) => item.id === v.run.artifact);
+}
 
 function origin(item) {
   return item.path
@@ -59,7 +64,7 @@ function sourceView(item, preview, full) {
   return group;
 }
 
-function content(v, r, item, full) {
+export function artifactContent(v, r, item, full) {
   const preview = v.previews?.get(previewKey(r, item));
   if (!preview || preview.loading) return note("Drawing preview…");
   if (preview.path) return picture(v, item, preview, full);
@@ -68,6 +73,15 @@ function content(v, r, item, full) {
   );
   if (preview.source) group.child(sourceView(item, preview, full));
   return group;
+}
+
+export function openImageButton(v, item) {
+  return button("open-artifact-" + item.id, "Open", (cx) => {
+    v.run.artifact = item.id;
+    v.run.artifactSource = false;
+    v.run.saved = "";
+    cx.notify();
+  }).accessibility_label("Open " + item.name);
 }
 
 export function artifactCard(v, r, item, asked = false) {
@@ -90,16 +104,9 @@ export function artifactCard(v, r, item, asked = false) {
               ),
             ),
         )
-        .child(
-          button("open-artifact-" + item.id, "Open", (cx) => {
-            v.run.artifact = item.id;
-            v.run.artifactSource = false;
-            v.run.saved = "";
-            cx.notify();
-          }).accessibility_label("Open " + item.name),
-        ),
+        .child(openImageButton(v, item)),
     )
-    .child(content(v, r, item, false));
+    .child(artifactContent(v, r, item, false));
 }
 
 export function artifactList(v, body, r) {
@@ -118,7 +125,7 @@ export const artifactOrigin = origin;
 
 export function artifactPage(v, body, r, item) {
   const preview = v.previews?.get(previewKey(r, item));
-  if (preview?.path)
+  if (preview?.path && preview.source)
     body.child(
       row()
         .gap(5)
@@ -142,9 +149,9 @@ export function artifactPage(v, body, r, item) {
   body.child(note(item.description));
   if (v.narrow) body.child(note(origin(item)));
   body.child(
-    preview?.path && v.run.artifactSource
+    preview?.source && preview.path && v.run.artifactSource
       ? sourceView(item, preview, true)
-      : content(v, r, item, true),
+      : artifactContent(v, r, item, true),
   );
 }
 
@@ -160,7 +167,7 @@ export function artifactActions(v, r, item) {
           "Save a copy…",
           (cx) => v.saveArtifact(cx, r, item),
           "",
-          !preview?.source || !!v.run.saving,
+          !(preview?.source || preview?.path) || !!v.run.saving,
         ),
       )
       .child(

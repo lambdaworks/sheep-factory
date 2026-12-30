@@ -1,6 +1,6 @@
 import { parseDocument, isMap } from "yaml";
 import { rootFile, unsupported } from "./source.ts";
-import { targets } from "./route-validation.ts";
+import { gateComparison, targets } from "./route-validation.ts";
 import { type Stage, type ResolvedFactory } from "./portable.ts";
 
 export type PlannedStage = Omit<Stage, "stages" | "prompt"> & {
@@ -11,21 +11,6 @@ export type PlannedStage = Omit<Stage, "stages" | "prompt"> & {
   offPath?: boolean;
   gateOrder?: string[];
 };
-export function gateComparison(condition: string) {
-  const parts = /^Gate ("(?:[^"\\]|\\.)*") = ("(?:[^"\\]|\\.)*")$/.exec(
-    condition,
-  );
-  if (!parts) return;
-  try {
-    return {
-      name: JSON.parse(parts[1]!) as string,
-      value: JSON.parse(parts[2]!) as string,
-    };
-  } catch {
-    return;
-  }
-}
-
 export function graph(
   tree: ResolvedFactory,
   staff: Record<string, { role: string }>,

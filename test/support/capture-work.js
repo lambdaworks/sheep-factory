@@ -61,6 +61,11 @@ export function frame(v, cx, i) {
   r.check.argv = ["node", "--test"];
   r.candidate.diff +=
     "\ndiff --git a/retry.test.js b/retry.test.js\n--- /dev/null\n+++ b/retry.test.js\n@@ -0,0 +1 @@\n+test('retry', retry)";
+  if (i === 5)
+    r.candidate.diff = r.candidate.diff.replaceAll(
+      "save.js",
+      "packages/reminders/src/persistence/save-retry.mjs",
+    );
   if (i === 4 || i === 12) r.events = r.events.slice(0, 1);
   if (i === 1 || i === 10) {
     const run = d.runs[0];

@@ -69,7 +69,7 @@ New delivery candidates store an optional `fileCount` from the frozen Git path l
 
 The [Desktop bridge](../../src/panel/bridge.ts) uses the same version 1 identity and receipt rules. Run `node src/cli.ts panel snapshot [RUN_ID]` in a local checkout for the project summary and optional detail. `panel blueprint [DIGEST]` inspects a stored revision. Omitting the digest selects the active revision or the newest stored revision in an unbound checkout. The graph includes each worker source, harness, reasoning level, declared inputs and outputs, effective skills and the task scorer when configured. This inspection also returns the prompt source for each stage. `panel source DIGEST-INDEX` returns the project ID, revision, file path and stored UTF-8 content. The index is zero-based in the graph's source list.
 
-`panel artifact JSON` reads one artifact from a run’s verified evidence. Pass `runId`, `id`, `dark` and the Desktop `home` to draw a preview. The reply has the `source` and either a preview `path`, `width` and `height` or a `reason`. Pass `target` instead of `home` to save a copy in that folder. Neither changes the run.
+`panel artifact JSON` reads one artifact from a run’s verified evidence. Pass `runId`, `id`, `dark` and the Desktop `home` to draw a preview. For a PNG the reply has a verified local path, dimensions and digest. For text artifacts the reply has the `source` and either a preview `path`, `width` and `height` or a `reason`. Pass `target` instead of `home` to save a copy in that folder. Neither changes the run.
 
 `node src/cli.ts panel models` reads the [bundled model catalog](04-factory.md#cfg-6-model-discovery-and-compatibility). Return `projectId`, `source` (bundled, missing or unavailable) and `models`. Expose up to 100 unique visible IDs in catalog order. Each entry has `id`, `levels` (strings or null for unknown) and `api` (boolean or null). A failed lookup returns an empty list. Desktop loads it once per checkout session, outside snapshot polling. Ignore responses from a previous checkout. No receipt or stored revision contains the catalog.
 
@@ -99,7 +99,7 @@ The mod allocates a private request file with `panel prepare`, writes the JSON w
 | `preflight` | Same fields as start plus generation and daily, either null or a schedule key, local time and zone |
 | `start` | Run ID, version zero, Git base, revision, task type, adapter and task with acceptance, seconds and optional bug ID. Local starts may add a top-level `target` with `worker` or with `stage` and `sourceRun`. |
 | `cancel`, `resume` | Run ID and expected version |
-| `answer` | Run ID, expected version, `gate` copied from the current `pendingGate` and a nonempty `answer` up to 8,192 characters. Reuse the exact request on retry. |
+| `answer` | Run ID, expected version, `gate` copied from the current `pendingGate` and a nonempty `answer` up to 8,192 characters. When `choices` are present, require one of those values and allow optional `feedback` up to 8,192 characters. Reuse the exact request on retry. |
 | `decide` | Run ID, expected version, gate ID, both digests, disposition and optional reason. Rework and discard require a reason. |
 
 `visualFactory` is a read. Return the resolved form with `values`, ordered `stages`, available `workers`, `skills` and optional scorer path. After a valid change also return the complete updated edits relative to the starting snapshot. On a resolution error return a diagnostic. Conversion never saves a draft or switches revisions.
@@ -155,6 +155,7 @@ Schema 9 adds checkout identities and opt-in counts, machine capacity, schedules
 
 | Panel command | Additional fields |
 | --- | --- |
+| `activity` | `value` set to `on` or `off` for local Herdr badges and alerts |
 | `counts` | `value` set to `on` or `off` for this project |
 | `rebind` | `value` set to the previous project ID in a moved checkout |
 | `schedule` | `key`, `operation`, `spec`, `revision` and `generation`. Use a null spec to pause or enable an existing schedule. |
@@ -165,7 +166,7 @@ Schema 24 adds `webhook_receipts`, which link a source and the sender's delivery
 
 Use `panel schedules` for a single checkout's schedule list. Return `projectId`, `root`, `activeRevision`, `generation`, `refreshed` and `schedules`. Each row contains `id`, `enabled`, `spec`, upcoming UTC times in `next` and the five newest occurrences in `recent`. Read the binding and schedule rows in the same SQLite transaction. Full occurrence history remains available through `schedule history`.
 
-Panel snapshots expose the current checkout’s local preference as the boolean `showProjectCounts`. Read `panel projects` for local project metadata, shared count summaries, the current project's schedules and cached destinations. An optional JSON array of absolute local space folders adds available, unbound checkouts to the response with a null revision. Resolve their project IDs without registering them. [Operations](../operations.md) covers enrollment, installation and recovery.
+Panel snapshots expose the current checkout’s local preferences as the booleans `showActivity` and `showProjectCounts`. Read `panel projects` for local project metadata, shared count summaries, the current project's schedules and cached destinations. An optional JSON array of absolute local space folders adds available, unbound checkouts to the response with a null revision. Resolve their project IDs without registering them. [Operations](../operations.md) covers enrollment, installation and recovery.
 
 
 During first setup, panel snapshots list discovered factory directories in `discovered`. Starter creation uses a private journal per project. Reconcile against the receipt under the writer lock before discovery or retry. See [ADR 0041](../adr/0041-repository-factory.md).
@@ -203,3 +204,5 @@ Schema 28 drops the `delivery_writer` index, allows a machine capacity of 0 for 
 Schema 29 adds `mcp_approvals` and `mcp_probes`, keyed by project and server name. An approval holds the digest of the approved entry. A probe holds the digest it checked, whether the server answered, a short state and detail, and the tool names it offered. Neither table holds a secret. Secret values and sign-ins live in `mcp-credentials/` in the store root, a private folder with one owner-only file for each project and server. See [ADR 0064](../adr/0064-mcp-servers.md).
 
 Schema 30 adds the entry digest to the key of both tables, so a project keeps one approval and one probe per server entry. A run started on an older entry keeps its approval when the entry changes. See [ADR 0065](../adr/0065-content-repositories.md).
+
+Schema 31 adds `project_settings.activity`. Copy `counts` once for existing rows and default new rows to 1. Keep `counts` off by default. See [ADR 0069](../adr/0069-activity.md).

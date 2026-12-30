@@ -79,7 +79,12 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
     if (command === "history") return history(store, runId);
     const run = () => exclusive(store, runId, () => drive(store, core, runId));
     if (command === "resume") return run();
-    if (command === "answer" && option && reason && extra.length === 1) {
+    if (
+      command === "answer" &&
+      option &&
+      reason &&
+      (extra.length === 1 || extra.length === 2)
+    ) {
       const row = store.db
         .prepare(
           "SELECT version,json_extract(snapshot,'$.pendingGate') AS question FROM delivery_events WHERE project_id=? AND run_id=? AND json_extract(snapshot,'$.state')='await_gate' AND json_extract(snapshot,'$.pendingGate.gateId')=? ORDER BY version DESC LIMIT 1",
@@ -94,6 +99,7 @@ export function deliveryCommand(home: string, core: Core, args: string[]) {
         gate: JSON.parse(String(row.question)),
         expectedVersion: Number(row.version),
         answer: reason,
+        ...(extra.length === 2 && { feedback: extra[1] }),
         requestId: extra[0],
       });
       return saved.state === "running" ? run() : saved;

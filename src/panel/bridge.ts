@@ -109,6 +109,7 @@ const fields = {
   eventAccess: ["key", "operation", "review"],
   schedule: ["key", "operation", "spec", "revision", "generation"],
   counts: ["value"],
+  activity: ["value"],
   limit: ["value"],
   parallel: ["value"],
   removeFactory: ["mode", "comparison"],
@@ -342,6 +343,7 @@ export function mutate(
       result = configure(store, id(data.key), id(data.operation), data.spec);
     } else if (
       command === "counts" ||
+      command === "activity" ||
       command === "rebind" ||
       command === "limit" ||
       command === "parallel"

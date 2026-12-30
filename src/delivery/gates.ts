@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { userInfo } from "node:os";
 import { CommandError, id } from "../contract.ts";
 import { hash } from "../digest.ts";
-import { gateComparison, type PlannedStage } from "../factory/blueprint.ts";
+import type { PlannedStage } from "../factory/blueprint.ts";
+import { gateComparison } from "../factory/route-validation.ts";
 import { canonical } from "../factory/profile.ts";
 import type { Manifest } from "../factory/resolve.ts";
 import { showFactory } from "../factory/revisions.ts";
@@ -36,6 +37,7 @@ export type Response = Question & {
   at: string;
   actor?: string;
   answer?: string;
+  feedback?: string;
   reason?: string;
 };
 type Blueprint = Manifest["blueprint"];
@@ -120,7 +122,8 @@ export function nextGate(
         .map((e) => gateComparison(e.when))
         .filter((ref) => ref?.name === name)
         .map((ref) => ref!.value);
-      if (choices.length) q.choices = [...new Set(choices)];
+      if (choices.length && choices.length === item.to.length)
+        q.choices = [...new Set(choices)];
     }
     r.pendingGate = q;
     r.state = "await_gate";
@@ -148,6 +151,7 @@ export function nextGate(
     if (matches.every((m): m is boolean => m !== undefined))
       return follow(b, r, item.name, edges, false, {
         matches,
+        ownerChoice: answers.some((a) => a.choices && a.answer),
         reason: "Compared the recorded gate answers.",
       });
   }
@@ -159,7 +163,13 @@ export function answerGate(store: Store, data: Record<string, unknown>) {
   return withReceipt(
     store,
     data,
-    ["runId", "expectedVersion", "gate", "answer"],
+    [
+      "runId",
+      "expectedVersion",
+      "gate",
+      "answer",
+      ...(Object.hasOwn(data, "feedback") ? ["feedback"] : []),
+    ],
     () => {
       const runId = id(data.runId),
         r = load(store, runId),
@@ -185,6 +195,19 @@ export function answerGate(store: Store, data: Record<string, unknown>) {
           data.answer.length <= 8192,
         "Enter an answer of up to 8192 characters.",
       );
+      const answer = data.answer.trim();
+      requireState(
+        !q.choices || q.choices.includes(answer),
+        "Choose one of the listed options. Put any feedback in the separate field.",
+      );
+      requireState(
+        data.feedback === undefined ||
+          (q.choices &&
+            typeof data.feedback === "string" &&
+            data.feedback.length <= 8192),
+        "Feedback is optional for a choice and must be at most 8192 characters.",
+      );
+      const feedback = data.feedback?.trim();
       const b = showFactory(store, r.revision).manifest.blueprint;
       const item = b.stages.find((s) => s.name === q.stage);
       requireState(
@@ -203,7 +226,8 @@ export function answerGate(store: Store, data: Record<string, unknown>) {
         ...q,
         at: new Date().toISOString(),
         actor: userInfo().username,
-        answer: data.answer.trim(),
+        answer,
+        ...(feedback && { feedback }),
       });
       nextGate(b, r, item, q.index + 1, q.visit);
       save(store, r, "gate_answered");

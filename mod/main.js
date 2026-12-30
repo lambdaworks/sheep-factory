@@ -191,7 +191,8 @@ export default class Factory extends View {
       s.page === "New run" ||
       s.picker ||
       this.run.action ||
-      (this.run.questionRun && this.reason.value().trim()) ||
+      (this.run.questionRun &&
+        (this.run.choice || this.reason.value().trim())) ||
       s.scheduleReview ||
       s.rejecting
     ) {
@@ -247,7 +248,7 @@ export default class Factory extends View {
     this.starter = null;
     this.reason = TextareaState.new({
       rows: 2,
-      placeholder: "Type your answer",
+      placeholder: "Add details",
     });
     this.reason.set_auto_grow(2, 6);
     this.reason.on("change", (_event, cx) => cx.notify());
@@ -446,7 +447,10 @@ export default class Factory extends View {
                 s.fullSource = false;
               }
             }
-            if (mutation.command === "answer") this.reason.set_value("");
+            if (mutation.command === "answer") {
+              this.reason.set_value("");
+              this.run.choice = null;
+            }
             if (result.runId && !mutation.command.startsWith("remote")) {
               s.selected = result.runId;
               if (mutation.command === "start") {
@@ -1945,9 +1949,9 @@ export default class Factory extends View {
     const next = () => {
       const r = s === this.state && s.data?.detail;
       if (!r) return;
-      const item = r.artifacts?.find(
-        (entry) => !previews.has(previewKey(r, entry, dark)),
-      );
+      const image = this.run.files[this.run.file]?.preview;
+      const missing = (entry) => !previews.has(previewKey(r, entry, dark));
+      const item = image && missing(image) ? image : r.artifacts?.find(missing);
       return item && { r, item };
     };
     if (!next()) return;
@@ -2010,7 +2014,9 @@ export default class Factory extends View {
       const stale =
         r?.pendingGate &&
         this.run.questionRun === r.runId &&
-        this.reason.value().trim();
+        [this.run.choice, this.reason.value().trim()]
+          .filter(Boolean)
+          .join("\n");
       this.run = runView(r);
       if (stale) this.run.stale = stale;
       this.reason.set_value("");

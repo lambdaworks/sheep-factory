@@ -315,6 +315,12 @@ export function stageLayout(
     init + "\n    this.factorySpaces = new FactorySpaces(cx);",
   );
   source = spaceMenu(home, side, source, custom);
+  const grouping = "const mains = new Set(";
+  source = inject(
+    source,
+    grouping,
+    "groupRunSpaces(list, this.factorySpaces.rows);\n    " + grouping,
+  );
   if (custom)
     source = inject(
       source,
@@ -338,6 +344,7 @@ export function stageLayout(
     body,
     (custom ? 'import { checking as checkingFactory } from "herdr";\n' : "") +
       'import { FactorySpaces } from "./factory-indicators.js";\n' +
+      'import { groupRunSpaces } from "./space-model.js";\n' +
       source,
   );
   copyFileSync(join(runtime, "mod", "space-tab.js"), join(tab, "space-tab.js"));

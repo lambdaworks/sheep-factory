@@ -167,6 +167,8 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0065 Let runs work on content repositories and design files](adr/0065-content-repositories.md)
 - [0066 Show shortcuts on buttons and confirm decisions with two presses](adr/0066-button-shortcuts.md)
 - [0067 Select a harness per worker and sign in on the execution machine](adr/0067-worker-harnesses.md)
+- [0068 Keep screenshot evidence and revision choices together](adr/0068-preview-decisions.md)
+- [0069 Separate Herdr activity from project counts](adr/0069-activity.md)
 
 ## Integration checks
 

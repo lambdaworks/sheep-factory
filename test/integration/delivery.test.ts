@@ -535,6 +535,15 @@ test("content repositories can scope images, unicode names and read guides witho
   const diff =
     "diff --git a/a.md b/a.md\n+text\ndiff --git a/c.pen b/c.pen\nindex 1..2\nGIT binary patch\nliteral 9\nzcmV\n";
   assert.equal(
+    readable(
+      diff.replace(
+        "GIT binary patch\nliteral 9\nzcmV",
+        "--- a/c.pen\n+++ b/c.pen\n@@ -1 +1 @@\n-old\n+new",
+      ),
+    ),
+    readable(diff),
+  );
+  assert.equal(
     readable(diff),
     "diff --git a/a.md b/a.md\n+text\ndiff --git a/c.pen b/c.pen\nindex 1..2\nBinary file changed. Content not shown.\n",
   );

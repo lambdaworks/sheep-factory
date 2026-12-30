@@ -25,6 +25,9 @@ import { create } from "../../src/delivery/engine.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import { branchFixture } from "../support/blueprint.ts";
+import { hash } from "../../src/digest.ts";
+import { writeObject } from "../../src/storage/artifacts.ts";
+import { samplePng } from "../support/screenshot.ts";
 
 test("Desktop finds standalone Codex with no override or shell PATH and respects an explicit selection", (t) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "hf-adapter-")));
@@ -121,8 +124,10 @@ test("Codex selects an exact isolated session and verifies the returned thread I
    }
    if(!json)return 2;
    char path[4096];snprintf(path,sizeof(path),"%s/history",getenv("CODEX_HOME"));
-   int resume=!strcmp(argv[argc-3],"resume");
-   if(resume&&(!fopen(path,"r")||strcmp(argv[argc-2],"${thread}")))return 3;
+   if(argc<6||strcmp(argv[argc-3],"--image"))return 6;
+   FILE *png=fopen(argv[argc-2],"rb");if(!png||fgetc(png)!=137)return 7;fclose(png);
+   int resume=!strcmp(argv[argc-5],"resume");
+   if(resume&&(!fopen(path,"r")||strcmp(argv[argc-4],"${thread}")))return 3;
    if(!resume&&fopen(path,"r"))return 4;
    FILE *f=fopen(path,"w");if(!f)return 5;fclose(f);
    FILE *out=fopen("answer.json","w");fputs(resume?"2":"1",out);fclose(out);
@@ -162,6 +167,9 @@ test("Codex selects an exact isolated session and verifies the returned thread I
     else process.env.CODEX_API_KEY = previous;
   });
   let actual = "";
+  const png = Buffer.from(samplePng, "base64");
+  const digest = hash(png);
+  writeObject(dir, png, digest);
   const turn = (prompt: string, id?: string) =>
     codexJson(
       {
@@ -171,6 +179,7 @@ test("Codex selects an exact isolated session and verifies the returned thread I
         seconds: 5,
         auth: "api-key",
         session: { key, id },
+        images: [digest],
       },
       dir,
       {},

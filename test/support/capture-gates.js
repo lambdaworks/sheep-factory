@@ -11,7 +11,7 @@ import previews from "./capture-previews.js";
 import { showPane } from "./views/workflow.js";
 import { prepareAutomation } from "./views/automations.js";
 export const prefix = "G",
-  count = 23;
+  count = 24;
 const names = ["Approach", "Data migration", "Regression case"];
 const gates = [
   {
@@ -116,6 +116,58 @@ function artifactFrame(v, cx, n) {
 }
 export function frame(v, cx, n) {
   const s = v.state;
+  if (n === 24) {
+    factory(v, cx, 1);
+    const e = v.factoryEdit.visual;
+    const find = (name) => e.form.stages.find((s) => s.name === name);
+    const scope = find("scope"),
+      brief = find("plan"),
+      preview = find("diagnose"),
+      draft = find("implement"),
+      review = find("review");
+    scope.to = "brief";
+    for (const [stage, name] of [
+      [preview, "strategist"],
+      [draft, "writer"],
+      [review, "editor"],
+    ]) {
+      e.form.workers.find((w) => w.name === stage.worker).name = name;
+      stage.worker = name;
+    }
+    Object.assign(brief, {
+      name: "brief",
+      worker: preview.worker,
+      mode: "child",
+      to: "preview",
+      gateOrder: ["direction"],
+      gates: { direction: { prompt: "Is the brief ready?" } },
+    });
+    Object.assign(preview, {
+      name: "preview",
+      start: undefined,
+      gateOrder: ["next"],
+      gates: {
+        next: {
+          prompt: "Another preview or draft?",
+          outputs: "Choose Revise preview or Draft.",
+        },
+      },
+      to: [
+        { stage: "preview", when: 'Gate "next" = "Revise preview"' },
+        { stage: "draft", when: 'Gate "next" = "Draft"' },
+      ],
+    });
+    e.inputs["2.prompt"].set_value(
+      "Show the proposed copy and design options. Apply the latest feedback before asking for a selection.",
+    );
+    e.inputs["2.inputs"].set_value("Brief and owner feedback.");
+    e.inputs["2.outputs"].set_value("Copy, previews and a recommendation.");
+    draft.name = "draft";
+    review.to[0].stage = "draft";
+    e.form.stages = [scope, brief, preview, draft, review];
+    showPane(v, cx, null, 2);
+    return;
+  }
   if (n <= 3) {
     factory(v, cx, 1);
     const e = v.factoryEdit.visual;
@@ -320,6 +372,9 @@ export function frame(v, cx, n) {
         : "",
     );
   } else if (n === 8) v.run.stale = "Investigate";
-  else v.reason.set_value(index ? answer : "Investigate");
+  else {
+    if (!index) v.run.choice = "Investigate";
+    v.reason.set_value(index ? answer : "Please check the reconnect case.");
+  }
   cx.notify();
 }

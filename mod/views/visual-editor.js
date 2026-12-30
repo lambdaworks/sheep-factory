@@ -31,7 +31,7 @@ import {
   notice,
   trackField,
 } from "./shared.js";
-import { stageTitle } from "../model.js";
+import { buildTitle, stageTitle } from "../model.js";
 import {
   diagram,
   previewPane,
@@ -517,9 +517,8 @@ export function visualEditor(v, body) {
 }
 const displayName = (name) => name[0].toUpperCase() + name.slice(1);
 
-function projectCounts(v) {
+function projectSetting(v, command, title, description, enabled) {
   const s = v.state;
-  const enabled = s.data.showProjectCounts;
   const locked =
     !s.online ||
     s.pending ||
@@ -542,17 +541,17 @@ function projectCounts(v) {
     const selected = enabled === (value === "on");
     choice.child(
       button(
-        "project-counts-" + value,
+        "project-" + command + "-" + value,
         name,
         (cx) => {
-          if (!selected) v.submit(cx, { command: "counts", value });
+          if (!selected) v.submit(cx, { command, value });
         },
         selected ? "selected" : "tab",
         !!locked,
       )
         .h(28)
         .selected(selected)
-        .accessibility_label("Project counts on this Mac, " + name),
+        .accessibility_label(title + ", " + name),
     );
   }
   return row()
@@ -562,12 +561,8 @@ function projectCounts(v) {
       stack()
         .gap(5)
         .flex_1()
-        .child(text("Project counts on this Mac").font_medium())
-        .child(
-          note(
-            "Show project totals and compare defect counts. The Sheep Factory layout also shows activity and review alerts with task titles.",
-          ),
-        ),
+        .child(text(title).font_medium())
+        .child(note(description)),
     )
     .child(choice);
 }
@@ -610,7 +605,11 @@ function workflowPane(v, body) {
           .justify_between()
           .child(title("Rework"))
           .child(
-            text("DECISION  →  BUILD", theme().accent, 11).font_family("Menlo"),
+            text(
+              "DECISION  →  " + buildTitle(form).toUpperCase(),
+              theme().accent,
+              11,
+            ).font_family("Menlo"),
           ),
       )
       .child(
@@ -683,7 +682,25 @@ function workflowPane(v, body) {
           ),
         )
         .child(rule())
-        .child(projectCounts(v))
+        .child(
+          projectSetting(
+            v,
+            "activity",
+            "Activity & notifications",
+            "Show badges in Herdr Spaces on this Mac. Alerts include the task title when you need to respond.",
+            v.state.data.showActivity,
+          ),
+        )
+        .child(rule())
+        .child(
+          projectSetting(
+            v,
+            "counts",
+            "Project counts on this Mac",
+            "Show totals in the project switcher and compare defect counts across projects.",
+            v.state.data.showProjectCounts,
+          ),
+        )
         .child(rule())
         .child(dangerZone(v));
       return;
@@ -751,7 +768,13 @@ function workflowPane(v, body) {
       .child(
         row()
           .justify_between()
-          .child(note("Only the owner can accept. Rework returns to Build."))
+          .child(
+            note(
+              "Only the owner can accept. Rework returns to " +
+                buildTitle(form) +
+                ".",
+            ),
+          )
           .child(
             link(
               "decision-details",
