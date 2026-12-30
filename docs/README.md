@@ -2,7 +2,7 @@
 
 The [user guide](guide.md) walks through every panel and CLI workflow. Start with [project setup](guide.md#set-up-an-unbound-checkout) or the [local revision walkthrough](guide.md#approve-and-undo-a-local-change). See the [operating guide](operations.md) for local projects, daily schedules, generated experiments and remote access over SSH.
 
-For code changes, use the [task map](../AGENTS.md), [architecture guide](architecture.md), [state machines](state-machines.md) and [verification commands](../README.md#verify).
+For code changes, use the [task map](../AGENTS.md), [architecture guide](architecture.md), [state machines](state-machines.md) and [verification commands](#verification).
 
 ## How to use each iteration
 
@@ -13,6 +13,36 @@ For code changes, use the [task map](../AGENTS.md), [architecture guide](archite
 5. Check off only verified outcomes. Update the specification and decision record if implementation changes the contract.
 
 Use isolated fixtures for automated checks. A fake adapter can verify recovery logic. A real Core or Desktop milestone also requires a machine-level demonstration. Keep private task text and credentials out of committed evidence.
+
+## Verification
+
+Use Node 24.12 or newer. The development version is pinned in [.nvmrc](../.nvmrc). Run these commands from the repository root.
+
+```sh
+npm ci
+npm run doctor
+npm run verify
+```
+
+| Command | Coverage |
+| --- | --- |
+| `npm run check` | Biome, source rules, documentation, generated files and TypeScript. |
+| `npm run lint` | Check Biome rules, duplicate imports and the [comment policy](adr/0048-code-comments.md). |
+| `npm run format:check` | Check formatting with Biome. Use `npm run format` to apply it. |
+| `npm run test:unit` | Focused tests beside the source modules. |
+| `npm run test:integration` | Temporary repositories, SQLite, worker isolation and the Desktop controller. |
+| `npm test` | Both offline groups. Use `node --test test/integration/delivery.test.ts` to run just one file. |
+| `npm run verify` | Static checks followed by both offline groups. |
+| `npm run test:live` | Local Herdr Core recovery, patch delivery, scoring with a stand-in and the panel bridge. |
+| `npm run test:desktop` | Native rendering, installation and a review in a temporary Desktop window. Work, Factory, Automations, Improve, Machines and navigation screenshots stay in separate folders under `artifacts/screenshots/`. |
+| `npm run test:visual` | Capture [the responsive screen matrix](plans/35-visual-verification.md) in private Desktop windows on macOS. For focused checks use `npm run test:visual -- F19 F20 W02` or preview affected screens with `npm run test:visual -- --changed --list`. |
+| `npm run test:screenshots` | Capture setup, workflow editing and YAML in a private Herdr window. Run from a graphical macOS session. PNGs named for the screens in `docs/design.pen` stay in a new `artifacts/screenshots/workflow-*` folder. |
+
+The full offline suite needs macOS, Git, Command Line Tools and access to the macOS sandbox. It uses synthetic work and local stand-ins. The live suites use real Core jobs. Run the two live suites separately.
+
+On macOS, `test:desktop`, `test:visual` and `test:screenshots` open private Herdr windows in the background. They still require a graphical session and a `herdr-app` executable linked to the installed app bundle. To watch a test or use a standalone binary, pass `--foreground`, for example `npm run test:visual -- W02 --foreground`. For direct Node test runs, set `FACTORY_DESKTOP_FOREGROUND=1`.
+
+The [provider TLS probe](../test/live/provider-live.ts) contacts an external host. The [SSH exercise](operations.md#remote-verification) requires a second Mac. The [Codex exercise](../test/live/codex-live.ts) uses real credentials and can incur charges. These three checks run only when you select them.
 
 ## Iteration order
 

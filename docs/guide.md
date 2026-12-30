@@ -11,7 +11,18 @@ This guide walks through every workflow in the Desktop panel and the command lin
 
 ## Use the Desktop panel
 
-Install the panel first. See [Install the Desktop panel](../README.md#install-the-desktop-panel).
+Start with [installation](../README.md#install-the-desktop-panel), then [set up a checkout](#set-up-an-unbound-checkout) and [check worker sign-in](#worker-harnesses).
+
+### Concepts
+
+| Term | Meaning |
+| --- | --- |
+| **Factory** | The YAML and Markdown files that define your workflow. By default they live in `.factory/` in your checkout. |
+| **Worker** | An agent role with its own instructions, skills and execution settings. The starter assigns work to a foreman, a builder and a reviewer. |
+| **Blueprint** | The stages workers follow and the rules for moving between them. |
+| **Delivery** | A run that prepares a patch from a specific commit and factory revision. |
+| **Gate** | A point where a run waits for your answer or a decision on the work you reviewed. |
+| **Revision** | A saved version of the factory. Activating a revision selects it for future runs. |
 
 ### Switch projects and use the keyboard
 
@@ -38,12 +49,14 @@ Press **⌘/** for shortcuts. Use **⌥⌘1**, **⌥⌘2** and **⌥⌘3** for W
 Open **New run**, describe what should change and how to verify it, and select **Start run**. Close the overlay at any point. A detached coordinator continues the work.
 
 1. **Work → Inbox** shows deliveries in progress. A patch moves to **Needs you** when it is ready for review.
-2. Select **Review patch**. Expand a new test with **Show** or open **Full diff**. In **Checks & review**, inspect the reproduced failure on the base commit, the passing candidate suite and the independent review.
+2. Select **Review patch**. Expand a file with **Show** or open **Full diff**. For a [PNG in the patch](images/readme-review.png), choose **Open** for a larger preview. If workers supplied additional previews, see **Artifacts**. In **Checks & review**, inspect test results, any comparison with the base commit and the independent review.
 3. To send the patch back, choose **Request rework**, select a reason such as **Confirmed defect**, describe the correction and submit.
 4. Inspect the next patch and choose **Accept**. The retained branch appears in the detail view. The timeline keeps both decisions.
 5. Open **Improve → Quality**. Select **False positives** to inspect patches that earned a recommendation but still needed a correction.
 
-During a delivery, **View live** opens numbered progress. After acceptance, **Retained branch** shows where to find the local result. While writing feedback, open **Patch** or **Checks & review**, then choose **Return to feedback** to continue writing.
+During a delivery, **View live** opens [numbered progress](images/readme-run.png). While writing feedback, open **Patch** or **Checks & review**, then choose **Return to feedback** to continue writing.
+
+After acceptance, **Retained branch** shows the local result. Sheep Factory names the branch after the worktree, such as `herdr/fix-duplicate-orders`, adding `-2`, `-3` and so on if the name is taken. Use the displayed name in `git diff HEAD <branch>` to inspect the changes before merging.
 
 The timeline tracks the run from launch through the owner decision. A verified worker terminal can be opened there. **Timeline & details** contains the run ID, pinned revision, full digests and event history. **Decisions** shows completed attempts. Return to the current patch before deciding.
 
@@ -67,7 +80,7 @@ Find the original folder under **Factory → History → Files & details** for t
 
 If creation stops unexpectedly, reopen the panel. It keeps confirmed files and removes only unchanged files from an incomplete attempt. Review the destination before retrying.
 
-The deterministic adapter is available only for the reminders example. For model runs, [choose worker harnesses and sign in](#worker-harnesses). In [**New run**](images/27-start-run.png), describe the change and how to check it.
+[Choose worker harnesses and sign in](#worker-harnesses) before your first run. In **New run**, describe the change and how to check it. Open **Manage harnesses** to check that each worker has access on this Mac.
 
 Select **Start run**. The foreman identifies the relevant files after launch. Selected providers receive task details, project file names, selected file contents and review evidence. Model calls can incur charges. Review the resulting patch before accepting it. A documentation edit can be delivered without adding a test.
 
@@ -86,7 +99,7 @@ To reconnect, select **Add factory…** from the space menu or **Set up factory*
 
 ### Inspect a factory
 
-Open **Factory → Workflow**. Select a stage to edit its prompt and expected output. Use the **Worker** field to change who runs it. Select the model or **Edit worker** to change settings for every stage using that worker. Select a skill to open the instructions that worker receives.
+Open [**Factory → Workflow**](images/readme-preview.png). Select a stage to edit its prompt and expected output. Use the **Worker** field to change who runs it. Select the model or **Edit worker** to change settings for every stage using that worker. Select a skill to open the instructions that worker receives.
 
 Choose **Edit routes** on a stage to add a condition, choose a destination or change the order. The first match wins. A single route with an empty condition always runs. Use **Source** to define nested scopes and change the structure of a branched workflow. A child returns its summary to the enclosing worker. Off-path stages remain editable. **Timeline & details** shows the recorded route, evidence and worker sessions. A missing match or repeated loop pauses delivery for inspection.
 

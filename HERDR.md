@@ -16,6 +16,14 @@ The installer prints the absolute `cli` path and places the engine under `${XDG_
 
 Run the same install command from a newer release to upgrade. The installer validates the staged panel before switching it and keeps a copy of the previous mod. Keep older runtime versions while runs or scheduled agents still reference them. To remove the panel, run `node sheep-factory-VERSION/src/panel/release.ts uninstall` from an extracted release or invoke the same script by its installed path. Uninstall preserves pending work, project settings, history and runtime versions.
 
+## Install from source
+
+Use the same [prerequisites as a release](#install-a-release). Make sure `herdr-app` and `hc` are on your `PATH`. From the Sheep Factory checkout, run `npm ci` followed by `npm run panel:install`.
+
+The installer puts the panel in `mods/sheep-factory` under your [Desktop home](#move-from-the-old-default-directory). The panel uses the Node executable and checkout from installation time. Rerun the installer after moving the checkout or changing Node.
+
+Open **Sheep Factory** from the command palette or toggle it from a terminal with `herdr-app do mod.open '{"name":"sheep-factory"}'`. To remove a source installation, run `npm run panel:uninstall` in the Sheep Factory checkout. Your history and accepted branches stay in place.
+
 ## Open a factory from Spaces
 
 With your personal layout active, use the normal install command above or `npm run panel:install` from source. Herdr reloads the current layout. No additional view or layout selection is needed.
@@ -50,7 +58,7 @@ The uninstaller moves the old Sheep Factory mod to that Desktop home's backup di
 
 Add the runner to Herdr Desktop over SSH. The Factory picker uses Desktop Core’s saved SSH machines. Each runner also needs a dedicated Factory bridge alias, a matching checkout and factory revision, and a destination project grant. Registering a machine in Herdr does not grant Factory access.
 
-Install the release on the destination with `node sheep-factory-VERSION/src/panel/release.ts install-runner`. Use the absolute CLI path it prints when running `node "$cli" remote grant manage` from the runner checkout. Use a dedicated SSH key restricted to the Factory bridge with forwarding and terminal allocation disabled. The bridge runs the installed CLI’s `remote serve-machine` command under the runner account with a private, absolute `SHEEP_FACTORY_HOME`. In Desktop, open **Machines → Configure a Herdr runner** and enter the bridge alias, checkout path, project ID and enrollment identity. Linux supports the offline reminders workflow with a non-setuid Bubblewrap and user namespaces. Codex workers require macOS.
+Install the release on the destination with `node sheep-factory-VERSION/src/panel/release.ts install-runner`. Use the absolute CLI path it prints when running `node "$cli" remote grant manage` from the runner checkout. Use a dedicated SSH key restricted to the Factory bridge with forwarding and terminal allocation disabled. The bridge runs the installed CLI’s `remote serve-machine` command under the runner account with a private, absolute `SHEEP_FACTORY_HOME`. In Desktop, open **Machines → Configure a Herdr runner** and enter the bridge alias, checkout path, project ID and enrollment identity. Use a Mac with the required [worker sign-ins](docs/guide.md#worker-harnesses) for model runs. The [Linux runner](docs/operations.md#configure-project-runners-in-desktop) only supports offline testing.
 
 If a runner was configured using the old TUI machine list, add the same SSH machine to Desktop and reopen **Configure a Herdr runner**. Select the Desktop machine and enter the existing runner name, checkout, Factory bridge alias, destination project and enrollment identity. A successful check rebinds the mapping while retaining its queue history.
 
