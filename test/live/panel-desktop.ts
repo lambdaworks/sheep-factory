@@ -8,6 +8,7 @@ import { privateDesktop } from "../support/desktop.ts";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { benchmarkDemo } from "../support/benchmark-fixture.ts";
+import { demoTask } from "../../src/delivery/demo.ts";
 import { git } from "../../src/delivery/git.ts";
 
 // This opt-in smoke test drives a private Desktop window. Only the folder
@@ -497,6 +498,9 @@ test("isolated Herdr Desktop reopens the native panel during real delivery", asy
          }
          this.draft.daily=false;
          this.draft.adapter="demo";
+         this.draft.task.set_value(${JSON.stringify(demoTask.task)});
+         this.draft.acceptance.set_value(${JSON.stringify(demoTask.acceptance)});
+         this.draft.seconds.set_value(${JSON.stringify(String(demoTask.seconds))});
          this.started=true;
          return this.launch(cx);
        }
