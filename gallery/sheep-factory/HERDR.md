@@ -64,10 +64,10 @@ If a runner was configured using the old TUI machine list, add the same SSH mach
 
 ## Prepare a release
 
-Run `npm ci`, `npm run verify`, `npm run test:live` and `npm run test:desktop`. The Desktop suite uses a disposable app home. To refresh the Gallery preview with synthetic data, run this in a graphical macOS session:
+Run `npm ci`, `npm run verify`, `npm run test:live` and `npm run test:desktop`. The Desktop suite uses a disposable app home. The Gallery preview, `gallery/preview.png`, is a designed 1920 by 1200 image built around `docs/images/readme-preview.png`. Update it by hand when the workflow editor changes. To capture a plain panel screenshot with synthetic data, run the first command in a graphical macOS session. Then build the release:
 
 ```sh
-SHEEP_FACTORY_RELEASE_PREVIEW="$PWD/gallery/preview.png" node --test test/live/panel-desktop.ts
+SHEEP_FACTORY_RELEASE_PREVIEW="$PWD/artifacts/panel.png" node --test test/live/panel-desktop.ts
 npm run release:herdr -- 0.1.0-rc.1
 ```
 

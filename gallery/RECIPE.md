@@ -2,7 +2,7 @@
 
 A panel for running a small team of AI workers on one change at a time. You describe the change and how to check it. The workers prepare a patch in a separate Git worktree, test it and review it. You read the patch and decide whether to keep it as a local branch.
 
-![Sheep Factory reviewing a patch](preview.png)
+![Sheep Factory workflow editor with stages from Scope to your Decision](preview.png)
 
 **This mod needs a separate download.** The panel is the front end for the Sheep Factory runtime. Without the runtime it opens and tells you to install it. [Install the latest release](https://github.com/lambdaworks/sheep-factory/releases/latest), which adds both the runtime and this panel. If you use the release installer, do not copy the mod from this folder as well.
 
