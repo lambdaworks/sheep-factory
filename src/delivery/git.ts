@@ -149,7 +149,10 @@ export function apply(root: string, edits: Edit[], allow: string[]) {
     "Duplicate edit.",
   );
   for (const e of edits) {
-    requireState(allow.includes(e.path), "Edit outside the work scope.");
+    requireState(
+      allow.includes(e.path),
+      "Edit outside the work scope: " + e.path.slice(0, 240) + ".",
+    );
     const path = pathFor(root, e.path);
     if (e.content !== null && existsSync(path))
       requireState(

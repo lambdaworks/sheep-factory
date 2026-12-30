@@ -43,6 +43,7 @@ import { apply, git, readable } from "../../src/delivery/git.ts";
 import {
   inventory,
   references,
+  requestedPaths,
   validateReferences,
   validateScope,
 } from "../../src/delivery/scope.ts";
@@ -1236,6 +1237,64 @@ test("a build that fails partway leaves a clean worktree that cleanup can remove
   assert.match(r.reason!, /outside the work scope/);
   assert.equal(git(r.work, "status", "--porcelain", "--ignored"), "");
   assert.equal(clean(store, "empty").cleaned, true);
+});
+
+test("rework can write a new file the owner names in the feedback", (t) => {
+  const { store, core } = setup(t);
+  const extra = {
+    path: "offline.test.mjs",
+    content:
+      'import test from "node:test";\ntest("replays offline", () => {});\n',
+    executable: false,
+  };
+  const launch = core.launch;
+  core.launch = (job) => {
+    const address = launch(job);
+    if (job.stage === "build" && job.attempt === 2) {
+      const path = join(job.directory, "result.json");
+      const value = JSON.parse(readFileSync(path, "utf8"));
+      value.payload.edits.push(extra);
+      writeFileSync(path, JSON.stringify(value));
+    }
+    return address;
+  };
+  create(store, "named");
+  const first = drive(store, core, "named");
+  assert.ok(!first.scope!.files.includes(extra.path));
+  decide(
+    store,
+    "named",
+    first.gate!,
+    "rework",
+    "Put the offline case in `offline.test.mjs`.",
+  );
+  const second = drive(store, core, "named");
+  assert.equal(second.state, "await_owner", second.reason);
+  assert.deepEqual(second.scope!.files, [...first.scope!.files, extra.path]);
+  assert.match(second.candidate!.diff, /b\/offline\.test\.mjs/);
+  const done = decide(store, "named", second.gate!, "accept", "");
+  assert.equal(done.state, "accepted");
+});
+
+test("feedback adds only safe paths to the work scope", (t) => {
+  const { store } = setup(t);
+  create(store, "paths");
+  const run = load(store, "paths");
+  const add = (feedback: string, files = ["retry.test.mjs"]) =>
+    requestedPaths(run, files, feedback).slice(files.length);
+  assert.deepEqual(add("Move it (see reminders.mjs), then ./docs/retry.md."), [
+    "reminders.mjs",
+    "docs/retry.md",
+  ]);
+  assert.deepEqual(add("Cover and/or e.g. v1.2, retry.test.mjs."), []);
+  assert.deepEqual(add("See https://example.com/guide.md first."), []);
+  assert.deepEqual(
+    add("Edit .env, ../up.mjs, /etc/a.conf, .github/x.yml, secrets.json."),
+    [],
+  );
+  assert.deepEqual(add("Edit Reminders.mjs."), []);
+  const full = Array.from({ length: 24 }, (_, i) => "file" + i + ".mjs");
+  assert.deepEqual(add("Add another.mjs.", full), []);
 });
 
 test("a second driver leaves a run to its live coordinator instead of recording a false inspection", (t) => {

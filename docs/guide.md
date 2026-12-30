@@ -50,7 +50,7 @@ Open **New run**, describe what should change and how to verify it, and select *
 
 1. **Work → Inbox** shows deliveries in progress. A patch moves to **Needs you** when it is ready for review.
 2. Select **Review patch**. Expand a file with **Show** or open **Full diff**. For a [PNG in the patch](images/readme-review.png), choose **Open** for a larger preview. If workers supplied additional previews, see **Artifacts**. In **Checks & review**, inspect test results, any comparison with the base commit and the independent review.
-3. To send the patch back, choose **Request rework**, select a reason such as **Confirmed defect**, describe the correction and submit.
+3. To send the patch back, choose **Request rework**, select a reason such as **Confirmed defect**, describe the correction and submit. To let the builder change or create another file, include its path, such as `test/retry.test.mjs`.
 4. Inspect the next patch and choose **Accept**. The retained branch appears in the detail view. The timeline keeps both decisions.
 5. Open **Improve → Quality**. Select **False positives** to inspect patches that earned a recommendation but still needed a correction.
 

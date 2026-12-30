@@ -200,6 +200,7 @@ All records begin as proposed. Mark a decision accepted when the project adopts 
 - [0068 Keep screenshot evidence and revision choices together](adr/0068-preview-decisions.md)
 - [0069 Separate Herdr activity from project counts](adr/0069-activity.md)
 - [0070 Remove the reminders demo from the panel and CLI](adr/0070-remove-demo.md)
+- [0071 Let rework feedback extend the work scope](adr/0071-rework-scope.md)
 
 ## Integration checks
 

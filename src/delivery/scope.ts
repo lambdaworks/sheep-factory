@@ -131,6 +131,32 @@ export function validateScope(run: Source, files: string[]) {
   }
 }
 
+export function requestedPaths(run: Source, files: string[], feedback: string) {
+  const { eligible } = committed(run);
+  const out = [...files];
+  const words =
+    feedback
+      .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, " ")
+      .match(/[\p{L}\p{N}_.@()&+,'!#=~%/-]+/gu) ?? [];
+  for (const word of words) {
+    const file = word.replace(/^[('!,]+|[.,)'!]+$/g, "").replace(/^\.\//, "");
+    if (
+      out.length === 24 ||
+      out.some((path) => path.toLowerCase() === file.toLowerCase()) ||
+      (!eligible.has(file) && !/[^/]\.[a-z][a-z0-9]+$/i.test(file))
+    )
+      continue;
+    try {
+      validateScope(run, [file]);
+    } catch (error) {
+      if (error instanceof CommandError) continue;
+      throw error;
+    }
+    out.push(file);
+  }
+  return out;
+}
+
 function referencePath(work: string, file: string) {
   const parts = file.split("/");
   requireState(

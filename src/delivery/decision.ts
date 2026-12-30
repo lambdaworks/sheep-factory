@@ -11,6 +11,7 @@ import { verifyWorktree, git, publish, requireState, tree } from "./git.ts";
 import { load, save, verifyEvidence, type Run } from "./records.ts";
 import { current, stop, update } from "./transitions.ts";
 import { tidy } from "./cleanup.ts";
+import { requestedPaths } from "./scope.ts";
 
 export function passesReview(r: Run) {
   return (
@@ -200,6 +201,8 @@ export function decide(
       if (r.cursor) r.cursor = routes.rework.to;
       r.attempt++;
       r.feedback = reason;
+      if (!r.task.files)
+        r.scope!.files = requestedPaths(r, r.scope!.files, reason);
       delete r.decision;
       delete r.gate;
       delete r.review;
