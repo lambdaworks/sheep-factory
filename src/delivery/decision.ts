@@ -1,6 +1,7 @@
 import { currentArtifacts } from "./artifacts.ts";
 import { randomUUID } from "node:crypto";
 import { userInfo } from "node:os";
+import { basename } from "node:path";
 import { CommandError, id } from "../contract.ts";
 import { type Store } from "../storage/store.ts";
 import { canonical } from "../factory/profile.ts";
@@ -20,6 +21,38 @@ export function passesReview(r: Run) {
   );
 }
 
+function acceptanceBranch(store: Store, r: Run) {
+  const branches = git(
+    r.root,
+    "for-each-ref",
+    "--ignore-case",
+    "--format=%(refname:strip=2)",
+    "refs/heads/herdr",
+  );
+  const taken = new Set(
+    branches
+      .toLowerCase()
+      .split("\n")
+      .map((ref) => ref.split("/", 2).join("/")),
+  );
+  requireState(
+    !taken.has("herdr"),
+    "A branch named herdr blocks the acceptance branch. Rename it and accept again.",
+  );
+  const pending = store.db
+    .prepare(
+      `SELECT json_extract(snapshot,'$.branch') AS branch
+       FROM deliveries JOIN delivery_events USING(project_id,run_id,version)
+       WHERE project_id=? AND state='accepting'`,
+    )
+    .all(store.projectId);
+  for (const row of pending) taken.add(String(row.branch).toLowerCase());
+  const base = "herdr/" + basename(r.work);
+  let branch = base;
+  for (let n = 2; taken.has(branch); n++) branch = base + "-" + n;
+  return branch;
+}
+
 export function finishAcceptance(store: Store, r: Run) {
   current(store, r);
   if (r.state === "accepted") return r;
@@ -27,17 +60,12 @@ export function finishAcceptance(store: Store, r: Run) {
   try {
     publish(r.root, r.branch!, r.candidate!.commit);
   } catch (error) {
-    return stop(
-      store,
-      r,
-      "await_owner",
-      (error instanceof CommandError
-        ? error.message
-        : "Could not create the acceptance branch.") +
-        " Remove " +
-        r.branch +
-        " and accept again, or discard.",
-    );
+    const message =
+      error instanceof CommandError
+        ? `Another change took ${r.branch}. Accept again to use an available name, or discard.`
+        : `Could not create ${r.branch}. Check the repository and try again, or discard.`;
+    delete r.branch;
+    return stop(store, r, "await_owner", message);
   }
   update(store, r, () => {
     r.state = "accepted";
@@ -128,6 +156,7 @@ export function decide(
     );
     const routes = r.scope!.routes;
     const route = routes[action as keyof typeof routes];
+    delete r.reason;
     r.decision = {
       requestId,
       action,
@@ -155,27 +184,7 @@ export function decide(
             r.candidate!.tree,
           "Candidate commit mismatch.",
         );
-        r.branch = "herdr/" + r.runId;
-        requireState(
-          !git(
-            r.root,
-            "for-each-ref",
-            "--format=%(refname)",
-            "refs/heads/herdr",
-          )
-            .split("\n")
-            .includes("refs/heads/herdr"),
-          "A branch named herdr blocks the acceptance branch. Rename it and accept again.",
-        );
-        requireState(
-          !git(
-            r.root,
-            "for-each-ref",
-            "--format=%(objectname)",
-            "refs/heads/" + r.branch,
-          ),
-          "Acceptance branch already exists.",
-        );
+        r.branch = acceptanceBranch(store, r);
         r.state = "accepting";
       } else if (r.attempt >= r.limit) {
         r.state = "exhausted";

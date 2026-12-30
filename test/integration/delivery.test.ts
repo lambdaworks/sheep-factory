@@ -33,7 +33,7 @@ import {
   writeFileSync,
   readFileSync,
 } from "node:fs";
-import { join, dirname } from "node:path";
+import { basename, join, dirname } from "node:path";
 import { Store } from "../../src/storage/store.ts";
 import type { Terminal } from "../../src/runtime/core.ts";
 import { importFactory, showFactory } from "../../src/factory/revisions.ts";
@@ -116,6 +116,7 @@ test("deliver one retry fix, rework offline case and accept only the frozen seco
   assert.throws(() => decide(store, "fix", gate, "accept", ""), /current gate/);
   const done = decide(store, "fix", second.gate!, "accept", "");
   assert.equal(done.state, "accepted");
+  assert.equal(done.branch, "herdr/" + basename(second.work));
   const qualityView = quality(store, { cohort: "demo" });
   assert.equal(qualityView.metrics.firstPass.value, 0);
   assert.equal(qualityView.metrics.falsePositives.value, 1);
@@ -140,15 +141,39 @@ test("deliver one retry fix, rework offline case and accept only the frozen seco
   assert.equal(clean(store, "fix").cleaned, true);
 });
 
-test("worktree edits, branch collisions and missing evidence block acceptance", (t) => {
+test("same-title acceptances reserve worktree names and skip occupied branches", (t) => {
+  const { store, core, root } = setup(t);
+  const review = (id: string) => {
+    create(store, id, { ...demoTask, task: "Fix café retries!" });
+    return drive(store, core, id);
+  };
+  const first = review("one");
+  const second = review("two");
+  const name = "herdr/fix-cafe-retries";
+  assert.equal(basename(first.work), "fix-cafe-retries");
+  const pending = transaction(store.db, () =>
+    decide(store, first.runId, first.gate!, "accept", ""),
+  );
+  assert.equal(pending.branch, name);
+  git(root, "branch", name + "-2");
+  git(root, "branch", name + "-3/topic");
+  const accepted = decide(store, second.runId, second.gate!, "accept", "");
+  assert.equal(accepted.branch, name + "-4");
+  assert.equal(
+    git(root, "rev-parse", accepted.branch!),
+    second.candidate!.commit,
+  );
+  assert.equal(git(root, "rev-parse", name + "-2"), second.base);
+  assert.equal(drive(store, core, first.runId).branch, name);
+  assert.equal(git(root, "rev-parse", name), first.candidate!.commit);
+});
+
+test("worktree edits and missing evidence block acceptance", (t) => {
   const { store, core, root } = setup(t);
   create(store, "risk");
   const run = drive(store, core, "risk");
   const gate = run.gate!;
   const accept = () => decide(store, "risk", gate, "accept", "");
-  git(root, "branch", "herdr/risk");
-  assert.throws(accept, /branch already exists/);
-  assert.equal(git(root, "rev-parse", "herdr/risk"), run.base);
   const file = join(run.work, "reminders.mjs");
   const bytes = readFileSync(file);
   writeFileSync(file, "unexpected edits");
@@ -1148,14 +1173,18 @@ test("a conflicting acceptance branch returns the run to the owner instead of bl
     decide(store, "race", run.gate!, "accept", ""),
   );
   assert.equal(accepting.state, "accepting");
-  git(root, "branch", "herdr/race", run.base);
+  const branch = accepting.branch!;
+  git(root, "branch", branch, run.base);
   const back = drive(store, core, "race");
   assert.equal(back.state, "await_owner");
-  assert.match(back.reason!, /herdr\/race/);
-  git(root, "branch", "-D", "herdr/race");
+  assert.equal(back.branch, undefined);
+  assert.ok(back.reason!.includes(branch));
   const fresh = load(store, "race");
   const accepted = decide(store, "race", fresh.gate!, "accept", "");
   assert.equal(accepted.state, "accepted");
+  assert.equal(accepted.branch, branch + "-2");
+  assert.equal(accepted.reason, undefined);
+  assert.equal(git(root, "rev-parse", branch), run.base);
   const events = history(store, "race").length;
   assert.equal(finishAcceptance(store, load(store, "race")).state, "accepted");
   assert.equal(history(store, "race").length, events, "No second retention");

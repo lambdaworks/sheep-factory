@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
 import { demoTask, seed } from "../../src/delivery/demo.ts";
+import { worktreeName } from "../../src/delivery/intake.ts";
 import { git } from "../../src/delivery/git.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
@@ -638,7 +639,9 @@ store.close();`,
       const checkout = host.admin(
         `cd ${host.checkout}; /usr/bin/git rev-parse HEAD; /usr/bin/git branch --list 'herdr/*' --format '%(refname:short)'; /usr/bin/git status --short`,
       );
-      assert.equal(checkout, base + "\nherdr/" + runId);
+      const branch = act("detail").branch;
+      assert.equal(branch, "herdr/" + worktreeName(demoTask.task));
+      assert.equal(checkout, base + "\n" + branch);
       const [record, ...extra] = counts(host);
       assert.deepEqual(extra, []);
       assert.equal(record!.state, "accepted");

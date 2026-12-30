@@ -16,6 +16,8 @@ Herdr can show a space before Git finishes identifying its checkout. During that
 
 Each viewer labels its own Core terminal `factory.viewer=<run>`, the way stage jobs carry `factory.execution`. The mod finds run spaces by that label, so no layout state or database field records them. Core does not report argv for every terminal, so argv is only a fallback. Open each run once per Desktop session, so a space the owner closes stays closed until Desktop restarts. When a watched run releases its worktree, close its space with confirmation already given, or close only the viewer panes if the owner added other panes. **Show run in Herdr** selects the run's space.
 
+Use the worktree folder name under `herdr/` when accepting a patch. The worktree's private parent directory distinguishes repeated tasks on disk. Git branches share a namespace, so reserve the first available name in the decision transaction, adding `-2`, `-3` and so on when necessary. Check existing local branches and pending acceptances in the same project. Recovery uses the recorded name, including older names based on run IDs. Only a new owner decision may select another name after a conflict.
+
 Remove a clean worktree automatically after acceptance retains the branch, after a discard and when a report-only run ends. Skip removal inside a transaction or while a stage job exists. Return the decision as recorded, so a replayed request gets the same response. A failed removal keeps the worktree and changes nothing else. Failed and canceled runs keep their worktree until dismissed.
 
 ## Consequences

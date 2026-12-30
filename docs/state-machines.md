@@ -37,11 +37,11 @@ Terminal states: reported, accepted, discarded, failed and canceled. `clean` onl
 Invariants:
 
 - Every state write goes through `save` with `UPDATE … WHERE version=?` and refuses a stale version. `update` re-checks the version inside one `BEGIN IMMEDIATE` transaction.
-- At most one non-terminal delivery per project, enforced by a partial unique index and `checkSlot`.
+- Multiple deliveries can await review in one project. [Queue limits](adr/0063-run-queue.md) apply to working runs.
 - A claim is committed before `core.launch`. An ambiguous launch is resolved by the execution labels, never by launching again.
 - `close` records `closed.actor`, `closed.reason` and `closed.at`. It refuses while Core lists a live terminal for the job or cannot be reached.
 - Evidence is keyed by attempt and stage. A stage that runs again in the same attempt, such as scope after a route conflict, replaces its evidence digest before a gate exists.
-- Acceptance is refused while a branch named `herdr` exists, because Git cannot create `herdr/<run>` beside it. If publishing fails later, the run returns to the owner with the reason and the same gate, so the owner can clear the branch and accept again, or discard.
+- Acceptance reserves `herdr/<worktree-name>` or a numbered variant. A branch named `herdr` blocks the entire namespace. If another writer takes the reserved name before Git creates the branch, the same gate reopens. Accepting again selects an available name.
 - `finishAcceptance` only acts on `accepting`. A replay after acceptance returns the run unchanged.
 - Applying and freezing a build change the worktree inside the consume transaction. A failure restores the worktree to `workHead`. After a crash before commit, a retry discards leftovers only when they match the build's own edits exactly. Other edits are kept for inspection.
 

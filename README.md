@@ -27,7 +27,7 @@ Coding agents write changes quickly. Checking those changes is the slow part. Sh
 5. The **reviewer** agent inspects the diff and reports findings.
 6. The run waits in **Work → Inbox** until you accept it, request rework or discard it.
 
-Accepting keeps the patch on a local branch named `herdr/<run-id>`. Review it with `git diff HEAD herdr/<run-id>` and merge it yourself when you're ready.
+Accepting keeps the patch on a local branch named after the worktree, such as `herdr/fix-duplicate-reminders`. If the name is taken, Sheep Factory adds `-2`, `-3` and so on. Use the name shown in **Retained branch** to review the patch with `git diff HEAD <branch>` and merge it when you're ready.
 
 ## What's included
 

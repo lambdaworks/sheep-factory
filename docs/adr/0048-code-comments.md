@@ -247,7 +247,7 @@ Desktop 0.1.21 cannot replace these. Its `EditorState` reports `change`, `submit
 
 `src/delivery/decision.ts`
 
-- `finishAcceptance`: Keep the gate so the owner can clear the branch and accept again, or discard.
+- `finishAcceptance`: Keep the gate after a branch conflict so the owner can accept again with an available name, or discard.
 
 `src/delivery/engine.ts`
 

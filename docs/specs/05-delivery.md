@@ -40,7 +40,7 @@ stateDiagram-v2
 | Check | Freeze the candidate tree including new files, deletions and modes. Run required checks on a clean materialization of that tree. |
 | Review | Give a fresh read-only reviewer the task, patch, checks and acceptance case. Require structured findings, severity and evidence. |
 | Await owner | Show the frozen diff and review. Capture disposition and reason. Record the outcome before revealing any shadow recommendation. |
-| Accept | Preserve a local branch pointing at the reviewed tree. Record the branch and digest. Leave the original checkout and remotes untouched. |
+| Accept | Retain the reviewed tree on `herdr/<worktree-name>`. If the name is taken or reserved by a pending acceptance, use the first available suffix starting at `-2`. Record the branch and digest. Leave the original checkout and remotes untouched. |
 
 Conditional transitions use a separate read-only routing call in the enclosing session. The coordinator records all condition results, the selected destination, the reason and the attempt before claiming the next execution. A route with no matches pauses for inspection. Repeating an automatic transition more than three times or exceeding 128 automatic transitions in one attempt also pauses the run. A route chosen explicitly by the owner is excluded from these counts. These limits are independent of the owner's attempt budget. See [ADR 0046](../adr/0046-blueprint-routing.md).
 

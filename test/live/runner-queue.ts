@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
 import { demoTask, seed } from "../../src/delivery/demo.ts";
 import { git } from "../../src/delivery/git.ts";
+import { worktreeName } from "../../src/delivery/intake.ts";
 import { importFactory } from "../../src/factory/revisions.ts";
 import { resolveFactory } from "../../src/factory/resolve.ts";
 import {
@@ -205,8 +206,10 @@ test("places independent deliveries on two runner processes and reviews the exac
   );
   assert.equal(git(runner.root, "rev-parse", "HEAD"), base);
   assert.equal(git(runner.root, "status", "--short"), "");
+  const branch = action("detail", {}).branch;
+  assert.equal(branch, "herdr/" + worktreeName(demoTask.task));
   assert.match(
-    git(runner.root, "show", "herdr/" + runIds[0] + ":retry.test.mjs"),
+    git(runner.root, "show", branch + ":retry.test.mjs"),
     /offline replay/,
   );
   assert.equal(git(client, "branch", "--list", "herdr/*"), "");

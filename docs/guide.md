@@ -207,11 +207,11 @@ Use the displayed `gate.gateId` in place of each placeholder. Rework opens a fre
 node "$cli" delivery rework retry FIRST_GATE_ID "Cover replay after reconnecting offline"
 node "$cli" delivery history retry
 node "$cli" delivery accept retry SECOND_GATE_ID
-git diff HEAD herdr/retry
+git diff HEAD herdr/fix-duplicate-reminders-after-retrying-a
 node "$cli" delivery cleanup retry
 ```
 
-Acceptance retains `herdr/retry` locally. Your checkout, index and remotes stay untouched. Cleanup removes only the clean private worktree. The branch and recorded evidence remain.
+Acceptance keeps the patch on a local branch named after the worktree. If that name is taken, use the numbered branch returned by `delivery accept`. Your checkout, index and remotes stay untouched. Cleanup removes only the clean private worktree. The branch and recorded evidence remain.
 
 | Command after `delivery` | Use |
 | --- | --- |
